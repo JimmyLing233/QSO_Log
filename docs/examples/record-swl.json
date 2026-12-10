@@ -1,0 +1,14 @@
+{
+  "format": "qsolog-record@1",
+  "id": 8,
+  "call": "JA1XYZ",
+  "type": "SWL",
+  "time_utc": "2026-12-05T11:00Z",
+  "via": "direct",
+  "radio": { "band": "40m", "mode": "SSB", "freq_mhz": 7.05 },
+  "report": { "rst_sent": "57", "heard_with": "BG1ABC" },
+  "contact": { "country": "日本" },
+  "station": { "callsign": "BG1ABC" },
+  "created_at": "2026-12-05T11:01:20Z",
+  "updated_at": "2026-12-05T11:01:20Z"
+}

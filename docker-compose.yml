@@ -1,0 +1,37 @@
+services:
+  qsolog:
+    build: .
+    image: qsolog:latest
+    # 只在本地构建，不去镜像仓库拉取同名镜像
+    pull_policy: build
+    container_name: qsolog
+    restart: unless-stopped
+    ports:
+      - "9001:8080"
+      # WSJT-X / JTDX 自动记录（UDP），不用可以删掉这一行
+      - "2237:2237/udp"
+    # 让容器能访问宿主机上运行的 rigctld / flrig
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/data
+    environment:
+      # 自动备份保留份数
+      - BACKUP_KEEP=14
+      # 如果通过 HTTPS 反向代理访问，改为 1
+      - COOKIE_SECURE=0
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    # 限制进程 / 线程数量
+    pids_limit: 200
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"

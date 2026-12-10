@@ -1,0 +1,34 @@
+#!/bin/sh
+# 运行全部测试。不碰真实数据：每个测试都在临时目录里起自己的服务器。
+#   sh tests/run.sh          全部
+#   sh tests/run.sh quick    只跑不需要浏览器的部分
+cd "$(dirname "$0")/.." || exit 1
+fail=0
+run() {
+  echo
+  echo "==== $1"
+  shift
+  "$@" || fail=1
+}
+run "呼号与参考数据" python3 tests/test_refdata.py
+run "后端接口与安全" python3 tests/test_api.py
+run "MCP 接口" python3 tests/test_mcp.py
+run "网页 HTTPS 与登录续期" python3 tests/test_https.py
+run "中继目录" python3 tests/test_repeaters.py
+if command -v node >/dev/null 2>&1; then
+  run "解码器回归（SSTV / APT / 气象传真）" node tests/test_dsp.js
+  if [ "$1" != "quick" ]; then
+    if node -e "require('playwright')" >/dev/null 2>&1; then
+      run "浏览器冒烟测试" node tests/test_ui.js
+      run "前端 XSS 扫描" node tests/test_xss.js
+      run "通行密钥与账号安全" node tests/test_passkey.js
+    else
+      echo; echo "==== 跳过浏览器测试：没有安装 Playwright（npm i -g playwright && npx playwright install chromium）"
+    fi
+  fi
+else
+  echo; echo "==== 跳过解码器和浏览器测试：没有安装 Node.js"
+fi
+echo
+if [ $fail = 0 ]; then echo "全部通过"; else echo "有测试失败"; fi
+exit $fail

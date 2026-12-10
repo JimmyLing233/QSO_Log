@@ -1,0 +1,6100 @@
+/* QSO Log — front-end. Vanilla JS, no build step, no external requests. */
+(function () {
+  'use strict';
+
+  // ================================================================== 基础数据
+  var BANDS = [
+    ['2190m', 0.1357, 0.1378], ['630m', 0.472, 0.479], ['160m', 1.8, 2.0], ['80m', 3.5, 4.0],
+    ['60m', 5.06, 5.45], ['40m', 7.0, 7.3], ['30m', 10.1, 10.15], ['20m', 14.0, 14.35],
+    ['17m', 18.068, 18.168], ['15m', 21.0, 21.45], ['12m', 24.89, 24.99], ['10m', 28.0, 29.7],
+    ['6m', 50.0, 54.0], ['4m', 70.0, 71.0], ['2m', 144.0, 148.0], ['1.25m', 222.0, 225.0],
+    ['70cm', 420.0, 450.0], ['33cm', 902.0, 928.0], ['23cm', 1240.0, 1300.0], ['13cm', 2300.0, 2450.0],
+    ['9cm', 3300.0, 3500.0], ['6cm', 5650.0, 5925.0], ['3cm', 10000.0, 10500.0]
+  ];
+  var BAND_LOW = {};
+  BANDS.forEach(function (b) { BAND_LOW[b[0]] = b[1]; });
+  var BAND_DEFAULT_FREQ = {
+    '160m': 1.84, '80m': 3.573, '60m': 5.357, '40m': 7.074, '30m': 10.136, '20m': 14.074, '17m': 18.1,
+    '15m': 21.074, '12m': 24.915, '10m': 28.074, '6m': 50.313, '2m': 144.174, '70cm': 432.174
+  };
+  var MODES = ['SSB', 'CW', 'FM', 'AM', 'FT8', 'FT4', 'RTTY', 'PSK31', 'JS8', 'Q65', 'MSK144', 'JT65',
+    'SSTV', 'DMR', 'C4FM', 'D-STAR', 'M17', 'FREEDV', 'OLIVIA', 'MFSK', 'USB', 'LSB'];
+  var QUICK_MODES = ['SSB', 'CW', 'FM', 'FT8', 'FT4'];
+  var VOICE_DIGI = { FM: 1, DMR: 1, C4FM: 1, 'D-STAR': 1, M17: 1, AM: 1 };
+  var PHONE = { SSB: 1, FM: 1, AM: 1, USB: 1, LSB: 1, DMR: 1, C4FM: 1, 'D-STAR': 1, M17: 1, FREEDV: 1 };
+  var CWLIKE = { CW: 1, RTTY: 1, PSK31: 1, OLIVIA: 1 };
+  var QSL_OPTS = [['', '—'], ['N', '否'], ['Y', '是'], ['R', '已请求'], ['Q', '排队中'], ['I', '忽略']];
+  var QSL_VIA_OPTS = [['', '—'], ['B', '卡片局'], ['D', '直邮'], ['E', '电子'], ['M', '经管理员']];
+  var CONT_OPTS = [['', '自动'], ['AS', '亚洲'], ['EU', '欧洲'], ['NA', '北美洲'], ['SA', '南美洲'], ['AF', '非洲'], ['OC', '大洋洲'], ['AN', '南极洲']];
+  var PROP_OPTS = [['', '—'], ['F2', 'F2 电离层'], ['ES', 'Es 偶发 E 层'], ['TEP', '跨赤道'], ['GWAVE', '地波'],
+    ['LOS', '视距'], ['TR', '对流层'], ['MS', '流星余迹'], ['EME', '月面反射'], ['AUR', '极光'], ['AUE', '极光 E'],
+    ['BS', '后向散射'], ['RS', '雨散射'], ['FAI', '场向不规则体'], ['ION', '电离层散射'], ['IRL', '激光'], ['ECH', '回波']];
+  var VIA_OPTS = [['', '直频'], ['RPT', '中继'], ['SAT', '卫星'], ['NET', '网络']];
+  var VIA_NAME = { '': '直频', RPT: '中继', SAT: '卫星', NET: '网络' };
+  var SATS = ['ISS', 'SO-50', 'AO-91', 'AO-7', 'AO-27', 'RS-44', 'IO-117', 'CAS-4A', 'CAS-4B', 'CAS-5A', 'CAS-6',
+    'XW-2A', 'TEVEL', 'PO-101', 'FO-29', 'QO-100'];
+  var LICENSE_RULES = {
+    A: { label: 'A 类', hf: null, vhf: 25, strict: false, max: 3000 },
+    B: { label: 'B 类', hf: 15, vhf: 25, strict: true, max: null },
+    B_OLD: { label: 'B 类（2024-03-01 前取得）', hf: 100, vhf: 25, strict: false, max: null },
+    C: { label: 'C 类', hf: 1000, vhf: 25, strict: false, max: null }
+  };
+
+  var BAND_GROUPS = [
+    ['LF', 'LF / MF · 长波与中波', ['2190m', '630m', '160m']],
+    ['HF', 'HF · 短波', ['80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m']],
+    ['VHF', 'VHF · 甚高频', ['6m', '4m', '2m', '1.25m']],
+    ['UHF', 'UHF · 特高频', ['70cm', '33cm', '23cm', '13cm']],
+    ['SHF', 'SHF · 微波', ['9cm', '6cm', '3cm']]
+  ];
+  var MODE_GROUPS = [
+    ['话音', ['SSB', 'USB', 'LSB', 'FM', 'AM']],
+    ['等幅报', ['CW']],
+    ['数字', ['FT8', 'FT4', 'JS8', 'Q65', 'MSK144', 'JT65', 'RTTY', 'PSK31', 'OLIVIA', 'MFSK', 'SSTV']],
+    ['数字话音', ['DMR', 'C4FM', 'D-STAR', 'M17', 'FREEDV']]
+  ];
+  var PROVINCE_GROUPS = [
+    ['1 区', ['北京市']], ['2 区', ['黑龙江省', '吉林省', '辽宁省']], ['3 区', ['天津市', '内蒙古自治区', '河北省', '山西省']],
+    ['4 区', ['上海市', '山东省', '江苏省']], ['5 区', ['浙江省', '江西省', '福建省']], ['6 区', ['安徽省', '河南省', '湖北省']],
+    ['7 区', ['湖南省', '广东省', '广西壮族自治区', '海南省']], ['8 区', ['四川省', '重庆市', '贵州省', '云南省']],
+    ['9 区', ['陕西省', '甘肃省', '宁夏回族自治区', '青海省']], ['0 区', ['新疆维吾尔自治区', '西藏自治区']],
+    ['港澳台地区', ['香港特别行政区', '澳门特别行政区', '台湾省']]
+  ];
+  // 各省无线电管理职能所在部门。第三列为 true 的已在官方页面核实，其余按现行机构名称列出，请以证书为准。
+  var AUTHORITIES = [
+    ['北京市', '北京市经济和信息化局', true], ['天津市', '天津市工业和信息化局'], ['河北省', '河北省工业和信息化厅', true],
+    ['山西省', '山西省工业和信息化厅'], ['内蒙古自治区', '内蒙古自治区工业和信息化厅'], ['辽宁省', '辽宁省工业和信息化厅'],
+    ['吉林省', '吉林省工业和信息化厅'], ['黑龙江省', '黑龙江省工业和信息化厅'], ['上海市', '上海市经济和信息化委员会'],
+    ['江苏省', '江苏省工业和信息化厅'], ['浙江省', '浙江省经济和信息化厅', true], ['安徽省', '安徽省经济和信息化厅'],
+    ['福建省', '福建省工业和信息化厅', true], ['江西省', '江西省工业和信息化厅'], ['山东省', '山东省工业和信息化厅'],
+    ['河南省', '河南省工业和信息化厅'], ['湖北省', '湖北省经济和信息化厅', true], ['湖南省', '湖南省工业和信息化厅'],
+    ['广东省', '广东省工业和信息化厅'], ['广西壮族自治区', '广西壮族自治区工业和信息化厅'], ['海南省', '海南省工业和信息化厅', true],
+    ['重庆市', '重庆市经济和信息化委员会'], ['四川省', '四川省经济和信息化厅'], ['贵州省', '贵州省工业和信息化厅'],
+    ['云南省', '云南省工业和信息化厅'], ['西藏自治区', '西藏自治区经济和信息化厅'], ['陕西省', '陕西省工业和信息化厅'],
+    ['甘肃省', '甘肃省工业和信息化厅'], ['青海省', '青海省工业和信息化厅'], ['宁夏回族自治区', '宁夏回族自治区工业和信息化厅'],
+    ['新疆维吾尔自治区', '新疆维吾尔自治区工业和信息化厅']
+  ];
+  var REGION_PROVINCE = { '中国香港': '香港特别行政区', '中国澳门': '澳门特别行政区', '中国台湾': '台湾省' };
+  var CHINA_NAMES = { '中国': 1, '中国香港': 1, '中国澳门': 1, '中国台湾': 1 };
+  function provShort(p) {
+    return String(p || '').replace('特别行政区', '').replace('维吾尔自治区', '').replace('壮族自治区', '')
+      .replace('回族自治区', '').replace('自治区', '').replace(/[省市]$/, '');
+  }
+  var SHORT_TO_FULL = { '中国台湾': '台湾省', '中国香港': '香港特别行政区', '中国澳门': '澳门特别行政区', '内蒙': '内蒙古自治区' };
+  PROVINCE_GROUPS.forEach(function (g) { g[1].forEach(function (p) { SHORT_TO_FULL[provShort(p)] = p; }); });
+  function fullProvince(p) { p = String(p || '').trim(); return SHORT_TO_FULL[p] || p; }
+  // 省市区与国家数据（/static/regions.json、/static/countries.json，启动后异步载入）
+  var GEO = { regions: null, countries: null, pinyin: null };
+  function loadGeo() {
+    var pre = window.QSOLOG_DATA;
+    if (pre) { GEO.regions = pre.regions; GEO.countries = pre.countries; GEO.pinyin = pre.pinyin; return; }
+    ['regions', 'countries', 'pinyin'].forEach(function (k) {
+      fetch('/static/' + k + '.json', { credentials: 'same-origin' }).then(function (r) { return r.json(); })
+        .then(function (d) { GEO[k] = d; }).catch(function () { /* 下拉会显示“可以直接输入” */ });
+    });
+  }
+  function pyKeys(name) { var p = GEO.pinyin && GEO.pinyin[name]; return p ? [name, p[0], p[1]] : [name]; }
+  function cityFrozen(prov) {
+    var r = GEO.regions && GEO.regions[prov];
+    return !!(r && Object.keys(r).length === 1 && r[''] !== undefined);
+  }
+  var CTCSS_ALL = [67.0, 69.3, 71.9, 74.4, 77.0, 79.7, 82.5, 85.4, 88.5, 91.5, 94.8, 97.4, 100.0, 103.5, 107.2, 110.9,
+    114.8, 118.8, 123.0, 127.3, 131.8, 136.5, 141.3, 146.2, 150.0, 151.4, 156.7, 159.8, 162.2, 165.5, 167.9, 171.3,
+    173.8, 177.3, 179.9, 183.5, 186.2, 189.9, 192.8, 196.6, 199.5, 203.5, 206.5, 210.7, 218.1, 225.7, 229.1, 233.6,
+    241.8, 250.3, 254.1];
+  var DCS_CODES = ('023 025 026 031 032 036 043 047 051 053 054 065 071 072 073 074 114 115 116 122 125 131 132 134 143 ' +
+    '145 152 155 156 162 165 172 174 205 212 223 225 226 243 244 245 246 251 252 255 261 263 265 266 271 274 306 311 ' +
+    '315 325 331 332 343 346 351 356 364 365 371 411 412 413 423 431 432 445 446 452 454 455 462 464 465 466 503 506 ' +
+    '516 523 526 532 546 565 606 612 624 627 631 632 654 662 664 703 712 723 731 732 734 743 754').split(' ');
+  var OFFSETS = ['-5.000', '+5.000', '-0.600', '+0.600', '-1.600', '+1.600', '-7.600', '0.000'];
+  function bandHint(name) {
+    var lo = BAND_LOW[name];
+    if (lo < 1) return Math.round(lo * 1000) + ' kHz';
+    if (lo >= 1000) return (lo / 1000).toFixed(1).replace(/\.0$/, '') + ' GHz';
+    return lo + ' MHz';
+  }
+  function bandOptions(withCats) {
+    return BAND_GROUPS.map(function (g) {
+      return '<optgroup label="' + g[1] + '">' + (withCats ? '<option value="cat:' + g[0] + '">全部 ' + g[0] + '</option>' : '') +
+        g[2].map(function (b) { return '<option value="' + b + '">' + b + '\u3000' + bandHint(b) + '</option>'; }).join('') + '</optgroup>';
+    }).join('');
+  }
+  var MODE_NAMES = {
+    SSB: '单边带', USB: '上边带', LSB: '下边带', FM: '调频', AM: '调幅', CW: '等幅报',
+    FT8: '弱信号数字', FT4: '弱信号数字（快速）', JS8: '键盘通信数字', Q65: '弱信号（散射 / 月面反射）',
+    MSK144: '流星余迹', JT65: '弱信号数字', RTTY: '无线电传', PSK31: '相移键控', OLIVIA: '多音频移键控',
+    MFSK: '多频移键控', SSTV: '慢扫描电视', DMR: '数字移动无线电', C4FM: '四电平调频（数字话音）',
+    'D-STAR': '数字话音', M17: '开源数字话音', FREEDV: '开源数字话音（短波）'
+  };
+  function modeLabel(m) { return MODE_NAMES[m] ? m + ' · ' + MODE_NAMES[m] : m; }
+  function modeOptions() {
+    return MODE_GROUPS.map(function (g) {
+      return '<optgroup label="' + g[0] + '">' + g[1].map(function (m) {
+        return '<option value="' + m + '">' + esc(modeLabel(m)) + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+  }
+  // 下拉组件的选项来源
+  function prefixOf(input) { return /^my_/.test(input.name || '') ? 'my_' : ''; }
+  function countryOf(form) {
+    var c = form.elements.country;
+    return c ? (c.value.trim() || c.placeholder || '') : '';
+  }
+  function provOf(form, prefix) {
+    var el = form.elements[prefix + 'province'];
+    if (!el) return '';
+    return fullProvince(el.value.trim() || (el.getAttribute('data-auto') ? el.placeholder : ''));
+  }
+  var COMBO = {
+    contest: function () {
+      var mine = ((Contest.info || {}).contests || []).map(function (x) { return { v: x.id, hint: x.n + ' 条' }; });
+      var common = ['CQ-WW-SSB', 'CQ-WW-CW', 'CQ-WW-RTTY', 'CQ-WPX-SSB', 'CQ-WPX-CW', 'ARRL-DX-SSB', 'ARRL-DX-CW', 'IARU-HF', 'WAE-DX-CW', 'ALL-ASIAN-DX-CW', 'ALL-ASIAN-DX-SSB', 'CQ-WW-DIGI', 'FT8-RU']
+        .filter(function (x) { return !mine.some(function (m) { return m.v === x; }); }).map(function (x) { return { v: x }; });
+      return (mine.length ? [{ label: '我的比赛', items: mine }] : []).concat([{ label: '常见比赛（Cabrillo 名称）', items: common }]);
+    },
+    province: function (input) {
+      if (!prefixOf(input) && countryOf(input.form) && !CHINA_NAMES[countryOf(input.form)]) return [];
+      return PROVINCE_GROUPS.map(function (g) {
+        return { label: g[0], grid: true, items: g[1].map(function (p) { return { v: p, label: provShort(p), keys: pyKeys(p) }; }) };
+      });
+    },
+    city: function (input) {
+      var prov = provOf(input.form, prefixOf(input)), r = GEO.regions && GEO.regions[prov];
+      if (!r) return [];
+      return [{ label: prov, grid: true, items: Object.keys(r).filter(Boolean).map(function (c) { return { v: c, keys: pyKeys(c) }; }) }];
+    },
+    district: function (input) {
+      var pre = prefixOf(input), prov = provOf(input.form, pre), r = GEO.regions && GEO.regions[prov];
+      if (!r) return [];
+      var city = input.form.elements[pre + 'city'].value.trim();
+      if (r[city]) return [{ label: city || prov, grid: true, items: r[city].map(function (d) { return { v: d }; }) }];
+      return Object.keys(r).map(function (c) {
+        return { label: c || prov, grid: true, items: r[c].map(function (d) { return { v: d, city: c }; }) };
+      });
+    },
+    country: function () {
+      var list = GEO.countries || [], groups = { cn: [], iso: [], dx: [] };
+      list.forEach(function (c) {
+        groups[c.g].push({ v: c.n, hint: c.a2 || '', keys: [c.py, c.ab, c.a2, c.a3, c.en] });
+      });
+      return [{ label: '中国', items: groups.cn }, { label: '国家与地区（按拼音排序）', items: groups.iso },
+        { label: '业余无线电实体（DXCC，非 ISO 国家）', items: groups.dx }].filter(function (g) { return g.items.length; });
+    },
+    // 核发机构：按证书版本与等级把相关的一组放在最前
+    authority: function (input) {
+      var prov = { label: '省级无线电管理机构 · 新版 A、B 类证书、电台执照', items: AUTHORITIES.map(function (a) {
+        return { v: a[1], hint: a[2] ? provShort(a[0]) : provShort(a[0]) + ' · 以证书为准', keys: [a[0], provShort(a[0])] };
+      }) };
+      var national = { label: '国家层面 · C 类证书（新旧版）、15W 以上短波电台', items: [
+        { v: '中国无线电协会业余无线电分会', hint: 'C 类考核与换发组织单位' },
+        { v: '工业和信息化部无线电管理局', hint: '国家无线电管理机构 · 以证书为准' }
+      ] };
+      var old = { label: '旧版证书 · A、B、C 类统一核发', items: [{ v: '中国无线电协会', hint: '旧版《中国无线电协会业余电台操作证书》' }] };
+      var box = input.closest && input.closest('.cert-grid');
+      if (!box) return [prov, national, old];
+      var c = readCert(box);
+      if (c.version === 'old') return [old, national, prov];
+      if (c['class'] === 'C') return [national, prov, old];
+      return [prov, national, old];
+    },
+    license: function () {
+      return [{ label: '电台执照', items: (App.settings.licenses || []).map(function (l) {
+        return { v: l.number || l.call, hint: [l.call, l.primary ? '主执照' : ''].filter(Boolean).join(' · ') };
+      }) }];
+    },
+    mycall: function () {
+      var me = App.settings.me || {}, items = [];
+      if (me.call) items.push({ v: me.call, hint: '主呼号' });
+      (me.calls || []).forEach(function (c) { items.push({ v: c.call, hint: c.label || '异地 / 海外' }); });
+      return items.length ? [{ label: '我的呼号', items: items }] : [];
+    },
+    operator: function () {
+      var me = App.settings.me || {};
+      var items = [{ v: '', label: '本人', hint: me.call || '', op: null }].concat((App.settings.operators || []).map(function (o) {
+        return { v: o.name || o.call, hint: o.trainee ? '实习' + (o.call ? ' · ' + o.call : '') : o.call, op: o, keys: [o.call] };
+      }));
+      return [{ label: '操作员', items: items }];
+    },
+    opcall: function (input) {
+      var name = input.form.elements.operator_name.value.trim();
+      var o = (App.settings.operators || []).filter(function (x) { return (x.name || x.call) === name; })[0];
+      if (!o) return [];
+      var items = (o.call ? [{ v: o.call, hint: '主呼号' }] : []).concat((o.calls || []).map(function (c) { return { v: c.call, hint: c.label }; }));
+      return items.length ? [{ label: o.name || o.call, items: items }] : [];
+    },
+    rig: function () {
+      return [{ label: '我的设备', items: (App.settings.rigs || []).map(function (r) { return { v: r.name, hint: r.sn ? 'SN ' + r.sn : '' }; }) }];
+    },
+    antenna: function () {
+      return [{ label: '我的天线', items: (App.settings.antennas || []).map(function (a) { return { v: a.name, hint: a.note }; }) }];
+    },
+    address: function () {
+      return [{ label: '常用地址', items: (App.settings.addresses || []).map(function (a) {
+        return { v: a.name, hint: (a.home ? '固定台 · ' : '') + place(a), addr: a };
+      }) }];
+    },
+    tone: function () {
+      return [{ label: 'CTCSS 模拟亚音（Hz）', grid: true, items: CTCSS_ALL.map(function (t) { return { v: t.toFixed(1) }; }) },
+        { label: 'DCS 数字亚音', grid: true, items: DCS_CODES.map(function (c) { return { v: 'D' + c + 'N' }; }) }];
+    },
+    sat: function () { return [{ label: '常见业余卫星', grid: true, items: SATS.map(function (t) { return { v: t }; }) }]; },
+    repeater: function (input) {
+      if (input.form && formState(input.form).via !== 'RPT') return null;
+      var mine = (App.settings.repeaters || []).map(function (r) {
+        return { v: r.name, hint: repHint({ freq_rx: r.freq_rx, offset: r.freq ? fmtOff(r.freq - r.freq_rx) : '', ctcss: r.ctcss, modes: [r.mode || 'FM'] }),
+          keys: [String(r.freq_rx)], rep: { freq_rx: r.freq_rx, freq: r.freq || r.freq_rx, ctcss: r.ctcss, ctcss_rx: r.ctcss_rx, modes: [r.mode || 'FM'] } };
+      });
+      var dir = function (list) {
+        return list.map(function (r) {
+          return { v: r.call + (r.place ? ' ' + r.place.split(' ').slice(-1)[0] : ''), label: r.call + (r.place ? ' · ' + r.place : ''),
+            hint: repHint(r) + (r.status ? ' · ' + r.status : ''), keys: [r.call, r.place, r.freq_rx, r.freq], rep: r };
+        });
+      };
+      var d = RepDir.data || { builtin: { items: [] }, imported: { items: [] } };
+      return [{ label: '常用中继', items: mine }, { label: '导入的中继' + (d.imported.name ? '（' + d.imported.name + '）' : ''), items: dir(d.imported.items), limit: 40 },
+        { label: '内置中继目录（公开信息，仅供参考）', items: dir(d.builtin.items), limit: 40 }];
+    },
+    offset: function () {
+      return [{ label: '常用频差（MHz，发射 − 接收）', items: OFFSETS.map(function (o) { return { v: o, hint: o === '0.000' ? '同频' : '' }; }) }];
+    }
+  };
+
+  // ================================================================== 表单字段定义
+  function isSWL(s) { return s.type === 'SWL'; }
+  function moved(s) { return s.via === 'RPT' || s.via === 'SAT'; }
+  function viaIn() { var a = arguments; return function (s) { for (var i = 0; i < a.length; i++) if (s.via === a[i]) return true; return false; }; }
+
+  var SECTIONS = [
+    { id: 'core', fields: [
+      { k: 'date', label: '日期', note: 'UTC', type: 'date', mono: true, cls: 'span-2 m-half' },
+      { k: 'time', label: '时间', note: 'UTC', type: 'time', mono: true, cls: 'span-2 m-half', live: true },
+      { k: 'freq', label: function (s) { return moved(s) ? '发射频率' : '频率'; },
+        note: function (s) { return moved(s) ? '上行 MHz' : 'MHz'; },
+        type: 'num', mono: true, ph: function (s) { return moved(s) ? '' : '14.074'; }, max: 12, anchor: true,
+        cls: function (s) { return s.via === 'SAT' ? 'span-3 m-half' : 'span-2 m-half'; } },
+      { k: 'band', label: '波段', type: 'band', cls: function (s) { return !moved(s) && isSWL(s) ? 'span-3 m-half' : 'span-2 m-half'; } },
+      { k: 'mode', label: '模式', type: 'mode', cls: function (s) {
+        if (moved(s)) return isSWL(s) ? 'span-6 m-half' : 'span-3 m-half';
+        return isSWL(s) ? 'span-3 m-half' : 'span-2 m-half';
+      } },
+      { k: 'power', label: '功率', note: 'W', type: 'num', mono: true, max: 8, hint: true,
+        cls: function (s) { return moved(s) ? 'span-3 m-half' : 'span-2 m-half'; },
+        when: function (s) { return !isSWL(s); } },
+      { k: '_chips', type: 'chips', cls: 'span-6', logOnly: true }
+    ] },
+    { id: 'link', icon: function (s) { return { RPT: 'i-tower', SAT: 'i-sat', NET: 'i-globe' }[s.via] || 'i-tower'; },
+      title: function (s) { return VIA_NAME[s.via] + '信息'; }, when: function (s) { return !!s.via; }, fields: [
+      { k: '_preset', label: '常用中继', type: 'preset', cls: 'span-3', when: viaIn('RPT') },
+      { k: 'rpt_name', label: function (s) { return s.via === 'NET' ? '节点 / 房间' : '中继名称 / 呼号'; }, type: 'text', max: 60, combo: 'repeater',
+        cls: function (s) { return s.via === 'NET' ? 'span-6' : 'span-3'; }, when: viaIn('RPT', 'NET'),
+        ph: function (s) { return s.via === 'NET' ? '例如 EchoLink 节点、网络房间' : '例如 BR1XX 北京 439.460'; } },
+      { k: 'sat_name', label: '卫星', type: 'text', upper: true, max: 30, combo: 'sat', cls: 'span-3 m-half', when: viaIn('SAT'), ph: 'SO-50' },
+      { k: 'sat_mode', label: '卫星模式', type: 'text', upper: true, max: 10, cls: 'span-3 m-half', when: viaIn('SAT'), ph: 'V/U' },
+      { k: 'freq_rx', label: '接收频率', note: '下行 MHz', type: 'num', mono: true, max: 12,
+        cls: function (s) { return s.via === 'SAT' ? 'span-3 m-half' : 'span-2 m-half'; }, when: viaIn('RPT', 'SAT') },
+      { k: '_offset', label: '频差', note: 'MHz', type: 'text', mono: true, max: 9, combo: 'offset', ph: '-5.000', cls: 'span-2 m-half', when: viaIn('RPT') },
+      { k: '_slot', type: 'slot' },
+      { k: 'ctcss', label: '亚音', note: '发射', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', ph: '88.5 / D023N',
+        cls: 'span-3 m-half', when: viaIn('RPT') },
+      { k: 'ctcss_rx', label: '亚音', note: '接收', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', ph: '可选',
+        cls: 'span-3 m-half', when: viaIn('RPT') }
+    ] },
+    { id: 'report', fields: [
+      { k: 'rst_sent', label: function (s) { return isSWL(s) ? '收听报告' : 'RST 发'; }, type: 'text', mono: true, max: 8,
+        cls: function (s) { return isSWL(s) ? 'span-2 m-half' : 'span-1 m-half'; } },
+      { k: 'rst_rcvd', label: 'RST 收', type: 'text', mono: true, max: 8, cls: 'span-1 m-half', when: function (s) { return !isSWL(s); } },
+      { k: 'heard_with', label: '对方正在联络', type: 'text', mono: true, upper: true, max: 30, cls: 'span-2 m-half', when: isSWL, ph: '呼号' },
+      { k: 'name', label: '姓名', type: 'text', max: 80, cls: function (s) { return isSWL(s) ? 'span-2' : 'span-4'; } }
+    ] },
+    { id: 'place', icon: 'i-pin', title: '对方位置', fields: [
+      { k: 'country', label: '国家 / 地区', note: '自动识别', type: 'text', max: 60, combo: 'country', cls: 'span-2 m-half', auto: true },
+      { k: 'province', label: '省 / 州', type: 'text', max: 30, combo: 'province', cls: 'span-2 m-half', auto: true },
+      { k: 'city', label: '市', type: 'text', max: 40, combo: 'city', cls: 'span-2 m-half' },
+      { k: 'district', label: '区 / 县', type: 'text', max: 40, combo: 'district', cls: 'span-2 m-half' },
+      { k: 'landmark', label: '地标 / 详细位置', type: 'text', max: 120, cls: 'span-2 m-half', ph: '可选' },
+      { k: 'grid', label: '网格', type: 'text', mono: true, max: 8, cls: 'span-2 m-half', ph: 'OL72 / OL72bm' }
+    ] },
+    { id: 'qsl', fields: [
+      { k: 'comment', label: '备注', type: 'text', max: 1000, cls: 'span-6' }
+    ] },
+    { id: 'more', title: '更多信息', more: true, groups: [
+      { title: '我方', note: '默认取自当前台站配置，可逐项修改', fields: [
+        { k: 'station_call', label: '使用呼号', type: 'text', mono: true, upper: true, max: 20, combo: 'mycall', cls: 'span-2 m-half' },
+        { k: 'operator_name', label: '操作员', type: 'text', max: 40, combo: 'operator', ph: '本人', cls: 'span-2 m-half' },
+        { k: 'operator', label: '操作员呼号', type: 'text', mono: true, upper: true, max: 20, combo: 'opcall', ph: '实习可留空', cls: 'span-2 m-half' },
+        { k: 'my_rig', label: '设备', type: 'text', max: 120, combo: 'rig', cls: 'span-2 m-half' },
+        { k: 'my_antenna', label: '天线', type: 'text', max: 120, combo: 'antenna', cls: 'span-2 m-half' },
+        { k: 'license_no', label: '电台执照', type: 'text', mono: true, max: 40, combo: 'license', cls: 'span-2' },
+        { k: '_address', label: '常用地址', type: 'text', max: 30, combo: 'address', ph: '选择后填入下面的位置', cls: 'span-2' },
+        { k: 'my_province', label: '省', type: 'text', max: 30, combo: 'province', cls: 'span-2 m-half' },
+        { k: 'my_city', label: '市', type: 'text', max: 40, combo: 'city', cls: 'span-2 m-half' },
+        { k: 'my_district', label: '区 / 县', type: 'text', max: 40, combo: 'district', cls: 'span-2 m-half' },
+        { k: 'my_landmark', label: '地标 / 详细位置', type: 'text', max: 120, cls: 'span-2 m-half' },
+        { k: 'my_grid', label: '我的网格', type: 'text', mono: true, max: 8, cls: 'span-2 m-half' }
+      ] },
+      { title: '对方设备', fields: [
+        { k: 'rig', label: '设备', type: 'text', max: 120, cls: 'span-2 m-half' },
+        { k: 'antenna', label: '天线', type: 'text', max: 120, cls: 'span-2 m-half' },
+        { k: 'rx_pwr', label: '功率', note: 'W', type: 'num', mono: true, max: 8, cls: 'span-2' }
+      ] },
+      { title: '活动 / 比赛', fields: [
+        { k: 'contest_id', label: '比赛', type: 'text', upper: true, max: 40, cls: 'span-2', ph: '例如 CQ-WW-SSB' },
+        { k: 'stx', label: '发出交换', type: 'text', mono: true, max: 40, cls: 'span-2 m-half' },
+        { k: 'srx', label: '收到交换', type: 'text', mono: true, max: 40, cls: 'span-2 m-half' },
+        { k: 'sota_ref', label: '对方 SOTA', type: 'text', mono: true, upper: true, max: 20, cls: 'span-2 m-half', ph: 'BY/BJ-001' },
+        { k: 'pota_ref', label: '对方 POTA', type: 'text', mono: true, upper: true, max: 60, cls: 'span-2 m-half', ph: 'CN-0001' },
+        { k: 'iota', label: 'IOTA', type: 'text', mono: true, upper: true, max: 10, cls: 'span-2 m-half', ph: 'AS-007' },
+        { k: 'my_sota_ref', label: '我的 SOTA', type: 'text', mono: true, upper: true, max: 20, cls: 'span-3 m-half' },
+        { k: 'my_pota_ref', label: '我的 POTA', type: 'text', mono: true, upper: true, max: 60, cls: 'span-3 m-half' }
+      ] },
+      { title: 'QSL 与确认', fields: [
+        { k: 'qsl_sent', label: 'QSL 卡发', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
+        { k: 'qsl_rcvd', label: 'QSL 卡收', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
+        { k: 'qsl_via', label: 'QSL 经由', type: 'text', mono: true, upper: true, max: 40, cls: 'span-3 m-half', ph: '管理员呼号' },
+        { k: 'qsl_sent_via', label: '寄出方式', type: 'select', opts: QSL_VIA_OPTS, cls: 'span-3 m-half' },
+        { k: 'qsl_ref', label: '单据号', type: 'text', mono: true, max: 60, cls: 'span-6', ph: '卡片局单号、挂号信 / 快递单号等' },
+        { k: 'lotw_sent', label: 'LoTW 上传', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
+        { k: 'lotw_rcvd', label: 'LoTW 确认', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
+        { k: 'eqsl_sent', label: 'eQSL 发', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
+        { k: 'eqsl_rcvd', label: 'eQSL 收', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' }
+      ] },
+      { title: '其他', fields: [
+        { k: 'time_off', label: '结束时间', note: 'UTC', type: 'text', mono: true, max: 5, cls: 'span-2 m-half', ph: 'HH:MM' },
+        { k: 'prop_mode', label: '传播方式', type: 'select', opts: PROP_OPTS, cls: 'span-2 m-half', when: function (s) { return !s.via; } },
+        { k: 'dxcc', label: 'DXCC 编号', type: 'num', mono: true, max: 3, cls: 'span-2 m-half', auto: true },
+        { k: 'cont', label: '大洲', type: 'select', opts: CONT_OPTS, cls: 'span-2 m-half', auto: true },
+        { k: 'cqz', label: 'CQ 分区', type: 'num', mono: true, max: 2, cls: 'span-2 m-half', auto: true },
+        { k: 'ituz', label: 'ITU 分区', type: 'num', mono: true, max: 2, cls: 'span-2 m-half', auto: true }
+      ] }
+    ] }
+  ];
+  var ALL_FIELDS = [];
+  SECTIONS.forEach(function (sec) {
+    (sec.fields || []).forEach(function (f) { f.section = sec; ALL_FIELDS.push(f); });
+    (sec.groups || []).forEach(function (g) { g.fields.forEach(function (f) { f.section = sec; ALL_FIELDS.push(f); }); });
+  });
+  var DATA_FIELDS = ALL_FIELDS.filter(function (f) { return f.k.charAt(0) !== '_' && f.k !== 'date' && f.k !== 'time'; });
+  var PROFILE_KEYS = ['station_call', 'operator', 'operator_name', 'license_no', 'my_grid', 'my_province', 'my_city', 'my_district',
+    'my_landmark', 'my_rig', 'my_antenna', 'my_sota_ref', 'my_pota_ref'];
+  var AUTO_KEYS = ['country', 'province', 'dxcc', 'cont', 'cqz', 'ituz'];
+
+  // ================================================================== 小工具
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function val(v, s) { return typeof v === 'function' ? v(s) : v; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function utcParts(d) {
+    d = d || new Date();
+    return {
+      date: d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()),
+      time: pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()),
+      hm: pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes())
+    };
+  }
+  function normTime(v) {
+    v = String(v || '').trim();
+    var m = /^(\d{1,2})[:：]?(\d{2})(?:[:：]?(\d{2}))?$/.exec(v);
+    if (!m) return null;
+    var h = +m[1], mi = +m[2], se = m[3] ? +m[3] : 0;
+    if (h > 23 || mi > 59 || se > 59) return null;
+    return pad(h) + ':' + pad(mi) + ':' + pad(se);
+  }
+  function normHM(v) { var t = normTime(v); return t ? t.slice(0, 5) : null; }
+  function num(v) { var f = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(f) ? f : null; }
+  function bandFromFreq(f) {
+    f = num(f);
+    if (f === null) return '';
+    for (var i = 0; i < BANDS.length; i++) if (f >= BANDS[i][1] && f <= BANDS[i][2]) return BANDS[i][0];
+    return '';
+  }
+  function defaultRst(mode) { return PHONE[mode] ? '59' : CWLIKE[mode] ? '599' : ''; }
+  function fmtFreq(f) {
+    if (f == null || f === '') return '';
+    var s = Number(f).toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+    return s.indexOf('.') === -1 ? s + '.0' : s;
+  }
+  function fmtKm(d) { return d == null ? '' : Math.round(d).toLocaleString() + ' km'; }
+  function debounce(fn, ms) {
+    var t;
+    return function () { var a = arguments, self = this; clearTimeout(t); t = setTimeout(function () { fn.apply(self, a); }, ms); };
+  }
+  function store(key, v) {
+    try {
+      if (v === undefined) return JSON.parse(localStorage.getItem('qsolog.' + key) || 'null');
+      localStorage.setItem('qsolog.' + key, JSON.stringify(v));
+    } catch (e) { return null; }
+  }
+  function isTyping(e) {
+    var t = e.target;
+    return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+  }
+  function icon(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
+  function place(q, mine) {
+    var p = mine ? 'my_' : '';
+    var parts = [q[p + 'province'], q[p + 'city'], q[p + 'district'], q[p + 'landmark']].filter(Boolean);
+    return parts.length ? parts.join(' ') : (q[p + 'qth'] || '');
+  }
+
+  // 功率合规：与服务器端 refdata.power_check 一致
+  function powerCheck(freq, band, power, lic) {
+    lic = lic || {};
+    var cls = LICENSE_RULES[lic['class']] || null;
+    var hfCap = num(lic.hf_max), vhfCap = num(lic.vhf_max);
+    if (!cls && hfCap === null && vhfCap === null && !lic.minor) return null;
+    var mhz = num(freq);
+    if (mhz === null && band) mhz = BAND_LOW[band];
+    if (mhz == null) return null;
+    var hf = mhz < 30;
+    if (lic.minor) {
+      if (mhz < 30 || mhz > 3000) return '未成年人只能在 30–3000MHz 发射';
+      if (num(power) !== null && num(power) > 25) return '超出未成年人的功率上限（应不大于 25W）';
+    }
+    if (cls) {
+      if (hf && cls.hf === null) return cls.label + '操作证不能在 30MHz 以下发射';
+      if (cls.max && mhz > cls.max) return cls.label + '操作证只能在 30–3000MHz 发射';
+    }
+    var pw = num(power);
+    if (pw === null) return null;
+    var limit = null, strict = false, src = '';
+    if (cls) { limit = hf ? cls.hf : cls.vhf; strict = hf && cls.strict; src = cls.label; }
+    var cap = hf ? hfCap : vhfCap;
+    if (cap !== null && (limit === null || cap < limit || (cap === limit && !strict))) { limit = cap; strict = false; src = '执照核定'; }
+    if (limit === null) return null;
+    if ((strict && pw >= limit) || (!strict && pw > limit)) {
+      return '超出 ' + src + ' ' + (hf ? '30MHz 以下' : '30MHz 以上') + '的功率上限（应' + (strict ? '小于 ' : '不大于 ') + limit + 'W）';
+    }
+    return null;
+  }
+  function powerLimitText(freq, band, lic) {
+    lic = lic || {};
+    var cls = LICENSE_RULES[lic['class']];
+    var mhz = num(freq);
+    if (mhz === null && band) mhz = BAND_LOW[band];
+    if (mhz == null) return '';
+    var hf = mhz < 30, cap = num(hf ? lic.hf_max : lic.vhf_max), lim = cls ? (hf ? cls.hf : cls.vhf) : null;
+    if (cap !== null && (lim === null || cap <= lim)) return '上限 ' + cap + 'W（执照）';
+    if (lim !== null) return '上限 ' + (hf && cls.strict ? '<' : '≤') + lim + 'W';
+    return '';
+  }
+
+  // ================================================================== API
+  function api(method, path, body, raw, tries) {
+    tries = tries || 0;
+    var opts = { method: method, credentials: 'same-origin', headers: { 'X-Requested-With': 'QSOLog' } };
+    if (body !== undefined) {
+      if (raw) { opts.body = body; opts.headers['Content-Type'] = 'application/octet-stream'; }
+      else { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
+    }
+    return fetch(path, opts).then(function (res) {
+      // 503：服务器连接数满时直接拒绝、没有执行请求，稍等片刻重试即可
+      if (res.status === 503 && tries < 3) {
+        return new Promise(function (r) { setTimeout(r, 400 + tries * 600); }).then(function () { return api(method, path, body, raw, tries + 1); });
+      }
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = txt ? JSON.parse(txt) : null; } catch (e) { /* not json */ }
+        if (res.status === 401 && path.indexOf('/api/login') !== 0 && path.indexOf('/api/password') !== 0) showAuth(false);
+        if (!res.ok) {
+          var err = new Error((data && data.error) || ('请求失败（' + res.status + '）'));
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    }, function () { var e = new Error('无法连接服务器，请检查网络'); e.offline = true; throw e; });
+  }
+
+  // ================================================================== 提示与对话框
+  function toast(msg, kind, action) {
+    var box = $('#toasts');
+    var el = document.createElement('div');
+    el.className = 'toast ' + (kind || 'ok') + (action && action.keep ? ' keep' : '');
+    el.innerHTML = icon(kind === 'err' || kind === 'warn' ? 'i-alert' : 'i-check') + '<span></span>';
+    el.querySelector('span').textContent = msg;
+    if (action) {
+      var b = document.createElement('button');
+      b.className = 'undo';
+      b.textContent = action.label;
+      b.addEventListener('click', function () { action.fn(); dismiss(); });
+      el.appendChild(b);
+    }
+    box.appendChild(el);
+    while (box.children.length > 3) box.removeChild(box.firstChild);
+    var timer = setTimeout(dismiss, action && action.keep ? 9000 : action ? 6000 : kind === 'warn' ? 5000 : 2800);
+    function dismiss() {
+      clearTimeout(timer);
+      el.classList.add('out');
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+    }
+  }
+
+  var dialogResolve = null;
+  function ask(title, msg, okText, danger) {
+    var d = $('#dialog');
+    $('#dialog-title').textContent = title;
+    $('#dialog-msg').textContent = msg || '';
+    var ok = $('#dialog-ok');
+    ok.textContent = okText || '确定';
+    ok.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+    d.hidden = false;
+    var prev = document.activeElement;
+    setTimeout(function () { ok.focus(); }, 30);
+    return new Promise(function (resolve) {
+      dialogResolve = function (v) {
+        d.hidden = true;
+        dialogResolve = null;
+        if (prev && prev.focus) prev.focus();
+        resolve(v);
+      };
+    });
+  }
+  function initDialog() {
+    $('#dialog-ok').addEventListener('click', function () { if (dialogResolve) dialogResolve(true); });
+    $('#dialog-cancel').addEventListener('click', function () { if (dialogResolve) dialogResolve(false); });
+    $('#dialog').addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (dialogResolve) dialogResolve(false); }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        (document.activeElement === $('#dialog-ok') ? $('#dialog-cancel') : $('#dialog-ok')).focus();
+      }
+    });
+  }
+
+  // ================================================================== 主题与时钟
+  function applyTheme(t) {
+    t = t || store('theme') || 'auto';
+    var root = document.documentElement, size = store('size') || 'm', motion = store('motion') || 'auto';
+    root.setAttribute('data-theme', t);
+    root.setAttribute('data-size', size);
+    root.setAttribute('data-motion', motion);
+    $$('[data-theme-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-theme-opt') === t)); });
+    $$('[data-size-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-size-opt') === size)); });
+    $$('[data-motion-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-motion-opt') === motion)); });
+  }
+  function reducedMotion() {
+    return store('motion') === 'reduce' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  function tickClocks() {
+    var now = new Date(), u = utcParts(now);
+    $$('[data-clock="utc"]').forEach(function (el) { el.textContent = u.time; });
+    $$('[data-clock="date"]').forEach(function (el) { el.textContent = u.date; });
+    $$('[data-clock="local"]').forEach(function (el) { el.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()); });
+    if (Log.live && Log.form) {
+      Log.form.elements.date.value = u.date;
+      if (Log.form.elements.time.value !== u.hm) Log.form.elements.time.value = u.hm;
+    }
+  }
+
+  // ================================================================== 表单构建
+  function fieldControl(f, id) {
+    var cls = 'input' + (f.mono ? ' mono' : '') + (f.upper ? ' upper' : '');
+    var name = f.k;
+    function options(list) {
+      return list.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('');
+    }
+    switch (f.type) {
+      case 'band':
+        return '<select id="' + id + '" name="band" class="' + cls + ' select mono"><option value="">—</option>' + bandOptions(false) + '</select>';
+      case 'mode':
+        return '<select id="' + id + '" name="mode" class="' + cls.replace(' mono', '') + ' select"><option value="">—</option>' + modeOptions() + '</select>';
+      case 'select':
+        return '<select id="' + id + '" name="' + name + '" class="' + cls + ' select">' + options(f.opts) + '</select>';
+      case 'preset':
+        return '<span class="preset-row"><select id="' + id + '" class="input select" data-preset><option value="">选择常用中继…</option></select>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-save-preset title="把当前中继信息存为常用">存为常用</button></span>';
+      case 'date':
+        return '<input id="' + id + '" name="' + name + '" type="date" class="' + cls + '"' + (name === 'date' ? ' required' : '') + '>';
+      case 'time':
+        return '<input id="' + id + '" name="time" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off" spellcheck="false" class="' + cls + '" required>';
+      default:
+        return '<input id="' + id + '" name="' + name + '" type="text" class="' + cls + '"' +
+          (f.max ? ' maxlength="' + f.max + '"' : '') +
+          (f.type === 'num' ? ' inputmode="decimal"' : '') +
+          (f.combo ? ' data-combo="' + f.combo + '"' : '') +
+          ' autocomplete="off" spellcheck="false"' + (f.upper ? ' autocapitalize="characters"' : '') + '>';
+    }
+  }
+
+  function fieldHtml(f, mode) {
+    if (f.logOnly && mode !== 'log') return '';
+    var id = mode + '-' + f.k.replace(/^_/, 'x');
+    if (f.type === 'chips') {
+      return '<div class="chips span-6" data-f="' + f.k + '" role="group" aria-label="常用模式"><span class="chips-label">常用模式</span>' +
+        QUICK_MODES.map(function (m) { return '<button type="button" class="chip" data-mode-chip="' + m + '">' + m + '</button>'; }).join('') + '</div>';
+    }
+    var noteHtml = '<em data-note></em>';
+    if (f.live && mode === 'log') {
+      noteHtml = '<label class="live-toggle" title="实时跟随当前 UTC 时间"><input type="checkbox" data-live checked>' +
+        '<span class="live-dot"></span><span>实时</span></label>';
+    }
+    if (f.type === 'slot') return '<span class="slot" data-anchor="link" hidden></span>';
+    var tag = (f.live && mode === 'log') || f.type === 'preset' ? 'div' : 'label';
+    return (f.anchor ? '<span class="slot" data-anchor="core" hidden></span>' : '') +
+      '<' + tag + ' class="field" data-f="' + f.k + '"' + (tag === 'label' ? ' for="' + id + '"' : '') + '>' +
+      '<span class="field-label"><span data-label></span>' + noteHtml + '</span>' + fieldControl(f, id) +
+      (f.hint ? '<span class="hint" data-hint></span>' : '') + '</' + tag + '>';
+  }
+
+  function buildForm(container, mode) {
+    var html = '';
+    SECTIONS.forEach(function (sec) {
+      var inner = '';
+      if (sec.groups) {
+        sec.groups.forEach(function (g) {
+          inner += '<div class="group-label">' + esc(g.title) + (g.note ? '<em>' + esc(g.note) + '</em>' : '') + '</div>' +
+            g.fields.map(function (f) { return fieldHtml(f, mode); }).join('');
+        });
+      } else {
+        inner = sec.fields.map(function (f) { return fieldHtml(f, mode); }).join('');
+      }
+      if (sec.more) {
+        html += '<details class="more" data-sec="' + sec.id + '"><summary><span>' + esc(sec.title) +
+          '</span><em>我方台站、设备、比赛、QSL 卡与 LoTW/eQSL、DXCC 分区等</em></summary><div class="form-fields">' + inner + '</div></details>';
+      } else {
+        html += '<div class="sec" data-sec="' + sec.id + '">' +
+          (sec.title ? '<div class="sec-label" data-sec-title="' + sec.id + '"></div>' : '') +
+          '<div class="form-fields">' + inner + '</div></div>';
+      }
+    });
+    container.innerHTML = html;
+    initCombos(container);
+    initControls(container);
+  }
+
+  // ================================================================== 下拉组件（可筛选，也可自由输入）
+  var openCombo = null;
+  // 下拉面板相对窗口定位：不被弹窗的滚动区域裁掉，下方空间不够时向上展开
+  function placePanel(wrap, panel, minWidth) {
+    var r = wrap.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+    var width = Math.min(Math.max(r.width, minWidth || 0), vw - 16);
+    var below = vh - r.bottom - 10, above = r.top - 10;
+    var up = below < 220 && above > below;
+    var room = Math.max(120, Math.min(320, (up ? above : below) - 6));
+    var left = Math.min(Math.max(8, r.left), vw - 8 - width);
+    panel.style.position = 'fixed';
+    panel.style.left = left + 'px';
+    panel.style.width = width + 'px';
+    panel.style.maxHeight = room + 'px';
+    if (up) { panel.style.top = 'auto'; panel.style.bottom = (vh - r.top + 6) + 'px'; }
+    else { panel.style.bottom = 'auto'; panel.style.top = (r.bottom + 6) + 'px'; }
+    panel.classList.toggle('up', up);
+  }
+  function reposition() { if (openCombo && openCombo.place) openCombo.place(); }
+  // 打开后再校准一次：弹窗或手机底部面板可能还在滑入动画中
+  function settle() { requestAnimationFrame(reposition); setTimeout(reposition, 320); }
+  window.addEventListener('resize', reposition);
+  document.addEventListener('scroll', function (e) {
+    if (!openCombo) return;
+    if (e.target && e.target.nodeType === 1 && openCombo.wrap.contains(e.target)) return;  // 面板自身滚动
+    reposition();
+  }, true);
+  function initCombos(root) {
+    $$('input[data-combo]', root).forEach(function (el) { if (!el._combo) el._combo = makeCombo(el, el.getAttribute('data-combo')); });
+  }
+  function makeCombo(input, kind) {
+    var wrap = document.createElement('span');
+    wrap.className = 'combo';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-expanded', 'false');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'combo-btn';
+    btn.tabIndex = -1;
+    btn.setAttribute('aria-label', '展开选项');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    wrap.appendChild(btn);
+    var panel = document.createElement('div');
+    panel.className = 'combo-panel';
+    panel.hidden = true;
+    panel.setAttribute('role', 'listbox');
+    wrap.appendChild(panel);
+    var st = { active: -1, items: [] };
+    var api = { close: close, wrap: wrap, open: function () { open(''); }, place: function () { placePanel(wrap, panel, kind === 'repeater' ? 360 : 260); } };
+
+    function render(filter) {
+      var f = String(filter || '').trim().toLowerCase(), html = '', items = [];
+      var srcGroups = COMBO[kind](input) || [];
+      // 匹配度：完全相同 0，开头相同 1，包含 2；不匹配返回 -1
+      function score(it) {
+        var best = -1;
+        [it.v, it.label, it.hint].concat(it.keys || []).forEach(function (k) {
+          if (!k) return;
+          var t = String(k).toLowerCase(), sc = t === f ? (k === it.hint ? 0 : 0.5) : t.indexOf(f) === 0 ? 1 : t.indexOf(f) > 0 ? 2 : -1;
+          if (sc >= 0 && (best < 0 || sc < best)) best = sc;
+        });
+        return best;
+      }
+      var scored = srcGroups.map(function (g) {
+        var list = g.items.map(function (it, i) { return { it: it, sc: f ? score(it) : 0, i: i }; })
+          .filter(function (x) { return x.sc >= 0; })
+          .sort(function (a, b) { return a.sc - b.sc || a.i - b.i; });
+        return { g: g, list: list.slice(0, g.limit || 1e9).map(function (x) { return x.it; }), best: list.length ? list[0].sc : 9 };
+      });
+      if (f) scored.sort(function (a, b) { return a.best - b.best; });
+      scored.forEach(function (sg) {
+        var g = sg.g, list = sg.list;
+        if (!list.length) return;
+        html += '<div class="combo-group">' + esc(g.label) + '</div><div class="combo-items' + (g.grid ? ' grid' : '') + '">';
+        list.forEach(function (it) {
+          items.push(it);
+          html += '<div class="combo-opt" role="option" data-i="' + (items.length - 1) + '" title="' + esc(it.v) + '"><span>' + esc(it.label || it.v) + '</span>' +
+            (it.hint ? '<em>' + esc(it.hint) + '</em>' : '') + '</div>';
+        });
+        html += '</div>';
+      });
+      if (!items.length) html = '<div class="combo-empty">' + (srcGroups.length ? '没有匹配项，可以直接输入' : '没有可选项，可以直接输入') + '</div>';
+      panel.innerHTML = html;
+      st.items = items;
+      st.active = -1;
+      items.forEach(function (it, i) { if (it.v === input.value) st.active = i; });
+    }
+    function mark(scroll) {
+      $$('.combo-opt', panel).forEach(function (o) {
+        var on = +o.getAttribute('data-i') === st.active;
+        o.classList.toggle('active', on);
+        o.setAttribute('aria-selected', String(on));
+        if (on && scroll && o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
+      });
+    }
+    function open(filter) {
+      if (input.readOnly || input.disabled || !COMBO[kind](input)) return;
+      if (openCombo && openCombo !== api) openCombo.close();
+      render(filter);
+      panel.hidden = false;
+      wrap.classList.add('open');
+      input.setAttribute('aria-expanded', 'true');
+      openCombo = api;
+      api.place();
+      settle();
+      mark(true);
+    }
+    function close() {
+      panel.hidden = true;
+      wrap.classList.remove('open');
+      input.setAttribute('aria-expanded', 'false');
+      if (openCombo === api) openCombo = null;
+    }
+    function pick(i) {
+      var it = st.items[i];
+      if (!it) return;
+      input.value = it.v;
+      input.classList.remove('invalid');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      close();
+      var ev = new CustomEvent('combopick', { bubbles: true, detail: it });
+      input.dispatchEvent(ev);
+    }
+    btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (panel.hidden) { input.focus(); open(''); } else close();
+    });
+    input.addEventListener('click', function () { if (panel.hidden) open(''); });
+    input.addEventListener('input', function (e) { if (e.isTrusted) open(input.value); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (panel.hidden) open('');
+        var n = st.items.length;
+        if (!n) return;
+        st.active = e.key === 'ArrowDown' ? (st.active + 1) % n : (st.active - 1 + n) % n;
+        mark(true);
+      } else if (e.key === 'Enter' && !panel.hidden && st.active >= 0 && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        pick(st.active);
+      } else if (e.key === 'Escape' && !panel.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      } else if (e.key === 'Tab') close();
+    });
+    panel.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    panel.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var o = e.target.closest('.combo-opt');
+      if (o) pick(+o.getAttribute('data-i'));
+    });
+    input.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== input) close(); }, 150); });
+    return api;
+  }
+  document.addEventListener('mousedown', function (e) { if (openCombo && !openCombo.wrap.contains(e.target)) openCombo.close(); });
+
+  // ================================================================== 自绘下拉框（替代浏览器默认样式，底层仍是原生 select）
+  var SELECT_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  var CHEVRON = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function initControls(root) {
+    $$('select', root || document).forEach(enhanceSelect);
+    $$('input[type="date"]', root || document).forEach(enhanceDate);
+  }
+  function enhanceSelect(sel) {
+    if (sel._x) return;
+    sel._x = true;
+    var bare = sel.classList.contains('select-bare');
+    var wrap = document.createElement('span');
+    wrap.className = 'xsel' + (bare ? ' xsel-bare' : '') + (sel.getAttribute('data-wrap') ? ' ' + sel.getAttribute('data-wrap') : '');
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.classList.add('xsel-native');
+    sel.tabIndex = -1;
+    sel.setAttribute('aria-hidden', 'true');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = (bare ? 'xsel-btn bare' : 'input xsel-btn') + (sel.classList.contains('mono') ? ' mono' : '');
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.setAttribute('aria-expanded', 'false');
+    if (sel.getAttribute('aria-label')) btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
+    btn.innerHTML = '<span class="xsel-val"></span>' + CHEVRON;
+    wrap.appendChild(btn);
+    var panel = document.createElement('div');
+    panel.className = 'combo-panel xsel-panel';
+    panel.hidden = true;
+    panel.setAttribute('role', 'listbox');
+    wrap.appendChild(panel);
+    var st = { active: -1, opts: [] }, typed = '', typedAt = 0;
+    var api = { close: close, wrap: wrap, place: function () { placePanel(wrap, panel, 200); } };
+
+    function refresh() {
+      var o = sel.options[sel.selectedIndex];
+      $('.xsel-val', btn).textContent = o ? o.textContent : '';
+      btn.classList.toggle('placeholder', !sel.value);
+    }
+    Object.defineProperty(sel, 'value', {
+      configurable: true,
+      get: function () { return SELECT_VALUE.get.call(sel); },
+      set: function (v) { SELECT_VALUE.set.call(sel, v); refresh(); }
+    });
+    if (window.MutationObserver) new MutationObserver(refresh).observe(sel, { childList: true, subtree: true });
+    sel.addEventListener('change', refresh);
+    sel.addEventListener('focus', function () { btn.focus(); });
+    refresh();
+
+    function render() {
+      var html = '', opts = [], loose = '';
+      function optHtml(o) {
+        opts.push(o);
+        var on = o.value === sel.value;
+        return '<div class="combo-opt xsel-opt' + (on ? ' sel' : '') + '" role="option" aria-selected="' + on + '" data-i="' + (opts.length - 1) + '">' +
+          '<span>' + esc(o.textContent) + '</span>' + (on ? icon('i-check') : '') + '</div>';
+      }
+      Array.prototype.forEach.call(sel.children, function (ch) {
+        if (ch.tagName === 'OPTGROUP') {
+          if (loose) { html += '<div class="combo-items">' + loose + '</div>'; loose = ''; }
+          html += '<div class="combo-group">' + esc(ch.label) + '</div><div class="combo-items">' +
+            Array.prototype.map.call(ch.children, optHtml).join('') + '</div>';
+        } else if (ch.tagName === 'OPTION') loose += optHtml(ch);
+      });
+      if (loose) html += '<div class="combo-items">' + loose + '</div>';
+      panel.innerHTML = html;
+      st.opts = opts;
+      st.active = -1;
+      opts.forEach(function (o, i) { if (o.value === sel.value) st.active = i; });
+    }
+    function mark(scroll) {
+      $$('.combo-opt', panel).forEach(function (o) {
+        var on = +o.getAttribute('data-i') === st.active;
+        o.classList.toggle('active', on);
+        if (on && scroll && o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
+      });
+    }
+    function open() {
+      if (openCombo && openCombo !== api) openCombo.close();
+      render();
+      panel.hidden = false;
+      wrap.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+      openCombo = api;
+      api.place();
+      settle();
+      mark(true);
+    }
+    function close() {
+      panel.hidden = true;
+      wrap.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+      if (openCombo === api) openCombo = null;
+    }
+    function pick(i) {
+      var o = st.opts[i];
+      if (!o) return;
+      var changed = o.value !== sel.value;
+      sel.value = o.value;
+      close();
+      btn.focus();
+      if (changed) {
+        sel.dispatchEvent(new Event('input', { bubbles: true }));
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+    btn.addEventListener('click', function (e) { e.preventDefault(); if (panel.hidden) open(); else close(); });
+    btn.addEventListener('keydown', function (e) {
+      var n = st.opts.length;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (panel.hidden) { open(); return; }
+        if (!n) return;
+        st.active = e.key === 'ArrowDown' ? Math.min(st.active + 1, n - 1) : Math.max(st.active - 1, 0);
+        mark(true);
+      } else if ((e.key === 'Enter' || e.key === ' ') && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (panel.hidden) open(); else pick(st.active);
+      } else if (e.key === 'Escape' && !panel.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      } else if (e.key === 'Tab') {
+        close();
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+        // 键入首字母跳转
+        var now = Date.now();
+        typed = now - typedAt > 700 ? e.key.toLowerCase() : typed + e.key.toLowerCase();
+        typedAt = now;
+        if (panel.hidden) render();
+        for (var i = 0; i < st.opts.length; i++) {
+          if (st.opts[i].textContent.toLowerCase().indexOf(typed) === 0) {
+            if (panel.hidden) { sel.value = st.opts[i].value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+            else { st.active = i; mark(true); }
+            break;
+          }
+        }
+      }
+    });
+    panel.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    panel.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var o = e.target.closest('.combo-opt');
+      if (o) pick(+o.getAttribute('data-i'));
+    });
+    btn.addEventListener('blur', function () { setTimeout(function () { if (!wrap.contains(document.activeElement)) close(); }, 150); });
+  }
+
+  // ================================================================== 自绘日期选择（YYYY-MM-DD，可直接输入）
+  function normDate(v) {
+    var m = /^(\d{4})\D?(\d{1,2})\D?(\d{1,2})$/.exec(String(v || '').trim());
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCMonth() !== mo - 1) return null;
+    return y + '-' + pad(mo) + '-' + pad(d);
+  }
+  function enhanceDate(input) {
+    if (input._x) return;
+    input._x = true;
+    var bare = !input.classList.contains('input');
+    input.type = 'text';
+    input.setAttribute('inputmode', 'numeric');
+    input.setAttribute('autocomplete', 'off');
+    input.maxLength = 10;
+    if (!input.placeholder) input.placeholder = 'YYYY-MM-DD';
+    input.classList.add('mono');
+    var wrap = document.createElement('span');
+    wrap.className = 'xdate' + (bare ? ' xdate-bare' : '');
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    var btn = null;
+    if (!bare) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'combo-btn';
+      btn.tabIndex = -1;
+      btn.setAttribute('aria-label', '打开日历');
+      btn.innerHTML = icon('i-cal');
+      wrap.appendChild(btn);
+    }
+    var panel = document.createElement('div');
+    panel.className = 'combo-panel cal-panel';
+    panel.hidden = true;
+    wrap.appendChild(panel);
+    var view = null;
+    var api = { close: close, wrap: wrap, place: function () { placePanel(wrap, panel, 280); } };
+    function todayUtc() { var u = utcParts(); return u.date; }
+    function render() {
+      var y = view[0], m = view[1];
+      var first = new Date(Date.UTC(y, m, 1)), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      var lead = (first.getUTCDay() + 6) % 7, today = todayUtc(), cur = normDate(input.value);
+      var html = '<div class="cal-head"><button type="button" class="icon-btn" data-cal="-1" aria-label="上个月">‹</button>' +
+        '<span class="cal-title">' + y + ' 年 ' + (m + 1) + ' 月</span>' +
+        '<button type="button" class="icon-btn" data-cal="1" aria-label="下个月">›</button></div><div class="cal-grid">' +
+        ['一', '二', '三', '四', '五', '六', '日'].map(function (w) { return '<span class="cal-w">' + w + '</span>'; }).join('');
+      for (var i = 0; i < lead; i++) html += '<span></span>';
+      for (var d = 1; d <= days; d++) {
+        var ds = y + '-' + pad(m + 1) + '-' + pad(d);
+        html += '<button type="button" class="cal-d' + (ds === today ? ' today' : '') + (ds === cur ? ' sel' : '') + '" data-day="' + ds + '">' + d + '</button>';
+      }
+      html += '</div><div class="cal-foot"><button type="button" class="link-btn" data-day="' + today + '">今天（UTC）</button>' +
+        '<button type="button" class="link-btn" data-day="">清除</button></div>';
+      panel.innerHTML = html;
+    }
+    function open() {
+      if (openCombo && openCombo !== api) openCombo.close();
+      var cur = normDate(input.value) || todayUtc();
+      view = [+cur.slice(0, 4), +cur.slice(5, 7) - 1];
+      render();
+      panel.hidden = false;
+      wrap.classList.add('open');
+      openCombo = api;
+      api.place();
+      settle();
+    }
+    function close() { panel.hidden = true; wrap.classList.remove('open'); if (openCombo === api) openCombo = null; }
+    function set(v) {
+      input.value = v;
+      input.classList.remove('invalid');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    panel.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    panel.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var nav = e.target.closest('[data-cal]');
+      if (nav) { view[1] += +nav.getAttribute('data-cal'); if (view[1] < 0) { view[1] = 11; view[0]--; } if (view[1] > 11) { view[1] = 0; view[0]++; } render(); return; }
+      var d = e.target.closest('[data-day]');
+      if (d) { set(d.getAttribute('data-day')); close(); }
+    });
+    if (btn) {
+      btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (panel.hidden) { input.focus(); open(); } else close(); });
+    } else {
+      input.addEventListener('click', function () { if (panel.hidden) open(); });
+    }
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !panel.hidden) { e.preventDefault(); e.stopPropagation(); close(); }
+      if (e.key === 'ArrowDown' && panel.hidden) { e.preventDefault(); open(); }
+    });
+    input.addEventListener('blur', function () {
+      setTimeout(function () { if (document.activeElement !== input) close(); }, 150);
+      var n = normDate(input.value);
+      if (n && n !== input.value) set(n);
+    });
+  }
+
+  // ================================================================== 国家 → 省 → 市 → 区县 逐级选择
+  function matchCountry(v) {
+    var key = String(v || '').trim().toLowerCase().replace(/\s+/g, '');
+    if (!key || !GEO.countries || /[^\x00-\x7f]/.test(key)) return null;
+    for (var i = 0; i < GEO.countries.length; i++) {
+      var c = GEO.countries[i];
+      if (key === c.a2.toLowerCase() || key === c.a3.toLowerCase() || key === c.py || key === (c.en || '').toLowerCase().replace(/\s+/g, '')) return c.n;
+    }
+    return null;
+  }
+  function applyPlace(form) {
+    var els = form.elements;
+    ['', 'my_'].forEach(function (pre) {
+      var prov = els[pre + 'province'], city = els[pre + 'city'];
+      if (!prov || !city) return;
+      if (!pre) {
+        var region = REGION_PROVINCE[countryOf(form)];
+        prov.readOnly = !!region;
+        prov.classList.toggle('frozen', !!region);
+        if (region) { prov.value = ''; prov.placeholder = region; prov.setAttribute('data-auto', '1'); }
+        else if (prov.getAttribute('data-auto') && Object.keys(REGION_PROVINCE).some(function (k) { return REGION_PROVINCE[k] === prov.placeholder; })) {
+          prov.placeholder = ''; prov.removeAttribute('data-auto');
+        }
+      }
+      var frozen = cityFrozen(provOf(form, pre));
+      city.readOnly = frozen;
+      city.classList.toggle('frozen', frozen);
+      if (frozen) { city.value = ''; city.placeholder = '无市级'; city.title = '直辖市、特别行政区没有市一级，直接选择区'; }
+      else if (city.placeholder === '无市级') { city.placeholder = ''; city.title = ''; }
+    });
+  }
+  function wireCascade(form) {
+    var els = form.elements;
+    ['', 'my_'].forEach(function (pre) {
+      var prov = els[pre + 'province'], city = els[pre + 'city'], dist = els[pre + 'district'];
+      if (!prov || !city || !dist) return;
+      function next(el) { setTimeout(function () { el.focus(); if (el._combo) el._combo.open(); }, 30); }
+      function provChanged() {
+        var p = provOf(form, pre), r = GEO.regions && GEO.regions[p];
+        if (r && city.value && !r[city.value]) city.value = '';
+        if (r && dist.value) {
+          var all = city.value && r[city.value] ? r[city.value] : [].concat.apply([], Object.keys(r).map(function (k) { return r[k]; }));
+          if (all.indexOf(dist.value) < 0) dist.value = '';
+        }
+        applyPlace(form);
+      }
+      prov.addEventListener('change', provChanged);
+      prov.addEventListener('blur', function () { var f = fullProvince(prov.value); if (f !== prov.value) { prov.value = f; provChanged(); } });
+      prov.addEventListener('combopick', function () { next(cityFrozen(provOf(form, pre)) ? dist : city); });
+      city.addEventListener('combopick', function () {
+        var r = GEO.regions && GEO.regions[provOf(form, pre)];
+        if (r && dist.value && (r[city.value] || []).indexOf(dist.value) < 0) dist.value = '';
+        next(dist);
+      });
+      dist.addEventListener('combopick', function (e) {
+        if (e.detail && e.detail.city && !city.value && !city.readOnly) city.value = e.detail.city;
+      });
+    });
+    var country = els.country;
+    if (country) {
+      country.addEventListener('input', function () { applyPlace(form); });
+      country.addEventListener('change', function () { applyPlace(form); });
+      country.addEventListener('blur', function () {
+        var n = matchCountry(country.value);
+        if (n) { country.value = n; applyPlace(form); }
+      });
+    }
+  }
+
+  // ================================================================== 接收频率 / 频差 / 发射频率 联动
+  function parseOff(v) {
+    v = String(v || '').replace(/[−–—]/g, '-').replace(/mhz/i, '').trim();
+    if (!v) return null;
+    if (v === '同频') return 0;
+    var f = parseFloat(v);
+    return isFinite(f) && Math.abs(f) < 1000 ? f : null;
+  }
+  function fmtOff(d) { return Math.abs(d) < 0.0005 ? '0.000' : (d > 0 ? '+' : '-') + Math.abs(d).toFixed(3); }
+  function linkFreqs(rx, off, tx, after) {
+    if (!rx || !off || !tx) return;
+    function fromTx() { var a = num(tx.value), b = num(rx.value); if (a !== null && b !== null) off.value = fmtOff(a - b); }
+    function toTx() {
+      var b = num(rx.value), d = parseOff(off.value);
+      if (b !== null && d !== null) tx.value = fmtFreq(Math.round((b + d) * 1e6) / 1e6);
+      if (after) after();
+    }
+    rx.addEventListener('input', function () {
+      if (parseOff(off.value) === null) {
+        var mem = store('offsets') || {}, b = bandFromFreq(rx.value);
+        if (b && mem[b] && !tx.value) off.value = mem[b];
+      }
+      if (parseOff(off.value) !== null) toTx(); else fromTx();
+      if (after) after();
+    });
+    off.addEventListener('input', toTx);
+    off.addEventListener('change', toTx);
+    off.addEventListener('blur', function () { var d = parseOff(off.value); if (d !== null) off.value = fmtOff(d); });
+    tx.addEventListener('input', fromTx);
+    return fromTx;
+  }
+
+  function buildBar(bar) {
+    bar.innerHTML =
+      '<div class="seg" role="radiogroup" aria-label="记录类型" data-seg="qso_type">' +
+        '<button type="button" role="radio" data-v="">通联</button><button type="button" role="radio" data-v="SWL">守听</button></div>' +
+      '<div class="seg" role="radiogroup" aria-label="通联方式" data-seg="via">' +
+        VIA_OPTS.map(function (o) { return '<button type="button" role="radio" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<input type="hidden" name="qso_type"><input type="hidden" name="via">' +
+      (bar.getAttribute('data-bar') === 'log'
+        ? '<button type="button" class="contest-btn" data-contest-toggle aria-pressed="false">' + icon('i-flag') + '<span>比赛</span></button>' +
+          '<button type="button" class="rig-chip" data-rig-chip hidden></button>' +
+          '<label class="profile-pick" title="当前台站配置">' + icon('i-pin') + '<select class="select-bare" data-profile aria-label="台站配置"></select></label>'
+        : '');
+  }
+
+  function formState(form) {
+    return { type: form.elements.qso_type.value, via: form.elements.via.value };
+  }
+
+  // 根据类型 / 方式刷新可见字段、标签与布局
+  function applyState(form) {
+    var s = formState(form);
+    var rn = form.elements.rpt_name;
+    if (rn && rn._combo) rn._combo.wrap.classList.toggle('combo-off', s.via !== 'RPT');
+    $$('[data-seg]', form).forEach(function (seg) {
+      var v = form.elements[seg.getAttribute('data-seg')].value;
+      $$('button', seg).forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === v)); });
+    });
+    SECTIONS.forEach(function (sec) {
+      var secEl = $('[data-sec="' + sec.id + '"]', form);
+      if (!secEl) return;
+      secEl.hidden = !!(sec.when && !sec.when(s));
+      var t = $('[data-sec-title="' + sec.id + '"]', form);
+      if (t) t.innerHTML = (sec.icon ? icon(val(sec.icon, s)) : '') + '<span>' + esc(val(sec.title, s)) + '</span>';
+      if (t && sec.id === 'place' && form.id === 'log-form') {
+        t.innerHTML += '<button type="button" class="sec-toggle" data-place-toggle aria-expanded="' + String(placeOpen()) + '">' +
+          '<em data-place-sum></em><i>' + (placeOpen() ? '收起' : '展开') + '</i></button>';
+        secEl.classList.toggle('collapsed', !placeOpen());
+        updatePlaceSummary(form);
+      }
+    });
+    // 中继 / 卫星时，把发射频率移到“接收频率、频差”旁边
+    var fEl = $('[data-f="freq"]', form), anchor = $('[data-anchor="' + (moved(s) ? 'link' : 'core') + '"]', form);
+    if (fEl && anchor && fEl.previousElementSibling !== anchor) anchor.parentNode.insertBefore(fEl, anchor.nextSibling);
+    ALL_FIELDS.forEach(function (f) {
+      var el = $('[data-f="' + f.k + '"]', form);
+      if (!el) return;
+      el.hidden = !!(f.when && !f.when(s));
+      el.className = el.className.replace(/\b(span-\d|m-half)\b/g, '').replace(/\s+/g, ' ').trim() + ' ' + (val(f.cls, s) || '');
+      var lab = $('[data-label]', el);
+      if (lab) lab.textContent = val(f.label, s) || '';
+      var note = $('[data-note]', el);
+      if (note) note.textContent = val(f.note, s) || '';
+      if (f.ph) {
+        var input = el.querySelector('input');
+        if (input && !input.getAttribute('data-auto')) input.placeholder = val(f.ph, s);
+      }
+    });
+    updateOffset(form);
+    updatePowerHint(form);
+    applyPlace(form);
+    if (form.id === 'log-form') updateSummary();
+    if (form.id === 'log-form') {
+      $('#log-save').innerHTML = icon('i-check') + '<span>' + (isSWL(s) ? '保存守听' : '保存通联') + '</span>';
+      $('#view-log .view-title').textContent = isSWL(s) ? '记录守听' : '记录通联';
+    }
+  }
+
+  function wireForm(form) {
+    var els = form.elements;
+    wireCascade(form);
+    els.operator_name.addEventListener('combopick', function (e) {
+      var o = e.detail && e.detail.op;
+      els.operator.value = o ? (o.call || '') : '';
+      if (!o) els.operator_name.value = '';
+      updatePowerHint(form);
+    });
+    els.operator.addEventListener('input', function () { els.operator.value = els.operator.value.toUpperCase(); });
+    els._address.addEventListener('combopick', function (e) {
+      var a = e.detail && e.detail.addr;
+      if (!a) return;
+      ['province', 'city', 'district', 'landmark', 'grid'].forEach(function (k) { els['my_' + k].value = a[k] || ''; });
+      applyPlace(form);
+      if (form === Log.form && Log.lookup) lookup();
+    });
+    $$('[data-seg]', form).forEach(function (seg) {
+      seg.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-v]');
+        if (!b) return;
+        var key = seg.getAttribute('data-seg'), v = b.getAttribute('data-v');
+        els[key].value = v;
+        if (key === 'via' && (v === 'RPT' || v === 'NET') && !VOICE_DIGI[els.mode.value]) {
+          els.mode.value = 'FM';
+          els.mode.dispatchEvent(new Event('change'));
+        }
+        applyState(form);
+        form.dispatchEvent(new CustomEvent('statechange'));
+      });
+    });
+    function autoBand() {
+      var b = bandFromFreq(els.freq.value) || bandFromFreq(els.freq_rx.value);
+      if (b) els.band.value = b;
+      updatePowerHint(form);
+    }
+    els.freq.addEventListener('input', autoBand);
+    linkFreqs(els.freq_rx, els._offset, els.freq, autoBand);
+    els.band.addEventListener('change', function () {
+      if (els.band.value && bandFromFreq(els.freq.value) !== els.band.value) {
+        els.freq.value = BAND_DEFAULT_FREQ[els.band.value] && !formState(form).via ? fmtFreq(BAND_DEFAULT_FREQ[els.band.value]) : '';
+      }
+      updatePowerHint(form);
+    });
+    els.power.addEventListener('input', function () { updatePowerHint(form); });
+    els.time.addEventListener('blur', function () { var t = normHM(els.time.value); if (t) els.time.value = t; });
+    els.time_off.addEventListener('blur', function () { var t = normHM(els.time_off.value); if (t) els.time_off.value = t; });
+    ['grid', 'my_grid'].forEach(function (k) {
+      els[k].addEventListener('blur', function () {
+        var g = els[k].value.trim();
+        if (g) els[k].value = g.slice(0, 2).toUpperCase() + g.slice(2, 4) + g.slice(4, 6).toLowerCase() + g.slice(6);
+      });
+    });
+    if (els.rpt_name) {
+      els.rpt_name.addEventListener('combopick', function (e) { if (e.detail.rep) fillRepeater(form, e.detail.rep); });
+      els.rpt_name.addEventListener('blur', function () {
+        if (formState(form).via !== 'RPT' || els.freq_rx.value.trim()) return;
+        var r = matchRepeater(els.rpt_name.value);
+        if (r) { fillRepeater(form, r); toast('已按中继目录填入 ' + r.call + ' 的频率和亚音，请核对'); }
+      });
+    }
+    var preset = $('[data-preset]', form);
+    if (preset) {
+      preset.addEventListener('change', function () {
+        var r = (App.settings.repeaters || []).filter(function (x) { return x.id === preset.value; })[0];
+        if (!r) return;
+        els.rpt_name.value = r.name || '';
+        els.freq_rx.value = fmtFreq(r.freq_rx);
+        els.freq.value = r.freq ? fmtFreq(r.freq) : fmtFreq(r.freq_rx);
+        els.ctcss.value = r.ctcss || '';
+        els.ctcss_rx.value = r.ctcss_rx || '';
+        els._offset.value = '';
+        if (r.mode) { ensureOption(els.mode, r.mode); els.mode.value = r.mode; els.mode.dispatchEvent(new Event('change')); }
+        var b = bandFromFreq(els.freq.value);
+        if (b) els.band.value = b;
+        applyState(form);
+        preset.value = '';
+      });
+      $('[data-save-preset]', form).addEventListener('click', function () {
+        var r = { name: els.rpt_name.value.trim(), freq_rx: els.freq_rx.value.trim(), freq: els.freq.value.trim(),
+          ctcss: els.ctcss.value.trim(), ctcss_rx: els.ctcss_rx.value.trim(), mode: els.mode.value, note: '' };
+        if (!r.name || !r.freq_rx) { toast('请先填写中继名称和接收频率', 'err'); return; }
+        var list = (App.settings.repeaters || []).slice();
+        list.push(r);
+        saveSettings({ repeaters: list }).then(function () { toast('已存为常用中继：' + r.name); });
+      });
+    }
+  }
+
+  // ================================================================== 中继目录
+  var RepDir = { data: null };
+  function loadRepDir() {
+    return api('GET', '/api/repeaters').then(function (d) { RepDir.data = d; renderRepDir(); }, function () {});
+  }
+  function repHint(r) {
+    return ['收 ' + (typeof r.freq_rx === 'string' ? r.freq_rx : fmtFreq(r.freq_rx)), r.offset && +r.offset ? fmtOff(+r.offset) : '同频', r.ctcss ? '亚音 ' + r.ctcss : '', (r.modes || []).join('/')]
+      .filter(Boolean).join(' · ');
+  }
+  // 只认呼号完全相同、而且只有一条的情况，避免填错
+  function matchRepeater(text) {
+    var d = RepDir.data, m = String(text || '').trim().toUpperCase().match(/^B[A-Z0-9]{3,6}/);
+    if (!d || !m) return null;
+    var hits = d.imported.items.concat(d.builtin.items).filter(function (r) { return r.call.toUpperCase() === m[0]; });
+    return hits.length === 1 ? hits[0] : null;
+  }
+  function fillRepeater(form, r) {
+    var els = form.elements;
+    els.freq_rx.value = fmtFreq(r.freq_rx);
+    els.freq.value = fmtFreq(r.freq || r.freq_rx);
+    els.ctcss.value = r.ctcss || '';
+    if (els.ctcss_rx) els.ctcss_rx.value = r.ctcss_rx || '';
+    updateOffset(form);
+    var mode = (r.modes || [])[0];
+    if (mode) { ensureOption(els.mode, mode); els.mode.value = mode; els.mode.dispatchEvent(new Event('change')); }
+    var b = bandFromFreq(els.freq.value);
+    if (b) els.band.value = b;
+    applyState(form);
+  }
+  function renderRepDir() {
+    var box = $('#repdir-body'), d = RepDir.data;
+    if (!box || !d) return;
+    var imp = d.imported;
+    box.innerHTML = '<div class="repdir-row"><div><b>内置目录 ' + d.builtin.items.length + ' 座</b><p>' + esc(d.builtin.about) + '</p>' +
+      '<p class="hint-text">来源：' + d.builtin.sources.map(function (s) { return esc(s.name) + '（' + esc(s.date) + '）'; }).join('、') +
+      '；经 cn-repeater-index（MIT）整理，本程序统一了频率、亚音与模式写法。</p></div></div>' +
+      '<div class="repdir-row"><div><b>' + (imp.items.length ? '已导入 ' + imp.items.length + ' 座' + (imp.name ? '：' + esc(imp.name) : '') : '导入自己的中继列表') + '</b>' +
+      '<p>支持 CHIRP 导出的 CSV，或带表头（呼号、下行、上行、亚音、模式、地区、备注）的表格。导入会替换上一次导入的内容，不影响“常用中继”。</p></div>' +
+      '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-up') + '选择 CSV 文件<input type="file" accept=".csv,text/csv" id="repdir-file" hidden></label>' +
+      (imp.items.length ? '<button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="repdir-clear">清空导入</button>' : '') + '</div></div>';
+  }
+  function initRepDir() {
+    var box = $('#repdir-body');
+    if (!box) return;
+    box.addEventListener('change', function (e) {
+      if (e.target.id !== 'repdir-file' || !e.target.files[0]) return;
+      var f = e.target.files[0];
+      if (f.size > 3 * 1024 * 1024) { toast('文件太大（上限 3 MB）', 'err'); return; }
+      f.text().then(function (text) { return api('POST', '/api/repeaters/import', { text: text, name: f.name.replace(/\.csv$/i, '') }); })
+        .then(function (d) { RepDir.data = d; renderRepDir(); toast('已导入 ' + d.added + ' 座中继'); }, function (er) { toast(er.message, 'err'); });
+    });
+    box.addEventListener('click', function (e) {
+      if (!e.target.closest('#repdir-clear')) return;
+      ask('清空导入的中继？', '只清空导入的列表；内置目录和“常用中继”不受影响。', '清空', true).then(function (ok) {
+        if (ok) api('DELETE', '/api/repeaters/import').then(function (d) { RepDir.data = d; renderRepDir(); toast('已清空'); });
+      });
+    });
+  }
+
+  function updateOffset(form) {
+    var off = form.elements._offset;
+    if (!off) return;
+    var tx = num(form.elements.freq.value), rx = num(form.elements.freq_rx.value);
+    if (tx !== null && rx !== null) off.value = fmtOff(tx - rx);
+  }
+
+  // 保存栏上的摘要：一眼确认要保存的内容
+  // 对方位置默认：手机上收起，电脑上展开；用户切换后记住
+  function placeOpen() {
+    var v = store('placeOpen');
+    return v === null ? !window.matchMedia('(max-width: 720px)').matches : !!v;
+  }
+  function updatePlaceSummary(form) {
+    var el = $('[data-place-sum]', form);
+    if (!el) return;
+    var e = form.elements;
+    var parts = [e.country.value || e.country.placeholder, e.province.value || e.province.placeholder, e.city.value, e.district.value, e.grid.value]
+      .filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    el.textContent = parts.join(' · ') || '未填写';
+  }
+
+  function updateSummary() {
+    var box = $('#log-summary');
+    if (!box || !Log.form) return;
+    var els = Log.form.elements, s = formState(Log.form);
+    var call = els.call.value.trim();
+    var parts = [];
+    var radio = [els.band.value, els.mode.value].filter(Boolean).join(' ');
+    if (radio) parts.push(radio);
+    if (s.via) parts.push(VIA_NAME[s.via] + (els.rpt_name.value && s.via !== 'SAT' ? ' ' + els.rpt_name.value : els.sat_name.value && s.via === 'SAT' ? ' ' + els.sat_name.value : ''));
+    if (!isSWL(s) && els.power.value) parts.push(els.power.value + 'W');
+    var where = [els.province.value || els.province.placeholder, els.city.value, els.district.value].filter(Boolean).join(' ');
+    if (where) parts.push(where);
+    box.innerHTML = (isSWL(s) ? '<i class="mini-tag swl">守听</i>' : '') +
+      '<b>' + esc(call || '未填呼号') + '</b>' + (parts.length ? '<span>' + esc(parts.join(' · ')) + '</span>' : '');
+    box.classList.toggle('empty', !call);
+  }
+
+  function updatePowerHint(form) {
+    var hint = $('[data-hint]', form);
+    if (!hint) return null;
+    var els = form.elements, lic = licenseFor(form);
+    var issue = formState(form).type === 'SWL' ? null : powerCheck(els.freq.value, els.band.value, els.power.value, lic);
+    var src = form === Log.form && Log.powerSrc && !Log.powerManual ? Log.powerSrc : '';
+    hint.textContent = issue || [powerLimitText(els.freq.value, els.band.value, lic), src].filter(Boolean).join(' · ');
+    hint.classList.toggle('bad', !!issue);
+    els.power.classList.toggle('warn', !!issue);
+    return issue;
+  }
+
+  function ensureOption(select, value) {
+    if (!value) return;
+    var exists = $$('option', select).some(function (o) { return o.value === value; });
+    if (!exists) { var o = document.createElement('option'); o.value = value; o.textContent = value; select.appendChild(o); }
+  }
+
+  function fillForm(form, q) {
+    var els = form.elements;
+    var ts = (q.ts || '').replace('T', ' ');
+    els.call.value = q.call || '';
+    els.date.value = ts.slice(0, 10);
+    els.time.value = ts.slice(11, 16);
+    els.qso_type.value = q.qso_type || '';
+    els.via.value = q.via || '';
+    DATA_FIELDS.forEach(function (f) {
+      var el = els[f.k];
+      if (!el) return;
+      var v = q[f.k];
+      if (f.k === 'freq' || f.k === 'freq_rx') v = fmtFreq(v);
+      if (f.k === 'time_off' && v) v = String(v).slice(0, 5);
+      if (el.tagName === 'SELECT') ensureOption(el, v);
+      el.value = v == null ? '' : v;
+    });
+    if (form.elements._offset) form.elements._offset.value = '';
+    // 自动识别的值放在占位符里：保持留空，下次保存时仍会自动识别
+    AUTO_KEYS.forEach(function (k) {
+      var el = els[k];
+      var auto = (k === 'province' ? q.auto_province : q.auto_country) === '1';
+      el.removeAttribute('data-auto');
+      if (el.tagName === 'SELECT') { if (auto) el.value = ''; return; }
+      el.placeholder = '';
+      if (auto && q[k]) { el.value = ''; el.placeholder = q[k]; el.setAttribute('data-auto', '1'); }
+    });
+    applyState(form);
+  }
+
+  function readForm(form) {
+    var els = form.elements, s = formState(form);
+    var out = {
+      call: els.call.value.trim().toUpperCase().replace(/\s+/g, ''),
+      ts: els.date.value + ' ' + (normHM(els.time.value) || els.time.value) + ':00',
+      qso_type: s.type, via: s.via
+    };
+    DATA_FIELDS.forEach(function (f) {
+      var el = els[f.k];
+      if (!el) return;
+      var visible = !(f.when && !f.when(s)) && !(f.section.when && !f.section.when(s));
+      out[f.k] = visible ? el.value.trim() : '';
+    });
+    if (out.freq) out.freq = out.freq.replace(',', '.');
+    if (out.freq_rx) out.freq_rx = out.freq_rx.replace(',', '.');
+    return out;
+  }
+
+  function validate(form, data) {
+    $$('.invalid', form).forEach(function (el) { el.classList.remove('invalid'); });
+    var bad = null, msg = '';
+    function fail(name, m) { if (!bad) { bad = form.elements[name]; msg = m; } }
+    var callRe = /^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/;
+    if (!data.call) fail('call', '请输入对方呼号');
+    else if (!callRe.test(data.call)) fail('call', '呼号格式不正确');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.elements.date.value)) fail('date', '请填写日期');
+    if (!normHM(form.elements.time.value)) fail('time', '时间格式不正确，例如 1355 或 13:55');
+    ['freq', 'freq_rx'].forEach(function (k) {
+      if (data[k] && !(num(data[k]) > 0 && /^[0-9.]+$/.test(data[k]))) fail(k, '频率需为数字（MHz）');
+    });
+    ['power', 'rx_pwr'].forEach(function (k) {
+      if (data[k] && !/^\d+(\.\d+)?\s*[wW]?$/.test(data[k])) fail(k, '功率请填写数字（单位 W）');
+    });
+    var gridRe = /^[A-R]{2}([0-9]{2}([A-X]{2}([0-9]{2})?)?)?$/i;
+    if (data.grid && !gridRe.test(data.grid)) fail('grid', '网格格式不正确，例如 OL72 或 OL72bm');
+    if (data.my_grid && !gridRe.test(data.my_grid)) fail('my_grid', '我的网格格式不正确');
+    ['ctcss', 'ctcss_rx'].forEach(function (k) {
+      if (data[k] && !/^(\d{2,3}(\.\d)?|D[0-7]{3}[NI]?)$/i.test(data[k])) fail(k, '亚音请填写 CTCSS 频率（如 88.5）或 DCS 码（如 D023N）');
+    });
+    if (data.time_off && !normTime(data.time_off)) fail('time_off', '结束时间格式不正确');
+    ['station_call', 'operator', 'heard_with'].forEach(function (k) {
+      if (data[k] && !callRe.test(data[k].toUpperCase())) fail(k, '呼号格式不正确');
+    });
+    if (data.via === 'RPT' && !data.freq_rx && !data.freq) fail('freq_rx', '请填写中继频率');
+    if (bad) {
+      bad.classList.add('invalid');
+      var more = bad.closest('details');
+      if (more) more.open = true;
+      bad.focus();
+      return msg;
+    }
+    return '';
+  }
+
+  // ================================================================== 应用状态
+  var App = { settings: { profiles: [], repeaters: [], license: {} }, view: null };
+  var Log = { form: null, live: true, prefilled: {}, lastRst: '', lookupSeq: 0, lookup: null, initialized: false };
+  var Book = { offset: 0, limit: 50, total: 0, items: [] };
+
+  // ================================================================== 登录
+  function showAuth(setup) {
+    $('#boot').hidden = true;
+    $('#shell').hidden = true;
+    $('#modal').hidden = true;
+    $('#auth').hidden = false;
+    var form = $('#auth-form');
+    form.setAttribute('data-setup', setup ? '1' : '');
+    $('#auth-title').textContent = setup ? '开始使用' : '欢迎回来';
+    $('#auth-desc').textContent = setup ? '首次使用，请设置登录密码。之后在任何设备上都用它登录。' : '输入密码以继续。';
+    $('#auth-call-wrap').hidden = !setup;
+    $('#auth-confirm-wrap').hidden = !setup;
+    $('#auth-submit').textContent = setup ? '创建并进入' : '登录';
+    $('#auth-password').setAttribute('autocomplete', setup ? 'new-password' : 'current-password');
+    $('#auth-error').textContent = '';
+    $('#auth-passkey').hidden = true;
+    if (!setup && window.PublicKeyCredential && window.isSecureContext) {
+      api('GET', '/api/state').then(function (st) { $('#auth-passkey').hidden = !st.passkey_login; }).catch(function () {});
+    }
+    setTimeout(function () { (setup ? $('#auth-call') : $('#auth-password')).focus(); }, 50);
+  }
+
+  // ================================================================== 通行密钥（WebAuthn）
+  function b64uToBuf(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out.buffer;
+  }
+  function bufToB64u(buf) {
+    var b = new Uint8Array(buf), s = '';
+    for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function credJson(c) {
+    var r = c.response, out = { id: c.id, rawId: bufToB64u(c.rawId), type: c.type, response: { clientDataJSON: bufToB64u(r.clientDataJSON) } };
+    if (r.attestationObject) out.response.attestationObject = bufToB64u(r.attestationObject);
+    if (r.authenticatorData) { out.response.authenticatorData = bufToB64u(r.authenticatorData); out.response.signature = bufToB64u(r.signature); }
+    if (r.userHandle) out.response.userHandle = bufToB64u(r.userHandle);
+    return out;
+  }
+  function passkeyErr(e) {
+    if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return '已取消，或没有可用的通行密钥';
+    if (e && e.name === 'InvalidStateError') return '这台设备已经添加过通行密钥了';
+    if (e && e.name === 'SecurityError') return '这个地址不能使用通行密钥（需要 HTTPS 和主机名）';
+    return (e && e.message) || '操作失败';
+  }
+  function passkeyLogin() {
+    var err = $('#auth-error');
+    err.textContent = '';
+    api('POST', '/api/passkey-login/options', {}).then(function (o) {
+      return navigator.credentials.get({ publicKey: { challenge: b64uToBuf(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: o.userVerification, allowCredentials: [] } });
+    }).then(function (c) { return api('POST', '/api/passkey-login', { credential: credJson(c) }); })
+      .then(function () { enterApp(); }, function (e) { err.textContent = passkeyErr(e); });
+  }
+
+  function initAuth() {
+    $('#auth-passkey').addEventListener('click', passkeyLogin);
+    $('#auth-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var setup = this.getAttribute('data-setup') === '1';
+      var pw = $('#auth-password').value, err = $('#auth-error');
+      err.textContent = '';
+      if (pw.length < 8) { err.textContent = '密码至少 8 位'; return; }
+      if (setup && pw !== $('#auth-confirm').value) { err.textContent = '两次输入的密码不一致'; return; }
+      var btn = $('#auth-submit');
+      btn.disabled = true;
+      var req = setup
+        ? api('POST', '/api/setup', { password: pw, station_call: $('#auth-call').value.trim() })
+        : api('POST', '/api/login', { password: pw });
+      req.then(function () {
+        $('#auth-password').value = '';
+        $('#auth-confirm').value = '';
+        enterApp();
+      }, function (e2) { err.textContent = e2.message; $('#auth-password').select(); })
+        .then(function () { btn.disabled = false; });
+    });
+  }
+
+  function enterApp() {
+    $('#auth').hidden = true;
+    $('#boot').hidden = true;
+    $('#shell').hidden = false;
+    loadOnline();
+    loadRepDir();
+    loadSettings().then(function () {
+      if (!Log.initialized) { resetLog(true); Log.initialized = true; }
+      route();
+      shortPlaceholders();
+      maybeOnboard();
+      api('GET', '/api/state').then(function (st) { checkClock(st.server_time); showSysWarn(st.warnings); }).catch(function () {});
+      pollLive();
+    });
+  }
+
+  // ================================================================== 路由
+  var VIEWS = ['log', 'book', 'stats', 'tools', 'settings'];
+  function go(view) {
+    if (location.hash !== '#' + view) location.hash = view;
+    else route();
+  }
+  function route() {
+    if ($('#shell').hidden) return;
+    // 切换页面时收起弹窗与下拉
+    if (!$('#modal').hidden) closeEdit();
+    if (!$('#sheet').hidden) closeSheet();
+    $('#jsonbox').hidden = true;
+    if (openCombo) openCombo.close();
+    var v = (location.hash || '').replace('#', '');
+    if (VIEWS.indexOf(v) === -1) v = 'log';
+    App.view = v;
+    VIEWS.forEach(function (name) { $('#view-' + name).hidden = name !== v; });
+    $$('[data-view]').forEach(function (b) {
+      var on = b.getAttribute('data-view') === v;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    $('#topbar-title').textContent = $('#view-' + v).getAttribute('data-title');
+    window.scrollTo(0, 0);
+    if (v === 'log') { loadRecent(); if (window.matchMedia('(min-width: 761px)').matches) Log.form.elements.call.focus(); }
+    if (v === 'book') loadBook(true);
+    if (v === 'stats') loadStats();
+    if (v === 'settings') { renderSettings(); if (store('settingsTab') === 'link') loadLinkage(); }
+    if (v === 'log') pollLive();
+    if (v === 'tools') renderTools(); else { clearInterval(Tools.timer); if (Tools.cleanup) { Tools.cleanup(); Tools.cleanup = null; } }
+  }
+
+  // ================================================================== 设置
+  var PROFILE_TYPES = [['fixed', '固定台'], ['mobile', '车载'], ['portable', '便携（手台）'], ['field', '野外 / 临时']];
+  var TYPE_NAME = { fixed: '固定台', mobile: '车载', portable: '便携（手台）', field: '野外 / 临时' };
+  var POWER_ROWS = [['SSB', 'SSB 单边带'], ['CW', 'CW 等幅报'], ['AM', 'AM 调幅'], ['FM', 'FM / 数字话音'], ['DIGI', '数字模式（FT8 等）']];
+  var CLASS_OPTS = [['', '未设置'], ['A', 'A 类'], ['B', 'B 类'], ['B_OLD', 'B 类（2024-03-01 前取得）'], ['C', 'C 类']];
+
+  function byId(list, id) { return (list || []).filter(function (x) { return x.id === id; })[0] || null; }
+  function homeAddress() { return (App.settings.addresses || []).filter(function (a) { return a.home; })[0] || null; }
+  function currentProfile() {
+    var list = App.settings.profiles || [];
+    var id = store('profile');
+    return list.filter(function (p) { return p.id === id; })[0] || list[0] || {};
+  }
+  function myCall() { return (App.settings.me || {}).call || ''; }
+  // 当前操作员对应的操作证等级（实习或未登记时按本人）
+  function primaryLicense() {
+    var list = App.settings.licenses || [];
+    return list.filter(function (l) { return l.primary; })[0] || list[0] || null;
+  }
+  // 适用的限制：操作员的操作证等级与是否未成年（实习或未登记时按本人）+ 所用电台执照的核定功率
+  function licenseFor(form) {
+    var S = App.settings, mine = (S.me || {}).license || {};
+    var lic = { 'class': mine['class'] || '', minor: !!mine.minor };
+    if (form && form.elements.operator_name) {
+      var keys = [form.elements.operator_name.value.trim().toUpperCase(), form.elements.operator.value.trim().toUpperCase()];
+      (S.operators || []).forEach(function (o) {
+        var c = o.license || {};
+        if (!c['class'] && !c.minor) return;
+        var ok = [o.name, o.call].concat((o.calls || []).map(function (x) { return x.call; }))
+          .some(function (k) { return k && keys.indexOf(String(k).toUpperCase()) >= 0; });
+        if (ok) lic = { 'class': c['class'] || lic['class'], minor: !!c.minor };
+      });
+    }
+    var no = form && form.elements.license_no ? form.elements.license_no.value.trim() : '';
+    var st = (S.licenses || []).filter(function (l) { return no && (l.number === no || l.call === no); })[0] || primaryLicense();
+    lic.hf_max = st ? st.hf_max : '';
+    lic.vhf_max = st ? st.vhf_max : '';
+    return lic;
+  }
+  function daysUntil(date) {
+    if (!date) return null;
+    var a = Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10));
+    var t = utcParts().date;
+    var b = Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10));
+    return Math.round((a - b) / 864e5);
+  }
+  // 证书换发、执照到期提醒
+  function reminders() {
+    var S = App.settings, out = [];
+    function cert(c, who) {
+      if (c && c.version === 'old') out.push(who + '的旧版操作证书' + (utcParts().date > RENEW_DEADLINE ? '已过换发期限' : '需在 ' + RENEW_DEADLINE + ' 前换发'));
+    }
+    cert((S.me || {}).license, '你');
+    (S.operators || []).forEach(function (o) { cert(o.license, o.name || o.call); });
+    (S.licenses || []).forEach(function (l) {
+      var d = daysUntil(l.expires);
+      if (d === null) return;
+      if (d < 0) out.push('电台执照 ' + (l.number || l.call) + ' 已于 ' + l.expires + ' 到期');
+      else if (d <= 60) out.push('电台执照 ' + (l.number || l.call) + ' 将于 ' + l.expires + ' 到期（还有 ' + d + ' 天）');
+    });
+    return out;
+  }
+  function renderReminders() {
+    var box = $('#reminders');
+    if (!box) return;
+    var r = reminders();
+    box.hidden = !r.length;
+    box.innerHTML = r.map(function (t) { return '<li>' + icon('i-alert') + '<span>' + esc(t) + '</span></li>'; }).join('');
+  }
+
+  // 证书 / 执照提醒：同样的内容每天最多弹一次；点“知道了”后 7 天内不再弹（设置页里一直可见）
+  function showReminderToast() {
+    var r = reminders();
+    if (!r.length) return;
+    var key = r.join('|'), today = utcParts().date, seen = store('remindSeen') || {}, mute = store('remindMute') || {};
+    if (seen.key === key && seen.day === today) return;
+    if (mute.key === key && mute.until >= today) return;
+    store('remindSeen', { key: key, day: today });
+    var until = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    setTimeout(function () {
+      toast(r[0] + (r.length > 1 ? '（另有 ' + (r.length - 1) + ' 项提醒，见设置 → 执照与中继）' : ''), 'warn', {
+        label: '知道了', keep: true, fn: function () { store('remindMute', { key: key, until: until }); }
+      });
+    }, 800);
+  }
+
+  function loadSettings() {
+    return api('GET', '/api/settings').then(function (s) {
+      App.settings = s;
+      store('settingsCache', s);
+      onSettingsChanged();
+      if (!App.remindedOnce) {
+        App.remindedOnce = true;
+        showReminderToast();
+      }
+    }).catch(function (err) {
+      // 断网：用上次缓存的设置继续记录
+      var cached = store('settingsCache');
+      if (err && err.offline && cached) { App.settings = cached; onSettingsChanged(); }
+    });
+  }
+
+  function saveSettings(patch) {
+    return api('PUT', '/api/settings', patch).then(function (s) {
+      App.settings = s;
+      onSettingsChanged();
+      if (App.view === 'settings') renderSettings();
+      return s;
+    }, function (err) { toast(err.message, 'err'); throw err; });
+  }
+
+  function onSettingsChanged() {
+    var s = App.settings;
+    var prof = currentProfile();
+    $$('[data-bind="station_call"]').forEach(function (el) { el.textContent = myCall() || '通联日志'; });
+    $('#app-version').textContent = 'v' + (s.version || '');
+    var sel = $('[data-profile]', Log.form);
+    if (sel) {
+      sel.innerHTML = (s.profiles || []).map(function (p) {
+        return '<option value="' + esc(p.id) + '">' + esc(p.name + ' · ' + (TYPE_NAME[p.type] || '固定台')) + '</option>';
+      }).join('');
+      sel.value = prof.id || '';
+      $('.profile-pick', Log.form).hidden = !(s.profiles || []).length;
+    }
+    $$('[data-preset]').forEach(function (p) {
+      p.innerHTML = '<option value="">' + ((s.repeaters || []).length ? '选择常用中继…' : '暂无常用中继') + '</option>' +
+        (s.repeaters || []).map(function (r) {
+          return '<option value="' + esc(r.id) + '">' + esc(r.name + ' · ' + fmtFreq(r.freq_rx) + (r.ctcss ? ' · ' + r.ctcss : '')) + '</option>';
+        }).join('');
+    });
+    var fp = $('#flt-province');
+    if (fp && fp.options.length <= 1) {
+      fp.insertAdjacentHTML('beforeend', PROVINCE_GROUPS.map(function (g) {
+        return '<optgroup label="' + g[0] + '">' + g[1].map(function (p) { return '<option value="' + esc(p) + '">' + esc(provShort(p)) + '</option>'; }).join('') + '</optgroup>';
+      }).join(''));
+    }
+    if (Log.form) updatePowerHint(Log.form);
+    if (Edit.form) updatePowerHint(Edit.form);
+  }
+
+  // ---------------------------------------------------------------- 列表型设置
+  var LISTS = {
+    profiles: {
+      el: '#profile-list', title: '台站配置', min: 1,
+      item: function (p) {
+        var S = App.settings, rig = byId(S.rigs, p.rig), ant = byId(S.antennas, p.antenna);
+        var addr = byId(S.addresses, p.address) || (p.type === 'fixed' ? homeAddress() : null), op = byId(S.operators, p.operator);
+        return { title: p.name, badge: TYPE_NAME[p.type], current: p.id === currentProfile().id,
+          sub: [p.call || myCall(), op ? '操作员 ' + (op.name || op.call) : '', rig && rig.name, ant && ant.name, addr && addr.name,
+            (function () { var l = byId(S.licenses, p.license); return l ? '执照 ' + (l.number || l.call) : ''; })()].filter(Boolean).join(' · ') };
+      },
+      form: function () {
+        var S = App.settings;
+        return [
+          { k: 'name', label: '名称', type: 'text', max: 30, ph: '例如 家里、车上、山顶', cls: 'span-3 m-half' },
+          { k: 'type', label: '类型', type: 'select', opts: PROFILE_TYPES, cls: 'span-3 m-half' },
+          { k: 'call', label: '使用呼号', type: 'select', cls: 'span-3 m-half',
+            opts: [['', '主呼号' + (myCall() ? ' · ' + myCall() : '')]].concat(((S.me || {}).calls || []).map(function (c) { return [c.call, c.call + (c.label ? ' · ' + c.label : '')]; })) },
+          { k: 'operator', label: '默认操作员', type: 'select', cls: 'span-3 m-half',
+            opts: [['', '本人']].concat((S.operators || []).map(function (o) { return [o.id, (o.name || o.call) + (o.trainee ? '（实习）' : '')]; })) },
+          { k: 'rig', label: '设备', type: 'select', cls: 'span-2 m-half', opts: [['', '—']].concat((S.rigs || []).map(function (r) { return [r.id, r.name]; })) },
+          { k: 'antenna', label: '天线', type: 'select', cls: 'span-2 m-half', opts: [['', '—']].concat((S.antennas || []).map(function (a) { return [a.id, a.name]; })) },
+          { k: 'license', label: '电台执照', type: 'select', cls: 'span-6',
+            opts: [['', '使用主执照']].concat((S.licenses || []).map(function (l) { return [l.id, (l.number || '未填编号') + (l.call ? ' · ' + l.call : '') + (l.primary ? '（主执照）' : '')]; })) },
+          { k: 'address', label: '地址', type: 'select', cls: 'span-2',
+            opts: [['', '固定台用固定台地址，其他不填']].concat((S.addresses || []).map(function (a) { return [a.id, a.name + (a.home ? '（固定台）' : '')]; })) }
+        ];
+      },
+      blank: { type: 'fixed' }
+    },
+    licenses: {
+      el: '#license-list', title: '电台执照',
+      item: function (l) {
+        var d = daysUntil(l.expires);
+        var badge = d === null ? '' : d < 0 ? '已过期' : d <= 60 ? '即将到期' : '';
+        return { title: (l.number || '未填编号') + (l.call ? ' · ' + l.call : ''), badge: [l.primary ? '主执照' : '', badge].filter(Boolean).join(' · '),
+          sub: [l.kind === 'area' ? '设置区域 ' + (l.site || '—') : '台址 ' + (l.site || '—'), l.freqs,
+            l.hf_max || l.vhf_max ? '核定功率 ' + (l.hf_max ? '短波 ' + l.hf_max + 'W' : '') + (l.vhf_max ? ' 超短波 ' + l.vhf_max + 'W' : '') : '',
+            l.expires ? '有效期至 ' + l.expires : ''].filter(Boolean).join(' · ') };
+      },
+      form: function () {
+        return [
+          { k: 'number', label: '执照编号', type: 'text', mono: true, max: 40, cls: 'span-3 m-half' },
+          { k: 'call', label: '呼号', type: 'text', mono: true, upper: true, max: 20, combo: 'mycall', cls: 'span-3 m-half' },
+          { k: 'kind', label: '类型', type: 'select', opts: [['fixed', '固定台址'], ['area', '设置区域（移动 / 便携）']], cls: 'span-3 m-half' },
+          { k: 'primary', label: '设为主执照', type: 'switch', cls: 'span-3 m-half' },
+          { k: 'site', label: '台址 / 设置区域', type: 'text', max: 120, cls: 'span-6' },
+          { k: 'freqs', label: '使用频率', type: 'text', max: 120, ph: '按执照填写，例如 144–146MHz、430–440MHz', cls: 'span-6' },
+          { k: 'hf_max', label: '核定功率 · 30MHz 以下', note: 'W', type: 'num', mono: true, max: 8, cls: 'span-3 m-half' },
+          { k: 'vhf_max', label: '核定功率 · 30MHz 以上', note: 'W', type: 'num', mono: true, max: 8, cls: 'span-3 m-half' },
+          { k: 'issued', label: '颁发日期', type: 'date', cls: 'span-2 m-half' },
+          { k: 'expires', label: '有效期至', note: '不超过 5 年', type: 'date', cls: 'span-2 m-half' },
+          { k: 'authority', label: '发证机关', type: 'text', max: 60, combo: 'authority', cls: 'span-2' },
+          { k: 'note', label: '备注', type: 'text', max: 120, cls: 'span-6' }
+        ];
+      },
+      blank: { kind: 'fixed' }
+    },
+    rigs: {
+      el: '#rig-list', title: '设备',
+      item: function (r) {
+        var pw = POWER_ROWS.map(function (row) {
+          var v = (r.power || {})[row[0]] || {};
+          return v.hf || v.vhf ? row[0] + ' ' + [v.hf, v.vhf].filter(Boolean).join('/') + 'W' : '';
+        }).filter(Boolean).join('  ');
+        return { title: r.name, sub: [r.sn ? 'SN ' + r.sn : '', r.approval ? '核准码 ' + r.approval : '', pw].filter(Boolean).join(' · ') || '未填写详情' };
+      },
+      form: function () {
+        return [
+          { k: 'name', label: '名称 / 型号', type: 'text', max: 60, ph: '例如 IC-7300', cls: 'span-3' },
+          { k: 'sn', label: '序列号 SN', type: 'text', mono: true, max: 60, cls: 'span-3 m-half' },
+          { k: 'approval', label: '型号核准码', type: 'text', mono: true, max: 60, ph: 'CMIIT ID', cls: 'span-3 m-half' },
+          { k: 'note', label: '备注', type: 'text', max: 120, cls: 'span-3' },
+          { k: 'power', label: '各模式发射功率', note: 'W，留空表示不支持或不确定', type: 'powergrid', cls: 'span-6' }
+        ];
+      }
+    },
+    antennas: {
+      el: '#antenna-list', title: '天线',
+      item: function (a) { return { title: a.name, sub: a.note || '' }; },
+      form: function () {
+        return [
+          { k: 'name', label: '名称 / 型号', type: 'text', max: 60, ph: '例如 Diamond X-50、40m 偶极', cls: 'span-6' },
+          { k: 'note', label: '备注', type: 'text', max: 120, ph: '波段、架设高度、方向等', cls: 'span-6' }
+        ];
+      }
+    },
+    addresses: {
+      el: '#address-list', title: '常用地址',
+      item: function (a) { return { title: a.name, badge: a.home ? '固定台地址' : '', sub: [place(a), a.grid].filter(Boolean).join(' · ') }; },
+      form: function () {
+        return [
+          { k: 'name', label: '名称', type: 'text', max: 30, ph: '例如 家、单位、香山', cls: 'span-3 m-half' },
+          { k: 'home', label: '设为固定台地址', type: 'switch', cls: 'span-3 m-half' },
+          { k: 'province', label: '省', type: 'text', max: 30, combo: 'province', cls: 'span-2 m-half' },
+          { k: 'city', label: '市', type: 'text', max: 40, combo: 'city', cls: 'span-2 m-half' },
+          { k: 'district', label: '区 / 县', type: 'text', max: 40, combo: 'district', cls: 'span-2' },
+          { k: 'landmark', label: '地标 / 详细位置', type: 'text', max: 120, cls: 'span-4', ph: '可选' },
+          { k: 'grid', label: '网格', type: 'text', mono: true, max: 8, cls: 'span-2', ph: 'OM89ax' }
+        ];
+      }
+    },
+    operators: {
+      el: '#operator-list', title: '操作员',
+      item: function (o) {
+        var cls = (o.license || {})['class'];
+        return { title: o.name || o.call, badge: o.trainee ? '实习' : '',
+          sub: [o.call, cls ? LICENSE_RULES[cls].label + '操作证' : '', (o.calls || []).map(function (c) { return c.call; }).join(' / '), o.note].filter(Boolean).join(' · ') };
+      },
+      form: function () {
+        return [
+          { k: 'name', label: '姓名', type: 'text', max: 30, cls: 'span-3 m-half' },
+          { k: 'call', label: '呼号', type: 'text', mono: true, upper: true, max: 20, ph: '实习可留空', cls: 'span-3 m-half' },
+          { k: 'trainee', label: '实习操作员（无呼号或在指导下操作）', type: 'switch', cls: 'span-6' },
+          { k: 'license', label: '操作证', type: 'cert', cls: 'span-6' },
+          { k: 'calls', label: '异地 / 海外呼号', type: 'calls', cls: 'span-6' },
+          { k: 'note', label: '备注', type: 'text', max: 120, cls: 'span-6' }
+        ];
+      }
+    },
+    repeaters: {
+      el: '#repeater-list', title: '常用中继',
+      item: function (r) {
+        return { title: r.name, sub: ['收 ' + fmtFreq(r.freq_rx), r.freq ? '发 ' + fmtFreq(r.freq) + '（' + fmtOff(r.freq - r.freq_rx) + '）' : '',
+          r.ctcss ? '亚音 ' + r.ctcss : '', r.mode, r.note].filter(Boolean).join(' · ') };
+      },
+      form: function () {
+        return [
+          { k: 'name', label: '名称 / 呼号', type: 'text', max: 60, cls: 'span-6', ph: '例如 BR1XX 北京 439.460' },
+          { k: 'freq_rx', label: '接收频率', note: '下行 MHz', type: 'num', mono: true, max: 12, cls: 'span-2 m-half' },
+          { k: '_offset', label: '频差', note: 'MHz', type: 'text', mono: true, max: 9, combo: 'offset', ph: '-5.000', cls: 'span-2 m-half' },
+          { k: 'freq', label: '发射频率', note: '上行 MHz', type: 'num', mono: true, max: 12, cls: 'span-2' },
+          { k: 'ctcss', label: '亚音', note: '发射', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', cls: 'span-2 m-half', ph: '88.5' },
+          { k: 'ctcss_rx', label: '亚音', note: '接收', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', cls: 'span-2 m-half', ph: '可选' },
+          { k: 'mode', label: '模式', type: 'mode', cls: 'span-2' },
+          { k: 'note', label: '备注', type: 'text', max: 120, cls: 'span-6', ph: '覆盖范围、管理员等' }
+        ];
+      },
+      blank: { mode: 'FM' }
+    }
+  };
+
+  function renderLists() {
+    Object.keys(LISTS).forEach(function (key) {
+      var cfg = LISTS[key], list = App.settings[key] || [];
+      $(cfg.el).innerHTML = list.map(function (x) {
+        var it = cfg.item(x);
+        return '<li><div class="item-main"><div class="item-title">' + esc(it.title || '—') +
+          (it.badge ? '<span class="badge badge-worked">' + esc(it.badge) + '</span>' : '') +
+          (it.current ? '<span class="badge badge-new">当前</span>' : '') + '</div>' +
+          '<div class="item-sub">' + esc(it.sub || '') + '</div></div>' +
+          '<button type="button" class="icon-btn" data-edit-item="' + key + ':' + esc(x.id) + '" aria-label="编辑">' + icon('i-edit') + '</button></li>';
+      }).join('') || '<li class="item-empty">还没有' + cfg.title + '。</li>';
+    });
+  }
+
+  function editItem(key, id) {
+    var cfg = LISTS[key], list = (App.settings[key] || []).slice(), idx = -1;
+    list.forEach(function (x, i) { if (x.id === id) idx = i; });
+    openSheet({
+      title: (idx >= 0 ? '编辑' : '新增') + cfg.title,
+      fields: cfg.form(),
+      values: idx >= 0 ? list[idx] : (cfg.blank || {}),
+      onSave: function (data) {
+        if (idx >= 0) { data.id = list[idx].id; list[idx] = data; } else list.push(data);
+        if (key === 'addresses' && data.home) list.forEach(function (a) { if (a !== data) a.home = false; });
+        if (key === 'licenses' && data.primary) list.forEach(function (a) { if (a !== data) a.primary = false; });
+        var patch = {}; patch[key] = list;
+        return api('PUT', '/api/settings', patch).then(function (s) {
+          App.settings = s; onSettingsChanged(); renderSettings(); toast('已保存');
+          if (Log.form && (key === 'profiles' || key === 'rigs' || key === 'addresses' || key === 'antennas' || key === 'licenses')) applyProfile(true);
+        });
+      },
+      onDelete: idx >= 0 && !(cfg.min && list.length <= cfg.min) ? function () {
+        list.splice(idx, 1);
+        var patch = {}; patch[key] = list;
+        return api('PUT', '/api/settings', patch).then(function (s) { App.settings = s; onSettingsChanged(); renderSettings(); toast('已删除'); });
+      } : null
+    });
+  }
+
+  // 呼号行编辑器（异地 / 海外呼号）
+  function callRowsHtml(list) {
+    return (list || []).map(callRowHtml).join('');
+  }
+  function callRowHtml(c) {
+    c = c || {};
+    return '<div class="call-row-item"><input class="input mono upper" data-cr="call" maxlength="20" autocapitalize="characters" spellcheck="false" placeholder="例如 VR2/BG1ABC" value="' + esc(c.call || '') + '">' +
+      '<input class="input" data-cr="label" maxlength="40" placeholder="地区 / 说明，例如 香港、日本" value="' + esc(c.label || '') + '">' +
+      '<button type="button" class="icon-btn" data-cr-del aria-label="删除">' + icon('i-x') + '</button></div>';
+  }
+  function readCallRows(box) {
+    return $$('.call-row-item', box).map(function (row) {
+      return { call: $('[data-cr="call"]', row).value.trim().toUpperCase(), label: $('[data-cr="label"]', row).value.trim() };
+    }).filter(function (c) { return c.call; });
+  }
+  function wireCallRows(box, addBtn) {
+    box.addEventListener('click', function (e) {
+      var d = e.target.closest('[data-cr-del]');
+      if (d) d.closest('.call-row-item').remove();
+    });
+    if (addBtn) addBtn.addEventListener('click', function () {
+      box.insertAdjacentHTML('beforeend', callRowHtml());
+      $$('[data-cr="call"]', box).pop().focus();
+    });
+  }
+  var CERT_VERSIONS = [['new', '新版：业余无线电台操作技术能力验证证书'], ['old', '旧版：中国无线电协会业余电台操作证书']];
+  var RENEW_DEADLINE = '2026-12-31';
+  function certHtml(c) {
+    c = c || {};
+    function opts(list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (cur || '') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); }
+    return '<div class="cert-grid">' +
+      '<label class="field"><span class="field-label">等级</span><select class="input select" data-cert="class">' + opts(CLASS_OPTS, c['class']) + '</select></label>' +
+      '<label class="field"><span class="field-label">证书版本</span><select class="input select" data-cert="version">' + opts(CERT_VERSIONS, c.version || 'new') + '</select></label>' +
+      '<label class="field"><span class="field-label">证书编号</span><input class="input mono" data-cert="number" maxlength="40" value="' + esc(c.number || '') + '"></label>' +
+      '<label class="field"><span class="field-label">发证日期</span><input class="input mono" type="date" data-cert="date" value="' + esc(c.date || '') + '"></label>' +
+      '<label class="field span-all"><span class="field-label">核发机构</span><input class="input" data-cert="authority" data-combo="authority" maxlength="60" value="' + esc(c.authority || '') + '"></label>' +
+      '<label class="switch span-all"><input type="checkbox" data-cert="minor"' + (c.minor ? ' checked' : '') + '><span class="switch-ui"></span><span>未成年人（只能使用 30–3000MHz、不大于 25W，第八条）</span></label>' +
+      '<p class="cert-hint span-all" data-cert-hint>' + esc(certHint(c)) + '</p>' +
+      '</div>';
+  }
+  function certHint(c) {
+    var isC = c['class'] === 'C';
+    if ((c.version || 'new') === 'old') {
+      var renew = isC ? '新版 C 类由中国无线电协会统一组织换发' : '新版 A、B 类按核发地向所在省级无线电管理机构换发';
+      return '旧版 A、B、C 类证书都是中国无线电协会核发的《中国无线电协会业余电台操作证书》。' +
+        (utcParts().date > RENEW_DEADLINE ? '换发期限（' + RENEW_DEADLINE + '）已过，请尽快换发；' : '可使用至 ' + RENEW_DEADLINE + '，请在此前换发；') + renew + '。';
+    }
+    if (isC) return 'C 类由国家层面组织：中国无线电协会业余无线电分会组织考核和换发，工业和信息化部无线电管理局监督。核发机构以证书上印的为准。';
+    return '新版 A、B 类证书由省级无线电管理机构（各省工业和信息化厅、经济和信息化厅等）核发，以证书上印的为准。';
+  }
+  function readCert(box) {
+    var o = {};
+    $$('[data-cert]', box).forEach(function (el) {
+      var k = el.getAttribute('data-cert');
+      if (k) o[k] = el.type === 'checkbox' ? el.checked : el.value.trim();
+    });
+    if (o.version === 'old' && !o.authority && box.closest && box.closest('form')) o.authority = '中国无线电协会';
+    return o;
+  }
+  function wireCert(box) {
+    initCombos(box);
+    initControls(box);
+    var auth = $('[data-cert="authority"]', box);
+    function update() {
+      var c = readCert(box);
+      $('[data-cert-hint]', box).textContent = certHint(c);
+      // 旧版证书统一由中国无线电协会核发：留空时自动填入
+      if (c.version === 'old' && !auth.value.trim()) auth.value = '中国无线电协会';
+      auth.placeholder = c.version === 'old' ? '中国无线电协会' : c['class'] === 'C' ? '国家层面，以证书为准' : '所在省级无线电管理机构，以证书为准';
+    }
+    ['version', 'class'].forEach(function (k) {
+      var el = $('[data-cert="' + k + '"]', box);
+      if (el) el.addEventListener('change', update);
+    });
+    update();
+  }
+  function powerGridHtml(p) {
+    p = p || {};
+    return '<table class="power-grid"><thead><tr><th>模式</th><th>短波 HF<em>30MHz 以下</em></th><th>超短波 V/UHF<em>30MHz 以上</em></th></tr></thead><tbody>' +
+      POWER_ROWS.map(function (row) {
+        var v = p[row[0]] || {};
+        return '<tr><td>' + row[1] + '</td>' + ['hf', 'vhf'].map(function (b) {
+          return '<td><input class="input mono" inputmode="decimal" maxlength="8" data-pw="' + row[0] + ':' + b + '" value="' + esc(v[b] || '') + '" placeholder="—"></td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function readPowerGrid(box) {
+    var out = {};
+    $$('[data-pw]', box).forEach(function (el) {
+      var k = el.getAttribute('data-pw').split(':');
+      out[k[0]] = out[k[0]] || {};
+      out[k[0]][k[1]] = el.value.trim();
+    });
+    return out;
+  }
+
+  function renderSettings() {
+    var s = App.settings, me = s.me || {};
+    applyTheme();
+    var tab = store('settingsTab') || 'station';
+    $$('[data-tab]', $('#settings-tabs')).forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === tab)); });
+    $$('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== tab; });
+    if (tab === 'system' && !renderSettings.aboutLoaded) { renderSettings.aboutLoaded = true; loadAbout(); loadAccount(); loadHttps(); }
+    if (tab === 'mcp' && !renderSettings.mcpLoaded) { renderSettings.mcpLoaded = true; loadMcp(); }
+    // 我的呼号与操作证
+    var mf = $('#me-form');
+    mf.elements.call.value = me.call || '';
+    mf.elements.name.value = me.name || '';
+    $('#me-calls').innerHTML = callRowsHtml(me.calls);
+    $('#me-cert').innerHTML = certHtml(me.license);
+    wireCert($('#me-cert'));
+    renderLists();
+    renderRules();
+    renderReminders();
+    // 国家数据
+    var c = s.cty || {};
+    var builtin = c.source === 'builtin', bundled = c.source === 'bundled';
+    $('#cty-note').textContent = builtin ? '当前：内置简表' : bundled ? '当前：内置 AD1C 数据 ' + (c.bundled_version || '') + '（' + c.entities + ' 个 DXCC 实体）'
+      : '当前：上传的 ' + c.source + '（' + c.entities + ' 个实体）';
+    $('#cty-desc').textContent = builtin
+      ? '内置简表覆盖约 150 个常见国家/地区，只按呼号前缀估算。需要准确的 DXCC 实体、CQ/ITU 分区和大洲时，到 country-files.com 下载 AD1C 的 cty.dat（或含 DXCC 编号的 cty.csv）后在这里上传。'
+      : bundled
+        ? '已内置 AD1C Country Files（' + (c.bundled_version || '') + '），可识别全部 DXCC 实体、CQ / ITU 分区和大洲，包括特殊呼号例外。数据每隔几个月会更新：到 country-files.com 下载新的 cty.dat 后在这里上传即可覆盖内置数据。中国呼号的省份按分区号与后缀首字母推断；带 /数字 的异地操作只提示所在分区。'
+        : '正在使用上传的 AD1C Country Files 识别国家/地区与分区（含特殊呼号例外）。手动填写过的国家/地区和省份不会被改动。';
+    $('#cty-reset').hidden = builtin || bundled;
+    api('GET', '/api/backup/list').then(function (r) {
+      $('#backup-note').textContent = '保留最近 ' + r.keep + ' 份';
+      $('#backup-list').innerHTML = r.items.slice(0, 5).map(function (b) {
+        return '<li><span>' + esc(b.name) + '</span><span>' + esc((b.size / 1024).toFixed(0)) + ' KB</span></li>';
+      }).join('') || '<li><span>暂无自动备份</span><span></span></li>';
+    }).catch(function () {});
+  }
+
+  function renderRules() {
+    var S = App.settings, me = S.me || {}, cur = (me.license || {})['class'];
+    var people = [{ name: me.call || '本人', c: me.license || {} }].concat((S.operators || []).map(function (o) { return { name: o.name || o.call, c: o.license || {} }; }));
+    var rows = [['A', 'A 类', '不可发射', '≤ 25W（30–3000MHz）'], ['B', 'B 类', '< 15W', '≤ 25W'],
+      ['B_OLD', 'B 类（2024-03-01 前取得）', '≤ 100W', '≤ 25W'], ['C', 'C 类', '≤ 1000W', '≤ 25W'], ['MINOR', '未成年人', '不可发射', '≤ 25W（30–3000MHz）']];
+    var lic = primaryLicense();
+    $('#license-rules').innerHTML = '<ul class="reminders" id="reminders" hidden></ul>' +
+      '<table class="rules-table"><thead><tr><th>操作证</th><th>30MHz 以下</th><th>30MHz 以上</th><th>适用人员</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        var who = people.filter(function (p) { return r[0] === 'MINOR' ? p.c.minor : p.c['class'] === r[0]; }).map(function (p) { return p.name; });
+        return '<tr class="' + (r[0] === cur ? 'on' : '') + '"><td>' + r[1] + '</td><td class="mono">' + r[2] + '</td><td class="mono">' + r[3] + '</td><td>' + esc(who.join('、')) + '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      '<ul class="rules-notes">' +
+      '<li>操作证等级按人设置；记录时按所选操作员的等级检查，实习或未登记等级时按本人。</li>' +
+      '<li>电台执照载明的核定功率优先，与操作证上限取更严格的值' + (lic ? '（当前主执照：' + esc(lic.number || lic.call) + (lic.hf_max ? '，短波 ' + esc(lic.hf_max) + 'W' : '') + (lic.vhf_max ? '，超短波 ' + esc(lic.vhf_max) + 'W' : '') + '）' : '') + '。</li>' +
+      '<li>设置、使用 15 瓦以上的短波业余无线电台，需向国家无线电管理机构申请（第十条）。</li>' +
+      '<li>电台执照有效期不超过 5 年（第二十条）；到期前 60 天起在这里提醒。</li>' +
+      '<li>日志应如实记入通信时间、频率、模式和对象，并保留 2 年以上（第三十六条）；每次通信开始、结束时发送呼号，通信中间隔不超过 10 分钟（第三十七条）。</li>' +
+      '<li>依据工信部《业余无线电台管理办法》（工信部令第 67 号，2024 年 3 月 1 日起施行）。条款内容以官方文本与你的证书、执照为准。</li></ul>';
+    renderReminders();
+  }
+
+  // ---------------------------------------------------------------- 通用编辑弹窗
+  var Sheet = { onSave: null, onDelete: null, lastFocus: null, fields: [] };
+  function openSheet(opts) {
+    var form = $('#sheet-form');
+    $('#sheet-title').textContent = opts.title;
+    var vals = opts.values || {};
+    Sheet.fields = opts.fields;
+    $('#sheet-fields').innerHTML = opts.fields.map(function (f) {
+      var id = 'sheet-' + f.k, head = '<span class="field-label"><span>' + esc(f.label) + '</span>' + (f.note ? '<em>' + esc(f.note) + '</em>' : '') + '</span>';
+      if (f.type === 'switch') {
+        return '<label class="switch ' + f.cls + '"><input type="checkbox" name="' + f.k + '"' + (vals[f.k] ? ' checked' : '') + '><span class="switch-ui"></span><span>' + esc(f.label) + '</span></label>';
+      }
+      if (f.type === 'calls') {
+        return '<div class="field ' + f.cls + '" data-special="calls"><div class="sub-head"><span>' + esc(f.label) + '</span><button type="button" class="link-btn" data-cr-add>+ 添加</button></div>' +
+          '<div class="call-rows">' + callRowsHtml(vals[f.k]) + '</div></div>';
+      }
+      if (f.type === 'cert') {
+        return '<div class="field ' + f.cls + '" data-special="cert"><div class="sub-head"><span>' + esc(f.label) + '</span></div>' + certHtml(vals[f.k]) + '</div>';
+      }
+      if (f.type === 'powergrid') {
+        return '<div class="field ' + f.cls + '" data-special="powergrid">' + head + powerGridHtml(vals[f.k]) + '</div>';
+      }
+      if (f.type === 'select') {
+        return '<label class="field ' + f.cls + '" for="' + id + '">' + head + '<select id="' + id + '" name="' + f.k + '" class="input select">' +
+          f.opts.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
+      }
+      return '<label class="field ' + (f.cls || 'span-3 m-half') + '" for="' + id + '">' + head + fieldControl(f, id) + '</label>';
+    }).join('');
+    opts.fields.forEach(function (f) {
+      var el = form.elements[f.k];
+      if (!el || f.type === 'switch' || el.length !== undefined && el.tagName !== 'SELECT') return;
+      var v = vals[f.k];
+      if (f.k === 'freq' || f.k === 'freq_rx') v = fmtFreq(v);
+      if (el.tagName === 'SELECT') ensureOption(el, v);
+      el.value = v == null ? '' : v;
+      if (f.ph) el.placeholder = f.ph;
+    });
+    var calls = $('[data-special="calls"]', form);
+    if (calls) wireCallRows($('.call-rows', calls), $('[data-cr-add]', calls));
+    var cert = $('[data-special="cert"]', form);
+    if (cert) wireCert(cert);
+    initCombos($('#sheet-fields'));
+    initControls($('#sheet-fields'));
+    wireCascade(form);
+    applyPlace(form);
+    var sync = linkFreqs(form.elements.freq_rx, form.elements._offset, form.elements.freq);
+    if (sync) sync();
+    $('.form-error', form).textContent = '';
+    $('#sheet-delete').hidden = !opts.onDelete;
+    Sheet.onSave = opts.onSave;
+    Sheet.onDelete = opts.onDelete;
+    Sheet.lastFocus = document.activeElement;
+    $('#sheet').hidden = false;
+    $('.modal-body', $('#sheet')).scrollTop = 0;
+    setTimeout(function () { var first = $('input:not([type=checkbox]), select', $('#sheet-fields')); if (first && first.type !== 'hidden') first.focus(); }, 30);
+  }
+  function readSheet() {
+    var form = $('#sheet-form'), data = {};
+    Sheet.fields.forEach(function (f) {
+      if (f.k.charAt(0) === '_') return;
+      if (f.type === 'switch') data[f.k] = form.elements[f.k].checked;
+      else if (f.type === 'calls') data[f.k] = readCallRows($('[data-special="calls"]', form));
+      else if (f.type === 'cert') data[f.k] = readCert($('[data-special="cert"]', form));
+      else if (f.type === 'powergrid') data[f.k] = readPowerGrid($('[data-special="powergrid"]', form));
+      else if (form.elements[f.k]) data[f.k] = form.elements[f.k].value.trim();
+    });
+    return data;
+  }
+  function closeSheet() {
+    $('#sheet').hidden = true;
+    if (Sheet.lastFocus && Sheet.lastFocus.focus) Sheet.lastFocus.focus();
+  }
+  function initSheet() {
+    var form = $('#sheet-form');
+    $$('[data-close]', $('#sheet')).forEach(function (el) { el.addEventListener('click', closeSheet); });
+    $('#sheet').addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#dialog').hidden) { e.preventDefault(); closeSheet(); } });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      Sheet.onSave(readSheet()).then(closeSheet, function (err) { $('.form-error', form).textContent = err.message; });
+    });
+    $('#sheet-delete').addEventListener('click', function () {
+      if (!Sheet.onDelete) return;
+      ask('确定删除？', '删除后无法恢复。', '删除', true).then(function (ok) {
+        if (ok) Sheet.onDelete().then(closeSheet, function (err) { $('.form-error', form).textContent = err.message; });
+      });
+    });
+  }
+
+  function initSettings() {
+    $$('[data-tab]', $('#settings-tabs')).forEach(function (b) {
+      b.addEventListener('click', function () { store('settingsTab', b.getAttribute('data-tab')); renderSettings(); if (b.getAttribute('data-tab') === 'link') loadLinkage(); if (b.getAttribute('data-tab') === 'system') { loadAbout(); loadAccount(); loadHttps(); } if (b.getAttribute('data-tab') === 'mcp') loadMcp(); });
+    });
+    $$('[data-add]').forEach(function (b) { b.addEventListener('click', function () { editItem(b.getAttribute('data-add'), null); }); });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-edit-item]');
+      if (b) { var p = b.getAttribute('data-edit-item').split(':'); editItem(p[0], p[1]); }
+    });
+    wireCallRows($('#me-calls'), $('#mecall-add'));
+    $('#me-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = this;
+      saveSettings({ me: { call: f.elements.call.value.trim(), name: f.elements.name.value.trim(),
+        calls: readCallRows($('#me-calls')), license: readCert($('#me-cert')) } })
+        .then(function () { toast('已保存'); if (Log.form) applyProfile(true); });
+    });
+    var cf = $('#cty-file');
+    $('#cty-upload').addEventListener('click', function () { cf.click(); });
+    cf.addEventListener('change', function () {
+      var f = cf.files[0];
+      cf.value = '';
+      if (!f) return;
+      api('POST', '/api/cty', f, true).then(function (r) {
+        App.settings.cty = r.cty;
+        renderSettings();
+        toast('已载入 ' + r.entities + ' 个国家/地区实体');
+        return ask('重新识别已有记录？', '用新数据重新识别所有“自动识别”的国家/地区与分区。手动填写的不会改动。', '重新识别');
+      }).then(function (ok) { if (ok) recompute(); }, function (err) { toast(err.message, 'err'); });
+    });
+    $('#cty-reset').addEventListener('click', function () {
+      ask('恢复内置数据？', '将删除已上传的 cty 文件，改用程序内置的 AD1C 数据。', '恢复').then(function (ok) {
+        if (!ok) return;
+        api('DELETE', '/api/cty').then(function (r) { App.settings.cty = r.cty; renderSettings(); toast('已恢复内置数据'); recompute(); });
+      });
+    });
+    $('#cty-recompute').addEventListener('click', recompute);
+    var ob = $('#open-onboard');
+    if (ob) ob.addEventListener('click', openOnboard);
+
+    $$('[data-theme-opt]').forEach(function (b) {
+      b.addEventListener('click', function () { var t = b.getAttribute('data-theme-opt'); store('theme', t); applyTheme(t); });
+    });
+    $$('[data-size-opt]').forEach(function (b) {
+      b.addEventListener('click', function () { store('size', b.getAttribute('data-size-opt')); applyTheme(); });
+    });
+    $$('[data-motion-opt]').forEach(function (b) {
+      b.addEventListener('click', function () { store('motion', b.getAttribute('data-motion-opt')); applyTheme(); });
+    });
+    $('#password-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = this, err = $('.form-error', f);
+      err.textContent = '';
+      if (f.elements['new'].value.length < 8) { err.textContent = '新密码至少 8 位'; return; }
+      if (f.elements['new'].value !== f.elements.confirm.value) { err.textContent = '两次输入的新密码不一致'; return; }
+      api('POST', '/api/password', { old: f.elements.old.value, 'new': f.elements['new'].value }).then(function () {
+        f.reset();
+        toast('密码已修改，其他设备已退出登录');
+      }, function (e2) { err.textContent = e2.message; });
+    });
+    $('#logout').addEventListener('click', function () { api('POST', '/api/logout').then(function () { showAuth(false); }); });
+    $('#logout-all').addEventListener('click', function () {
+      ask('退出所有设备？', '所有设备（包括这一台）都需要重新登录。', '全部退出', true).then(function (ok) {
+        if (ok) api('POST', '/api/logout?all=1').then(function () { showAuth(false); });
+      });
+    });
+
+    var drop = $('#import-drop'), file = $('#import-file');
+    drop.addEventListener('click', function () { file.click(); });
+    drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } });
+    file.addEventListener('change', function () { if (file.files[0]) doImport(file.files[0]); file.value = ''; });
+    ['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) doImport(f); });
+  }
+
+  // ================================================================== 首次引导：呼号与证书 → 执照 → 设备与台站
+  var Onb = { step: 0 };
+  function needOnboard() {
+    var me = App.settings.me || {};
+    return !store('onboarded') && (!me.call || !(me.license || {})['class']) && !(App.settings.rigs || []).length;
+  }
+  function maybeOnboard() { if (needOnboard()) openOnboard(); }
+  function rid() { return Math.random().toString(16).slice(2, 10); }
+
+  function openOnboard() {
+    var S = App.settings, me = S.me || {}, lic = (S.licenses || [])[0] || {}, prof = (S.profiles || [])[0] || {};
+    var addr = (S.addresses || []).filter(function (a) { return a.home; })[0] || {};
+    var box = $('#onboard');
+    $('#onb-body').innerHTML =
+      '<section data-step="0"><p class="muted">先填最常用的信息，其余以后在“设置”里随时补充。</p><div class="grid-2">' +
+        '<label class="field"><span class="field-label">我的呼号</span><input class="input mono upper input-lg" name="call" maxlength="20" autocapitalize="characters" spellcheck="false" placeholder="BG1ABC" value="' + esc(me.call || '') + '"></label>' +
+        '<label class="field"><span class="field-label">姓名</span><input class="input" name="name" maxlength="30" placeholder="可选" value="' + esc(me.name || '') + '"></label></div>' +
+        '<div class="sub-head"><span>我的操作证</span><em>等级决定功率上限检查</em></div><div id="onb-cert">' + certHtml(me.license) + '</div></section>' +
+      '<section data-step="1" hidden><p class="muted">电台执照用于核定功率和到期提醒。还没有执照可以直接跳过。</p><div class="grid-2">' +
+        '<label class="field"><span class="field-label">执照编号</span><input class="input mono" name="lic_number" maxlength="40" value="' + esc(lic.number && lic.number !== '待补充' ? lic.number : '') + '"></label>' +
+        '<label class="field"><span class="field-label">有效期至</span><input class="input mono" type="date" name="lic_expires" value="' + esc(lic.expires || '') + '"></label>' +
+        '<label class="field"><span class="field-label">核定功率 · 短波</span><input class="input mono" name="lic_hf" inputmode="decimal" maxlength="6" placeholder="W，可空" value="' + esc(lic.hf_max || '') + '"></label>' +
+        '<label class="field"><span class="field-label">核定功率 · 超短波</span><input class="input mono" name="lic_vhf" inputmode="decimal" maxlength="6" placeholder="W，可空" value="' + esc(lic.vhf_max || '') + '"></label></div></section>' +
+      '<section data-step="2" hidden><p class="muted">告诉我你最常用的电台，记录时会自动填入设备、功率与我方位置。</p>' +
+        '<div class="segmented onb-type" role="radiogroup">' + [['fixed', '固定台'], ['mobile', '车载'], ['portable', '便携（手台）'], ['field', '野外']].map(function (t) {
+          return '<button type="button" role="radio" data-onb-type="' + t[0] + '" aria-checked="' + String((prof.type || 'fixed') === t[0]) + '">' + t[1] + '</button>';
+        }).join('') + '</div><div class="grid-2">' +
+        '<label class="field"><span class="field-label">电台型号</span><input class="input" name="rig" maxlength="60" placeholder="例如 IC-7300、FT-991A"></label>' +
+        '<label class="field"><span class="field-label">常用功率</span><input class="input mono" name="rig_pw" inputmode="decimal" maxlength="6" placeholder="W，例如 100"></label>' +
+        '<label class="field"><span class="field-label">我的网格</span><input class="input mono" name="grid" maxlength="8" placeholder="例如 OM89" value="' + esc(addr.grid || '') + '"></label>' +
+        '<label class="field"><span class="field-label">台址（省 市）</span><input class="input" name="place" maxlength="60" placeholder="例如 北京市 海淀区" value="' + esc([addr.province, addr.city, addr.district].filter(Boolean).join(' ')) + '"></label>' +
+        '</div><p class="hint-text">不知道网格？电脑上搜索“Maidenhead grid locator”，在地图上点你的位置即可得到。</p></section>';
+    wireCert($('#onb-cert'));
+    initControls($('#onb-body'));
+    $$('[data-onb-type]', box).forEach(function (b) {
+      b.addEventListener('click', function () { $$('[data-onb-type]', box).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); }); });
+    });
+    Onb.step = 0;
+    showOnbStep();
+    box.hidden = false;
+    setTimeout(function () { var c = $('[name=call]', box); if (c && !c.value) c.focus(); }, 60);
+  }
+
+  function showOnbStep() {
+    var box = $('#onboard');
+    $$('[data-step]', box).forEach(function (s) { s.hidden = +s.getAttribute('data-step') !== Onb.step; });
+    $$('.onb-dots i', box).forEach(function (d, i) { d.classList.toggle('on', i <= Onb.step); });
+    $('#onb-title').textContent = ['欢迎使用 QSO Log', '电台执照', '设备与台站'][Onb.step];
+    $('#onb-back').hidden = Onb.step === 0;
+    $('#onb-skip').textContent = Onb.step === 1 ? '跳过这一步' : '以后再说';
+    $('#onb-next').textContent = Onb.step === 2 ? '完成' : '下一步';
+    $('.form-error', box).textContent = '';
+  }
+
+  function finishOnboard() {
+    var box = $('#onboard'), g = function (n) { var el = $('[name="' + n + '"]', box); return el ? el.value.trim() : ''; };
+    var S = App.settings, me = JSON.parse(JSON.stringify(S.me || {}));
+    me.call = g('call').toUpperCase();
+    me.name = g('name');
+    me.license = readCert($('#onb-cert'));
+    var patch = { me: me };
+    var licenses = (S.licenses || []).slice(), licId = '';
+    if (g('lic_number')) {
+      var l = licenses[0] ? JSON.parse(JSON.stringify(licenses[0])) : { id: rid(), primary: true, kind: 'fixed' };
+      l.number = g('lic_number'); l.call = l.call || me.call; l.expires = g('lic_expires'); l.hf_max = g('lic_hf'); l.vhf_max = g('lic_vhf');
+      if (l.note === '由旧版设置迁移，请补充执照信息') l.note = '';
+      licenses[0] = l; licId = l.id; patch.licenses = licenses;
+    }
+    var type = ($('[data-onb-type][aria-checked="true"]', box) || {}).getAttribute ? $('[data-onb-type][aria-checked="true"]', box).getAttribute('data-onb-type') : 'fixed';
+    var profiles = (S.profiles || []).map(function (p) { return JSON.parse(JSON.stringify(p)); });
+    var prof = profiles[0] || { id: rid(), name: '' };
+    prof.type = type;
+    prof.name = { fixed: '固定台', mobile: '车载', portable: '便携', field: '野外' }[type];
+    if (g('rig')) {
+      var pw = g('rig_pw'), power = {};
+      ['SSB', 'CW', 'AM', 'FM', 'DIGI'].forEach(function (k) { power[k] = { hf: pw, vhf: pw }; });
+      var rig = { id: rid(), name: g('rig'), power: power };
+      patch.rigs = (S.rigs || []).concat([rig]);
+      prof.rig = rig.id;
+    }
+    if (g('grid') || g('place')) {
+      var parts = g('place').split(/\s+/).filter(Boolean);
+      var addrs = (S.addresses || []).map(function (a) { return JSON.parse(JSON.stringify(a)); });
+      var home = addrs.filter(function (a) { return a.home; })[0];
+      if (!home) { home = { id: rid(), home: type === 'fixed', name: '家' }; addrs.push(home); }
+      var prov = parts[0] || home.province || '';
+      if (prov && !/(省|市|自治区|特别行政区)$/.test(prov)) prov = ({ '北京': '北京市', '天津': '天津市', '上海': '上海市', '重庆': '重庆市' })[prov] || prov;
+      var muni = /^(北京|天津|上海|重庆)市?$/.test(prov);
+      home.grid = g('grid'); home.province = prov;
+      home.city = muni ? '' : (parts[1] || home.city || '');
+      home.district = muni ? (parts[1] || home.district || '') : (parts[2] || home.district || '');
+      patch.addresses = addrs;
+      prof.address = home.id;
+    }
+    if (licId) prof.license = licId;
+    profiles[0] = prof;
+    patch.profiles = profiles;
+    return api('PUT', '/api/settings', patch).then(function (s) {
+      App.settings = s; onSettingsChanged(); store('onboarded', true);
+      box.hidden = true;
+      if (Log.form) applyProfile(true);
+      toast('设置完成，开始记录吧');
+    }, function (err) { $('.form-error', box).textContent = err.message; });
+  }
+
+  function initOnboard() {
+    var box = $('#onboard');
+    if (!box) return;
+    $('#onb-next').addEventListener('click', function () {
+      if (Onb.step === 0) {
+        var c = $('[name=call]', box).value.trim().toUpperCase();
+        if (!/^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/.test(c) || !/\d/.test(c)) { $('.form-error', box).textContent = '请填写有效的呼号'; return; }
+      }
+      if (Onb.step === 2) { finishOnboard(); return; }
+      Onb.step++; showOnbStep();
+    });
+    $('#onb-back').addEventListener('click', function () { if (Onb.step > 0) { Onb.step--; showOnbStep(); } });
+    $('#onb-skip').addEventListener('click', function () {
+      if (Onb.step === 1) { $('[name=lic_number]', box).value = ''; Onb.step++; showOnbStep(); return; }
+      store('onboarded', true); box.hidden = true;
+      toast('可以随时在“设置 → 台站与人员”里补充');
+    });
+  }
+
+  // ================================================================== 工具
+  var TOOLS = [
+    { id: 'grid', icon: 'i-globe', name: '网格计算', desc: '经纬度与网格互转，距离和天线方位' },
+    { id: 'antenna', icon: 'i-tower', name: '天线计算', desc: '偶极子、垂直、八木与同轴线长度' },
+    { id: 'swr', icon: 'i-gauge', name: '驻波与功率', desc: '驻波、回波损耗、dBm、馈线损耗、S 表' },
+    { id: 'link', icon: 'i-link', name: '链路预算', desc: 'EIRP、路径损耗、接收电平与视距' },
+    { id: 'bands', icon: 'i-wave', name: '波段速查', desc: '频率范围、各类证书可用功率、FT8 频率' },
+    { id: 'gray', icon: 'i-sun', name: '灰线与昼夜', desc: '实时昼夜分界线、日出日落时间' },
+    { id: 'solar', icon: 'i-spark', name: '太阳与传播', desc: '太阳通量、K 指数与短波传播估算' },
+    { id: 'tones', icon: 'i-tone', name: '亚音速查', desc: 'CTCSS 亚音频率与 DCS 数字码' },
+    { id: 'q', icon: 'i-book', name: 'Q 简语与缩语', desc: '常用 Q 简语、缩语与数字代码' },
+    { id: 'sstv', icon: 'i-image', name: 'SSTV 解码', desc: '实时收听或录音文件解码慢扫描电视' },
+    { id: 'fax', icon: 'i-fax', name: '气象传真', desc: 'JMH 等短波气象传真天气图' },
+    { id: 'apt', icon: 'i-sat', name: '气象卫星 APT', desc: '解码 NOAA APT 录音' },
+    { id: 'gallery', icon: 'i-gallery', name: '图片库', desc: 'SSTV 与卫星云图，可关联通联记录' }
+  ];
+  var Tools = { timer: null };
+
+  function toolFloat(v) {
+    var s = String(v == null ? '' : v).trim().replace(/，/g, '.').replace(/[０-９．－]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    if (s === '' || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return null;
+    return parseFloat(s);
+  }
+  function fixed(v, d) { return v == null || !isFinite(v) ? '—' : Number(v).toFixed(d); }
+  function myGrid() {
+    var S = App.settings || {}, p = (S.profiles || [])[0] || {}, a = byId(S.addresses, p.address) || homeAddress();
+    return (Log.form && Log.form.elements.my_grid.value) || (a && a.grid) || '';
+  }
+  function toolNum(name, label, unit, opts) {
+    opts = opts || {};
+    return '<label class="field tl-field"><span class="field-label">' + label + (unit ? '<em>' + unit + '</em>' : '') + '</span>' +
+      '<input class="input mono" name="' + name + '" inputmode="decimal" autocomplete="off" spellcheck="false"' +
+      (opts.ph ? ' placeholder="' + esc(opts.ph) + '"' : '') + (opts.v != null ? ' value="' + esc(opts.v) + '"' : '') + '></label>';
+  }
+  function toolText(name, label, opts) {
+    opts = opts || {};
+    return '<label class="field tl-field"><span class="field-label">' + label + '</span><input class="input mono upper" name="' + name + '" autocomplete="off" spellcheck="false" autocapitalize="characters"' +
+      (opts.ph ? ' placeholder="' + esc(opts.ph) + '"' : '') + (opts.v ? ' value="' + esc(opts.v) + '"' : '') + ' maxlength="' + (opts.max || 12) + '"></label>';
+  }
+  function outRow(label, value, sub) {
+    return '<div class="tl-out"><span class="k">' + label + '</span><span class="v">' + value + '</span>' + (sub ? '<span class="s">' + sub + '</span>' : '') + '</div>';
+  }
+
+  // ---------------------------------------------------------------- 网格
+  function latLonToGrid(lat, lon, len) {
+    if (lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180) return '';
+    var x = Math.min(lon + 180, 359.999999), y = Math.min(lat + 90, 179.999999), g = '';
+    g += String.fromCharCode(65 + Math.floor(x / 20)) + String.fromCharCode(65 + Math.floor(y / 10));
+    x %= 20; y %= 10;
+    g += Math.floor(x / 2) + '' + Math.floor(y);
+    x %= 2; y %= 1;
+    g += String.fromCharCode(97 + Math.floor(x * 12)) + String.fromCharCode(97 + Math.floor(y * 24));
+    x = (x * 12) % 1; y = (y * 24) % 1;
+    g += Math.floor(x * 10) + '' + Math.floor(y * 10);
+    return g.slice(0, len || 6);
+  }
+  function gridBox(g) {
+    g = String(g || '').trim();
+    if (!/^[A-Ra-r]{2}(\d{2}([A-Xa-x]{2}(\d{2})?)?)?$/.test(g)) return null;
+    var G = g.toUpperCase(), lon = (G.charCodeAt(0) - 65) * 20 - 180, lat = (G.charCodeAt(1) - 65) * 10 - 90, w = 20, h = 10;
+    if (G.length >= 4) { lon += +G[2] * 2; lat += +G[3]; w = 2; h = 1; }
+    if (G.length >= 6) { lon += (G.charCodeAt(4) - 65) * 2 / 24; lat += (G.charCodeAt(5) - 65) / 24; w = 2 / 24; h = 1 / 24; }
+    if (G.length >= 8) { lon += +G[6] * w / 10; lat += +G[7] * h / 10; w /= 10; h /= 10; }
+    return { lat: lat + h / 2, lon: lon + w / 2, s: lat, n: lat + h, w: lon, e: lon + w };
+  }
+  function rad(d) { return d * Math.PI / 180; }
+  function deg(r) { return r * 180 / Math.PI; }
+  function pathInfo(a, b) {
+    var p1 = rad(a.lat), p2 = rad(b.lat), dl = rad(b.lon - a.lon);
+    var c = Math.acos(Math.max(-1, Math.min(1, Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl))));
+    var km = 6371 * c;
+    var br = (deg(Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl))) + 360) % 360;
+    return { km: km, bearing: br, long_km: 40030 - km, long_bearing: (br + 180) % 360 };
+  }
+  function compass(br) {
+    var dirs = ['北', '北偏东', '东北', '东偏北', '东', '东偏南', '东南', '南偏东', '南', '南偏西', '西南', '西偏南', '西', '西偏北', '西北', '北偏西'];
+    return dirs[Math.round(br / 22.5) % 16];
+  }
+  function compassSvg(br, lbr) {
+    var ticks = '';
+    for (var i = 0; i < 360; i += 30) ticks += '<line x1="0" y1="-44" x2="0" y2="' + (i % 90 ? -40 : -37) + '" transform="rotate(' + i + ')"/>';
+    return '<svg class="compass" viewBox="-56 -56 112 112" aria-hidden="true"><circle r="46" class="ring"/>' + ticks +
+      '<text y="-30">N</text><text x="32" y="4">E</text><text y="38">S</text><text x="-32" y="4">W</text>' +
+      (lbr != null ? '<g transform="rotate(' + lbr + ')"><line y2="-40" class="lp"/></g>' : '') +
+      (br != null ? '<g transform="rotate(' + br + ')"><line y2="-40" class="sp"/><path d="M0 -46 5 -36 -5 -36Z" class="sp-head"/></g>' : '') +
+      '<circle r="3" class="hub"/></svg>';
+  }
+
+  function toolGrid(box) {
+    var mine = myGrid();
+    box.innerHTML =
+      '<section class="tl-sec"><h3>位置 → 网格</h3><div class="tl-grid">' +
+        toolNum('lat', '纬度', '北为正', { ph: '39.9042' }) + toolNum('lon', '经度', '东为正', { ph: '116.4074' }) +
+      '</div><div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-geo>' + icon('i-pin') + '使用当前位置</button><span class="hint-text" data-geo-msg></span></div>' +
+      '<div class="tl-result" data-r="g1"></div></section>' +
+      '<section class="tl-sec"><h3>网格 → 位置</h3><div class="tl-grid">' + toolText('grid', '网格', { ph: 'OM89aw', v: mine, max: 8 }) + '</div><div class="tl-result" data-r="g2"></div></section>' +
+      '<section class="tl-sec"><h3>距离与天线方位</h3><div class="tl-grid">' +
+        toolText('from', '我的网格', { ph: 'OM89', v: mine, max: 8 }) + toolText('to', '对方网格或呼号', { ph: 'PM95 或 JA1XYZ', max: 20 }) +
+      '</div><div class="tl-result tl-path" data-r="g3"></div></section>';
+    function calc() {
+      var f = function (n) { return $('[name="' + n + '"]', box).value; };
+      var lat = toolFloat(f('lat')), lon = toolFloat(f('lon')), r1 = $('[data-r="g1"]', box);
+      var g = latLonToGrid(lat, lon, 8);
+      r1.innerHTML = g ? '<div class="tl-big mono">' + esc(g.slice(0, 6)) + '<button type="button" class="icon-btn" data-copy="' + esc(g.slice(0, 6)) + '" aria-label="复制网格">' + icon('i-copy') + '</button></div>' +
+        outRow('4 位', '<span class="mono">' + g.slice(0, 4) + '</span>') + outRow('8 位', '<span class="mono">' + g + '</span>')
+        : (f('lat') || f('lon') ? '<p class="tl-warn">纬度应在 −90 到 90 之间，经度在 −180 到 180 之间。</p>' : '<p class="tl-hint">输入经纬度，或在手机上用当前位置。</p>');
+      var b = gridBox(f('grid')), r2 = $('[data-r="g2"]', box);
+      r2.innerHTML = b ? outRow('中心', '<span class="mono">' + fixed(b.lat, 4) + ', ' + fixed(b.lon, 4) + '</span>', (b.lat >= 0 ? '北纬 ' : '南纬 ') + fixed(Math.abs(b.lat), 4) + '° · ' + (b.lon >= 0 ? '东经 ' : '西经 ') + fixed(Math.abs(b.lon), 4) + '°') +
+        outRow('范围', '<span class="mono">' + fixed(b.s, 3) + '…' + fixed(b.n, 3) + ', ' + fixed(b.w, 3) + '…' + fixed(b.e, 3) + '</span>', '约 ' + Math.round((b.n - b.s) * 111) + ' × ' + Math.round((b.e - b.w) * 111 * Math.cos(rad(b.lat))) + ' km')
+        : (f('grid') ? '<p class="tl-warn">网格格式应为 2、4、6 或 8 位，例如 OM89、OM89aw。</p>' : '');
+      pathCalc();
+    }
+    var pathSeq = 0;
+    function pathCalc() {
+      var from = gridBox($('[name=from]', box).value), raw = $('[name=to]', box).value.trim(), r3 = $('[data-r="g3"]', box);
+      var seq = ++pathSeq;
+      function show(to, label) {
+        if (seq !== pathSeq) return;
+        if (!from || !to) { r3.innerHTML = '<p class="tl-hint">' + (!from ? '先填写我的网格。' : label || '输入对方网格，或已联络过、填写过网格的呼号。') + '</p>'; return; }
+        var p = pathInfo(from, to);
+        r3.innerHTML = compassSvg(p.bearing, p.long_bearing) + '<div class="tl-outs">' +
+          outRow('距离', fixed(p.km, 0) + ' km', fixed(p.km * 0.621371, 0) + ' mi') +
+          outRow('短程方位', fixed(p.bearing, 0) + '°', compass(p.bearing)) +
+          outRow('长程方位', fixed(p.long_bearing, 0) + '°', fixed(p.long_km, 0) + ' km') + (label ? '<p class="tl-hint">' + esc(label) + '</p>' : '') + '</div>';
+      }
+      var tb = gridBox(raw);
+      if (tb || !raw) { show(tb); return; }
+      var call = normCall(raw);
+      if (call.length < 3) { show(null); return; }
+      api('GET', '/api/lookup?call=' + encodeURIComponent(call)).then(function (r) {
+        var g = r.latest && r.latest.grid;
+        if (g) show(gridBox(g), call + ' 按日志里的网格 ' + g);
+        else show(null, call + '：日志里没有网格。可以直接输入对方网格。');
+      }).catch(function () { show(null); });
+    }
+    box.addEventListener('input', debounce(calc, 150));
+    $('[data-geo]', box).addEventListener('click', function () {
+      var msg = $('[data-geo-msg]', box);
+      if (!navigator.geolocation || !window.isSecureContext) {
+        msg.textContent = '浏览器只在 HTTPS 或本机访问时允许定位。可以在手机地图里长按位置获取经纬度后填入。';
+        return;
+      }
+      msg.textContent = '正在定位…';
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        $('[name=lat]', box).value = pos.coords.latitude.toFixed(5);
+        $('[name=lon]', box).value = pos.coords.longitude.toFixed(5);
+        msg.textContent = '精度约 ' + Math.round(pos.coords.accuracy) + ' m';
+        calc();
+      }, function (e) { msg.textContent = '定位失败：' + (e.code === 1 ? '没有定位权限' : e.message); }, { enableHighAccuracy: true, timeout: 15000 });
+    });
+    calc();
+  }
+
+  // ---------------------------------------------------------------- 天线
+  function toolAntenna(box) {
+    var f0 = Log.form && toolFloat(Log.form.elements.freq.value);
+    box.innerHTML = '<section class="tl-sec"><div class="tl-grid">' +
+      toolNum('f', '频率', 'MHz', { v: f0 || 14.2 }) + toolNum('k', '缩短系数', '导线约 0.95', { v: 0.95 }) + toolNum('vf', '同轴线速度因子', '实心 PE 0.66，发泡 0.82', { v: 0.66 }) +
+      '</div></section><div class="tl-cards" data-r="ant"></div>' +
+      '<p class="tl-note">按经典公式计算的起始尺寸。实际长度受线径、架设高度、周围物体影响，请先留余量，再用驻波表或天线分析仪修剪调试。</p>';
+    function calc() {
+      var f = toolFloat($('[name=f]', box).value), k = toolFloat($('[name=k]', box).value), vf = toolFloat($('[name=vf]', box).value);
+      var out = $('[data-r="ant"]', box);
+      if (!f || f <= 0 || !k || k <= 0 || k > 1.2 || !vf || vf <= 0 || vf > 1) { out.innerHTML = '<p class="tl-warn">请输入有效的频率（MHz）、缩短系数（0–1.2）和速度因子（0–1）。</p>'; return; }
+      var lam = 299.792458 / f, m = function (v) { return v >= 1 ? fixed(v, 2) + ' m' : fixed(v * 100, 1) + ' cm'; };
+      var card = function (title, rows, note) { return '<div class="tl-card"><h3 class="tl-card-h">' + title + '</h3>' + rows.join('') + (note ? '<p class="tl-hint">' + note + '</p>' : '') + '</div>'; };
+      out.innerHTML =
+        card('波长', [outRow('全波长 λ', m(lam)), outRow('3/4 λ', m(lam * 0.75)), outRow('5/8 λ', m(lam * 0.625)), outRow('1/2 λ', m(lam / 2)),
+          outRow('3/8 λ', m(lam * 0.375)), outRow('1/4 λ', m(lam / 4))], '自由空间波长 λ = 299.79 / f（MHz），未乘缩短系数。') +
+        card('半波偶极子', [outRow('总长', m(lam / 2 * k)), outRow('每臂', m(lam / 4 * k))], '倒 V 架设时通常要再加长约 2–5%。') +
+        card('1/4 λ 垂直天线', [outRow('辐射体', m(lam / 4 * k)), outRow('地网 / 地线', m(lam / 4 * 1.03), '每根，至少 2–4 根')]) +
+        card('5/8 λ 垂直天线', [outRow('辐射体', m(lam * 0.625 * k))], '需要在底部加匹配线圈。') +
+        card('3 单元八木（起始值）', [outRow('反射器', m(lam * 0.495 * k)), outRow('有源振子', m(lam * 0.473 * k)), outRow('引向器', m(lam * 0.440 * k)),
+          outRow('反射器—振子', m(lam * 0.2)), outRow('振子—引向器', m(lam * 0.15))], '单元长度未计入支撑杆影响，金属横梁穿过单元时需要修正。') +
+        card('同轴线电长度', [outRow('λ/4 段', m(lam / 4 * vf)), outRow('λ/2 段', m(lam / 2 * vf))], '用于 1/4 波长阻抗变换、短截线和巴伦。速度因子见电缆规格。');
+    }
+    box.addEventListener('input', debounce(calc, 120));
+    calc();
+  }
+
+  // ---------------------------------------------------------------- 驻波与功率
+  var CABLES = [  // 典型衰减（dB/100m），按 a·√f + b·f 拟合，以厂家数据为准
+    { n: 'RG-58 / SYV-50-3', a: 1.25, b: 0.0083 }, { n: 'RG-8X / SYV-50-5', a: 0.85, b: 0.0060 },
+    { n: 'RG-213 / SYV-50-7', a: 0.58, b: 0.0042 }, { n: 'LMR-400 / 50-7 发泡', a: 0.39, b: 0.0012 }, { n: '1/2 英寸馈管', a: 0.22, b: 0.0010 }
+  ];
+  function toolSwr(box) {
+    box.innerHTML =
+      '<section class="tl-sec"><h3>驻波比换算</h3><p class="tl-hint">任填一项，其余自动换算。</p><div class="tl-grid tl-4">' +
+        toolNum('swr', '驻波比 SWR', ':1', { v: '1.5' }) + toolNum('rl', '回波损耗', 'dB') + toolNum('gamma', '反射系数 |Γ|', '') + toolNum('refl', '反射功率', '%') +
+      '</div><div class="tl-result" data-r="s1"></div></section>' +
+      '<section class="tl-sec"><h3>正向 / 反向功率 → 驻波</h3><div class="tl-grid">' + toolNum('pf', '正向功率', 'W', { v: 100 }) + toolNum('pr', '反向功率', 'W', { v: 4 }) + '</div><div class="tl-result" data-r="s2"></div></section>' +
+      '<section class="tl-sec"><h3>功率单位</h3><div class="tl-grid tl-4">' + toolNum('w', '功率', 'W', { v: 100 }) + toolNum('mw', '功率', 'mW') + toolNum('dbm', '功率', 'dBm') + toolNum('dbw', '功率', 'dBW') + '</div></section>' +
+      '<section class="tl-sec"><h3>馈线损耗</h3><div class="tl-grid tl-4"><label class="field tl-field"><span class="field-label">电缆</span><select class="input select" name="cable">' +
+        CABLES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('') + '</select></label>' +
+        toolNum('len', '长度', 'm', { v: 20 }) + toolNum('cf', '频率', 'MHz', { v: 145 }) + toolNum('pin', '输入功率', 'W', { v: 50 }) +
+      '</div><div class="tl-result" data-r="s4"></div><p class="tl-note">电缆衰减为典型值，国产型号对应关系大致如此，实际以厂家参数为准；未计入接头和驻波带来的附加损耗。</p></section>' +
+      '<section class="tl-sec"><h3>S 表与 dBm</h3><div class="tl-grid tl-3">' + toolNum('sdbm', '信号电平', 'dBm', { v: -73 }) +
+        '<div class="field tl-field"><span class="field-label">频段</span><div class="seg seg-sm" data-sband><button type="button" role="radio" data-v="hf" aria-checked="true">短波</button><button type="button" role="radio" data-v="vhf" aria-checked="false">超短波</button></div></div>' +
+      '</div><div class="tl-result" data-r="s5"></div></section>';
+    var q = function (n) { return $('[name="' + n + '"]', box); };
+    function fromGamma(g, except) {
+      var vals = { swr: g >= 1 ? '∞' : fixed((1 + g) / (1 - g), 2), rl: g <= 0 ? '∞' : fixed(-20 * Math.log10(g), 2), gamma: fixed(g, 3), refl: fixed(g * g * 100, 2) };
+      ['swr', 'rl', 'gamma', 'refl'].forEach(function (k) { if (k !== except) q(k).value = vals[k]; });
+      var ml = g >= 1 ? null : -10 * Math.log10(1 - g * g);
+      $('[data-r="s1"]', box).innerHTML = outRow('失配损耗', ml == null ? '—' : fixed(ml, 3) + ' dB', ml == null ? '' : '约 ' + fixed((1 - g * g) * 100, 1) + '% 功率到达负载') +
+        '<div class="swr-scale" aria-hidden="true"><i data-pos="' + Math.min(100, Math.max(0, (g >= 1 ? 1 : ((1 + g) / (1 - g) - 1) / 2) * 100)) + '"></i><span data-pos="0">1.0</span><span data-pos="25">1.5</span><span data-pos="50">2.0</span><span data-pos="100">≥3.0</span></div>';
+      $$('[data-pos]', box).forEach(function (el) { el.style.left = el.getAttribute('data-pos') + '%'; });
+    }
+    function swrFrom(src) {
+      var v = toolFloat(q(src).value), g = null;
+      if (v == null) return;
+      if (src === 'swr' && v >= 1) g = (v - 1) / (v + 1);
+      if (src === 'rl' && v >= 0) g = Math.pow(10, -v / 20);
+      if (src === 'gamma' && v >= 0 && v <= 1) g = v;
+      if (src === 'refl' && v >= 0 && v <= 100) g = Math.sqrt(v / 100);
+      if (g != null) fromGamma(g, src);
+    }
+    function power() {
+      var pf = toolFloat(q('pf').value), pr = toolFloat(q('pr').value), r = $('[data-r="s2"]', box);
+      if (!pf || pf <= 0 || pr == null || pr < 0 || pr >= pf) { r.innerHTML = '<p class="tl-hint">反向功率应小于正向功率。</p>'; return; }
+      var g = Math.sqrt(pr / pf);
+      r.innerHTML = outRow('驻波比', fixed((1 + g) / (1 - g), 2) + ' : 1') + outRow('回波损耗', fixed(-20 * Math.log10(g), 2) + ' dB') + outRow('到达天线', fixed(pf - pr, 1) + ' W');
+    }
+    function units(src) {
+      var v = toolFloat(q(src).value), w = null;
+      if (v == null) return;
+      if (src === 'w' && v > 0) w = v;
+      if (src === 'mw' && v > 0) w = v / 1000;
+      if (src === 'dbm') w = Math.pow(10, v / 10) / 1000;
+      if (src === 'dbw') w = Math.pow(10, v / 10);
+      if (w == null) return;
+      if (src !== 'w') q('w').value = w >= 1 ? fixed(w, 3).replace(/\.?0+$/, '') : w.toPrecision(3);
+      if (src !== 'mw') q('mw').value = w * 1000 >= 1 ? fixed(w * 1000, 3).replace(/\.?0+$/, '') : (w * 1000).toPrecision(3);
+      if (src !== 'dbm') q('dbm').value = fixed(10 * Math.log10(w * 1000), 2);
+      if (src !== 'dbw') q('dbw').value = fixed(10 * Math.log10(w), 2);
+    }
+    function cable() {
+      var c = CABLES[+q('cable').value] || CABLES[0], len = toolFloat(q('len').value), f = toolFloat(q('cf').value), pin = toolFloat(q('pin').value), r = $('[data-r="s4"]', box);
+      if (!len || len <= 0 || !f || f <= 0) { r.innerHTML = '<p class="tl-hint">输入长度与频率。</p>'; return; }
+      var per = c.a * Math.sqrt(f) + c.b * f, loss = per * len / 100, out = pin ? pin * Math.pow(10, -loss / 10) : null;
+      r.innerHTML = outRow('每 100 m', fixed(per, 2) + ' dB') + outRow('总损耗', fixed(loss, 2) + ' dB', fixed((1 - Math.pow(10, -loss / 10)) * 100, 1) + '% 功率损失') +
+        (out != null ? outRow('到达天线', fixed(out, 1) + ' W') : '');
+    }
+    function smeter() {
+      var v = toolFloat(q('sdbm').value), hf = $('[data-sband] [aria-checked="true"]', box).getAttribute('data-v') === 'hf', r = $('[data-r="s5"]', box);
+      if (v == null) { r.innerHTML = ''; return; }
+      var s9 = hf ? -73 : -93, s = 9 + (v - s9) / 6, txt = s > 9 ? 'S9 + ' + fixed(v - s9, 0) + ' dB' : s < 0 ? '低于 S0' : 'S' + fixed(Math.max(0, s), 1);
+      var uv = Math.sqrt(Math.pow(10, v / 10) / 1000 * 50) * 1e6;
+      r.innerHTML = outRow('S 表读数', txt, (hf ? '短波' : '超短波') + ' S9 = ' + s9 + ' dBm，每级 6 dB') + outRow('50 Ω 电压', uv >= 1 ? fixed(uv, 2) + ' µV' : fixed(uv * 1000, 1) + ' nV');
+    }
+    box.addEventListener('input', debounce(function (e) {
+      var n = e.target.name;
+      if (['swr', 'rl', 'gamma', 'refl'].indexOf(n) >= 0) swrFrom(n);
+      if (n === 'pf' || n === 'pr') power();
+      if (['w', 'mw', 'dbm', 'dbw'].indexOf(n) >= 0) units(n);
+      if (['len', 'cf', 'pin'].indexOf(n) >= 0) cable();
+      if (n === 'sdbm') smeter();
+    }, 150));
+    q('cable').addEventListener('change', cable);
+    $('[data-sband]', box).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-v]');
+      if (!b) return;
+      $$('[data-v]', this).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+      smeter();
+    });
+    initControls(box);
+    swrFrom('swr'); power(); units('w'); cable(); smeter();
+  }
+
+  // ---------------------------------------------------------------- 波段速查
+  // 范围按国际业余业务划分与国内常见执照核定频率整理；国内以主管部门规定和执照为准
+  var BANDPLAN = [
+    ['160m', 1.8, 2.0, '1.840', '', ''], ['80m', 3.5, 3.9, '3.573', '3.575', '国际划分到 4.0 MHz，国内常见为 3.5–3.9 MHz'],
+    ['60m', 5.3515, 5.3665, '5.357', '', '部分国家开放，国内请以规定为准'], ['40m', 7.0, 7.2, '7.074', '7.0475', '国际划分 7.0–7.3 MHz（各区不同）'],
+    ['30m', 10.1, 10.15, '10.136', '10.140', '只用于 CW 和窄带数字模式'], ['20m', 14.0, 14.35, '14.074', '14.080', ''],
+    ['17m', 18.068, 18.168, '18.100', '18.104', ''], ['15m', 21.0, 21.45, '21.074', '21.140', ''], ['12m', 24.89, 24.99, '24.915', '24.919', ''],
+    ['10m', 28.0, 29.7, '28.074', '28.180', '29.3–29.51 MHz 常用于卫星下行'], ['6m', 50.0, 54.0, '50.313', '50.318', ''],
+    ['2m', 144.0, 148.0, '144.174', '', '145.8–146.0 MHz 为卫星业务段'], ['70cm', 430.0, 440.0, '', '', '435–438 MHz 为卫星业务段；国际划分为 420–450 MHz'],
+    ['23cm', 1240.0, 1300.0, '', '', ''], ['13cm', 2300.0, 2450.0, '', '', ''], ['6cm', 5650.0, 5850.0, '', '', ''], ['3cm', 10000.0, 10500.0, '', '', '']
+  ];
+  function classLimit(cls, f) {
+    var hf = f < 30;
+    if (cls === 'A') return f >= 30 && f <= 3000 ? '≤ 25 W' : null;
+    if (cls === 'MINOR') return f >= 30 && f <= 3000 ? '≤ 25 W' : null;
+    if (cls === 'B') return hf ? '< 15 W' : '≤ 25 W';
+    if (cls === 'B_OLD') return hf ? '≤ 100 W' : '≤ 25 W';
+    return hf ? '≤ 1000 W' : '≤ 25 W';
+  }
+  function toolBands(box) {
+    var my = ((App.settings.me || {}).license || {});
+    var mine = my.minor ? 'MINOR' : my['class'] || '';
+    var cols = [['A', 'A 类'], ['B', 'B 类'], ['B_OLD', 'B 类（旧）'], ['C', 'C 类']];
+    box.innerHTML = '<section class="tl-sec"><div class="tl-grid">' + toolNum('qf', '按频率查询', 'MHz', { ph: '例如 14.074、439.46' }) + '</div><div class="tl-result" data-r="bq"></div></section>' +
+      '<div class="tl-table-wrap"><table class="tl-table bandplan"><thead><tr><th>波段</th><th>频率范围 MHz</th>' +
+      cols.map(function (c) { return '<th class="lim' + (c[0] === mine ? ' mine' : '') + '">' + c[1] + (c[0] === mine ? '<em>你</em>' : '') + '</th>'; }).join('') +
+      '<th>FT8 / FT4</th><th>说明</th></tr></thead><tbody>' + BANDPLAN.map(function (b) {
+        return '<tr data-band="' + b[0] + '"><th scope="row" class="mono">' + b[0] + '</th><td class="mono">' + b[1] + ' – ' + b[2] + '</td>' +
+          cols.map(function (c) { var l = classLimit(c[0], b[1]); return '<td class="lim' + (l ? '' : ' no') + (c[0] === mine ? ' mine' : '') + '">' + (l || '不可发射') + '</td>'; }).join('') +
+          '<td class="mono">' + (b[3] || '—') + (b[4] ? ' / ' + b[4] : '') + '</td><td class="note">' + esc(b[5]) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="tl-note">功率上限按《业余无线电台管理办法》（工信部令第 67 号）：A 类只能在 30–3000 MHz 发射，不大于 25 W；B 类 30 MHz 以下小于 15 W（2024-03-01 前取得的 B 类不大于 100 W）；C 类 30 MHz 以下不大于 1000 W；30 MHz 以上均不大于 25 W；未成年人按 A 类范围。频率范围为常见划分，国内具体频段以《中华人民共和国无线电频率划分规定》和你的电台执照核定为准。FT8 / FT4 为 WSJT-X 默认拨号频率（USB）。</p>';
+    $('[name=qf]', box).addEventListener('input', debounce(function () {
+      var f = toolFloat(this.value), r = $('[data-r="bq"]', box);
+      $$('tr.hit', box).forEach(function (t) { t.classList.remove('hit'); });
+      if (f == null) { r.innerHTML = ''; return; }
+      var b = BANDPLAN.filter(function (x) { return f >= x[1] && f <= x[2]; })[0];
+      if (!b) { r.innerHTML = '<p class="tl-warn">' + esc(String(f)) + ' MHz 不在常见业余波段内。</p>'; return; }
+      var row = $('[data-band="' + b[0] + '"]', box); row.classList.add('hit'); row.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      r.innerHTML = '<div class="tl-big mono">' + b[0] + '</div>' + cols.map(function (c) { return outRow(c[1], classLimit(c[0], f) || '不可发射'); }).join('') +
+        (mine ? outRow('你的证书', '<b>' + (classLimit(mine, f) || '不可发射') + '</b>') : '');
+    }, 150));
+  }
+
+  // ---------------------------------------------------------------- 灰线与昼夜
+  function sunPos(date) {
+    var n = date.getTime() / 864e5 - 10957.5;  // 距 J2000.0 的日数
+    var L = (280.460 + 0.9856474 * n) % 360, g = rad((357.528 + 0.9856003 * n) % 360);
+    var lam = rad(L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)), eps = rad(23.439 - 0.0000004 * n);
+    var dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+    var ra = deg(Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)));
+    var eot = ((L - ra + 540) % 360) - 180;   // 时差（度）
+    var utcH = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
+    var lon = ((12 - utcH) * 15 - eot + 540) % 360 - 180;
+    return { dec: deg(dec), lon: lon, eot: eot };
+  }
+  // 太阳高度为 h0 的分界线，以及夜侧多边形
+  function nightPath(sun, h0) {
+    var dec = rad(sun.dec), pts = [], s = Math.sin(rad(h0));
+    for (var x = -180; x <= 180; x += 2) {
+      var H = rad(x - sun.lon), A = Math.sin(dec), B = Math.cos(dec) * Math.cos(H), R = Math.sqrt(A * A + B * B);
+      var lat = Math.abs(s / R) <= 1 ? deg(Math.asin(s / R) - Math.atan2(B, A)) : (sun.dec > 0 ? -90 : 90);
+      if (lat < -90) lat += 180; if (lat > 90) lat -= 180;
+      lat = Math.max(-90, Math.min(90, lat));
+      pts.push(x + ' ' + (-lat).toFixed(2));
+    }
+    var pole = sun.dec >= 0 ? 90 : -90;   // 夜侧所在的极（SVG 中 y 向下）
+    return 'M-180 ' + pole + 'L' + pts.join('L') + 'L180 ' + pole + 'Z';
+  }
+  function sunTimes(date, lat, lon) {
+    var d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 12)), sp = sunPos(d);
+    var c = (Math.sin(rad(-0.833)) - Math.sin(rad(lat)) * Math.sin(rad(sp.dec))) / (Math.cos(rad(lat)) * Math.cos(rad(sp.dec)));
+    if (c > 1) return { polar: 'night' };
+    if (c < -1) return { polar: 'day' };
+    var h0 = deg(Math.acos(c)), noon = 720 - 4 * lon - 4 * sp.eot;
+    function t(min) { var dd = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + min * 60000); return dd; }
+    return { rise: t(noon - 4 * h0), set: t(noon + 4 * h0), noon: t(noon) };
+  }
+  function hm(d, local) {
+    if (!d) return '—';
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return local ? p(d.getHours()) + ':' + p(d.getMinutes()) : p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+  function toolGray(box) {
+    var mine = myGrid();
+    box.innerHTML = '<div class="map-wrap gray-map" data-r="gmap"></div>' +
+      '<div class="gray-legend"><span><i class="lg day"></i>白天</span><span><i class="lg tw"></i>晨昏（灰线）</span><span><i class="lg nt"></i>夜间</span><span><i class="lg sun"></i>太阳直射点</span><span class="gray-time" data-r="gtime"></span></div>' +
+      '<section class="tl-sec"><div class="tl-grid">' + toolText('ga', '我的网格', { v: mine, ph: 'OM89', max: 8 }) + toolText('gb', '对方网格（可选）', { ph: 'JO62', max: 8 }) + '</div>' +
+      '<div class="tl-cards" data-r="gsun"></div></section>' +
+      '<p class="tl-note">灰线（晨昏线）附近 D 层吸收弱，低波段（160 / 80 / 40 m）远距离通联的机会更好。双方同时处在日出或日落前后时最理想。示意图，只画陆地轮廓，不含国界。</p>';
+    function draw() {
+      var now = new Date(), sun = sunPos(now), w = App.world;
+      var map = $('[data-r="gmap"]', box);
+      if (!map) return;
+      if (w) {
+        var a = gridBox($('[name=ga]', box).value), b = gridBox($('[name=gb]', box).value);
+        var marks = [a, b].map(function (p, i) { return p ? '<g transform="translate(' + p.lon + ' ' + (-p.lat) + ')" class="gm ' + (i ? 'other' : 'me') + '"><circle r="2.6"/><circle r="1.1" class="c"/></g>' : ''; }).join('');
+        map.innerHTML = '<svg viewBox="-180 -84 360 144" role="img" aria-label="昼夜分布图">' +
+          '<rect x="-180" y="-90" width="360" height="180" class="sea"/>' +
+          '<path class="land" id="gland" d="' + w.land + '" stroke-width=".25"/><use href="#gland" class="land" x="-360"/><use href="#gland" class="land" x="360"/>' +
+          '<path class="night n1" d="' + nightPath(sun, 0) + '"/><path class="night n2" d="' + nightPath(sun, -6) + '"/><path class="night n3" d="' + nightPath(sun, -12) + '"/>' +
+          '<path class="term" d="' + nightPath(sun, 0).replace(/^M-180 -?\d+L/, 'M').replace(/L180 -?\d+Z$/, '') + '" stroke-width=".5"/>' +
+          '<g transform="translate(' + sun.lon.toFixed(2) + ' ' + (-sun.dec).toFixed(2) + ')" class="sunmark"><circle r="4.2"/><circle r="2"/></g>' + marks + '</svg>';
+      } else map.innerHTML = '<p class="tl-hint">地图加载中…</p>';
+      $('[data-r="gtime"]', box).textContent = 'UTC ' + hm(now) + ' · 直射点 ' + (sun.dec >= 0 ? '北纬 ' : '南纬 ') + fixed(Math.abs(sun.dec), 1) + '°';
+      var cards = [['我的位置', $('[name=ga]', box).value], ['对方', $('[name=gb]', box).value]].map(function (x) {
+        var p = gridBox(x[1]);
+        if (!p) return '';
+        var t = sunTimes(now, p.lat, p.lon), rows;
+        if (t.polar) rows = [outRow('全天', t.polar === 'day' ? '极昼' : '极夜')];
+        else {
+          var gl = [t.rise, t.set].some(function (d) { return Math.abs(now - d) < 40 * 60000; });
+          rows = [outRow('日出', hm(t.rise) + ' UTC', '本机 ' + hm(t.rise, true)), outRow('日落', hm(t.set) + ' UTC', '本机 ' + hm(t.set, true)),
+            outRow('现在', gl ? '<b class="good">处于灰线时段</b>' : (now > t.rise && now < t.set ? '白天' : '夜间'))];
+        }
+        return '<div class="tl-card"><h3 class="tl-card-h">' + x[0] + ' · <span class="mono">' + esc(x[1].toUpperCase()) + '</span></h3>' + rows.join('') + '</div>';
+      }).join('');
+      $('[data-r="gsun"]', box).innerHTML = cards || '<p class="tl-hint">填写网格后显示当地日出日落时间。</p>';
+    }
+    if (!App.world) api('GET', '/static/world.json').then(function (w) { App.world = w; draw(); }).catch(function () {});
+    box.addEventListener('input', debounce(draw, 200));
+    draw();
+    Tools.timer = setInterval(draw, 60000);
+  }
+
+  // ---------------------------------------------------------------- 太阳与传播
+  function bandCond(sfi, k, band, night) {
+    if (sfi == null) return null;
+    var lv;
+    if (band === 'low') lv = night ? 2 : 1;
+    else if (band === 'mid') lv = night ? (sfi >= 120 ? 1 : 0) : (sfi >= 80 ? 2 : 1);
+    else if (band === 'high') lv = night ? (sfi >= 180 ? 1 : 0) : (sfi >= 120 ? 2 : sfi >= 90 ? 1 : 0);
+    else lv = night ? 0 : (sfi >= 150 ? 2 : sfi >= 110 ? 1 : 0);
+    if (k != null && k >= 5) lv = Math.max(0, lv - 2); else if (k != null && k >= 4) lv = Math.max(0, lv - 1);
+    return lv;
+  }
+  function toolSolar(box) {
+    box.innerHTML = '<div data-r="sol"><p class="tl-hint">读取中…</p></div>';
+    function render(r) {
+      var el = $('[data-r="sol"]', box);
+      if (!el) return;
+      if (!r.enabled) {
+        el.innerHTML = '<div class="tl-empty">' + icon('i-spark') + '<h3>需要联网获取</h3><p>开启后由服务器从 NOAA 空间天气预报中心（SWPC）获取太阳通量、K 指数等公开数据，每 30 分钟最多更新一次。服务器需要能访问外网。</p>' +
+          '<button type="button" class="btn btn-primary" data-solar-on>开启</button></div>';
+        return;
+      }
+      var d = r.data || {}, k = d.kp, sfi = d.sfi;
+      var kTxt = k == null ? '—' : k >= 5 ? '地磁暴' : k >= 4 ? '活跃' : k >= 3 ? '不稳定' : '平静';
+      var lvTxt = ['差', '一般', '好'];
+      var bands = [['low', '80–40 m'], ['mid', '30–20 m'], ['high', '17–15 m'], ['top', '12–10 m']];
+      var kbars = (d.kp_recent || []).map(function (x) {
+        return '<i class="kb ' + (x.kp >= 5 ? 'storm' : x.kp >= 4 ? 'act' : '') + '" data-h="' + Math.max(4, x.kp / 9 * 100) + '" title="' + esc(x.t + ' UTC · Kp ' + x.kp) + '"></i>';
+      }).join('');
+      el.innerHTML = (r.error ? '<p class="tl-warn">更新失败：' + esc(r.error) + (d.fetched_at ? '。下面是上次获取的数据。' : '') + '</p>' : '') +
+        (d.fetched_at ? '<div class="sol-kpis">' +
+          '<div class="sol-kpi"><span>太阳通量 SFI</span><b>' + (sfi == null ? '—' : sfi) + '</b><em>' + (sfi == null ? '' : sfi >= 150 ? '很高' : sfi >= 120 ? '较高' : sfi >= 90 ? '中等' : '偏低') + '</em></div>' +
+          '<div class="sol-kpi"><span>K 指数（Kp）</span><b>' + (k == null ? '—' : fixed(k, 1)) + '</b><em>' + kTxt + '</em></div>' +
+          '<div class="sol-kpi"><span>A 指数</span><b>' + (d.a == null ? '—' : d.a) + '</b><em>当日累计</em></div>' +
+          '<div class="sol-kpi"><span>太阳黑子数</span><b>' + (d.ssn == null ? '—' : d.ssn) + '</b><em>' + esc(d.ssn_month || '') + ' 月均</em></div>' +
+          '<div class="sol-kpi"><span>X 射线</span><b>' + esc(d.xray || '—') + '</b><em>' + (d.xray && /^[MX]/.test(d.xray) ? '有耀斑，日侧可能短波中断' : '') + '</em></div></div>' +
+          (kbars ? '<div class="kp-chart" aria-label="最近 Kp 变化">' + kbars + '</div><p class="tl-hint">最近约 2 天的 Kp（每 3 小时）。≥4 活跃，≥5 为地磁暴。</p>' : '') +
+          '<h3 class="sol-h">短波传播估算</h3><div class="tl-table-wrap"><table class="tl-table cond"><thead><tr><th>波段</th><th>白天</th><th>夜间</th></tr></thead><tbody>' +
+          bands.map(function (b) {
+            var dd = bandCond(sfi, k, b[0], false), nn = bandCond(sfi, k, b[0], true);
+            var cell = function (v) { return '<td class="lv' + v + '">' + (v == null ? '—' : '<span class="lvb">' + lvTxt[v] + '</span>') + '</td>'; };
+            return '<tr><th scope="row" class="mono">' + b[1] + '</th>' + cell(dd) + cell(nn) + '</tr>';
+          }).join('') + '</tbody></table></div>' +
+          '<p class="tl-note">传播估算按太阳通量和 K 指数的经验规律粗略推断，只作参考，实际以收听为准。数据来源：' + esc(d.source || 'NOAA SWPC') + '，更新于 ' + esc(fmtLocal(new Date(d.fetched_at * 1000).toISOString())) + '。</p>' +
+          '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-solar-refresh>立即更新</button><button type="button" class="link-btn" data-solar-off>停止联网获取</button></div>'
+          : '<p class="tl-hint">还没有数据。</p><div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-solar-refresh>立即获取</button><button type="button" class="link-btn" data-solar-off>停止联网获取</button></div>');
+      $$('[data-h]', el).forEach(function (b) { b.style.height = b.getAttribute('data-h') + '%'; });
+    }
+    function load(refresh) {
+      return api('GET', '/api/solar' + (refresh ? '?refresh=1' : '')).then(render, function (e) { var el = $('[data-r="sol"]', box); if (el) el.innerHTML = '<p class="tl-warn">' + esc(e.message) + '</p>'; });
+    }
+    box.addEventListener('click', function (e) {
+      if (e.target.closest('[data-solar-on]')) { api('PUT', '/api/solar', { enabled: true }).then(function () { box.querySelector('[data-r="sol"]').innerHTML = '<p class="tl-hint">正在获取…</p>'; load(true); }); }
+      if (e.target.closest('[data-solar-off]')) { api('PUT', '/api/solar', { enabled: false }).then(function () { load(); }); }
+      if (e.target.closest('[data-solar-refresh]')) { e.target.closest('button').disabled = true; load(true); }
+    });
+    load();
+  }
+
+  // ---------------------------------------------------------------- Q 简语与缩语
+  var QCODES = [
+    ['QRA', '你的电台名称是什么？', '我的电台名称是……'], ['QRG', '我的准确频率是多少？', '你的准确频率是……'],
+    ['QRH', '我的频率有变化吗？', '你的频率有变化'], ['QRI', '我的音调怎么样？', '你的音调是……（1 好 2 一般 3 差）'],
+    ['QRK', '我的信号可辨度如何？', '你的信号可辨度是……（1–5）'], ['QRL', '你忙吗？这个频率有人用吗？', '我正忙 / 这个频率有人在用'],
+    ['QRM', '你受到人为干扰吗？', '我受到人为干扰'], ['QRN', '你受到天电干扰吗？', '我受到天电（静电）干扰'],
+    ['QRO', '要我增加发射功率吗？', '请增加发射功率'], ['QRP', '要我降低发射功率吗？', '请降低发射功率；也指小功率（CW ≤ 5 W）'],
+    ['QRQ', '要我发快一点吗？', '请发快一点'], ['QRS', '要我发慢一点吗？', '请发慢一点'],
+    ['QRT', '要我停止发射吗？', '请停止发射 / 我要关机了'], ['QRU', '你有给我的信息吗？', '我没有给你的信息'],
+    ['QRV', '你准备好了吗？', '我准备好了'], ['QRX', '你什么时候再呼叫我？', '请稍等，我会在……再呼叫你'],
+    ['QRZ', '谁在呼叫我？', '你被……呼叫'], ['QSA', '我的信号强度如何？', '你的信号强度是……（1–5）'],
+    ['QSB', '我的信号有衰落吗？', '你的信号有衰落'], ['QSD', '我的拍发有问题吗？', '你的拍发有问题'],
+    ['QSK', '你能在发报间隙收听吗？', '我能插入收听（全插入）'], ['QSL', '你能确认收到吗？', '我确认收到；也指通联确认卡'],
+    ['QSO', '你能直接和……联络吗？', '我能直接和……联络；也指一次通联'], ['QSP', '你能替我转告……吗？', '我会替你转告……'],
+    ['QST', '', '致所有业余电台的通告'], ['QSX', '你在收听……吗？', '我在收听……频率'],
+    ['QSY', '要我改到别的频率吗？', '请改到……频率'], ['QTC', '你有几份电报要发？', '我有……份电报'],
+    ['QTH', '你的位置在哪里？', '我的位置是……'], ['QTR', '现在准确时间是几点？', '准确时间是……']
+  ];
+  var ABBRS = [
+    ['73', '致以良好祝愿（通联结束常用）'], ['88', '爱与吻（多用于对女性业余家）'], ['55', '祝你成功'], ['CQ', '普遍呼叫，任何电台请回答'],
+    ['DE', '这是……（呼号前）'], ['K', '请发（邀请任何电台回答）'], ['KN', '请指定的电台发，其他电台勿插入'], ['BK', '打断 / 交给你'],
+    ['AR', '本次发报结束'], ['SK', '通联结束'], ['CL', '关闭电台'], ['R', '收到'], ['RR', '全部收到'], ['TU', '谢谢'], ['TNX', '谢谢'], ['TKS', '谢谢'],
+    ['FB', '很好'], ['GM', '早上好'], ['GA', '下午好'], ['GE', '晚上好'], ['GN', '晚安'], ['GL', '祝好运'], ['GD', '好 / 日安'],
+    ['OM', '老朋友（对男性业余家的称呼）'], ['YL', '女性业余家'], ['XYL', '妻子'], ['HI', '笑声'], ['ES', '和'], ['UR', '你的'], ['HR', '这里'],
+    ['NAME', '名字'], ['OP', '操作员'], ['RIG', '电台设备'], ['ANT', '天线'], ['PWR', '功率'], ['WX', '天气'], ['TEMP', '温度'],
+    ['RST', '信号报告（可读度、强度、音调）'], ['RPT', '报告；也指中继'], ['PSE', '请'], ['AGN', '再一次'], ['NR', '编号'], ['SRI', '对不起'],
+    ['CFM', '确认'], ['CUL', '再见（See you later）'], ['CUAGN', '再会'], ['DX', '远距离通联 / 远方电台'], ['ABT', '大约'], ['ALL', '全部'],
+    ['B4', '之前'], ['BURO', '卡片局（QSL 卡转发机构）'], ['DR', '亲爱的'], ['FER', '为了'], ['HPE', '希望'], ['HW', '怎么样'], ['LID', '操作不熟练的电台'],
+    ['MNI', '很多'], ['MSG', '信息'], ['NIL', '没有'], ['OK', '好的'], ['PSE QSL', '请寄 QSL 卡'], ['QSL VIA', 'QSL 卡经由……寄送'], ['SIG', '信号'],
+    ['SOTA', '山顶通联活动'], ['POTA', '公园通联活动'], ['IOTA', '海岛通联活动'], ['TX', '发射机'], ['RX', '接收机'], ['TRX', '收发信机'],
+    ['UTC', '世界协调时'], ['VY', '非常'], ['WKD', '已联络'], ['WPM', '每分钟字数（CW 速度）'], ['5NN', 'CW 中 599 的简写（N = 9）']
+  ];
+  var PHONETIC_TABLE = 'Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu'.split(' ');
+  function toolQ(box) {
+    box.innerHTML = '<div class="tl-search"><input class="input" type="search" data-qs placeholder="搜索：QSL、天气、73、谢谢…" aria-label="搜索 Q 简语与缩语" autocomplete="off"></div>' +
+      '<div data-r="qlist"></div>';
+    function render(f) {
+      f = (f || '').trim().toLowerCase();
+      var hit = function () { return !f || Array.prototype.some.call(arguments, function (s) { return String(s).toLowerCase().indexOf(f) >= 0; }); };
+      var q = QCODES.filter(function (x) { return hit(x[0], x[1], x[2]); }), a = ABBRS.filter(function (x) { return hit(x[0], x[1]); });
+      var ph = PHONETIC_TABLE.filter(function (w) { return hit(w, w[0]); });
+      $('[data-r="qlist"]', box).innerHTML =
+        (q.length ? '<h3 class="sol-h">Q 简语 <em>加问号为询问，不加为陈述</em></h3><dl class="qlist">' + q.map(function (x) {
+          return '<div><dt class="mono">' + x[0] + '</dt><dd>' + (x[1] ? '<span class="qq">' + esc(x[0]) + '?</span> ' + esc(x[1]) + '<br>' : '') + esc(x[2]) + '</dd></div>';
+        }).join('') + '</dl>' : '') +
+        (a.length ? '<h3 class="sol-h">常用缩语</h3><dl class="qlist abbr">' + a.map(function (x) { return '<div><dt class="mono">' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
+        (ph.length ? '<h3 class="sol-h">字母解释法（ICAO）</h3><div class="phon-grid">' + ph.map(function (w) { return '<span><b>' + w[0] + '</b>' + w + '</span>'; }).join('') +
+          (!f ? '<span><b>0</b>Zero</span><span><b>1</b>One</span><span><b>2</b>Two</span><span><b>3</b>Tree</span><span><b>4</b>Fower</span><span><b>5</b>Fife</span><span><b>6</b>Six</span><span><b>7</b>Seven</span><span><b>8</b>Eight</span><span><b>9</b>Niner</span><span><b>/</b>Stroke</span>' : '') + '</div>' : '') +
+        (!q.length && !a.length && !ph.length ? '<p class="tl-hint">没有找到“' + esc(f) + '”。</p>' : '');
+    }
+    $('[data-qs]', box).addEventListener('input', debounce(function () { render(this.value); }, 120));
+    render('');
+  }
+
+  // ---------------------------------------------------------------- 链路预算
+  function toolLink(box) {
+    var f0 = Log.form && toolFloat(Log.form.elements.freq.value);
+    box.innerHTML =
+      '<section class="tl-sec"><h3>链路</h3><div class="tl-grid tl-4">' +
+        toolNum('f', '频率', 'MHz', { v: f0 || 145 }) + toolNum('d', '距离', 'km', { v: 30 }) + toolNum('p', '发射功率', 'W', { v: 5 }) + toolNum('lt', '发射端馈线损耗', 'dB', { v: 1 }) +
+        toolNum('gt', '发射天线增益', 'dBi', { v: 2.15 }) + toolNum('gr', '接收天线增益', 'dBi', { v: 2.15 }) + toolNum('lr', '接收端馈线损耗', 'dB', { v: 1 }) + toolNum('sens', '接收灵敏度', 'dBm', { v: -120 }) +
+      '</div><div class="tl-cards" data-r="lk"></div></section>' +
+      '<section class="tl-sec"><h3>天线增益换算</h3><div class="tl-grid">' + toolNum('dbi', '增益', 'dBi', { v: 2.15 }) + toolNum('dbd', '增益', 'dBd') + '</div>' +
+        '<p class="tl-hint">半波偶极子相对理想点源的增益为 2.15 dB：dBi = dBd + 2.15。比较天线时先统一单位。</p></section>' +
+      '<section class="tl-sec"><h3>视距</h3><div class="tl-grid">' + toolNum('h1', '我方天线高度', 'm（海拔差）', { v: 30 }) + toolNum('h2', '对方天线高度', 'm', { v: 10 }) + '</div><div class="tl-result" data-r="los"></div></section>' +
+      '<p class="tl-note">自由空间路径损耗 FSPL = 20·lg d(km) + 20·lg f(MHz) + 32.45，只适用于无遮挡的视距传播；短波靠电离层反射，不能用它估算。视距按地球半径算出的是光学视距（3.57·(√h₁+√h₂)），考虑大气折射（等效地球半径 4/3）的无线电视距要远约 15%（4.12·(√h₁+√h₂)）。</p>';
+    var q = function (n) { return toolFloat($('[name="' + n + '"]', box).value); };
+    function link() {
+      var f = q('f'), d = q('d'), p = q('p'), lt = q('lt') || 0, gt = q('gt') || 0, gr = q('gr') || 0, lr = q('lr') || 0, sens = q('sens');
+      var out = $('[data-r="lk"]', box);
+      if (!f || f <= 0 || !d || d <= 0 || !p || p <= 0) { out.innerHTML = '<p class="tl-hint">输入频率、距离和发射功率。</p>'; return; }
+      var pdbm = 10 * Math.log10(p * 1000), eirp = pdbm - lt + gt, erp = eirp - 2.15;
+      var fspl = 20 * Math.log10(d) + 20 * Math.log10(f) + 32.45, rx = eirp - fspl + gr - lr;
+      var s9 = f >= 30 ? -93 : -73, s = 9 + (rx - s9) / 6;
+      var stxt = s > 9 ? 'S9 + ' + fixed(rx - s9, 0) + ' dB' : s < 1 ? '低于 S1' : 'S' + Math.round(s);
+      var wFmt = function (dbm) { var w = Math.pow(10, dbm / 10) / 1000; return w >= 1 ? fixed(w, 1) + ' W' : fixed(w * 1000, 1) + ' mW'; };
+      out.innerHTML =
+        '<div class="tl-card"><h3 class="tl-card-h">发射</h3>' + outRow('发射功率', fixed(pdbm, 1) + ' dBm') + outRow('EIRP', fixed(eirp, 1) + ' dBm', wFmt(eirp)) + outRow('ERP', fixed(erp, 1) + ' dBm', wFmt(erp)) + '</div>' +
+        '<div class="tl-card"><h3 class="tl-card-h">传播</h3>' + outRow('自由空间损耗', fixed(fspl, 1) + ' dB') + outRow('接收电平', fixed(rx, 1) + ' dBm', stxt) +
+          (sens != null ? outRow('链路余量', '<b class="' + (rx - sens >= 10 ? 'good' : rx - sens >= 0 ? 'warnc' : 'badc') + '">' + fixed(rx - sens, 1) + ' dB</b>', rx - sens >= 10 ? '充足' : rx - sens >= 0 ? '勉强' : '不足') : '') + '</div>';
+    }
+    function gain(src) {
+      var v = q(src);
+      if (v == null) return;
+      $('[name="' + (src === 'dbi' ? 'dbd' : 'dbi') + '"]', box).value = fixed(src === 'dbi' ? v - 2.15 : v + 2.15, 2);
+    }
+    function los() {
+      var h1 = q('h1'), h2 = q('h2'), r = $('[data-r="los"]', box), d = q('d');
+      if (h1 == null || h2 == null || h1 < 0 || h2 < 0) { r.innerHTML = ''; return; }
+      var opt = 3.57 * (Math.sqrt(h1) + Math.sqrt(h2)), radio = 4.12 * (Math.sqrt(h1) + Math.sqrt(h2));
+      r.innerHTML = outRow('光学视距', fixed(opt, 1) + ' km') + outRow('无线电视距', fixed(radio, 1) + ' km', '等效地球半径 4/3') +
+        (d ? outRow('上面的距离', fixed(d, 1) + ' km', d <= radio ? '在视距内' : '超出视距，需要中继、反射或其他传播方式') : '');
+    }
+    box.addEventListener('input', debounce(function (e) {
+      var n = e.target.name;
+      if (n === 'dbi' || n === 'dbd') gain(n);
+      link(); los();
+    }, 150));
+    gain('dbi'); link(); los();
+  }
+
+  // ---------------------------------------------------------------- 亚音速查
+  function toolTones(box) {
+    var tones = (App.settings && App.settings.ctcss) || [];
+    box.innerHTML = '<div class="tl-search"><input class="input" type="search" data-ts placeholder="搜索：88.5、023、D754…" aria-label="搜索亚音" autocomplete="off"></div><div data-r="tones"></div>' +
+      '<p class="tl-note">点按即可复制。CTCSS 为模拟亚音（单位 Hz）；DCS 为数字亚音，D023N 为正码、D023I 为反码。不少电台用序号表示亚音，但各品牌的序号顺序不同，写频时请以频率或码值为准，对照电台说明书。</p>';
+    function render(f) {
+      f = (f || '').trim().toUpperCase().replace(/^D/, '');
+      var ct = tones.filter(function (t) { return !f || String(t.toFixed(1)).indexOf(f) >= 0; });
+      var dc = DCS_CODES.filter(function (c) { return !f || c.indexOf(f.replace(/[NI]$/, '')) >= 0; });
+      $('[data-r="tones"]', box).innerHTML =
+        (ct.length ? '<h3 class="sol-h">CTCSS 模拟亚音 <em>' + ct.length + ' 个</em></h3><div class="tone-grid">' + ct.map(function (t) {
+          return '<button type="button" class="tone-chip" data-copy="' + t.toFixed(1) + '"><b>' + t.toFixed(1) + '</b><span>Hz</span></button>';
+        }).join('') + '</div>' : '') +
+        (dc.length ? '<h3 class="sol-h">DCS 数字亚音 <em>' + dc.length + ' 个</em></h3><div class="tone-grid dcs">' + dc.map(function (c) {
+          return '<button type="button" class="tone-chip" data-copy="D' + c + 'N"><b>' + c + '</b><span>D' + c + 'N</span></button>';
+        }).join('') + '</div>' : '') +
+        (!ct.length && !dc.length ? '<p class="tl-hint">没有找到“' + esc(f) + '”。</p>' : '');
+    }
+    $('[data-ts]', box).addEventListener('input', debounce(function () { render(this.value); }, 100));
+    render('');
+  }
+
+  var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, fax: toolFax, apt: toolApt, gallery: toolGallery };
+  function renderTools() {
+    var cur = store('tool') || 'grid';
+    if (!TOOL_FN[cur]) cur = 'grid';
+    $('#tool-nav').innerHTML = TOOLS.map(function (t) {
+      return '<button type="button" class="tool-item" role="tab" data-tool="' + t.id + '" aria-selected="' + String(t.id === cur) + '" aria-controls="tool-panel">' + icon(t.icon) +
+        '<span><b>' + t.name + '</b><em>' + t.desc + '</em></span></button>';
+    }).join('');
+    var t = TOOLS.filter(function (x) { return x.id === cur; })[0];
+    clearInterval(Tools.timer);
+    if (Tools.cleanup) { Tools.cleanup(); Tools.cleanup = null; }
+    var panel = $('#tool-panel');
+    panel.innerHTML = '<header class="tool-head"><h2>' + t.name + '</h2><p>' + t.desc + '</p></header><div class="tool-body"></div>';
+    panel.setAttribute('aria-label', t.name);
+    TOOL_FN[cur]($('.tool-body', panel));
+  }
+  function initTools() {
+    $('#tool-nav').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tool]');
+      if (!b) return;
+      store('tool', b.getAttribute('data-tool'));
+      renderTools();
+      if (window.matchMedia('(max-width: 720px)').matches) $('#tool-panel').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    });
+    $('#tool-nav').addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      var items = $$('[data-tool]', this), i = items.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      var n = items[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length];
+      n.focus(); n.click(); setTimeout(function () { var x = $('[data-tool="' + n.getAttribute('data-tool') + '"]'); if (x) x.focus(); }, 0);
+    });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-copy]');
+      if (b) copyText(b.getAttribute('data-copy')).then(function (ok) { toast(ok ? '已复制 ' + b.getAttribute('data-copy') : '复制失败', ok ? 'ok' : 'err'); });
+    });
+  }
+
+  // ================================================================== 图像解码与图片库
+  var Img = { session: [] };
+  function nowUtcInput() { var u = utcParts(); return u.date + ' ' + u.time.slice(0, 5); }
+
+  // 保存表单：解码结果或导入的图片都用它
+  function saveFormHtml(def) {
+    return '<form class="img-save" novalidate>' +
+      '<div class="tl-grid tl-4">' +
+        '<label class="field tl-field"><span class="field-label">标题</span><input class="input" name="title" maxlength="80" value="' + esc(def.title || '') + '"></label>' +
+        '<label class="field tl-field"><span class="field-label">对方呼号</span><input class="input mono upper" name="call" maxlength="20" autocapitalize="characters" spellcheck="false" value="' + esc(def.call || '') + '"></label>' +
+        '<label class="field tl-field"><span class="field-label">频率</span><input class="input mono" name="freq" inputmode="decimal" maxlength="12" placeholder="MHz" value="' + esc(def.freq || '') + '"></label>' +
+        '<label class="field tl-field"><span class="field-label">时间（UTC）</span><input class="input mono" name="ts" maxlength="16" placeholder="YYYY-MM-DD HH:MM" value="' + esc(def.ts || nowUtcInput()) + '"></label>' +
+      '</div>' +
+      '<div class="tl-grid">' +
+        '<label class="field tl-field"><span class="field-label">关联通联记录</span><select class="input select" name="qso_id"><option value="">不关联</option></select></label>' +
+        '<label class="field tl-field"><span class="field-label">备注</span><input class="input" name="note" maxlength="500" value="' + esc(def.note || '') + '"></label>' +
+      '</div><p class="form-error" role="alert"></p>' +
+      '<div class="tl-actions"><button type="submit" class="btn btn-primary btn-sm">' + icon('i-check') + (def.id ? '保存修改' : '保存到图片库') + '</button>' + (def.extra || '') + '</div></form>';
+  }
+  // 按呼号列出可关联的通联记录
+  function fillQsoOptions(form, selected) {
+    var sel = form.elements.qso_id, call = normCall(form.elements.call.value);
+    var p = call.length >= 3 ? api('GET', '/api/qso?limit=30&q=' + encodeURIComponent(call)) : api('GET', '/api/qso?limit=15');
+    return p.then(function (r) {
+      var items = r.items.slice();
+      if (selected && !items.some(function (q) { return q.id === selected; })) items.unshift({ id: selected, call: '#' + selected, ts: '', band: '', mode: '' });
+      sel.innerHTML = '<option value="">不关联</option>' + items.map(function (q) {
+        return '<option value="' + q.id + '"' + (q.id === selected ? ' selected' : '') + '>' + esc([q.ts.slice(0, 16), q.call, q.band, q.mode].filter(Boolean).join(' · ')) + '</option>';
+      }).join('');
+      sel.value = selected ? String(selected) : '';
+      sel.dispatchEvent(new Event('change'));
+    }).catch(function () {});
+  }
+  function readSaveForm(form) {
+    var e = form.elements;
+    return { title: e.title.value.trim(), call: normCall(e.call.value), freq: e.freq.value.trim(), ts: e.ts.value.trim(), qso_id: e.qso_id.value, note: e.note.value.trim() };
+  }
+  function wireSaveForm(form, onSubmit, selected) {
+    initControls(form);
+    fillQsoOptions(form, selected);
+    form.elements.call.addEventListener('change', function () { fillQsoOptions(form, +form.elements.qso_id.value || null); });
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var err = $('.form-error', form); err.textContent = '';
+      var data = readSaveForm(form);
+      if (data.ts && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(data.ts)) { err.textContent = '时间格式应为 YYYY-MM-DD HH:MM（UTC）'; return; }
+      onSubmit(data).catch(function (e2) { err.textContent = e2.message; });
+    });
+  }
+  function canvasBlob(canvas) { return new Promise(function (res) { canvas.toBlob(res, 'image/png'); }); }
+  function uploadImage(blob, meta) {
+    var qs = Object.keys(meta).filter(function (k) { return meta[k] !== '' && meta[k] != null; })
+      .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(meta[k]); }).join('&');
+    return api('POST', '/api/images?' + qs, blob, true);
+  }
+  function downloadCanvas(canvas, name) {
+    canvas.toBlob(function (b) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }, 'image/png');
+  }
+  function drawRGBA(canvas, w, h, data, denoise) {
+    canvas.width = w; canvas.height = h;
+    var px = denoise ? QSODSP.median3(data, w, h) : data;
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
+  }
+
+  // ---------------------------------------------------------------- SSTV
+  var SSTV_RATE = 12000;
+  function toolSstv(box) {
+    var modes = Object.keys(QSODSP.MODES).map(function (k) { return QSODSP.MODES[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    var secure = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    var curFreq = Log.form ? Log.form.elements.freq.value : '';
+    box.innerHTML =
+      '<div class="dec-bar">' +
+        '<div class="seg" role="radiogroup" aria-label="输入方式" data-src>' +
+          '<button type="button" role="radio" data-v="live" aria-checked="' + String(store('sstvSrc') !== 'file') + '">' + icon('i-wave') + '实时收听</button>' +
+          '<button type="button" role="radio" data-v="file" aria-checked="' + String(store('sstvSrc') === 'file') + '">' + icon('i-up') + '录音文件</button></div>' +
+        '<label class="field dec-mode"><span class="field-label">模式</span><select class="input select" name="mode"><option value="0">自动识别（VIS）</option>' +
+          modes.map(function (m) { return '<option value="' + m.vis + '">' + esc(m.name) + '（' + m.w + '×' + m.h + '）</option>'; }).join('') + '</select></label>' +
+        '<label class="switch dec-dn"><input type="checkbox" name="denoise"' + (store('sstvDenoise') ? ' checked' : '') + '><span class="switch-ui"></span><span>降噪</span></label>' +
+      '</div>' +
+      '<div class="dec-src" data-pane="live">' +
+        (secure ? '<div class="dec-live"><button type="button" class="btn btn-primary" data-live-start>' + icon('i-wave') + '开始收听</button>' +
+          '<div class="dec-meter" aria-hidden="true"><i data-level></i></div><canvas class="dec-wf" width="300" height="56" data-wf aria-label="音频频谱"></canvas></div>' +
+          '<p class="tl-hint">把电台的音频接到电脑或手机的麦克风 / 声卡输入，音量调到电平条在中间偏右。收到 VIS 码后自动开始，一幅图结束后继续等下一幅。</p>'
+          : '<div class="tl-empty slim">' + icon('i-alert') + '<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风，你现在是用 http 地址打开的。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ' + esc(location.port || '80') + '</code>），再用 https 地址打开本页，详见 README。录音文件解码不受影响。</p></div>') +
+      '</div>' +
+      '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以；一个文件里有多幅图会依次解出</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
+        '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status>等待信号</div><canvas class="dec-canvas" data-canvas width="320" height="256"></canvas></div>' +
+      '<div class="dec-list" data-list></div>' +
+      '<div data-save></div>' +
+      '<p class="tl-note">支持 Robot 36/72、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240，自动识别 VIS 码，自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p>';
+    var canvas = $('[data-canvas]', box), ctx = canvas.getContext('2d'), status = $('[data-status]', box);
+    var mode = $('[name=mode]', box), dn = $('[name=denoise]', box);
+    initControls(box);
+    function setSrc(v) {
+      store('sstvSrc', v);
+      $$('[data-src] [data-v]', box).forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === v)); });
+      $$('[data-pane]', box).forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== v; });
+    }
+    setSrc(store('sstvSrc') === 'file' ? 'file' : 'live');
+    $('[data-src]', box).addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) { stopLive(); setSrc(b.getAttribute('data-v')); } });
+    dn.addEventListener('change', function () { store('sstvDenoise', dn.checked); var cur = Img.session[Img.cur]; if (cur) showResult(Img.cur); });
+
+    var pending = false, dec = null;
+    function makeDecoder(file) {
+      return new QSODSP.SSTVDecoder(SSTV_RATE, {
+        file: file, mode: +mode.value || 0,
+        onStart: function (m) {
+          canvas.width = m.w; canvas.height = m.h; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, m.w, m.h);
+          status.innerHTML = '<b>' + esc(m.name) + '</b> · 正在接收…';
+          canvas.classList.add('active');
+        },
+        onLine: function (d, n) {
+          var m = d.mode, y0 = m.color === 'pd' ? 2 * n : m.color === 'r36' ? Math.max(0, n - 1) : n, y1 = m.color === 'pd' ? 2 * n + 1 : n;
+          var rows = y1 - y0 + 1, slice = d.img.subarray(y0 * m.w * 4, (y1 + 1) * m.w * 4);
+          ctx.putImageData(new ImageData(new Uint8ClampedArray(slice), m.w, rows), 0, y0);
+          if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; status.innerHTML = '<b>' + esc(m.name) + '</b> · 第 ' + (n + 1) + ' / ' + m.rows + ' 行' + (d.off ? ' · 频偏 ' + (d.off > 0 ? '+' : '') + Math.round(d.off) + ' Hz' : ''); }); }
+        },
+        onDone: function (r) {
+          canvas.classList.remove('active');
+          if (r.rows < 16) { status.textContent = '信号中断，图像太短，已丢弃'; return; }
+          Img.session.unshift({ r: r, time: nowUtcInput(), freq: curFreq });
+          showResult(0);
+          renderList();
+          toast('收到一幅 ' + r.mode.name + ' 图像');
+        },
+        onError: function (msg) { status.textContent = msg; }
+      });
+    }
+    function showResult(i) {
+      var it = Img.session[i];
+      if (!it) return;
+      Img.cur = i;
+      var r = it.r;
+      drawRGBA(canvas, r.width, r.height, r.data, dn.checked);
+      status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + r.rows + ' 行 · ' + esc(it.time) + ' UTC' +
+        (r.offset ? ' · 频偏 ' + (r.offset > 0 ? '+' : '') + r.offset + ' Hz' : '') + ' · 时钟校正 ' + ((r.slant - 1) * 1e6).toFixed(0) + ' ppm';
+      var sv = $('[data-save]', box);
+      sv.innerHTML = '<h3 class="sol-h">保存这幅图</h3>' + saveFormHtml({ title: r.mode.name, ts: it.time, freq: it.freq,
+        call: Log.form ? Log.form.elements.call.value : '', extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + '下载 PNG</button>' });
+      var form = $('form', sv);
+      wireSaveForm(form, function (data) {
+        data.kind = 'sstv'; data.mode = r.mode.name;
+        return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) {
+          it.saved = img.id; renderList(); toast('已保存到图片库');
+          sv.innerHTML = '<p class="tl-hint">已保存为图片库 #' + img.id + '。</p>';
+        });
+      });
+      $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(canvas, 'sstv-' + it.time.replace(/[^0-9]/g, '') + '.png'); });
+    }
+    function renderList() {
+      var list = $('[data-list]', box);
+      list.innerHTML = Img.session.length ? '<h3 class="sol-h">本次收到 <em>' + Img.session.length + ' 幅，刷新页面前请保存</em></h3><div class="dec-thumbs">' + Img.session.map(function (it, i) {
+        return '<button type="button" class="dec-thumb' + (i === Img.cur ? ' on' : '') + '" data-pick-img="' + i + '"><canvas width="' + it.r.width + '" height="' + it.r.height + '"></canvas><span>' + esc(it.r.mode.name) + (it.saved ? ' · 已保存' : '') + '</span></button>';
+      }).join('') + '</div>' : '';
+      $$('[data-pick-img]', list).forEach(function (b) {
+        var it = Img.session[+b.getAttribute('data-pick-img')];
+        b.querySelector('canvas').getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(it.r.data), it.r.width, it.r.height), 0, 0);
+        b.addEventListener('click', function () { showResult(+b.getAttribute('data-pick-img')); renderList(); });
+      });
+    }
+    renderList();
+    if (Img.session.length) showResult(0);
+
+    // ---- 录音文件
+    var fileIn = $('[data-file]', box);
+    $('[data-pick]', box).addEventListener('click', function () { fileIn.click(); });
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files[0]; fileIn.value = '';
+      if (!f) return;
+      if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
+      var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
+      prog.hidden = false; bar.style.width = '0%';
+      status.textContent = '正在读取 ' + f.name + ' …';
+      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, SSTV_RATE); }).then(function (a) {
+        status.textContent = '正在解码（' + Math.round(a.duration) + ' 秒录音）…';
+        var d = makeDecoder(true), pos = 0, chunk = SSTV_RATE * 2, before = Img.session.length;
+        (function step() {
+          if (!document.body.contains(box)) return;
+          var end = Math.min(a.samples.length, pos + chunk);
+          d.push(a.samples.subarray(pos, end)); pos = end;
+          bar.style.width = (pos / a.samples.length * 100).toFixed(1) + '%';
+          if (pos < a.samples.length) { setTimeout(step, 0); return; }
+          d.finish(); prog.hidden = true;
+          if (Img.session.length === before) status.textContent = '没有找到 SSTV 图像。如果录音里没有 VIS 码（开头的“嘀嘟”声），请手动选择模式后重试。';
+        })();
+      }).catch(function (e) { prog.hidden = true; status.textContent = e.message; });
+    });
+
+    // ---- 实时收听
+    var live = null;
+    function stopLive() {
+      if (!live) return;
+      try { live.proc.disconnect(); live.src.disconnect(); live.stream.getTracks().forEach(function (t) { t.stop(); }); live.ctx.close(); } catch (e) { /* ignore */ }
+      if (live.dec) live.dec.finish();
+      live = null;
+      var b = $('[data-live-start]', box);
+      if (b) { b.innerHTML = icon('i-wave') + '开始收听'; b.classList.remove('btn-danger'); }
+      if (status.textContent.indexOf('正在收听') === 0) status.textContent = '已停止';
+      Tools.cleanup = null;
+    }
+    var startBtn = $('[data-live-start]', box);
+    if (startBtn) startBtn.addEventListener('click', function () {
+      if (live) { stopLive(); return; }
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
+        var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
+        var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1);
+        var rs = new QSODSP.Resampler(actx.sampleRate, SSTV_RATE), d = makeDecoder(false);
+        var wf = $('[data-wf]', box), wctx = wf.getContext('2d'), level = $('[data-level]', box);
+        live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d };
+        proc.onaudioprocess = function (ev) {
+          var x = ev.inputBuffer.getChannelData(0), y = rs.process(x);
+          d.push(y);
+          // 电平条
+          var pk = 0; for (var i = 0; i < x.length; i += 4) { var a2 = Math.abs(x[i]); if (a2 > pk) pk = a2; }
+          level.style.width = Math.min(100, pk * 100).toFixed(0) + '%';
+          level.className = pk > 0.95 ? 'clip' : pk < 0.05 ? 'low' : '';
+          // 瀑布图：1000–2500 Hz
+          var img = wctx.getImageData(0, 1, wf.width, wf.height - 1); wctx.putImageData(img, 0, 0);
+          var row = wctx.createImageData(wf.width, 1), N = Math.min(y.length, 1024);
+          for (var c = 0; c < wf.width; c++) {
+            var fr = 1000 + c / wf.width * 1500, w2 = 2 * Math.PI * fr / SSTV_RATE, re = 0, im = 0;
+            for (var k = 0; k < N; k += 2) { re += y[k] * Math.cos(w2 * k); im -= y[k] * Math.sin(w2 * k); }
+            var v = Math.min(255, Math.sqrt(re * re + im * im) / N * 1400), o = c * 4;
+            row.data[o] = v; row.data[o + 1] = v * 0.55; row.data[o + 2] = 40 + v * 0.2; row.data[o + 3] = 255;
+          }
+          wctx.putImageData(row, 0, wf.height - 1);
+        };
+        src.connect(proc); proc.connect(actx.destination);
+        startBtn.innerHTML = icon('i-x') + '停止收听'; startBtn.classList.add('btn-danger');
+        status.textContent = '正在收听，等待 VIS 码…';
+        Tools.cleanup = stopLive;
+      }, function (e) { status.textContent = '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message); });
+    });
+  }
+
+  // ---------------------------------------------------------------- 气象传真（WEFAX）
+  var FAX_RATE = 6000;
+  var FAX_STATIONS = [
+    ['JMH 东京（日本气象厅）', '3622.5 / 7795 / 13988.5 kHz', '天气图、海浪、海温、台风'],
+    ['DDH/DDK 汉堡（德国气象局）', '3855 / 7880 / 13882.5 kHz', '北大西洋、欧洲天气图'],
+    ['NMC 旧金山 / NMG 新奥尔良 / NOJ 阿拉斯加（美国）', '多个频率', '太平洋、墨西哥湾、阿拉斯加']
+  ];
+  function toolFax(box) {
+    var secure = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    box.innerHTML =
+      '<div class="dec-bar">' +
+        '<div class="seg" role="radiogroup" aria-label="输入方式" data-src>' +
+          '<button type="button" role="radio" data-v="live" aria-checked="' + String(store('faxSrc') !== 'file') + '">' + icon('i-wave') + '实时收听</button>' +
+          '<button type="button" role="radio" data-v="file" aria-checked="' + String(store('faxSrc') === 'file') + '">' + icon('i-up') + '录音文件</button></div>' +
+        '<label class="field dec-mode sm"><span class="field-label">行速</span><select class="input select" name="lpm"><option value="0">自动</option><option value="120">120 行/分</option><option value="90">90 行/分</option><option value="60">60 行/分</option><option value="240">240 行/分</option></select></label>' +
+        '<label class="field dec-mode sm"><span class="field-label">IOC</span><select class="input select" name="ioc"><option value="0">自动</option><option value="576">576</option><option value="288">288</option></select></label>' +
+        '<label class="switch dec-dn"><input type="checkbox" name="manual"><span class="switch-ui"></span><span>不等开始信号</span></label>' +
+      '</div>' +
+      '<div class="dec-src" data-pane="live">' +
+        (secure ? '<div class="dec-live"><button type="button" class="btn btn-primary" data-live-start>' + icon('i-wave') + '开始收听</button><div class="dec-meter" aria-hidden="true"><i data-level></i></div></div>' +
+          '<p class="tl-hint">电台用 USB，调到公布频率减 1.9 kHz（例如 JMH 7795 kHz 调 7793.1 kHz），关掉降噪和窄滤波。收到开始信号后自动开始，收到结束信号自动结束。</p>'
+          : '<div class="tl-empty slim">' + icon('i-alert') + '<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ' + esc(location.port || '80') + '</code>），再用 https 地址打开本页。录音文件解码不受影响。</p></div>') +
+      '</div>' +
+      '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">一幅图约 10–20 分钟；录音没有从开始信号录起时，打开“不等开始信号”</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
+        '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status>等待开始信号</div><canvas class="dec-canvas fax" data-canvas width="1810" height="60"></canvas></div>' +
+      '<div class="fax-adjust" hidden>' +
+        '<label class="field tl-field"><span class="field-label">倾斜校正<em data-ppm-v></em></span><input type="range" name="ppm" min="-3000" max="3000" step="5"></label>' +
+        '<label class="field tl-field"><span class="field-label">左右平移<em data-shift-v></em></span><input type="range" name="shift" min="0" max="999" step="1" value="0"></label>' +
+        '<div class="fax-sw"><label class="switch"><input type="checkbox" name="invert"><span class="switch-ui"></span><span>反色</span></label>' +
+        '<label class="switch"><input type="checkbox" name="rot"><span class="switch-ui"></span><span>旋转 180°</span></label></div>' +
+      '</div>' +
+      '<div data-save></div>' +
+      '<h3 class="sol-h">常见气象传真台</h3><div class="tl-table-wrap"><table class="tl-table"><thead><tr><th>电台</th><th>频率（公布频率）</th><th>内容</th></tr></thead><tbody>' +
+        FAX_STATIONS.map(function (s) { return '<tr><td>' + esc(s[0]) + '</td><td class="mono">' + esc(s[1]) + '</td><td class="note">' + esc(s[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="tl-note">频率与节目表会调整，收听前请查看各气象机构公布的最新节目表。制式：副载波调频，1500 Hz 黑、2300 Hz 白；开始信号 300 Hz（IOC 576）/ 675 Hz（IOC 288），结束信号 450 Hz。程序用定相信号自动对齐行首、测出时钟偏差；没有定相信号时，用上面的滑块手动拉正。</p>';
+    var canvas = $('[data-canvas]', box), ctx = canvas.getContext('2d'), status = $('[data-status]', box), adj = $('.fax-adjust', box);
+    var q = function (n) { return $('[name="' + n + '"]', box); };
+    initControls(box);
+    function setSrc(v) {
+      store('faxSrc', v);
+      $$('[data-src] [data-v]', box).forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === v)); });
+      $$('[data-pane]', box).forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== v; });
+    }
+    setSrc(store('faxSrc') === 'file' ? 'file' : 'live');
+    $('[data-src]', box).addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) { stop(); setSrc(b.getAttribute('data-v')); } });
+
+    var res = null, info = null, live = null;
+    function makeDecoder(file) {
+      return new QSODSP.WefaxDecoder(FAX_RATE, {
+        file: file, lpm: +q('lpm').value || 0, ioc: +q('ioc').value || 0, manual: q('manual').checked,
+        onTone: function (ioc) { status.innerHTML = '收到开始信号（IOC ' + ioc + '）…'; },
+        onStart: function (i) {
+          // 新的一幅开始：清空画布和上一幅的调整项
+          adj.hidden = true; $('[data-save]', box).innerHTML = ''; res = null;
+          info = i; canvas.width = i.width; canvas.height = 60; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          status.innerHTML = '<b>WEFAX</b> · IOC ' + i.ioc + (i.manual ? ' · 手动开始' : ' · 正在定相…');
+        },
+        onPhase: function (p) { status.innerHTML = '<b>WEFAX</b> · ' + p.lpm + ' 行/分 · IOC ' + info.ioc + ' · 时钟偏差 ' + Math.round(p.ppm) + ' ppm · 正在接收…'; },
+        onLine: function (d, n, row) {
+          if (n >= canvas.height) {   // 画布按需加高
+            var keep = ctx.getImageData(0, 0, canvas.width, canvas.height), h = canvas.height * 2;   // 只在加高时读回，次数很少
+            canvas.height = h; ctx.putImageData(keep, 0, 0);
+          }
+          var img = ctx.createImageData(d.width, 1);
+          for (var x = 0; x < d.width; x++) { var o = x * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = row[x]; img.data[o + 3] = 255; }
+          ctx.putImageData(img, 0, n);
+          if (n % 10 === 0) status.innerHTML = '<b>WEFAX</b> · ' + d.lpm + ' 行/分 · IOC ' + d.ioc + ' · 第 ' + (n + 1) + ' 行';
+        },
+        onDone: function (r) {
+          if (r.height < 20) { status.textContent = '图像太短，已丢弃'; return; }
+          res = r;
+          q('ppm').value = r.ppm; q('shift').value = 0; q('invert').checked = false; q('rot').checked = false;
+          adj.hidden = false; redraw(); saveForm();
+          status.innerHTML = '<b>WEFAX</b> · ' + r.lpm + ' 行/分 · IOC ' + r.ioc + ' · ' + r.height + ' 行 · 时钟偏差 ' + r.ppm + ' ppm' + (r.phased ? '' : ' · 未找到定相信号，请用滑块拉正');
+          toast('收到一幅气象传真图');
+        }
+      });
+    }
+    function redraw() {
+      if (!res) return;
+      var ppm = +q('ppm').value, shift = +q('shift').value / 1000;
+      $('[data-ppm-v]', box).textContent = (ppm > 0 ? '+' : '') + ppm + ' ppm';
+      $('[data-shift-v]', box).textContent = Math.round(shift * 100) + '%';
+      var im = res.render(ppm, shift, q('invert').checked);
+      if (q('rot').checked) {
+        var d = im.data, n = d.length / 4;
+        for (var i = 0; i < n / 2; i++) for (var c = 0; c < 4; c++) { var a = i * 4 + c, b2 = (n - 1 - i) * 4 + c, t = d[a]; d[a] = d[b2]; d[b2] = t; }
+      }
+      drawRGBA(canvas, im.width, im.height, im.data, false);
+    }
+    var redrawSoon = debounce(redraw, 120);
+    ['ppm', 'shift'].forEach(function (n) { q(n).addEventListener('input', redrawSoon); });
+    ['invert', 'rot'].forEach(function (n) { q(n).addEventListener('change', redraw); });
+    function saveForm() {
+      var sv = $('[data-save]', box), freq = Log.form ? Log.form.elements.freq.value : '';
+      sv.innerHTML = '<h3 class="sol-h">保存</h3>' + saveFormHtml({ title: 'JMH 天气图', freq: freq, extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + '下载 PNG</button>' });
+      var form = $('form', sv);
+      wireSaveForm(form, function (data) {
+        data.kind = 'fax'; data.mode = 'WEFAX ' + res.lpm + '/' + res.ioc;
+        return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) { toast('已保存到图片库'); sv.innerHTML = '<p class="tl-hint">已保存为图片库 #' + img.id + '。</p>'; });
+      });
+      $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(canvas, 'wefax-' + nowUtcInput().replace(/[^0-9]/g, '') + '.png'); });
+    }
+
+    var fileIn = $('[data-file]', box);
+    $('[data-pick]', box).addEventListener('click', function () { fileIn.click(); });
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files[0]; fileIn.value = '';
+      if (!f) return;
+      if (f.size > 400 * 1024 * 1024) { toast('文件过大（上限 400 MB）', 'err'); return; }
+      var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
+      prog.hidden = false; bar.style.width = '0%';
+      status.textContent = '正在读取 ' + f.name + ' …';
+      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, FAX_RATE); }).then(function (a) {
+        status.textContent = '正在解码（' + Math.round(a.duration / 60) + ' 分钟录音）…';
+        var d = makeDecoder(true), pos = 0, chunk = FAX_RATE * 10;
+        (function step() {
+          if (!document.body.contains(box)) return;
+          var end = Math.min(a.samples.length, pos + chunk);
+          d.push(a.samples.subarray(pos, end)); pos = end;
+          bar.style.width = (pos / a.samples.length * 100).toFixed(1) + '%';
+          if (pos < a.samples.length) { setTimeout(step, 0); return; }
+          d.finish(); prog.hidden = true;
+          if (!res) status.textContent = d.state === 'search' ? '没有找到开始信号。如果录音是从中途开始的，打开“不等开始信号”后重试。' : '解码结束';
+        })();
+      }).catch(function (e) { prog.hidden = true; status.textContent = e.message; });
+    });
+
+    function stop() {
+      if (!live) return;
+      try { live.proc.disconnect(); live.src.disconnect(); live.stream.getTracks().forEach(function (t) { t.stop(); }); live.ctx.close(); } catch (e) { /* ignore */ }
+      if (live.dec) live.dec.finish();
+      live = null;
+      var b = $('[data-live-start]', box);
+      if (b) { b.innerHTML = icon('i-wave') + '开始收听'; b.classList.remove('btn-danger'); }
+      Tools.cleanup = null;
+    }
+    var startBtn = $('[data-live-start]', box);
+    if (startBtn) startBtn.addEventListener('click', function () {
+      if (live) { stop(); return; }
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
+        var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
+        var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1);
+        var rs = new QSODSP.Resampler(actx.sampleRate, FAX_RATE), d = makeDecoder(false), level = $('[data-level]', box);
+        live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d };
+        proc.onaudioprocess = function (ev) {
+          var x = ev.inputBuffer.getChannelData(0);
+          var cur = live && live.dec;
+          if (!cur) return;
+          cur.push(rs.process(x));
+          if (cur.state === 'done') { live.dec = makeDecoder(false); status.innerHTML += ' · <em class="wait">等待下一幅…</em>'; }
+          var pk = 0; for (var i = 0; i < x.length; i += 4) { var a2 = Math.abs(x[i]); if (a2 > pk) pk = a2; }
+          level.style.width = Math.min(100, pk * 100).toFixed(0) + '%';
+          level.className = pk > 0.95 ? 'clip' : pk < 0.05 ? 'low' : '';
+        };
+        src.connect(proc); proc.connect(actx.destination);
+        startBtn.innerHTML = icon('i-x') + '停止收听'; startBtn.classList.add('btn-danger');
+        status.textContent = q('manual').checked ? '正在接收…' : '正在收听，等待开始信号…';
+        Tools.cleanup = stop;
+      }, function (e) { status.textContent = '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message); });
+    });
+  }
+
+  // ---------------------------------------------------------------- NOAA APT
+  function toolApt(box) {
+    box.innerHTML =
+      '<div class="tl-empty slim note-warn">' + icon('i-alert') + '<p>NOAA-15/18/19 已于 2025 年先后退役，137 MHz 的 APT 广播已停止。这个工具用来解码以前录下的 APT 录音。现役的 Meteor-M 系列使用 LRPT 数字信号，需要 SDR 和 <b>SatDump</b> 软件解码；解出的云图可以在“图片库”里导入保存。</p></div>' +
+      '<div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择 APT 录音</button><span class="hint-text">建议 11025 Hz 以上采样率的 WAV；一次过境约 10–15 分钟</span><input type="file" accept="audio/*,.wav,.mp3,.flac,.ogg" hidden data-file></div>' +
+      '<div class="dec-progress" hidden><i data-prog></i></div>' +
+      '<div class="dec-bar apt-opts" hidden>' +
+        '<div class="seg" role="radiogroup" aria-label="通道" data-ch>' +
+          '<button type="button" role="radio" data-v="all" aria-checked="true">完整</button><button type="button" role="radio" data-v="a" aria-checked="false">通道 A</button><button type="button" role="radio" data-v="b" aria-checked="false">通道 B（红外）</button></div>' +
+        '<label class="switch"><input type="checkbox" name="flip"><span class="switch-ui"></span><span>旋转 180°（北向过境）</span></label>' +
+      '</div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status>选择录音文件开始</div><canvas class="dec-canvas apt" data-canvas width="1040" height="200"></canvas></div>' +
+      '<div data-save></div>' +
+      '<p class="tl-note">APT 每秒 2 行、每行 2080 像素，左半为通道 A（通常是可见光或近红外），右半为通道 B（热红外）。程序按同步 A 信号逐行对齐，可自动跟踪多普勒和声卡时钟偏差。</p>';
+    var canvas = $('[data-canvas]', box), status = $('[data-status]', box), res = null;
+    var opts = $('.apt-opts', box), flip = $('[name=flip]', box);
+    function render() {
+      if (!res) return;
+      var ch = $('[data-ch] [aria-checked="true"]', box).getAttribute('data-v'), x0 = ch === 'a' ? 86 : ch === 'b' ? 1126 : 0, w = ch === 'all' ? 2080 : 909;
+      var out = new Uint8ClampedArray(w * res.height * 4);
+      for (var y = 0; y < res.height; y++) {
+        var sy = flip.checked ? res.height - 1 - y : y;
+        for (var x = 0; x < w; x++) {
+          var sx = flip.checked ? x0 + w - 1 - x : x0 + x, si = (sy * 2080 + sx) * 4, di = (y * w + x) * 4;
+          out[di] = res.data[si]; out[di + 1] = res.data[si + 1]; out[di + 2] = res.data[si + 2]; out[di + 3] = 255;
+        }
+      }
+      drawRGBA(canvas, w, res.height, out, false);
+    }
+    $('[data-ch]', box).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-v]'); if (!b) return;
+      $$('[data-ch] [data-v]', box).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+      render();
+    });
+    flip.addEventListener('change', render);
+    var fileIn = $('[data-file]', box);
+    $('[data-pick]', box).addEventListener('click', function () { fileIn.click(); });
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files[0]; fileIn.value = '';
+      if (!f) return;
+      var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
+      prog.hidden = false; bar.style.width = '5%';
+      status.textContent = '正在读取 ' + f.name + ' …';
+      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, QSODSP.APT_RATE); }).then(function (a) {
+        status.textContent = '正在解码 ' + Math.round(a.duration) + ' 秒录音，请稍候…';
+        bar.style.width = '30%';
+        return new Promise(function (ok) { setTimeout(function () { ok(QSODSP.decodeAPT(a.samples, QSODSP.APT_RATE)); }, 50); });
+      }).then(function (r) {
+        prog.hidden = true;
+        if (r.height < 10) { status.textContent = '没有解出图像：录音太短或不是 APT 信号'; return; }
+        res = r; opts.hidden = false; render();
+        status.innerHTML = '<b>NOAA APT</b> · ' + r.height + ' 行（约 ' + Math.round(r.height / 2 / 60) + ' 分钟）';
+        var sv = $('[data-save]', box);
+        sv.innerHTML = '<h3 class="sol-h">保存云图</h3>' + saveFormHtml({ title: 'NOAA APT', freq: '137.1', extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + '下载 PNG</button>' });
+        var form = $('form', sv);
+        wireSaveForm(form, function (data) {
+          data.kind = 'apt'; data.mode = 'APT';
+          return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) { toast('已保存到图片库'); sv.innerHTML = '<p class="tl-hint">已保存为图片库 #' + img.id + '。</p>'; });
+        });
+        $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(canvas, 'apt-' + f.name.replace(/\.[^.]+$/, '') + '.png'); });
+      }).catch(function (e) { prog.hidden = true; status.textContent = e.message; });
+    });
+  }
+
+  // ---------------------------------------------------------------- 图片库
+  function toolGallery(box) {
+    var kind = store('galKind') || '';
+    box.innerHTML =
+      '<div class="dec-bar"><div class="seg" role="radiogroup" aria-label="类型" data-kind>' +
+        [['', '全部'], ['sstv', 'SSTV'], ['fax', '气象传真'], ['apt', 'NOAA APT'], ['weather', '气象卫星'], ['other', '其他']].map(function (k) {
+          return '<button type="button" role="radio" data-v="' + k[0] + '" aria-checked="' + String(kind === k[0]) + '">' + k[1] + '</button>';
+        }).join('') + '</div>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-import>' + icon('i-up') + '导入图片</button><input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-file></div>' +
+      '<div class="gal-grid" data-grid><p class="tl-hint">读取中…</p></div><div data-detail></div>' +
+      '<p class="tl-note">可以导入 SatDump 等软件解出的气象卫星云图，或其他软件收到的 SSTV 图片（PNG / JPEG / WebP，每张不超过 20 MB）。图片保存在服务器数据目录的 images 文件夹里。</p>';
+    var grid = $('[data-grid]', box), detail = $('[data-detail]', box), items = [];
+    function load() {
+      return api('GET', '/api/images' + (kind ? '?kind=' + kind : '')).then(function (r) {
+        items = r.items;
+        grid.innerHTML = items.length ? items.map(function (it) {
+          return '<button type="button" class="gal-card" data-id="' + it.id + '"><img src="' + it.url + '" alt="' + esc(it.title || it.kind_name) + '" loading="lazy">' +
+            '<span class="gal-meta"><b>' + esc(it.title || it.kind_name) + '</b><em>' + esc([it.ts ? it.ts.slice(0, 16) : it.created_at.slice(0, 10), it.call].filter(Boolean).join(' · ')) + '</em>' +
+            (it.qso ? '<i class="mini-tag">已关联</i>' : '') + '</span></button>';
+        }).join('') : '<div class="tl-empty slim">' + icon('i-image') + '<h3>还没有图片</h3><p>在“SSTV 解码”或“气象卫星 APT”里解码后保存，或者点“导入图片”。</p></div>';
+      }).catch(function (e) { grid.innerHTML = '<p class="tl-warn">' + esc(e.message) + '</p>'; });
+    }
+    function open(id) {
+      var it = items.filter(function (x) { return x.id === id; })[0];
+      if (!it) return;
+      $$('.gal-card', grid).forEach(function (c) { c.classList.toggle('on', +c.getAttribute('data-id') === id); });
+      detail.innerHTML = '<div class="gal-detail"><a class="gal-big" href="' + it.url + '" target="_blank" rel="noopener"><img src="' + it.url + '" alt=""></a>' +
+        '<div><p class="gal-info">' + esc(it.kind_name + (it.mode ? ' · ' + it.mode : '') + (it.width ? ' · ' + it.width + '×' + it.height : '') + ' · ' + Math.round(it.size / 1024) + ' KB') + '</p>' +
+        '<label class="field tl-field"><span class="field-label">类型</span><select class="input select" name="kind_sel">' + Object.keys({ sstv: 1, fax: 1, apt: 1, weather: 1, other: 1 }).map(function (k) {
+          return '<option value="' + k + '"' + (k === it.kind ? ' selected' : '') + '>' + ({ sstv: 'SSTV', fax: '气象传真', apt: 'NOAA APT', weather: '气象卫星', other: '其他' })[k] + '</option>';
+        }).join('') + '</select></label>' +
+        saveFormHtml({ id: it.id, title: it.title, call: it.call, freq: it.freq || '', ts: it.ts ? it.ts.slice(0, 16) : '', note: it.note,
+          extra: '<a class="btn btn-ghost btn-sm" href="' + it.url + '?download=1" download>' + icon('i-down') + '下载</a><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-del>删除</button>' }) + '</div></div>';
+      var form = $('form', detail), kindSel = $('[name=kind_sel]', detail);
+      initControls(detail);
+      wireSaveForm(form, function (data) {
+        data.kind = kindSel.value;
+        return api('PUT', '/api/images/' + it.id, data).then(function () { toast('已保存'); return load().then(function () { open(it.id); }); });
+      }, it.qso_id);
+      $('[data-del]', detail).addEventListener('click', function () {
+        ask('删除这张图片？', '图片文件会从服务器上删除，无法恢复。', '删除', true).then(function (ok) {
+          if (ok) api('DELETE', '/api/images/' + it.id).then(function () { detail.innerHTML = ''; toast('已删除'); load(); });
+        });
+      });
+      detail.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    }
+    grid.addEventListener('click', function (e) { var c = e.target.closest('[data-id]'); if (c) open(+c.getAttribute('data-id')); });
+    $('[data-kind]', box).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-v]'); if (!b) return;
+      kind = b.getAttribute('data-v'); store('galKind', kind);
+      $$('[data-kind] [data-v]', box).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+      detail.innerHTML = ''; load();
+    });
+    var fileIn = $('[data-file]', box);
+    $('[data-import]', box).addEventListener('click', function () { fileIn.click(); });
+    fileIn.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(fileIn.files); fileIn.value = '';
+      var k = kind || 'weather', done = 0;
+      files.reduce(function (p, f) {
+        return p.then(function () {
+          if (f.size > 20 * 1024 * 1024) { toast(f.name + ' 超过 20 MB，已跳过', 'warn'); return; }
+          var ts = new Date(f.lastModified).toISOString().slice(0, 16).replace('T', ' ');
+          return uploadImage(f, { kind: k, title: f.name.replace(/\.[^.]+$/, '').slice(0, 80), ts: ts }).then(function () { done++; }, function (e) { toast(f.name + '：' + e.message, 'err'); });
+        });
+      }, Promise.resolve()).then(function () { if (done) toast('已导入 ' + done + ' 张图片'); load(); });
+    });
+    load();
+  }
+
+  // 编辑通联记录时显示关联的图片
+  function showLinkedImages(qid) {
+    var box = $('#edit-images');
+    if (!box) return;
+    box.hidden = true;
+    api('GET', '/api/images?qso=' + qid).then(function (r) {
+      if (Edit.id !== qid || !r.items.length) return;
+      box.hidden = false;
+      box.innerHTML = '<div class="group-label">关联图片 <em>' + r.items.length + ' 张</em></div><div class="edit-thumbs">' + r.items.map(function (it) {
+        return '<a href="' + it.url + '" target="_blank" rel="noopener" title="' + esc(it.title || it.kind_name) + '"><img src="' + it.url + '" alt="' + esc(it.title || it.kind_name) + '" loading="lazy"><span>' + esc(it.mode || it.kind_name) + '</span></a>';
+      }).join('') + '</div>';
+    }).catch(function () {});
+  }
+
+  // ================================================================== 呼号输入：兼容中文输入法 + 手机专用呼号键盘
+  // 全角字母数字转半角、转大写，只保留 A–Z、0–9 和 /
+  function normCall(v) {
+    return String(v || '').replace(/[！-～]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .toUpperCase().replace(/[^A-Z0-9\/]/g, '');
+  }
+  // 输入法组字（拼音）期间不改写输入框，组字结束后再统一整理，避免吞字、重复或光标乱跳
+  function bindCallInput(input, onChange) {
+    var composing = false;
+    function tidy() {
+      var v = input.value, n = normCall(v);
+      if (n !== v) {
+        var pos = input.selectionStart == null ? n.length : normCall(v.slice(0, input.selectionStart)).length;
+        input.value = n;
+        try { input.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+      }
+      if (onChange) onChange();
+    }
+    input.addEventListener('compositionstart', function () { composing = true; });
+    input.addEventListener('compositionend', function () { composing = false; setTimeout(tidy, 0); });
+    input.addEventListener('input', function (e) { if (composing || e.isComposing) return; tidy(); });
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('autocapitalize', 'characters');
+    input.setAttribute('spellcheck', 'false');
+  }
+
+  // 手机：点呼号框时弹出只有字母、数字和 / 的键盘，不经过系统输入法
+  var Pad = { el: null, input: null, next: null };
+  function padWanted() {
+    var v = store('callpad');
+    return v === null ? window.matchMedia('(pointer: coarse)').matches : !!v;
+  }
+  function initCallpad(input, next) {
+    var rows = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL/', 'ZXCVBNM'];
+    var el = document.createElement('div');
+    el.className = 'callpad';
+    el.id = 'callpad';
+    el.hidden = true;
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', '呼号键盘');
+    el.innerHTML = '<div class="cp-keys">' + rows.map(function (r, i) {
+      return '<div class="cp-row">' + (i === 3 ? '<button type="button" class="cp-k cp-fn" data-cp="sys" aria-label="改用系统键盘">' + icon('i-kbd') + '</button>' : '') +
+        r.split('').map(function (c) { return '<button type="button" class="cp-k" data-cp="' + c + '">' + c + '</button>'; }).join('') +
+        (i === 3 ? '<button type="button" class="cp-k cp-fn" data-cp="del" aria-label="退格">' + icon('i-back') + '</button>' : '') + '</div>';
+    }).join('') + '</div><div class="cp-bar"><button type="button" class="cp-k cp-wide" data-cp="hide">收起</button>' +
+      '<button type="button" class="cp-k cp-wide cp-go" data-cp="next">下一项 →</button></div>';
+    document.body.appendChild(el);
+    Pad.el = el; Pad.input = input; Pad.next = next;
+    // 按键时不让呼号框失去焦点
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+    el.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    var repeat = null;
+    function press(k) {
+      var s = input.selectionStart == null ? input.value.length : input.selectionStart;
+      var t = input.selectionEnd == null ? s : input.selectionEnd, v = input.value;
+      if (k === 'del') {
+        if (s === t && s > 0) s--;
+        input.value = v.slice(0, s) + v.slice(t);
+        input.setSelectionRange(s, s);
+      } else if (input.value.length < 26 || s !== t) {
+        input.value = v.slice(0, s) + k + v.slice(t);
+        input.setSelectionRange(s + 1, s + 1);
+      }
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-cp]');
+      if (!b) return;
+      var k = b.getAttribute('data-cp');
+      if (k === 'del' && b._held) { b._held = false; return; }
+      if (k === 'hide') { showPad(false); input.blur(); return; }
+      if (k === 'next') { showPad(false); if (Pad.next) Pad.next(); return; }
+      if (k === 'sys') { store('callpad', false); showPad(false); input.removeAttribute('inputmode'); input.blur(); setTimeout(function () { input.focus(); }, 60); toast('已改用系统键盘，可在呼号框右侧的键盘按钮切回'); return; }
+      if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e2) { /* ignore */ } }
+      press(k);
+    });
+    // 长按退格连续删除
+    el.addEventListener('pointerdown', function (e) {
+      var b = e.target.closest('[data-cp="del"]');
+      if (!b) return;
+      clearInterval(repeat);
+      var start = Date.now();
+      repeat = setInterval(function () { if (Date.now() - start > 400) { b._held = true; press('del'); } }, 80);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { el.addEventListener(t, function () { clearInterval(repeat); }); });
+
+    // 呼号框右侧的切换按钮（仅触屏显示）
+    var tg = document.createElement('button');
+    tg.type = 'button';
+    tg.className = 'cp-toggle';
+    tg.setAttribute('aria-label', '切换呼号键盘 / 系统键盘');
+    tg.innerHTML = icon('i-kbd');
+    input.parentNode.appendChild(tg);
+    tg.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+    tg.addEventListener('click', function () {
+      store('callpad', !padWanted());
+      applyPadMode();
+      input.blur();
+      setTimeout(function () { input.focus(); }, 60);
+    });
+    function applyPadMode() {
+      var on = padWanted();
+      tg.classList.toggle('on', on);
+      tg.title = on ? '正在使用呼号键盘，点按改用系统键盘' : '正在使用系统键盘，点按改用呼号键盘';
+      if (on) input.setAttribute('inputmode', 'none'); else input.setAttribute('inputmode', 'text');
+    }
+    applyPadMode();
+    input.addEventListener('focus', function () { if (padWanted()) showPad(true); });
+    input.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== input) showPad(false); }, 120); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') showPad(false); });
+  }
+  function showPad(on) {
+    if (!Pad.el) return;
+    Pad.el.hidden = !on;
+    document.body.classList.toggle('pad-open', on);
+    if (on) setTimeout(function () { Pad.input.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); }, 50);
+  }
+
+  // ================================================================== 比赛模式：流水号、比赛内查重、Cabrillo
+  var Contest = { info: null, worked: null };
+  function contestState() {
+    return Object.assign({ on: false, id: '', exch: 'serial', fixed: '', dupe: 'band' }, store('contest') || {});
+  }
+  function saveContest(c) { store('contest', c); }
+  function padSerial(n) { return n < 100 ? ('00' + n).slice(-3) : String(n); }
+
+  function contestFootHtml(c, info) {
+    var same = c.id && info.id === c.id.toUpperCase();
+    var stat = !c.id ? '先填写比赛名称' : !same ? '读取中…'
+      : '已记录 <b>' + (info.count || 0) + '</b> 条' + (c.exch === 'serial' ? ' · 下一个流水号 <b class="mono">' + padSerial(info.next_serial || 1) + '</b>' : '');
+    return '<span class="cs-stat">' + stat + '</span><span class="cs-actions">' +
+      (same && info.count ? '<a class="link-btn" href="/api/export?format=cabrillo&contest=' + encodeURIComponent(info.id) + '" download>导出 Cabrillo</a>' : '') +
+      '<button type="button" class="link-btn" data-cs-end>结束比赛</button></span>';
+  }
+
+  function renderContest() {
+    var c = contestState(), strip = $('#contest-strip'), btn = $('[data-contest-toggle]', Log.form);
+    btn.setAttribute('aria-pressed', String(c.on));
+    btn.classList.toggle('on', c.on);
+    strip.hidden = !c.on;
+    moveExchangeFields(c.on);
+    if (!c.on) return;
+    var info = Contest.info || {};
+    strip.innerHTML =
+      '<div class="cs-row">' +
+        '<label class="field cs-id"><span class="field-label">比赛</span><input class="input mono upper" data-cs="id" data-combo="contest" maxlength="40" autocomplete="off" spellcheck="false" placeholder="例如 CQ-WW-CW" value="' + esc(c.id) + '"></label>' +
+        '<div class="field"><span class="field-label">发出交换</span><div class="seg seg-sm">' +
+          '<button type="button" role="radio" data-cs-exch="serial" aria-checked="' + String(c.exch === 'serial') + '">流水号</button>' +
+          '<button type="button" role="radio" data-cs-exch="fixed" aria-checked="' + String(c.exch === 'fixed') + '">固定内容</button></div></div>' +
+        (c.exch === 'fixed' ? '<label class="field cs-fixed"><span class="field-label">固定内容</span><input class="input mono upper" data-cs="fixed" maxlength="40" placeholder="例如 24 或 BJ" value="' + esc(c.fixed) + '"></label>' : '') +
+        '<div class="field"><span class="field-label">查重</span><div class="seg seg-sm">' +
+          '<button type="button" role="radio" data-cs-dupe="band" aria-checked="' + String(c.dupe === 'band') + '">同波段</button>' +
+          '<button type="button" role="radio" data-cs-dupe="bandmode" aria-checked="' + String(c.dupe === 'bandmode') + '">同波段同模式</button>' +
+          '<button type="button" role="radio" data-cs-dupe="once" aria-checked="' + String(c.dupe === 'once') + '">全程一次</button></div></div>' +
+      '</div><div class="cs-foot">' + contestFootHtml(c, info) + '</div>';
+    initCombos(strip);
+  }
+
+  function renderContestFoot() {
+    var foot = $('.cs-foot', $('#contest-strip'));
+    if (foot) foot.innerHTML = contestFootHtml(contestState(), Contest.info || {});
+  }
+
+  // 比赛时把“发出交换 / 收到交换”移到信号报告旁边，结束后放回“更多信息”
+  function moveExchangeFields(on) {
+    var form = Log.form, stx = $('[data-f="stx"]', form), srx = $('[data-f="srx"]', form);
+    if (!stx || !srx) return;
+    var report = $('[data-sec="report"] .form-fields', form), group = $('[data-f="contest_id"]', form);
+    if (on && stx.parentNode !== report) {
+      var after = $('[data-f="rst_rcvd"]', form);
+      after.parentNode.insertBefore(srx, after.nextSibling);
+      after.parentNode.insertBefore(stx, after.nextSibling);
+    } else if (!on && stx.parentNode === report) {
+      group.parentNode.insertBefore(srx, group.nextSibling);
+      group.parentNode.insertBefore(stx, group.nextSibling);
+    }
+    stx.classList.toggle('cs-field', on); srx.classList.toggle('cs-field', on);
+  }
+
+  function refreshContest(footOnly) {
+    var c = contestState();
+    if (!c.on) { renderContest(); return Promise.resolve(); }
+    if (!footOnly) renderContest();
+    return api('GET', '/api/contest?id=' + encodeURIComponent(c.id)).then(function (r) {
+      if (r.id !== contestState().id.toUpperCase()) return;
+      Contest.info = r;
+      applyContestToForm();
+      renderContestFoot();
+    }).catch(function () {});
+  }
+
+  function applyContestToForm() {
+    var c = contestState(), els = Log.form.elements, info = Contest.info || {};
+    if (!c.on) return;
+    els.contest_id.value = c.id.toUpperCase();
+    if (c.exch === 'serial') els.stx.value = padSerial(info.id === c.id.toUpperCase() ? (info.next_serial || 1) : 1);
+    else els.stx.value = (c.fixed || '').toUpperCase();
+  }
+
+  function contestDupe(r) {
+    var c = contestState();
+    if (!c.on || !c.id || !r || !r.worked) return false;
+    var els = Log.form.elements, band = els.band.value, mode = els.mode.value;
+    return r.worked.some(function (w) { return c.dupe === 'once' || (w[0] === band && (c.dupe === 'band' || w[1] === mode)); });
+  }
+
+  function checkContestDupe(call) {
+    var c = contestState();
+    Contest.worked = null;
+    if (!c.on || !c.id || call.length < 3) return;
+    api('GET', '/api/contest?id=' + encodeURIComponent(c.id) + '&call=' + encodeURIComponent(call)).then(function (r) {
+      if (Log.form.elements.call.value.trim().toUpperCase() !== call.toUpperCase()) return;
+      Contest.worked = r;
+      var meta = $('.meta-line', $('#call-meta'));
+      var old = $('.badge-cdupe', $('#call-meta'));
+      if (old) old.remove();
+      if (meta && contestDupe(r)) meta.insertAdjacentHTML('beforeend', '<span class="badge badge-dupe badge-cdupe">' + icon('i-alert') + '比赛重复</span>');
+    }).catch(function () {});
+  }
+
+  function initContest() {
+    var form = Log.form;
+    form.addEventListener('click', function (e) {
+      var c = contestState(), t;
+      if (e.target.closest('[data-contest-toggle]')) {
+        c.on = !c.on; saveContest(c);
+        if (!c.on) { form.elements.contest_id.value = ''; form.elements.stx.value = ''; form.elements.srx.value = ''; }
+        refreshContest();
+        if (c.on && !c.id) setTimeout(function () { var i = $('[data-cs="id"]'); if (i) i.focus(); }, 30);
+        return;
+      }
+      if ((t = e.target.closest('[data-cs-exch]'))) { c.exch = t.getAttribute('data-cs-exch'); saveContest(c); applyContestToForm(); renderContest(); return; }
+      if ((t = e.target.closest('[data-cs-dupe]'))) { c.dupe = t.getAttribute('data-cs-dupe'); saveContest(c); renderContest(); return; }
+      if (e.target.closest('[data-cs-end]')) {
+        ask('结束比赛？', '之后记录的通联不再带比赛名称和交换。已记录的不受影响，可以随时再次打开导出 Cabrillo。', '结束').then(function (ok) {
+          if (!ok) return;
+          c.on = false; saveContest(c);
+          form.elements.contest_id.value = ''; form.elements.stx.value = ''; form.elements.srx.value = '';
+          renderContest();
+        });
+      }
+    });
+    var onInput = debounce(function (e) {
+      var k = e.target.getAttribute('data-cs'), c = contestState();
+      c[k] = e.target.value.trim().toUpperCase(); saveContest(c);
+      if (k === 'id') refreshContest(true);
+      else applyContestToForm();
+    }, 350);
+    form.addEventListener('input', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-cs')) onInput(e); });
+    form.elements.band.addEventListener('change', function () { if (Contest.worked) checkContestDupe(form.elements.call.value.trim()); });
+    form.elements.mode.addEventListener('change', function () { if (Contest.worked) checkContestDupe(form.elements.call.value.trim()); });
+    refreshContest();
+  }
+
+  // ================================================================== 电台联动：WSJT-X 自动记录 / CAT
+  var Live = { seq: null, timer: null, lastRig: '', link: null };
+
+  // 电台 / WSJT-X 报告的模式 -> 本程序的模式
+  function rigMode(m, current) {
+    var u = String(m || '').toUpperCase().replace(/\s+/g, '');
+    var digital = MODE_GROUPS[2][1].indexOf(current) >= 0;
+    if (MODE_NAMES[u] && u !== 'USB' && u !== 'LSB') return u;           // WSJT-X：FT8、FT4、Q65…
+    if (/^(PKT|DATA|DIG)|-D$|^D-?[UL]$|USB-?D|LSB-?D/.test(u)) return digital ? current : 'FT8';
+    if (/^(USB|LSB)$/.test(u)) return 'SSB';
+    if (/^CW/.test(u)) return 'CW';
+    if (/^(RTTY|FSK)/.test(u)) return 'RTTY';
+    if (/^(W?FM|FMN|FM-N|NFM)/.test(u)) return 'FM';
+    if (/^AM/.test(u)) return 'AM';
+    return '';
+  }
+
+  function applyRig(rig) {
+    var chip = Log.form && $('[data-rig-chip]', Log.form);
+    if (!chip) return;
+    if (!rig) { chip.hidden = true; return; }
+    var follow = store('followRig') !== false;
+    chip.hidden = false;
+    chip.classList.toggle('off', !follow);
+    chip.title = follow ? '正在跟随电台频率与模式，点击暂停' : '已暂停跟随电台，点击恢复';
+    chip.innerHTML = '<i class="dot"></i><span class="src">' + esc(rig.source === 'rigctld' || rig.source === 'flrig' ? '电台' : rig.source) + '</span>' +
+      '<b>' + esc(Number(rig.freq).toFixed(rig.freq < 30 ? 3 : 4)) + '</b><span>' + esc(rig.mode || '') + '</span>' + (follow ? '' : '<em>已暂停</em>');
+    var key = rig.freq + '|' + rig.mode;
+    if (!follow || key === Live.lastRig) return;
+    Live.lastRig = key;                         // 电台没变化时不覆盖手动修改
+    var els = Log.form.elements;
+    if (els.via.value === 'RPT' || els.via.value === 'SAT') return;  // 异频时不自动改
+    els.freq.value = String(Number(rig.freq.toFixed(6)));
+    els.freq.dispatchEvent(new Event('input', { bubbles: true }));
+    var m = rigMode(rig.mode, els.mode.value);
+    if (m && m !== els.mode.value) { els.mode.value = m; els.mode.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+
+  function pollLive() {
+    clearTimeout(Live.timer);
+    if ($('#shell').hidden) return;
+    var busy = App.view === 'log' && !document.hidden;
+    api('GET', '/api/live' + (Live.seq != null ? '?since=' + Live.seq : '')).then(function (r) {
+      if (App.offline) { setOffline(false); syncOutbox(); }
+      var first = Live.seq == null;
+      Live.seq = r.seq;
+      Live.link = r;
+      if (!first && r.events.length) {
+        var added = r.events.filter(function (e) { return e.status === 'added'; });
+        added.slice().reverse().forEach(function (e) { toast(e.source + ' 已记录 ' + e.call + ' ' + [e.band, e.mode].filter(Boolean).join(' ')); });
+        r.events.filter(function (e) { return e.status === 'duplicate'; }).forEach(function (e) { toast(e.call + ' 重复，已跳过', 'warn'); });
+        r.events.filter(function (e) { return e.status === 'error'; }).forEach(function (e) { toast('自动记录失败：' + (e.message || e.call), 'err'); });
+        if (added.length) { if (App.view === 'log') loadRecent(); if (App.view === 'book') loadBook(true); }
+      }
+      if (Log.form) applyRig(Log.live ? r.rig : null);
+      Live.timer = setTimeout(pollLive, (r.wsjtx || r.cat) ? (busy ? 2000 : 6000) : 20000);
+    }, function () { Live.timer = setTimeout(pollLive, 10000); });
+  }
+
+  function loadLinkage() {
+    return api('GET', '/api/linkage').then(function (r) { App.linkage = r; renderLinkage(); return r; });
+  }
+
+  function agoText(sec) { return sec < 60 ? sec + ' 秒前' : sec < 3600 ? Math.round(sec / 60) + ' 分钟前' : Math.round(sec / 3600) + ' 小时前'; }
+
+  function renderLinkage() {
+    var L = App.linkage;
+    if (!L || !$('#wsjtx-form')) return;
+    var w = L.wsjtx, st = L.wsjtx_status, c = L.cat;
+    var wf = $('#wsjtx-form'), cf = $('#cat-form');
+    wf.elements.enabled.checked = !!w.enabled;
+    wf.elements.skip_dupes.checked = w.skip_dupes !== false;
+    wf.elements.allow.value = w.allow || '';
+    var sel = wf.elements.profile;
+    sel.innerHTML = '<option value="">跟随第一个台站配置</option>' + (App.settings.profiles || []).map(function (p) {
+      return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>';
+    }).join('');
+    sel.value = w.profile || '';
+    var stat;
+    if (!w.enabled) stat = '<span class="st off"></span>未启用';
+    else if (st.error) stat = '<span class="st bad"></span>' + esc(st.error);
+    else if (st.client && st.client.ago < 90) stat = '<span class="st ok"></span>已连接 ' + esc(st.client.id) + (st.client.version ? ' ' + esc(st.client.version) : '') + '（' + esc(st.client.addr) + '，' + agoText(st.client.ago) + '）';
+    else stat = '<span class="st wait"></span>正在监听 UDP ' + st.port + '，等待 WSJT-X / JTDX 发来数据';
+    $('#wsjtx-status').innerHTML = stat;
+    $('#wsjtx-port').textContent = st.port;
+    $('#wsjtx-events').innerHTML = st.events.length ? st.events.slice(0, 8).map(function (e) {
+      var t = { added: '已记录', duplicate: '重复跳过', error: '失败' }[e.status];
+      return '<li class="' + e.status + '"><span class="c">' + esc(e.call || '—') + '</span><span>' + esc([e.band, e.mode].filter(Boolean).join(' ')) + '</span><span class="s">' + t + '</span><span class="t">' + fmtLocal(new Date(e.at * 1000).toISOString()).slice(11) + '</span></li>';
+    }).join('') : '<li class="none">还没有自动记录</li>';
+
+    cf.elements.enabled.checked = !!c.enabled;
+    $$('[data-cat-type]', cf).forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-cat-type') === c.type)); });
+    cf.elements.host.value = c.host || '';
+    cf.elements.port.value = c.port || '';
+    var cs = L.cat_status, rs;
+    if (!c.enabled) rs = '<span class="st off"></span>未启用';
+    else if (cs.state) rs = '<span class="st ok"></span>' + esc(Number(cs.state.freq).toFixed(6)) + ' MHz · ' + esc(cs.state.mode || '—');
+    else rs = '<span class="st bad"></span>' + esc(cs.error || '正在连接…');
+    $('#cat-status').innerHTML = rs;
+  }
+
+  function initLinkage() {
+    var wf = $('#wsjtx-form'), cf = $('#cat-form');
+    if (!wf) return;
+    wf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var err = $('.form-error', wf); err.textContent = '';
+      api('PUT', '/api/linkage', { wsjtx: { enabled: wf.elements.enabled.checked, skip_dupes: wf.elements.skip_dupes.checked,
+        profile: wf.elements.profile.value, allow: wf.elements.allow.value } }).then(function (r) {
+        App.linkage = r; renderLinkage(); toast('已保存 WSJT-X 设置'); pollLive();
+      }, function (e2) { err.textContent = e2.message; });
+    });
+    function catData() {
+      var t = $('[data-cat-type][aria-checked="true"]', cf);
+      return { enabled: cf.elements.enabled.checked, type: t ? t.getAttribute('data-cat-type') : 'rigctld',
+        host: cf.elements.host.value.trim(), port: cf.elements.port.value.trim() };
+    }
+    $$('[data-cat-type]', cf).forEach(function (b) {
+      b.addEventListener('click', function () {
+        $$('[data-cat-type]', cf).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+        var p = cf.elements.port;
+        if (!p.value || p.value === '4532' || p.value === '12345') p.value = b.getAttribute('data-cat-type') === 'flrig' ? '12345' : '4532';
+      });
+    });
+    cf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var err = $('.form-error', cf); err.textContent = '';
+      api('PUT', '/api/linkage', { cat: catData() }).then(function (r) {
+        App.linkage = r; renderLinkage(); toast('已保存电台联动设置'); pollLive();
+        setTimeout(loadLinkage, 2500);
+      }, function (e2) { err.textContent = e2.message; });
+    });
+    $('#cat-test').addEventListener('click', function () {
+      var b = this, err = $('.form-error', cf); err.textContent = '';
+      b.disabled = true;
+      api('POST', '/api/linkage/test/cat', catData()).then(function (r) {
+        b.disabled = false; toast('连接成功：' + r.freq.toFixed(6) + ' MHz ' + (r.mode || ''));
+      }, function (e2) { b.disabled = false; err.textContent = e2.message; });
+    });
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-rig-chip]')) return;
+      store('followRig', store('followRig') === false);
+      Live.lastRig = '';
+      if (Live.link) applyRig(Live.link.rig);
+    });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) pollLive(); });
+  }
+
+  // ================================================================== 在线服务
+  var Online = { cfg: null, cache: {} };
+  var ONLINE_SPEC = [
+    { k: 'hamqth', desc: '免费呼号查询（需 HamQTH 账号）', fields: [['user', '用户名'], ['password', '密码']],
+      flags: [['auto', '输入呼号时自动查询']], test: true },
+    { k: 'eqsl', desc: '下载收件箱里的电子 QSL 确认', fields: [['user', '用户名'], ['password', '密码'], ['nickname', 'QTH 昵称（可选）']],
+      sync: true, test: true },
+    { k: 'lotw', desc: '下载 LoTW 确认（上传仍用 TQSL）', fields: [['user', '用户名'], ['password', '密码']],
+      sync: true, test: true }
+  ];
+
+  function loadOnline() {
+    return api('GET', '/api/online').then(function (c) { Online.cfg = c; renderOnline(); return c; }).catch(function () {});
+  }
+
+  function fmtLocal(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d)) return iso;
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function renderOnline() {
+    var box = $('#online-services');
+    if (!box || !Online.cfg) return;
+    box.innerHTML = ONLINE_SPEC.map(function (sp) {
+      var c = Online.cfg[sp.k] || {}, on = !!c.enabled;
+      var last = c.last_sync ? '上次同步 ' + fmtLocal(c.last_sync) + (c.last_result ? ' · 新确认 ' + c.last_result.updated + ' 条' : '') : (sp.sync ? '尚未同步' : '');
+      return '<section class="svc' + (on ? ' on' : '') + '" data-svc="' + sp.k + '">' +
+        '<header class="svc-head"><div><h3>' + esc(c.label || sp.k) + '</h3><p>' + esc(sp.desc) + '</p></div>' +
+        '<label class="switch"><input type="checkbox" data-o="enabled"' + (on ? ' checked' : '') + ' aria-label="启用 ' + esc(c.label || sp.k) + '"><span class="switch-ui"></span></label></header>' +
+        '<div class="svc-body">' + sp.fields.map(function (f) {
+          var secret = f[0] === 'password', has = secret && c.has_password;
+          return '<label class="field"><span class="field-label">' + f[1] + (has ? '<span class="saved-chip">已保存</span>' : '') + '</span>' +
+            '<input class="input' + (secret ? '' : ' mono') + '" data-o="' + f[0] + '" type="' + (secret ? 'password' : 'text') + '" maxlength="' + (secret ? 100 : 60) + '"' +
+            ' autocomplete="' + (secret ? 'new-password' : 'off') + '" spellcheck="false" autocapitalize="off"' +
+            (secret ? ' placeholder="' + (has ? '留空则不修改' : '') + '"' : ' value="' + esc(c[f[0]] || '') + '"') + '></label>';
+        }).join('') +
+        (sp.flags || []).map(function (f) {
+          return '<label class="switch"><input type="checkbox" data-o="' + f[0] + '"' + (c[f[0]] !== false ? ' checked' : '') + '><span class="switch-ui"></span><span>' + f[1] + '</span></label>';
+        }).join('') + '</div>' +
+        '<footer class="svc-foot"><span class="svc-last">' + esc(last) + '</span><div class="btn-row">' +
+        (sp.test ? '<button type="button" class="btn btn-ghost btn-sm" data-online-test="' + sp.k + '"' + (c.has_password ? '' : ' disabled title="先保存用户名和密码"') + '>测试</button>' : '') +
+        (sp.sync ? '<button type="button" class="btn btn-ghost btn-sm" data-online-sync="' + sp.k + '"' + (on ? '' : ' disabled title="先启用并保存"') + '>' + icon('i-down') + '同步确认</button>' : '') +
+        '</div></footer></section>';
+    }).join('');
+    $$('[data-o="enabled"]', box).forEach(function (cb) {
+      cb.addEventListener('change', function () { cb.closest('.svc').classList.toggle('on', cb.checked); });
+    });
+  }
+
+  function readOnline() {
+    var out = {};
+    $$('.svc', $('#online-services')).forEach(function (sec) {
+      var o = {};
+      $$('[data-o]', sec).forEach(function (el) { o[el.getAttribute('data-o')] = el.type === 'checkbox' ? el.checked : el.value.trim(); });
+      if (!o.password) o.password = undefined;
+      out[sec.getAttribute('data-svc')] = o;
+    });
+    return out;
+  }
+
+  function initOnline() {
+    var form = $('#online-form');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var err = $('.form-error', form);
+      err.textContent = '';
+      api('PUT', '/api/online', readOnline()).then(function (c) {
+        Online.cfg = c; Online.cache = {}; renderOnline(); toast('已保存在线服务设置');
+      }, function (e2) { err.textContent = e2.message; });
+    });
+    form.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-online-test]'), sy = e.target.closest('[data-online-sync]');
+      if (!t && !sy) return;
+      var btn = t || sy, svc = btn.getAttribute(t ? 'data-online-test' : 'data-online-sync');
+      var label = (Online.cfg[svc] || {}).label || svc, text = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = t ? '测试中…' : '同步中…';
+      var done = function () { btn.disabled = false; btn.innerHTML = text; };
+      if (t) {
+        api('POST', '/api/online/test/' + svc).then(function (r) { done(); toast(r.message); }, function (e2) { done(); toast(e2.message, 'err'); });
+        return;
+      }
+      api('POST', '/api/online/sync/' + svc).then(function (r) {
+        var box = $('#sync-result');
+        box.hidden = false;
+        box.innerHTML = '<strong>' + esc(label) + '</strong>' + (r.since ? '（' + esc(r.since) + ' 以来）' : '（全部）') +
+          '：下载 <strong>' + r.total + '</strong> 条确认，匹配 <strong>' + r.matched + '</strong>，新确认 <strong>' + r.updated +
+          '</strong>，此前已确认 ' + r.already + '，未匹配 ' + (r.unmatched_count || 0) +
+          (r.unmatched.length ? '<details><summary>查看未匹配</summary><ul>' + r.unmatched.map(function (u) { return '<li>' + esc(u) + '</li>'; }).join('') + '</ul></details>' : '');
+        toast(label + ' 同步完成：新确认 ' + r.updated + ' 条');
+        loadOnline();
+      }, function (e2) { done(); toast(e2.message, 'err'); });
+    });
+  }
+
+  // 记录页：HamQTH 查询，只填空白字段
+  function callbookEnabled() {
+    var c = Online.cfg && Online.cfg.hamqth;
+    return !!(c && c.enabled && c.auto !== false);
+  }
+
+  function callbook(call, seq, force) {
+    if (!force && !callbookEnabled()) return;
+    var key = call.toUpperCase();
+    var p = Online.cache[key] || (Online.cache[key] = api('GET', '/api/callbook?call=' + encodeURIComponent(key)));
+    p.then(function (r) {
+      if (seq !== Log.lookupSeq || !Log.lookup) return;
+      renderCallbook(r);
+    }, function (err) {
+      Online.cache[key] = null;
+      if (seq !== Log.lookupSeq) return;
+      var el = $('#callbook');
+      if (el) el.innerHTML = '<p class="cb-err">' + icon('i-alert') + '<span>' + esc(err.message) + '</span></p>';
+    });
+  }
+
+  function renderCallbook(r) {
+    var el = $('#callbook'), els = Log.form.elements;
+    if (!el) return;
+    if (!r.found) { el.innerHTML = '<p class="cb-none">HamQTH 未收录 ' + esc(r.call) + '</p>'; return; }
+    var d = r.data, filled = [];
+    var cn = /^中国/.test(Log.lookup.country || '') || /^中国/.test(d.country || '');
+    var fill = { name: d.name, grid: d.grid, qsl_via: d.qsl_via };
+    if (!cn) fill.city = d.city;
+    Object.keys(fill).forEach(function (k) {
+      if (!fill[k] || !els[k] || els[k].value) return;
+      els[k].value = fill[k];
+      Log.prefilled[k] = fill[k];
+      filled.push(k);
+    });
+    updatePlaceSummary(Log.form);
+    var tags = [];
+    if (d.lotw) tags.push('LoTW');
+    if (d.eqsl) tags.push('eQSL');
+    if (d.qsl_bureau) tags.push('卡片局');
+    if (d.qsl_direct) tags.push('直邮');
+    el.innerHTML = '<div class="cb-head"><span class="cb-src">HamQTH' + (r.cached ? ' · 缓存' : '') + '</span>' +
+      (tags.length ? '<span class="cb-tags">' + tags.map(function (t) { return '<i>' + esc(t) + '</i>'; }).join('') + '</span>' : '') + '</div>' +
+      '<dl class="cb-facts">' +
+      (d.name ? '<dt>姓名</dt><dd>' + esc(d.name) + (d.nick && d.nick !== d.name ? ' <span class="cb-nick">(' + esc(d.nick) + ')</span>' : '') + '</dd>' : '') +
+      (d.qth ? '<dt>QTH</dt><dd>' + esc(d.qth) + '</dd>' : '') +
+      (d.grid ? '<dt>网格</dt><dd class="mono">' + esc(d.grid) + '</dd>' : '') +
+      (d.qsl_via ? '<dt>QSL 经由</dt><dd class="mono">' + esc(d.qsl_via) + '</dd>' : '') +
+      (d.iota ? '<dt>IOTA</dt><dd class="mono">' + esc(d.iota) + '</dd>' : '') +
+      '</dl>' + (filled.length ? '<p class="prefill-note">已从 HamQTH 填入空白的' + filled.map(function (k) {
+        return { name: '姓名', grid: '网格', qsl_via: 'QSL 经由', city: '城市' }[k];
+      }).join('、') + '</p>' : '');
+  }
+
+  function initRestore() {
+    var pick = $('#restore-pick'), file = $('#restore-file');
+    if (!pick) return;
+    pick.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () {
+      var f = file.files[0]; file.value = '';
+      if (!f) return;
+      if (f.size > 2 * 1024 * 1024 * 1024) { toast('备份文件过大（上限 2 GB）', 'err'); return; }
+      ask('从备份恢复？', '将用“' + f.name + '”替换当前全部记录和设置' + (/\.zip$/i.test(f.name) ? '以及图片库' : '') + '。当前数据会先另存到 data/backups/。恢复后可能需要用备份里的密码重新登录。', '恢复', true).then(function (ok) {
+        if (!ok) return;
+        var prog = $('#restore-progress'), bar = $('i', prog), xhr = new XMLHttpRequest();
+        prog.hidden = false; bar.style.width = '0%';
+        xhr.open('POST', '/api/restore');
+        xhr.setRequestHeader('X-Requested-With', 'QSOLog');
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.upload.onprogress = function (e) { if (e.lengthComputable) bar.style.width = (e.loaded / e.total * 90).toFixed(0) + '%'; };
+        xhr.onload = function () {
+          prog.hidden = true;
+          var r = {}; try { r = JSON.parse(xhr.responseText); } catch (e) { /* ignore */ }
+          if (xhr.status !== 200) { toast(r.error || '恢复失败（' + xhr.status + '）', 'err'); return; }
+          toast('已恢复 ' + r.qsos + ' 条记录' + (r.images ? '和图片库' : '') + '，原数据已另存为 ' + r.saved_as + '。请用备份里的密码重新登录');
+          setTimeout(function () { location.reload(); }, 2600);
+        };
+        xhr.onerror = function () { prog.hidden = true; toast('上传失败，请检查网络', 'err'); };
+        xhr.send(f);
+      });
+    });
+  }
+
+  // 没有电池时钟的设备（如树莓派）断网开机时系统时间可能不准：和本机时间差超过 2 分钟就提示
+  // ================================================================== 系统提示（数据库自检、供电、空间）与“关于”
+  function showSysWarn(list) {
+    var box = $('#sys-warn');
+    if (!box) return;
+    var day = utcParts().date, muted = store('sysWarnMute') || {};
+    box.innerHTML = (list || []).filter(function (w) { return w.level === 'err' || muted[w.key] !== day; }).map(function (w) {
+      return '<div class="clock-warn' + (w.level === 'err' ? ' is-err' : '') + '" role="alert">' + icon('i-alert') + '<span>' + esc(w.text) + '</span>' +
+        (w.level === 'err' ? '' : '<button type="button" class="link-btn" data-warn-mute="' + esc(w.key) + '">今天不再提示</button>') + '</div>';
+    }).join('');
+    $$('[data-warn-mute]', box).forEach(function (b) {
+      b.addEventListener('click', function () { var m = store('sysWarnMute') || {}; m[b.getAttribute('data-warn-mute')] = day; store('sysWarnMute', m); b.parentNode.remove(); });
+    });
+  }
+  function fmtBytes(n) {
+    if (n == null) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+    if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+    return (n / 1073741824).toFixed(1) + ' GB';
+  }
+  function fmtDur(s) {
+    if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' 分钟';
+    if (s < 86400) return (s / 3600).toFixed(1) + ' 小时';
+    return Math.floor(s / 86400) + ' 天 ' + Math.round((s % 86400) / 3600) + ' 小时';
+  }
+  function fmtEpoch(t) { return t ? new Date(t * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '—'; }
+  function loadAbout() {
+    var grid = $('#about-grid');
+    if (!grid) return;
+    var t0 = Date.now();
+    api('GET', '/api/about').then(function (a) { App.about = a; renderAbout(a, (t0 + Date.now()) / 2000); showSysWarn(a.warnings); },
+      function (e) { grid.innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
+  }
+  function renderAbout(a, clientNow) {
+    var R = a.runtime, D = a.db, M = a.memory, P = a.power, S = a.security, B = a.backup;
+    $('#about-sub').textContent = 'QSO Log · 版本 ' + a.version;
+    var chk = P.check || {}, sup = P.supply, disk = P.disk;
+    var lowDisk = disk && disk.free < P.low_disk;
+    var pState = !chk.ok ? 'err' : (sup && (sup.now || sup.since_boot)) || lowDisk ? 'warn' : 'ok';
+    var pLabel = { ok: '正常', warn: '需要注意', err: '发现问题' }[pState];
+    var pLines = [];
+    pLines.push('WAL 日志 · 每次保存立即写入（' + P.synchronous + '）');
+    pLines.push(chk.ok ? '启动' + (chk.kind === 'full' ? '完整' : '快速') + '自检通过' + (chk.ms != null ? '（' + chk.ms + ' ms）' : '') : '自检发现问题：' + (chk.detail || '').slice(0, 60));
+    if (P.unclean) pLines.push('本次启动前检测到异常关机（可能是断电），数据已检查');
+    else if (P.events && P.events.length) pLines.push('最近一次异常关机：' + fmtEpoch(P.events[0].at));
+    else pLines.push('上次为正常关机');
+    var supply = !sup ? '' : sup.now ? '正在欠压！请检查电源' : sup.since_boot ? '开机以来出现过欠压，建议更换电源' : '供电正常，未检测到欠压';
+    var drift = Math.round(a.now - clientNow), driftText = Math.abs(drift) < 120 ? '与这台设备一致' : '比这台设备' + (drift > 0 ? '快 ' : '慢 ') + fmtDur(Math.abs(drift));
+    var host = [R.model, R.cpus ? R.cpus + ' 核' : '', R.docker ? 'Docker · ' + R.os : R.os].filter(Boolean).join(' · ');
+    var cells = [
+      ['已运行', fmtDur(a.now - a.started), '自 ' + fmtEpoch(a.started)],
+      ['运行环境', 'Python ' + R.python + ' · ' + R.arch, host],
+      ['数据库', fmtBytes(D.size + D.wal), 'SQLite ' + D.sqlite + (D.wal ? ' · 日志 ' + fmtBytes(D.wal) : '')],
+      ['数据量', D.qsos.toLocaleString() + ' 条通联', (D.swl ? '守听 ' + D.swl + ' · ' : '') + D.calls.toLocaleString() + ' 个呼号 · ' + D.images + ' 张图片' + (D.images ? '（' + fmtBytes(D.image_bytes) + '）' : '')],
+      ['内存', fmtBytes(M.rss), (M.limit ? '上限 ' + fmtBytes(M.limit) + ' · ' : '') + '主机共 ' + fmtBytes(M.host_total) + (M.host_available ? '，可用 ' + fmtBytes(M.host_available) : '')],
+      ['数据库结构', '第 ' + D.schema + ' 版', (D.schema >= D.schema_latest ? '已是最新' : '待升级') + ' · 升级前自动备份'],
+      ['断电保护', '<span class="about-pill ' + pState + '">' + icon(pState === 'ok' ? 'i-check' : 'i-alert') + pLabel + '</span>', pLines.join('<br>'), true],
+      ['服务器时间', fmtEpoch(a.now).replace(' UTC', '') + ' UTC', driftText + ' · 记录以这台设备的时间为准'],
+      ['安全', (S.https ? 'HTTPS' : 'HTTP（未加密）') + ' · 登录保护', '登录有效 ' + S.cookie_days + ' 天 · ' + S.login_limit + ' · 当前 ' + D.sessions + ' 个登录<br>单次上传 ≤ ' + fmtBytes(S.max_upload) + (S.allowed_hosts.length ? ' · 允许域名 ' + esc(S.allowed_hosts.join('、')) : ''), true],
+      ['最近备份', B.latest ? B.latest.time + ' UTC' : '还没有', '共 ' + B.count + ' 份，保留 ' + B.keep + ' 份 · 每天自动备份<br>完整备份（含图片）请在“数据”页下载', true],
+      ['存储空间', disk ? fmtBytes(disk.free) + ' 可用' : '—', disk ? '共 ' + fmtBytes(disk.total) + (lowDisk ? ' · <b class="bad-text">空间不足</b>' : ' · 充足') : '', true],
+      ['硬件', R.temp != null ? 'CPU ' + R.temp + ' °C' : '—', [esc(supply), R.temp != null ? (R.temp >= 80 ? '温度过高，会降频' : R.temp >= 70 ? '温度偏高，建议加散热' : '温度正常') : ''].filter(Boolean).join(' · ') || '这台设备没有提供温度与供电信息', true]
+    ];
+    $('#about-grid').innerHTML = cells.map(function (c) {
+      var isHtml = c[3], val = c[0] === '断电保护' ? c[1] : esc(c[1]);
+      return '<div class="about-cell"><div class="about-k">' + esc(c[0]) + '</div><div class="about-v">' + val + '</div><div class="about-s">' + (isHtml ? c[2] : esc(c[2])) + '</div></div>';
+    }).join('');
+  }
+
+  // ================================================================== MCP（让 AI 助手读写日志）
+  var Mcp = { data: null, guide: 'start', client: 'json' };
+  var MCP_KEY_PH = 'qsolog_你的密钥';
+  function mcpUrl(sse) { return location.origin + (sse ? '/mcp/sse' : '/mcp'); }
+  function fmtDay(t) { return t ? new Date(t * 1000).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '-') : ''; }
+  function fmtAgo(t) {
+    if (!t) return '从未使用';
+    var s = Date.now() / 1000 - t;
+    if (s < 60) return '刚刚';
+    if (s < 3600) return Math.floor(s / 60) + ' 分钟前';
+    if (s < 86400) return Math.floor(s / 3600) + ' 小时前';
+    if (s < 86400 * 30) return Math.floor(s / 86400) + ' 天前';
+    return fmtDay(t);
+  }
+  function loadMcp() {
+    api('GET', '/api/mcp').then(function (d) { Mcp.data = d; renderMcpKeys(); renderMcpGuide(); },
+      function (e) { $('#mcp-keys').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; });
+  }
+  function renderMcpKeys() {
+    var keys = Mcp.data.keys, box = $('#mcp-keys');
+    if (!keys.length) {
+      box.innerHTML = '<div class="mcp-empty">' + icon('i-link') + '<p>还没有密钥。点右上角“生成新密钥”，再按下面的指南把它填进 AI 客户端。</p></div>';
+      return;
+    }
+    box.innerHTML = '<table class="mcp-table"><thead><tr><th>名称</th><th>权限</th><th>到期</th><th>最近使用</th><th>状态</th><th><span class="sr-only">操作</span></th></tr></thead><tbody>' +
+      keys.map(function (k) {
+        return '<tr><td><b>' + esc(k.name) + '</b><code>' + esc(k.prefix) + '…</code></td>' +
+          '<td><span class="mcp-chip ' + (k.scope === 'write' ? 'w' : 'r') + '">' + (k.scope === 'write' ? '读写' : '只读') + '</span></td>' +
+          '<td>' + (k.expires ? esc(fmtDay(k.expires)) : '永不过期') + '</td>' +
+          '<td>' + esc(fmtAgo(k.last_used)) + (k.last_used && k.last_ip ? '<small>' + esc(k.last_ip) + ' · 共 ' + k.uses + ' 次</small>' : '') + '</td>' +
+          '<td><span class="mcp-state ' + k.status + '">' + (k.status === 'active' ? '有效' : '已过期') + '</span></td>' +
+          '<td class="mcp-act"><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-mcp-revoke="' + k.id + '">吊销</button></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function mcpSnippet(client, key) {
+    var k = key || MCP_KEY_PH, url = mcpUrl(), hdr = { Authorization: 'Bearer ' + k };
+    var J = function (o) { return JSON.stringify(o, null, 2); };
+    switch (client) {
+      case 'claude': return { label: '命令行', code: 'claude mcp add --transport http qso-log ' + url + ' \\\n  --header "Authorization: Bearer ' + k + '"',
+        notes: ['在终端里运行。加上 <code>--scope user</code> 对所有项目生效。', '运行 <code>claude mcp list</code> 可以看到 qso-log 已连接。'] };
+      case 'codex': return { label: '~/.codex/config.toml', code: '[mcp_servers.qso-log]\nurl = "' + url + '"\nhttp_headers = { "Authorization" = "Bearer ' + k + '" }',
+        notes: ['需要支持 Streamable HTTP 的较新版本 Codex。'] };
+      case 'cursor': return { label: '~/.cursor/mcp.json', code: J({ mcpServers: { 'qso-log': { url: url, headers: hdr } } }),
+        notes: ['也可以放在项目目录的 <code>.cursor/mcp.json</code> 里，只对这个项目生效。'] };
+      case 'vscode': return { label: '.vscode/mcp.json', code: J({ servers: { 'qso-log': { type: 'http', url: url, headers: hdr } } }),
+        notes: ['在 Copilot Chat 的 Agent 模式下使用。'] };
+      case 'cherry': return { label: '在设置里填写', code: '类型：可流式传输的 HTTP（streamableHttp）\nURL：' + url + '\n请求头：Authorization=Bearer ' + k,
+        notes: ['Cherry Studio：设置 → MCP 服务器 → 添加服务器，按上面三项填写，保存后启用。'] };
+      case 'sse': return { label: 'mcpServers 格式', code: J({ mcpServers: { 'qso-log': { type: 'sse', url: mcpUrl(true), headers: hdr } } }),
+        notes: ['仅用于不支持 Streamable HTTP 的旧客户端；客户端向 <code>' + esc(location.origin) + '/mcp/messages</code> 发送消息。'] };
+      default: return { label: 'mcpServers 格式', code: J({ mcpServers: { 'qso-log': { type: 'http', url: url, headers: hdr } } }),
+        notes: ['适用于大多数支持 mcpServers 配置的客户端。有的客户端把 type 写作 <code>streamableHttp</code> 或 <code>streamable-http</code>。'] };
+    }
+  }
+  var MCP_CLIENTS = [['json', '通用 JSON'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['vscode', 'VS Code'], ['cherry', 'Cherry Studio'], ['sse', 'SSE（旧版）']];
+  function codeBlock(label, code) {
+    return '<div class="code-block"><div class="code-head"><span>' + esc(label) + '</span><button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(code) + '">' + icon('i-copy') + '复制</button></div><pre>' + esc(code) + '</pre></div>';
+  }
+  function renderMcpGuide() {
+    var box = $('#mcp-guide'), t = Mcp.guide;
+    $$('[data-mg]').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-mg') === t)); });
+    var tools = (Mcp.data && Mcp.data.tools) || [];
+    $('[data-mg="tools"]').textContent = '工具列表（' + (tools.length || 13) + '）';
+    if (t === 'tools') {
+      box.innerHTML = '<p class="muted mcp-lead">只读密钥只能使用查询类工具；读写密钥还可以新增、修改和删除通联记录。</p><div class="mcp-tools">' + tools.map(function (x) {
+        return '<div class="mcp-tool"><div class="mcp-tool-h"><code>' + esc(x.name) + '</code><b>' + esc(x.title) + '</b><span class="mcp-chip ' + (x.scope === 'write' ? 'w' : 'r') + '">' +
+          (x.scope === 'write' ? (x.destructive ? '读写 · 会删除' : '读写') : '只读') + '</span></div><p>' + esc(x.description) + '</p></div>';
+      }).join('') + '</div>';
+      return;
+    }
+    if (t === 'examples') {
+      var ex = [
+        ['查询', ['JA1ABC 以前和我联络过吗？用过哪些波段？', '我上个月一共通联了多少个国家？哪个波段最多？', '中国 34 个省份里，我还差哪几个没通联？', '列出 11 月所有还没收到确认的 FT8 通联。']],
+        ['计算与检查', ['从我家到 PM95 有多远？天线该朝哪个方向？', '我用 50 W 在 14.2 MHz 发射，合规吗？', '现在太阳通量和 K 指数怎么样，适合上短波吗？']],
+        ['记录（需要读写密钥）', ['刚和 BG7ABC 在 145.500 FM 通联，互报 59，对方叫小王，在深圳，帮我记一下。', '把刚才那条记录的功率改成 5 W。', '导出 2026 年 11 月的 ADIF，我要上传到 LoTW。']]
+      ];
+      box.innerHTML = '<p class="muted mcp-lead">接入后直接用中文对 AI 说就行。下面是一些例子：</p>' + ex.map(function (g) {
+        return '<h3 class="mcp-sub">' + esc(g[0]) + '</h3><ul class="mcp-ex">' + g[1].map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>';
+      }).join('') + '<p class="hint-text">AI 新增、修改、删除记录前，通常会先把内容给你确认；请看清再同意。</p>';
+      return;
+    }
+    if (t === 'security') {
+      var notes = [
+        ['密钥等同于密码', '只读密钥能看到全部通联记录；读写密钥还能新增、修改、删除记录。只给需要的权限，设置有效期，不用的及时吊销。'],
+        ['数据会发给 AI 服务', 'AI 客户端会把查询到的日志内容交给它使用的大模型处理。如果用的是云端模型，这些内容会发送到模型提供商；不希望数据离开本机，请使用本地模型。'],
+        ['尽量在内网或 HTTPS 下使用', '用 http 地址时，密钥在网络中是明文传输的。建议只在内网或 VPN（如 Tailscale）中使用，或者为 QSO Log 配置 HTTPS。'],
+        ['删除无法撤销', '通过 MCP 删除的记录不能在网页里撤销，只能从每日自动备份恢复。'],
+        ['密钥只显示一次', '服务器只保存密钥的哈希值，丢了只能重新生成。备份文件里不含 MCP 密钥，从备份恢复后需要重新生成。'],
+        ['MCP 能做的事有限', '只能查询和读写通联记录、查看台站概况（不含证件编号）；不能修改密码、设置、在线服务账号，也不能下载备份。'],
+        ['异常时立即吊销', '每个密钥都记录最近使用时间和来源 IP；连续用错密钥会被暂时锁定。发现可疑使用，立即在上面吊销。']
+      ];
+      box.innerHTML = '<div class="mcp-sec">' + notes.map(function (n) { return '<div><h3>' + esc(n[0]) + '</h3><p>' + esc(n[1]) + '</p></div>'; }).join('') + '</div>';
+      return;
+    }
+    var sn = mcpSnippet(Mcp.client), local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+    box.innerHTML =
+      '<ol class="mcp-steps">' +
+        '<li><h3>生成密钥</h3><p>点右上角“生成新密钥”。只查询选“只读”；需要 AI 帮你记录、修改通联时选“读写”。密钥只显示一次，请立即保存。</p></li>' +
+        '<li><h3>填入 AI 客户端</h3>' +
+          '<div class="mcp-kv"><span>服务地址</span><code>' + esc(mcpUrl()) + '</code><button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(mcpUrl()) + '">' + icon('i-copy') + '复制</button></div>' +
+          '<div class="mcp-kv"><span>认证请求头</span><code>Authorization: Bearer ' + esc(MCP_KEY_PH) + '</code></div>' +
+          (local ? '<p class="hint-text">AI 客户端在别的电脑上时，请把地址里的 ' + esc(location.hostname) + ' 换成服务器的局域网 IP。</p>' : '') +
+          '<div class="seg seg-sm mcp-clients" role="tablist" aria-label="客户端">' + MCP_CLIENTS.map(function (c) {
+            return '<button type="button" role="tab" data-mcp-client="' + c[0] + '" aria-selected="' + String(Mcp.client === c[0]) + '">' + c[1] + '</button>';
+          }).join('') + '</div>' + codeBlock(sn.label, sn.code) +
+          '<ul class="mcp-notes">' + sn.notes.map(function (n) { return '<li>' + n + '</li>'; }).join('') +
+          '<li>把 <code>' + esc(MCP_KEY_PH) + '</code> 换成第 1 步生成的完整密钥。</li></ul></li>' +
+        '<li><h3>试一试</h3><p>重启或刷新 AI 客户端后，对它说：“用 qso-log 查一下我最近 5 条通联”。更多说法见“对话示例”。</p></li>' +
+      '</ol>';
+  }
+  function openMcpCreate() {
+    var box = $('#mcpbox');
+    $('#mcpbox-title').textContent = '生成 MCP 密钥';
+    $('#mcpbox-body').innerHTML =
+      '<label class="field"><span class="field-label">名称</span><input class="input" id="mcp-name" maxlength="40" placeholder="例如：笔记本上的 Claude"></label>' +
+      '<div class="field"><span class="field-label">权限</span><div class="mcp-choice" role="radiogroup" aria-label="权限" id="mcp-scope">' +
+        '<button type="button" role="radio" data-v="read" aria-checked="true"><b>只读</b><span>只能查询日志和统计</span></button>' +
+        '<button type="button" role="radio" data-v="write" aria-checked="false"><b>读写</b><span>还可以新增、修改、删除记录</span></button></div></div>' +
+      '<div class="field"><span class="field-label">有效期</span><div class="seg" role="radiogroup" aria-label="有效期" id="mcp-days">' +
+        [[30, '30 天'], [90, '90 天'], [365, '1 年'], [0, '永不过期']].map(function (x) {
+          return '<button type="button" role="radio" data-v="' + x[0] + '" aria-checked="' + String(x[0] === 90) + '">' + x[1] + '</button>';
+        }).join('') + '</div></div>';
+    $('#mcpbox-foot').innerHTML = '<button type="button" class="btn btn-ghost" data-close>取消</button><button type="button" class="btn btn-primary" id="mcp-create">生成</button>';
+    box.hidden = false;
+    setTimeout(function () { $('#mcp-name').focus(); }, 30);
+  }
+  function showMcpKey(r) {
+    $('#mcpbox-title').textContent = '密钥已生成';
+    var sn = mcpSnippet('json', r.key), cc = mcpSnippet('claude', r.key);
+    $('#mcpbox-body').innerHTML =
+      '<div class="mcp-warn">' + icon('i-alert') + '<span>密钥<b>只显示这一次</b>，关闭后无法再查看。请现在复制保存（例如粘贴进 AI 客户端的配置）。</span></div>' +
+      '<div class="mcp-key"><code id="mcp-key-text">' + esc(r.key) + '</code><button type="button" class="btn btn-primary btn-sm" data-copy="' + esc(r.key) + '">' + icon('i-copy') + '复制密钥</button></div>' +
+      '<p class="muted">' + esc(r.name) + ' · ' + (r.scope === 'write' ? '读写' : '只读') + ' · ' + (r.expires ? '有效期至 ' + esc(fmtDay(r.expires)) : '永不过期') + '</p>' +
+      '<p class="mcp-sub">已填好密钥的配置</p>' + codeBlock('Claude Code 命令行', cc.code) + codeBlock('通用 JSON（mcpServers）', sn.code);
+    $('#mcpbox-foot').innerHTML = '<button type="button" class="btn btn-primary" data-close>我已保存</button>';
+  }
+  function initMcp() {
+    var box = $('#mcpbox');
+    if (!box) return;
+    $('#mcp-new').addEventListener('click', openMcpCreate);
+    var close = function () { box.hidden = true; $('#mcpbox-body').innerHTML = ''; };
+    box.addEventListener('click', function (e) {
+      if (e.target.closest('[data-close]')) { close(); return; }
+      var opt = e.target.closest('#mcp-scope [data-v], #mcp-days [data-v]');
+      if (opt) { $$('[data-v]', opt.parentNode).forEach(function (x) { x.setAttribute('aria-checked', String(x === opt)); }); return; }
+      if (e.target.closest('#mcp-create')) {
+        var btn = $('#mcp-create');
+        btn.disabled = true;
+        api('POST', '/api/mcp/keys', { name: $('#mcp-name').value.trim(), scope: $('#mcp-scope [aria-checked="true"]').getAttribute('data-v'),
+          days: +$('#mcp-days [aria-checked="true"]').getAttribute('data-v') }).then(function (r) { showMcpKey(r); loadMcp(); },
+          function (err) { btn.disabled = false; toast(err.message, 'err'); });
+      }
+    });
+    box.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    $('#mcp-guide-tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mg]');
+      if (b) { Mcp.guide = b.getAttribute('data-mg'); renderMcpGuide(); }
+    });
+    document.addEventListener('click', function (e) {
+      var c = e.target.closest('[data-mcp-client]');
+      if (c) { Mcp.client = c.getAttribute('data-mcp-client'); renderMcpGuide(); return; }
+      var cp = e.target.closest('[data-copy]');
+      if (cp) {
+        var text = cp.getAttribute('data-copy');
+        copyText(text).then(function (ok) {
+          if (ok) { toast('已复制'); return; }
+          $('#jsonbox-text').value = text; $('#jsonbox').hidden = false;
+          setTimeout(function () { $('#jsonbox-text').select(); }, 30);
+        });
+        return;
+      }
+      var rv = e.target.closest('[data-mcp-revoke]');
+      if (rv) {
+        var k = (Mcp.data.keys || []).filter(function (x) { return String(x.id) === rv.getAttribute('data-mcp-revoke'); })[0];
+        ask('吊销密钥“' + (k ? k.name : '') + '”？', '吊销后立即失效，使用这个密钥的 AI 客户端将无法再访问日志。', '吊销', true).then(function (ok) {
+          if (!ok) return;
+          api('DELETE', '/api/mcp/keys/' + rv.getAttribute('data-mcp-revoke')).then(function () { toast('已吊销'); loadMcp(); }, function (err) { toast(err.message, 'err'); });
+        });
+      }
+    });
+  }
+
+  // ================================================================== 账号与安全
+  var Acct = { data: null };
+  function loadAccount() {
+    api('GET', '/api/passkeys').then(function (d) { Acct.data = d; renderAccount(); }, function () {});
+  }
+  function renderAccount() {
+    var d = Acct.data;
+    $('#acct-admin').textContent = d.admin;
+    $('#acct-sub').textContent = '网页需要登录才能使用；登录保持 ' + d.session_days + ' 天，每次使用自动续期';
+    var here = d.items.filter(function (k) { return k.current; }), others = d.items.length - here.length;
+    var supported = window.PublicKeyCredential && window.isSecureContext && !d.unavailable;
+    $('#pk-title').textContent = here.length ? '这个地址已添加 ' + here.length + ' 把通行密钥' : '用通行密钥登录';
+    $('#pk-desc').textContent = !window.PublicKeyCredential ? '这个浏览器不支持通行密钥。'
+      : d.unavailable ? d.unavailable + '。'
+      : '用指纹、面容或设备密码登录，不用输密码，也不怕钓鱼网站。苹果、安卓、Windows 都支持，同一账号的设备之间还能自动同步。';
+    $('#pk-add').disabled = !supported;
+    var list = d.items.slice().sort(function (a, b) { return (b.current - a.current) || (a.created - b.created); });
+    $('#pk-list').innerHTML = list.length ? '<ul class="pk-list">' + list.map(function (k) {
+      return '<li data-pk="' + esc(k.id) + '"><span class="pk-key">' + icon('i-key') + '</span><div class="pk-main"><div class="pk-name"><b>' + esc(k.name) + '</b>' +
+        '<button type="button" class="icon-btn pk-rename" data-pk-rename aria-label="重命名">' + icon('i-edit') + '</button>' +
+        '<span class="pk-tag ' + (k.synced ? 'sync' : '') + '">' + (k.synced ? '已同步' : '仅此设备') + '</span>' +
+        (k.current ? '' : '<span class="pk-tag other">' + esc(k.rp_id) + '</span>') + '</div>' +
+        '<p>添加于 ' + esc(fmtDay(k.created)) + ' · ' + (k.last_used ? '最近使用 ' + esc(fmtAgo(k.last_used)) : '还没用过') + '</p></div>' +
+        '<button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-pk-del>删除</button></li>';
+    }).join('') + '</ul>' + (others ? '<p class="hint-text">另有 ' + others + ' 把属于其他地址（只能在添加时的地址上使用）。</p>' : '') : '';
+  }
+  function addPasskey() {
+    api('POST', '/api/passkeys/options', {}).then(function (o) {
+      o.challenge = b64uToBuf(o.challenge);
+      o.user.id = b64uToBuf(o.user.id);
+      o.excludeCredentials = o.excludeCredentials.map(function (c) { return { type: c.type, id: b64uToBuf(c.id) }; });
+      return navigator.credentials.create({ publicKey: o });
+    }).then(function (c) { return api('POST', '/api/passkeys', { credential: credJson(c) }); })
+      .then(function (k) { toast('已添加通行密钥：' + k.name); loadAccount(); }, function (e) { toast(passkeyErr(e), 'err'); });
+  }
+  function initAccount() {
+    $('#pk-add').addEventListener('click', addPasskey);
+    $('#pk-list').addEventListener('click', function (e) {
+      var li = e.target.closest('[data-pk]');
+      if (!li) return;
+      var id = li.getAttribute('data-pk'), k = (Acct.data.items || []).filter(function (x) { return x.id === id; })[0];
+      if (e.target.closest('[data-pk-del]')) {
+        ask('删除通行密钥“' + (k ? k.name : '') + '”？', '删除后这把通行密钥不能再登录 QSO Log。设备里保存的通行密钥需要在设备的密码管理里另行删除。', '删除', true).then(function (ok) {
+          if (ok) api('DELETE', '/api/passkeys/' + encodeURIComponent(id)).then(function () { toast('已删除'); loadAccount(); }, function (er) { toast(er.message, 'err'); });
+        });
+      } else if (e.target.closest('[data-pk-rename]')) {
+        var nameEl = $('.pk-name b', li), input = document.createElement('input');
+        input.className = 'input pk-input'; input.maxLength = 40; input.value = k ? k.name : '';
+        nameEl.replaceWith(input); input.focus(); input.select();
+        var done = false, save = function (ok) {
+          if (done) return; done = true;
+          var v = input.value.trim();
+          if (!ok || !v || (k && v === k.name)) { renderAccount(); return; }
+          api('PUT', '/api/passkeys/' + encodeURIComponent(id), { name: v }).then(loadAccount, function (er) { toast(er.message, 'err'); renderAccount(); });
+        };
+        input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); save(true); } if (ev.key === 'Escape') { ev.stopPropagation(); save(false); } });
+        input.addEventListener('blur', function () { save(true); });
+      }
+    });
+    $('#password-form').addEventListener('click', function (e) {
+      var eye = e.target.closest('[data-pw-eye]');
+      if (!eye) return;
+      var inp = eye.parentNode.querySelector('input'), show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+      eye.innerHTML = icon(show ? 'i-eye' : 'i-eye-off');
+    });
+    $('#https-body').addEventListener('click', httpsClick);
+    $('#https-body').addEventListener('change', httpsChange);
+  }
+
+  // ================================================================== 网页 HTTPS
+  var Https = { data: null, tab: 'gen' };
+  function loadHttps() { api('GET', '/api/https').then(function (d) { Https.data = d; renderHttps(); }, function () {}); }
+  function certCard(c) {
+    var role = { leaf: '网站证书', intermediate: '中间证书', root: '根证书' }[c.role];
+    var chips = function (a) { return a.map(function (x) { return '<code>' + esc(x) + '</code>'; }).join(''); };
+    return '<div class="cert-card"><div class="cert-h"><b>' + esc(c.subject.CN || c.subject.O || '（无名称）') + '</b><span class="pk-tag">' + role + '</span>' +
+      (c.self_signed ? '<span class="pk-tag warn">自签名</span>' : '') + '</div><dl>' +
+      '<div><dt>签发者（CA）</dt><dd><b>' + esc(c.issuer.CN || '—') + '</b>' + (c.issuer.O ? ' · ' + esc(c.issuer.O) : '') + '</dd></div>' +
+      '<div><dt>有效期</dt><dd><b>' + esc(c.not_before) + ' 至 ' + esc(c.not_after) + '</b> <span class="' + (c.days_left < 30 ? 'bad-text' : 'muted') + '">（' + (c.days_left >= 0 ? '还剩 ' + c.days_left + ' 天' : '已过期') + '）</span></dd></div>' +
+      (c.dns.length ? '<div><dt>SAN · DNS</dt><dd class="chips">' + chips(c.dns) + '</dd></div>' : '') +
+      (c.ips.length ? '<div><dt>SAN · IP</dt><dd class="chips">' + chips(c.ips) + '</dd></div>' : '') +
+      '<div><dt>SHA-256 指纹</dt><dd class="chips"><code class="fp">' + esc(c.fingerprint).replace(/:/g, ':<wbr>') + '</code></dd></div></dl></div>';
+  }
+  function renderHttps() {
+    var d = Https.data, box = $('#https-body'), https = 'https://' + d.host;
+    var sw = function (key, on, title, desc, disabled) {
+      return '<div class="https-row"><div><b>' + title + '</b><p>' + desc + '</p></div><label class="switch"><input type="checkbox" data-https="' + key + '"' + (on ? ' checked' : '') + (disabled ? ' disabled' : '') +
+        ' aria-label="' + esc(title) + '"><span class="switch-ui"></span></label></div>';
+    };
+    var html = sw('enabled', d.enabled, '开启 HTTPS', 'HTTP 和 HTTPS 共用当前端口：把地址里的 http 换成 https 就行', !d.chain.length) +
+      (d.enabled && d.active ? '<p class="https-link"><a href="' + esc(https) + '">' + icon('i-link') + '用 HTTPS 打开：' + esc(https) + '</a>' +
+        (d.is_https ? '<span class="good-text">（你现在就是用 HTTPS 打开的）</span>' : '') + '</p>' : '') +
+      (d.error ? '<p class="bad-text">' + esc(d.error) + '</p>' : '') +
+      sw('force', d.force, '强制跳转 HTTPS', '用 HTTP 打开页面时自动跳到 HTTPS（本机访问不跳转，方便救急；MCP 接口不跳转）', !d.enabled) +
+      '<h3 class="acct-h">证书</h3><div class="seg cert-tabs" role="tablist"><button type="button" role="tab" data-https-tab="gen" aria-selected="' + (Https.tab === 'gen') + '">' + icon('i-spark') + '生成证书</button>' +
+      '<button type="button" role="tab" data-https-tab="paste" aria-selected="' + (Https.tab === 'paste') + '">' + icon('i-copy') + '粘贴证书</button></div>';
+    if (Https.tab === 'gen') {
+      html += '<div class="cert-pane"><p class="muted">由“QSO Log 本地 CA”签发，有效期 825 天（iPhone 也认）。在手机、电脑上<b>信任一次本地 CA</b>，以后重新签发、加内网地址都不用再导入。</p>' +
+        '<input class="input mono" id="https-names" value="' + esc(d.suggested.join(', ')) + '" aria-label="证书包含的地址">' +
+        '<p class="hint-text">填你平时在浏览器里输入的地址（主机名或 IP），用逗号分隔。只有写进证书的地址才能用 HTTPS 正常打开。通行密钥需要用主机名（如 xxx.local）访问。</p>' +
+        '<button type="button" class="btn btn-primary btn-block" id="https-gen">' + (d.source === 'generated' ? '重新签发证书' : '生成本地 CA 和证书') + '</button>' +
+        (d.ca ? '<div class="ca-trust"><a class="btn btn-ghost btn-sm" href="/api/https/ca" download>' + icon('i-down') + '下载 CA 证书</a>' +
+          '<details><summary>怎样在手机、电脑上信任本地 CA</summary><ul>' +
+          '<li><b>iPhone / iPad</b>：用 Safari 打开本页，点“下载 CA 证书”并允许；到“设置 → 已下载描述文件”安装；再到“设置 → 通用 → 关于本机 → 证书信任设置”，打开“QSO Log 本地 CA”的完全信任。</li>' +
+          '<li><b>Android</b>：下载后到“设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书”，选择下载的文件（各品牌菜单名称略有不同）。</li>' +
+          '<li><b>Windows</b>：双击证书 → 安装证书 → 本地计算机 → 将所有证书放入下列存储 → 受信任的根证书颁发机构。</li>' +
+          '<li><b>macOS</b>：双击证书加入“钥匙串访问”的“系统”钥匙串，再双击它 → 信任 → 使用此证书时选“始终信任”。</li>' +
+          '<li><b>Firefox</b> 用自己的证书库：设置 → 隐私与安全 → 证书 → 查看证书 → 证书颁发机构 → 导入。</li></ul>' +
+          '<p class="hint-text">这个本地 CA 带名称约束：只能给内网地址（.local、.lan、私有 IP、Tailscale 等）和你填写的域名签发证书，就算 CA 私钥泄露，也无法冒充银行等其他网站。以后添加新的公网域名时会自动换一个新的 CA，需要重新信任一次。</p></details></div>' : '') +
+        '</div>';
+    } else {
+      html += '<div class="cert-pane"><p class="muted">粘贴你自己的证书（例如其他 CA 签发的），证书链按“网站证书 → 中间证书 → 根证书”的顺序。</p>' +
+        '<label class="field"><span class="field-label">证书链（PEM）</span><textarea class="input mono" id="https-cert" rows="6" placeholder="-----BEGIN CERTIFICATE-----"></textarea></label>' +
+        '<label class="field"><span class="field-label">私钥（PEM，不带密码）</span><textarea class="input mono" id="https-key" rows="5" placeholder="-----BEGIN PRIVATE KEY-----" autocomplete="off" spellcheck="false"></textarea></label>' +
+        '<button type="button" class="btn btn-primary btn-block" id="https-paste">使用这个证书</button></div>';
+    }
+    html += '<h3 class="acct-h">当前证书</h3>';
+    if (!d.chain.length) html += '<p class="muted">还没有证书。</p>';
+    else {
+      html += d.covers ? '<div class="cert-ok">' + icon('i-check') + '<span>你现在用“' + esc(d.hostname) + '”访问：在证书里，可以直接用 HTTPS 打开</span></div>'
+        : '<div class="cert-warn">' + icon('i-alert') + '<span>你现在用“' + esc(d.hostname) + '”访问：<b>不在证书里</b>，用 HTTPS 打开时浏览器会报错。请把它加进上面的地址里重新签发。</span></div>';
+      html += d.chain.map(certCard).join('');
+    }
+    box.innerHTML = html;
+  }
+  function httpsChange(e) {
+    var k = e.target.getAttribute('data-https');
+    if (!k) return;
+    var body = {}; body[k] = e.target.checked;
+    var leaving = k === 'enabled' && !e.target.checked && location.protocol === 'https:';
+    api('PUT', '/api/https', body).then(function (d) {
+      Https.data = d; renderHttps();
+      toast(k === 'enabled' ? (d.enabled ? 'HTTPS 已开启' : 'HTTPS 已关闭') : (d.force ? '已开启强制跳转' : '已关闭强制跳转'));
+      if (leaving) setTimeout(function () { location.href = 'http://' + location.host + location.pathname + location.hash; }, 800);
+    }, function (er) { toast(er.message, 'err'); loadHttps(); });
+  }
+  function httpsClick(e) {
+    var t = e.target.closest('[data-https-tab]');
+    if (t) { Https.tab = t.getAttribute('data-https-tab'); renderHttps(); return; }
+    var gen = e.target.closest('#https-gen'), paste = e.target.closest('#https-paste');
+    if (!gen && !paste) return;
+    var btn = gen || paste, label = btn.textContent;
+    btn.disabled = true; btn.textContent = gen ? '正在生成（树莓派上可能要十几秒）…' : '正在检查…';
+    var req = gen ? api('POST', '/api/https/generate', { names: $('#https-names').value.split(/[\s,，、]+/).filter(Boolean) })
+      : api('POST', '/api/https/paste', { cert: $('#https-cert').value, key: $('#https-key').value });
+    req.then(function (d) {
+      Https.data = d; renderHttps();
+      toast(gen ? '证书已生成' + (d.enabled ? '，已立即生效' : '，打开上面的“开启 HTTPS”即可使用') : '证书已更换' + (d.enabled ? '，已立即生效' : ''));
+    }, function (er) { btn.disabled = false; btn.textContent = label; toast(er.message, 'err'); });
+  }
+
+  // ================================================================== 开源许可与声明
+  var LICENSES = [
+    ['语言与运行环境', [
+      ['Python', 'py', '后端使用的编程语言及其标准库（本程序不依赖任何第三方 Python 包）', 'PSF-2.0', 'https://docs.python.org/3/license.html'],
+      ['SQLite', 'sqlite', '保存通联记录、设置和图片索引的数据库（随 Python 提供）', 'Public Domain', 'https://www.sqlite.org/copyright.html'],
+      ['python:3.12-alpine 镜像', '', 'Docker 运行环境，基于 Alpine Linux，所含系统软件各按其许可发布', '各组件许可不同', 'https://hub.docker.com/_/python'],
+      ['前端界面', '', '原生 JavaScript、HTML 与 CSS，没有使用第三方前端库；图标为本项目自绘，字体使用设备自带字体', '本项目原创', '']
+    ]],
+    ['内置数据', [
+      ['AD1C Country Files', '2026-05-30', 'DXCC 实体、CQ / ITU 分区、大洲与特殊呼号数据，由 Jim Reisert AD1C 整理维护', '见官网条款', 'https://www.country-files.com/'],
+      ['@ham2k/lib-country-files', '1.1.20260530', '把 AD1C 数据转换为程序可用的格式', 'MIT', 'https://github.com/ham2k/ham-js-libs/tree/main/packages/lib-country-files'],
+      ['Natural Earth', '1:110m', '离线地图的陆地轮廓', 'Public Domain', 'https://www.naturalearthdata.com/about/terms-of-use/'],
+      ['world-atlas', '2.0.2', '把 Natural Earth 数据转换为 TopoJSON', 'ISC', 'https://github.com/topojson/world-atlas'],
+      ['china-division', '2.7.0', '省、市、区县区划数据，源自国家统计局区划代码', 'MIT', 'https://github.com/modood/Administrative-divisions-of-China'],
+      ['i18n-iso-countries', '7.14.0', '国家与地区中文名、ISO 代码', 'MIT', 'https://github.com/michaelwittig/node-i18n-iso-countries'],
+      ['pypinyin', '', '国家与地区的拼音检索数据（打包时生成，运行时不需要）', 'MIT', 'https://github.com/mozillazg/python-pinyin'],
+      ['cn-repeater-index', '', '内置中继目录，由 bei（BG5FSN）从 CRAC、深圳市工业和信息化局等公开信息整理；本程序统一了字段写法', 'MIT', 'https://github.com/Tbe1998/cn-repeater-index']
+    ]],
+    ['在线服务（可选，默认关闭）', [
+      ['NOAA SWPC', '', '太阳与地磁指数，开启后由服务器联网获取', 'Public Domain', 'https://www.swpc.noaa.gov/'],
+      ['HamQTH', '', '呼号查询，需要自备账号', '在线服务', 'https://www.hamqth.com/'],
+      ['eQSL', '', '下载电子 QSL 确认，需要自备账号', '在线服务', 'https://www.eqsl.cc/'],
+      ['ARRL LoTW', '', '下载 LoTW 确认，需要自备账号', '在线服务', 'https://lotw.arrl.org/']
+    ]],
+    ['协议与格式（只按公开协议通信，不包含其代码）', [
+      ['WSJT-X', '', '自动记录：接收其 UDP 广播的通联记录', 'GPL-3.0', 'https://wsjt.sourceforge.io/'],
+      ['JTDX', '', '自动记录：与 WSJT-X 相同的 UDP 协议', 'GPL-3.0', 'https://www.jtdx.tech/'],
+      ['Hamlib（rigctld）', '', '电台联动：读取频率与模式', 'LGPL-2.1', 'https://hamlib.github.io/'],
+      ['flrig', '', '电台联动：通过 XML-RPC 读取频率与模式', 'GPL-3.0', 'http://www.w1hkj.com/'],
+      ['ADIF', '3.1', '日志交换格式规范', '公开规范', 'https://adif.org/'],
+      ['Cabrillo', '3.0', '比赛日志提交格式', '公开规范', 'https://wwrof.org/cabrillo/'],
+      ['SSTV · WEFAX · NOAA APT', '', '解码器按公开的模式规范、WMO 气象传真标准与 NOAA APT 格式说明自行实现', '原创实现', '']
+    ]],
+    ['开发与测试（不随程序运行）', [
+      ['Node.js', '', '运行解码器回归测试与浏览器测试', 'MIT', 'https://nodejs.org/'],
+      ['Playwright', '', '浏览器自动化测试', 'Apache-2.0', 'https://playwright.dev/']
+    ]]
+  ];
+  var NOTICES = [
+    ['本程序的许可', 'QSO Log 以 MIT 许可证开源，Copyright (c) 2026 Akari。可以自由使用、修改和再分发，再分发时请保留版权和许可声明。'],
+    ['用途', '本程序是供业余无线电爱好者自行部署使用的通联日志工具，与工业和信息化部、各级无线电管理机构、中国无线电协会、ARRL、QRZ、HamQTH、eQSL 等任何机构均无隶属或合作关系。文中提到的名称与商标归各自所有者。'],
+    ['合规提示仅供参考', '功率上限、操作证等级、执照有效期等检查依据《业余无线电台管理办法》（工业和信息化部令第 67 号）整理，可能不完整或随法规修订而变化，一切以官方文本以及你的操作证书、电台执照上的内容为准。遵守法规是使用者自己的责任。'],
+    ['日志打印', '打印 / PDF 的版式参照管理办法第三十六条和国内外纸质日志惯例。如果当地无线电管理机构对日志格式另有要求，请以其要求为准。'],
+    ['自动识别可能有误', '国家 / 地区、DXCC 实体、分区、省份、距离等由呼号前缀和网格推算；太阳与传播指数来自外部数据源。结果仅供参考，可以手动更正。'],
+    ['数据与隐私', '通联记录、设置和图片保存在部署 QSO Log 的服务器上（数据目录 data/）；断网时新记录会暂存在当前浏览器里，同步后删除。程序本身不收集、不上报使用数据，不含统计或广告代码。服务器只在你开启相应功能后访问外部网站：在线服务（HamQTH、eQSL、LoTW）和太阳指数（NOAA SWPC）；电台联动只连接你填写的地址。在线服务的账号密码保存在服务器的数据库里，数据库备份中也包含这些密码。数据的安全、访问控制与备份由部署者负责。'],
+    ['接收的图像', 'SSTV、气象传真、卫星云图等图像的版权归发送方所有（例如日本气象厅），仅供个人接收、学习与研究使用。'],
+    ['无担保', '本程序按“原样”提供，不附带任何明示或默示的担保，作者不对使用中出现的数据丢失、误判或其他损失承担责任。请定期下载完整备份，并另存一份到其他设备。'],
+    ['CRAC 徽标', '打印日志时可选的 CRAC 徽标著作权归中国无线电协会业余无线电分会（CRAC）所有。CRAC 在其网站问答中答复（2013-05-13），业余电台的 QSL 卡片可以印制 CRAC 徽标；本程序参照这一答复，在业余电台自己的通信日志上提供该选项。'],
+    ['借鉴说明', '部分小工具的选题参考了 xiaoshen17 的 HAM 计算器页面，只借鉴思路，没有使用其代码。']
+  ];
+  function renderLicenses(about) {
+    var ver = { py: about ? about.runtime.python : '', sqlite: about ? about.db.sqlite : '' };
+    $('#lic-oss').innerHTML = '<p class="lic-intro">QSO Log 用到了下面这些开源项目、公开数据和服务，感谢它们的作者。程序本身不依赖任何第三方运行库：后端只用 Python 标准库，前端是原生 JavaScript。各项目的许可证全文见对应链接。</p>' +
+      LICENSES.map(function (g) {
+        return '<h3 class="lic-group">' + esc(g[0]) + '</h3><ul class="lic-list">' + g[1].map(function (it) {
+          var v = ver[it[1]] !== undefined ? ver[it[1]] : it[1];
+          var inner = '<span class="lic-main"><span class="lic-name">' + esc(it[0]) + (v ? '<small>' + esc(v) + '</small>' : '') + '</span>' +
+            '<span class="lic-desc">' + esc(it[2]) + '</span></span><span class="lic-badge">' + esc(it[3]) + '</span>' +
+            (it[4] ? '<svg class="lic-ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg>' : '<span class="lic-ext"></span>');
+          return '<li>' + (it[4] ? '<a class="lic-item" href="' + esc(it[4]) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(it[0] + '，' + it[3] + '，在新窗口打开') + '">' + inner + '</a>' : '<div class="lic-item">' + inner + '</div>') + '</li>';
+        }).join('') + '</ul>';
+      }).join('');
+    $('#lic-note').innerHTML = NOTICES.map(function (n) { return '<section class="lic-notice"><h3>' + esc(n[0]) + '</h3><p>' + esc(n[1]) + '</p></section>'; }).join('');
+  }
+  function openLicenses() {
+    var box = $('#licbox');
+    renderLicenses(App.about);
+    setLicTab('oss');
+    box.hidden = false;
+    $('.lic-body', box).scrollTop = 0;
+    $('[data-lic-tab="oss"]', box).focus();
+  }
+  function setLicTab(t) {
+    $$('[data-lic-tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-lic-tab') === t)); });
+    $('#lic-oss').hidden = t !== 'oss';
+    $('#lic-note').hidden = t !== 'note';
+    $('.lic-body').scrollTop = 0;
+  }
+  function initLicenses() {
+    var box = $('#licbox'), open = $('#lic-open');
+    if (!box || !open) return;
+    open.addEventListener('click', openLicenses);
+    var close = function () { box.hidden = true; open.focus(); };
+    $$('[data-close]', box).forEach(function (el) { el.addEventListener('click', close); });
+    $$('[data-lic-tab]', box).forEach(function (b) { b.addEventListener('click', function () { setLicTab(b.getAttribute('data-lic-tab')); }); });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target.hasAttribute('data-lic-tab')) {
+        var t = e.target.getAttribute('data-lic-tab') === 'oss' ? 'note' : 'oss';
+        setLicTab(t); $('[data-lic-tab="' + t + '"]', box).focus();
+      }
+    });
+  }
+
+  function checkClock(serverTime) {
+    var box = $('#clock-warn');
+    if (!box || !serverTime) return;
+    var diff = Math.round(serverTime - Date.now() / 1000);
+    if (Math.abs(diff) < 120 || store('clockMute') === Math.round(diff / 600)) { box.hidden = true; return; }
+    var mins = Math.round(Math.abs(diff) / 60);
+    box.hidden = false;
+    box.innerHTML = icon('i-alert') + '<span>服务器的时间比这台设备' + (diff > 0 ? '快' : '慢') + '约 <b>' + (mins >= 120 ? Math.round(mins / 60) + ' 小时' : mins + ' 分钟') + '</b>。' +
+      '记录时间以这台设备为准，不受影响；但自动备份、WSJT-X 自动记录、图片时间等以服务器时间为准。请让服务器联网同步时间（没有电池时钟的设备如树莓派，断网开机后常会这样），或在服务器上运行 <code>sudo date -s "' + new Date().toISOString().slice(0, 19).replace('T', ' ') + 'Z"</code>。</span>' +
+      '<button type="button" class="link-btn" data-clock-mute>知道了</button>';
+    $('[data-clock-mute]', box).addEventListener('click', function () { store('clockMute', Math.round(diff / 600)); box.hidden = true; });
+  }
+
+  // ================================================================== 日志打印 / 导出 PDF
+  // 依据《业余无线电台管理办法》第三十六条：如实记录通信时间、频率、模式、通信对象等，日志保存不少于两年。
+  // 版式参照国内外纸质日志惯例：台站信息、逐页表头与页码、数据摘要、签名栏。
+  var Print = { data: null };
+  function utcMonthRange(offset) {
+    var d = new Date(), y = d.getUTCFullYear(), m = d.getUTCMonth() + offset;
+    var a = new Date(Date.UTC(y, m, 1)), b = new Date(Date.UTC(y, m + 1, 0));
+    return [a.toISOString().slice(0, 10), b.toISOString().slice(0, 10)];
+  }
+  function printPresets() {
+    var y = new Date().getUTCFullYear(), today = utcParts().date;
+    return [['thism', '本月', utcMonthRange(0)], ['lastm', '上月', utcMonthRange(-1)], ['thisy', '今年', [y + '-01-01', today]],
+      ['lasty', '去年', [(y - 1) + '-01-01', (y - 1) + '-12-31']], ['2y', '近两年', [new Date(Date.now() - 730 * 864e5).toISOString().slice(0, 10), today]],
+      ['all', '全部', ['', '']], ['custom', '自定义', null]];
+  }
+  function openPrint() {
+    var box = $('#print-view');
+    var pr = Object.assign({ preset: 'thism', from: '', to: '', swl: true, orient: 'landscape', summary: true, remarks: true, mask: false, blankStyle: 'diag', logoMode: 'crac' }, store('printOpts') || {});
+    delete pr.logo;
+    if (pr.blank === false) pr.blankStyle = 'none';
+    if (['none', 'diag', 'text'].indexOf(pr.blankStyle) < 0) pr.blankStyle = 'diag';
+    delete pr.blank;
+    box.innerHTML =
+      '<div class="pv-bar no-print" role="toolbar" aria-label="打印选项">' +
+        '<div class="pv-title"><b>打印日志 / 导出 PDF</b><span>浏览器打印时选择“另存为 PDF”即可得到 PDF 文件</span></div>' +
+        '<div class="pv-opts">' +
+          '<div class="seg seg-sm" role="radiogroup" aria-label="期间" data-pv-preset>' + printPresets().map(function (p) {
+            return '<button type="button" role="radio" data-v="' + p[0] + '" aria-checked="' + String(pr.preset === p[0]) + '">' + p[1] + '</button>';
+          }).join('') + '</div>' +
+          '<span class="pv-range" data-pv-range' + (pr.preset === 'custom' ? '' : ' hidden') + '><input class="input mono" type="date" data-pv-from value="' + esc(pr.from) + '" aria-label="开始日期"><span>至</span><input class="input mono" type="date" data-pv-to value="' + esc(pr.to) + '" aria-label="结束日期"></span>' +
+          '<div class="seg seg-sm" role="radiogroup" aria-label="纸张方向" data-pv-orient><button type="button" role="radio" data-v="landscape" aria-checked="' + String(pr.orient !== 'portrait') + '">A4 横向</button><button type="button" role="radio" data-v="portrait" aria-checked="' + String(pr.orient === 'portrait') + '">A4 纵向</button></div>' +
+          '<label class="switch"><input type="checkbox" data-pv-swl' + (pr.swl ? ' checked' : '') + '><span class="switch-ui"></span><span>包含守听</span></label>' +
+          '<label class="switch"><input type="checkbox" data-pv-summary' + (pr.summary ? ' checked' : '') + '><span class="switch-ui"></span><span>附统计页</span></label>' +
+          '<span class="pv-logo"><span class="pv-label">以下空白</span><div class="seg seg-sm" role="radiogroup" aria-label="以下空白的样式" data-pv-blankstyle>' +
+            [['none', '不标'], ['diag', '斜线'], ['text', '仅文字']].map(function (x) {
+              return '<button type="button" role="radio" data-v="' + x[0] + '" aria-checked="' + String(pr.blankStyle === x[0]) + '">' + x[1] + '</button>';
+            }).join('') + '</div></span>' +
+          '<label class="switch"><input type="checkbox" data-pv-mask' + (pr.mask ? ' checked' : '') + '><span class="switch-ui"></span><span>隐藏执照与操作证编号</span></label>' +
+          '<span class="pv-logo"><span class="pv-label">标志</span><div class="seg seg-sm" role="radiogroup" aria-label="标题前的标志" data-pv-logomode>' +
+            [['none', '不加'], ['crac', 'CRAC 徽标'], ['custom', '自定义']].map(function (x) {
+              return '<button type="button" role="radio" data-v="' + x[0] + '" aria-checked="' + String(pr.logoMode === x[0]) + '">' + x[1] + '</button>';
+            }).join('') + '</div>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-pv-logo-pick' + (pr.logoMode === 'custom' ? '' : ' hidden') + '>' + (store('printLogo') ? '更换图片' : '选择图片') + '</button>' +
+            '<input type="file" accept="image/png,image/jpeg,image/webp" data-pv-logo-file hidden><span class="pv-hint" data-pv-logo-hint hidden></span></span>' +
+        '</div>' +
+        '<div class="pv-actions"><button type="button" class="btn btn-ghost" data-pv-close>' + icon('i-x') + '关闭</button><button type="button" class="btn btn-primary" data-pv-print>' + icon('i-down') + '打印 / 存为 PDF</button></div>' +
+      '</div><div class="pv-pages" data-pv-pages><p class="pv-loading">正在生成…</p></div>';
+    box.hidden = false;
+    document.body.classList.add('printing-view');
+    initControls(box);
+    function opts() {
+      var cur = $('[data-pv-preset] [aria-checked="true"]', box).getAttribute('data-v');
+      var o = { preset: cur, from: $('[data-pv-from]', box).value, to: $('[data-pv-to]', box).value, swl: $('[data-pv-swl]', box).checked,
+        orient: $('[data-pv-orient] [aria-checked="true"]', box).getAttribute('data-v'), summary: $('[data-pv-summary]', box).checked, remarks: true,
+        blankStyle: $('[data-pv-blankstyle] [aria-checked="true"]', box).getAttribute('data-v'), mask: $('[data-pv-mask]', box).checked,
+        logoMode: $('[data-pv-logomode] [aria-checked="true"]', box).getAttribute('data-v') };
+      store('printOpts', o);
+      return o;
+    }
+    function load() {
+      var o = opts(), p = printPresets().filter(function (x) { return x[0] === o.preset; })[0], range = p[2] || [o.from, o.to];
+      $('[data-pv-range]', box).hidden = o.preset !== 'custom';
+      var qs = 'from=' + encodeURIComponent(range[0] || '') + '&to=' + encodeURIComponent(range[1] || '') + (o.swl ? '' : '&type=qso');
+      $('[data-pv-pages]', box).innerHTML = '<p class="pv-loading">正在生成…</p>';
+      api('GET', '/api/print?' + qs).then(function (d) { Print.data = d; Print.range = range; renderPrint(o); }, function (e) { $('[data-pv-pages]', box).innerHTML = '<p class="pv-loading">' + esc(e.message) + '</p>'; });
+    }
+    box.onclick = function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var seg = b.closest('[data-pv-preset], [data-pv-orient], [data-pv-logomode], [data-pv-blankstyle]');
+      if (seg && b.hasAttribute('data-v')) {
+        $$('[data-v]', seg).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+        if (seg.hasAttribute('data-pv-logomode')) {
+          var mode = b.getAttribute('data-v');
+          $('[data-pv-logo-pick]', box).hidden = mode !== 'custom';
+          if (mode === 'custom' && !store('printLogo')) { $('[data-pv-logo-file]', box).click(); }
+          renderPrint(opts());
+        } else if (seg.hasAttribute('data-pv-orient') || seg.hasAttribute('data-pv-blankstyle')) renderPrint(opts()); else load();
+        return;
+      }
+      if (b.hasAttribute('data-pv-logo-pick')) { $('[data-pv-logo-file]', box).click(); return; }
+      if (b.hasAttribute('data-pv-close')) closePrint();
+      if (b.hasAttribute('data-pv-print')) window.print();
+    };
+    box.onchange = function (e) {
+      if (e.target.matches('[data-pv-swl]')) load();
+      else if (e.target.matches('[data-pv-summary], [data-pv-mask]')) renderPrint(opts());
+      else if (e.target.matches('[data-pv-logo-file]')) {
+        var f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (f) loadLogo(f).then(function () {
+          $('[data-pv-logo-pick]', box).textContent = '更换图片';
+          renderPrint(opts());
+        }, function (err) { toast(err.message, 'err'); });
+      }
+      else if (e.target.matches('[data-pv-from], [data-pv-to]')) load();
+    };
+    // CRAC 徽标：官方图片文件放在 app/static/logo-crac.png 时才可用
+    if (Print.crac == null) {
+      var probe = new Image();
+      probe.onload = function () { Print.crac = true; renderPrint(opts()); };
+      probe.onerror = function () { Print.crac = false; renderPrint(opts()); };
+      probe.src = '/static/logo-crac.png';
+    }
+    load();
+  }
+  // 标志：在浏览器里重新绘制成 PNG（只保留像素，去掉文件里的其他内容），存在本机
+  function loadLogo(file) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('请选择 PNG、JPEG 或 WebP 图片'));
+      if (file.size > 5 * 1024 * 1024) return reject(new Error('图片不能超过 5 MB'));
+      var fr = new FileReader(), img = new Image();
+      fr.onload = function () { img.src = fr.result; };
+      fr.onerror = function () { reject(new Error('无法读取这张图片')); };
+      img.onload = function () {
+        var max = 480, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        try { store('printLogo', c.toDataURL('image/png')); } catch (e) { return reject(new Error('保存标志失败')); }
+        resolve();
+      };
+      img.onerror = function () { reject(new Error('无法读取这张图片')); };
+      fr.readAsDataURL(file);
+    });
+  }
+  // 隐藏编号：保留前 2 位和后 2 位，中间的字母数字换成 *
+  function maskNo(s) {
+    s = String(s || '');
+    var idx = [];
+    for (var i = 0; i < s.length; i++) if (/[A-Za-z0-9]/.test(s.charAt(i))) idx.push(i);
+    if (idx.length <= 4) return s.replace(/[A-Za-z0-9]/g, '*');
+    var keep = {}; [idx[0], idx[1], idx[idx.length - 2], idx[idx.length - 1]].forEach(function (k) { keep[k] = 1; });
+    return s.split('').map(function (ch, i) { return /[A-Za-z0-9]/.test(ch) && !keep[i] ? '*' : ch; }).join('');
+  }
+  function closePrint() { $('#print-view').hidden = true; document.body.classList.remove('printing-view'); }
+
+  function certText(c, hide) {
+    if (!c || !c['class']) return '';
+    var names = { A: 'A 类', B: 'B 类', B_OLD: 'B 类（旧）', C: 'C 类' };
+    return names[c['class']] + (c.number && !hide ? ' · ' + c.number : '') + (c.version === 'old' ? '（旧版证书）' : '');
+  }
+  function remarksOf(q) {
+    var r = [];
+    if (q.qso_type === 'SWL') r.push('守听' + (q.heard_with ? '（与 ' + q.heard_with + '）' : ''));
+    if (q.via === 'RPT') r.push('中继' + (q.rpt_name ? ' ' + q.rpt_name : '') + (q.freq_rx ? ' 收 ' + fmtFreq(q.freq_rx) : '') + (q.ctcss ? ' 亚音 ' + q.ctcss : ''));
+    if (q.via === 'SAT') r.push('卫星' + (q.sat_name ? ' ' + q.sat_name : '') + (q.sat_mode ? ' ' + q.sat_mode : '') + (q.freq_rx ? ' 下行 ' + fmtFreq(q.freq_rx) : ''));
+    if (q.via === 'NET') r.push('网络' + (q.rpt_name ? ' ' + q.rpt_name : ''));
+    if (q.contest_id) r.push(q.contest_id + (q.stx || q.srx ? ' ' + (q.stx || '') + '/' + (q.srx || '') : ''));
+    var qsl = [q.qsl_sent === 'Y' ? '卡发' : '', q.qsl_rcvd === 'Y' ? '卡收' : '', q.lotw_rcvd === 'Y' ? 'LoTW' : '', q.eqsl_rcvd === 'Y' ? 'eQSL' : ''].filter(Boolean);
+    if (qsl.length) r.push('QSL ' + qsl.join('/'));
+    if (q.comment) r.push(q.comment);
+    return r.join('；');
+  }
+
+  function renderPrint(o, extra, tries) {
+    extra = extra || 0; tries = tries || 0;
+    var d = Print.data, pv = $('#print-view'), box = $('[data-pv-pages]', pv);
+    if (!d) return;
+    var land = o.orient !== 'portrait', S = d.station;
+    pv.setAttribute('data-orient', land ? 'landscape' : 'portrait');
+    // 有他人操作或用了其他呼号时，才显示“使用呼号 / 操作员”列
+    var multi = d.items.some(function (q) { return (q.operator || q.operator_name) || (q.station_call && q.station_call !== S.call); });
+    var ncol = multi ? 12 : 11;
+    var period = (Print.range[0] || d.first.slice(0, 10) || '—') + ' 至 ' + (Print.range[1] || d.last.slice(0, 10) || '—');
+    var logo = o.logoMode === 'custom' ? store('printLogo') : o.logoMode === 'crac' && Print.crac ? '/static/logo-crac.png' : '';
+    var hint = $('[data-pv-logo-hint]', pv);
+    if (hint) {
+      hint.hidden = !(o.logoMode === 'crac' && Print.crac === false);
+      hint.textContent = '未找到 CRAC 徽标文件，请把官方徽标放到 app/static/logo-crac.png';
+    }
+    var head = function (n, total) {
+      return '<header class="pg-head"><div class="pg-brand">' + (logo ? '<img class="pg-logo" src="' + esc(logo) + '" alt="' + (o.logoMode === 'crac' ? 'CRAC' : '') + '">' : '') +
+        '<div><b>业余无线电台通信日志</b><span>Amateur Radio Station Log</span></div></div>' +
+        '<div class="pg-call">' + esc(S.call || '') + '</div><div class="pg-no">第 ' + n + ' / ' + total + ' 页</div></header>';
+    };
+    var sign = '<div class="pg-final"><p class="pg-digest">数据摘要（SHA-256）：<span class="mono">' + d.digest + '</span>。摘要按本期全部记录的编号、时间、呼号、频率、波段、模式、功率、信号报告、使用呼号与操作员计算；日后用同一期间重新打印，摘要不变即说明这些记录没有被改动。</p>' +
+      '<div class="pg-sign"><span>本日志如实记录，以上内容无误。</span><span>操作员签名：<i></i></span><span>日期：<i></i></span></div></div>';
+    var foot = function (n, total, last) {
+      return '<footer class="pg-foot">' + (last ? sign : '') +
+        '<div class="pg-meta"><span>数据摘要 SHA-256：' + d.digest.slice(0, 16) + '…' + d.digest.slice(-8) + '</span><span>QSO Log ' + esc(d.version) + ' 生成于 ' + esc(d.generated) + ' UTC</span><span>第 ' + n + ' / ' + total + ' 页</span></div></footer>';
+    };
+    var lics = (S.licenses || []).map(function (l) {
+      if (o.mask) return '';   // 隐藏编号：执照编号与有效期都不打印
+      return esc((l.number || '') + (l.call && l.call !== S.call ? '（' + l.call + '）' : '') + (l.expires ? '，有效期至 ' + l.expires : ''));
+    }).filter(Boolean);
+    var site = (S.licenses || []).map(function (l) { return l.site; }).filter(Boolean)[0] ||
+      (S.home ? [S.home.province, S.home.city, S.home.district, S.home.landmark].filter(Boolean).join(' ') + (S.home.grid ? '（' + S.home.grid + '）' : '') : '');
+    var others = (S.calls || []).filter(function (c) { return c !== S.call; });
+    var opText = [S.name, certText(S.cert, o.mask)].filter(Boolean).join(' · ');
+    var item = function (dt, dd, cls, extra) {
+      return dd || extra ? '<div><dt>' + dt + '</dt><dd' + (cls ? ' class="' + cls + '"' : '') + '>' + (dd || '') + (extra || '') + '</dd></div>' : '';
+    };
+    var info = '<section class="pg-info"><dl>' +
+      item('台站呼号', esc(S.call || ''), 'mono', others.length ? '<em>另用：' + esc(others.join('、')) + '</em>' : '') +
+      item('电台执照', lics.join('<br>'), 'mono') +
+      item('设台地点', esc(site || '')) +
+      item('操作员', esc(opText), '', S.operators.length ? '<em>其他操作员：' + esc(S.operators.join('、')) + '</em>' : '') +
+      item('日志期间（UTC）', esc(period), 'mono') +
+      item('记录', '通联 ' + d.qsos + ' 条' + (d.swl ? '，守听 ' + d.swl + ' 条' : '')) +
+      '</dl><p class="pg-note">时间均为 UTC。频率为发射频率（中继、卫星的接收频率见备注）。依据《业余无线电台管理办法》第三十六条记录，日志保存不少于两年。</p></section>';
+    var table = function (body) {
+      return '<table class="pg-table"><colgroup><col class="c-no"><col class="c-date"><col class="c-time"><col class="c-freq"><col class="c-band"><col class="c-mode"><col class="c-pwr"><col class="c-call"><col class="c-rst"><col class="c-qth">' +
+        (multi ? '<col class="c-op">' : '') + '<col class="c-rem"></colgroup>' +
+        '<thead><tr><th>序号</th><th>日期</th><th>时间</th><th>频率 MHz</th><th>波段</th><th>模式</th><th>功率 W</th><th>对方呼号</th><th>RST 发/收</th><th class="l">对方 QTH · 网格</th>' +
+        (multi ? '<th>使用呼号</th>' : '') + '<th class="l">备注</th></tr></thead><tbody>' + body + '</tbody></table>';
+    };
+    var rows = d.items.map(function (q, i) {
+      var qth = [q.country && q.country !== '中国' ? q.country : '', q.province, q.city, q.district].filter(Boolean).join(' ') || q.qth || '';
+      var swl = q.qso_type === 'SWL';
+      return '<tr><td class="num">' + (i + 1) + '</td><td class="mono">' + esc(q.ts.slice(0, 10)) + '</td>' +
+        '<td class="mono tm"><span>' + esc(q.ts.slice(11, 16)) + '</span>' + (q.time_off ? '<span>–' + esc(q.time_off.slice(0, 5)) + '</span>' : '') + '</td>' +
+        '<td class="mono">' + esc(q.freq ? fmtFreq(q.freq) : '') + '</td><td class="mono">' + esc(q.band || '') + '</td><td>' + esc(q.mode || '') + '</td>' +
+        '<td class="num">' + esc(swl ? '—' : (q.power || '')) + '</td><td class="mono call">' + esc(q.call) + '</td>' +
+        '<td class="mono">' + esc(swl || !(q.rst_sent || q.rst_rcvd) ? (q.rst_sent || '') : (q.rst_sent || '—') + '/' + (q.rst_rcvd || '—')) + '</td>' +
+        '<td class="qth">' + esc(qth) + (q.grid ? ' <span class="mono">' + esc(q.grid) + '</span>' : '') + '</td>' +
+        (multi ? '<td class="mono">' + esc(q.station_call || '') + '<small>' + esc(q.operator_name || q.operator || '') + '</small></td>' : '') +
+        '<td class="rem">' + esc(remarksOf(q)) + '</td></tr>';
+    });
+
+    // 按实际排版尺寸量出每行高度，再分页：页码与打印结果一致
+    var m = document.createElement('div');
+    m.className = 'pv-measure';
+    m.setAttribute('aria-hidden', 'true');
+    m.innerHTML = '<article class="pg">' + head(1, 1) + info + table(rows.join('')) + foot(1, 1, true) + '</article>';
+    pv.appendChild(m);
+    var pg = $('.pg', m), cs = getComputedStyle(pg);
+    var outer = function (el) { var s = getComputedStyle(el); return el.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom); };
+    var inner = pg.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4 - extra;   // 留 4px 余量
+    // 页脚用 margin-top:auto 贴底，测量时只取它自身的高度，不能把自动外边距（剩余空白）算进去
+    var footH = $('.pg-foot', pg).getBoundingClientRect().height;
+    var fixed = outer($('.pg-head', pg)) + $('thead', pg).getBoundingClientRect().height + footH - outer($('.pg-final', pg)) + 6;
+    var signH = outer($('.pg-final', pg)), infoH = outer($('.pg-info', pg));
+    var heights = $$('tbody tr', pg).map(function (tr) { return tr.getBoundingClientRect().height; });
+    pv.removeChild(m);
+    var pages = [], cur = [], used = 0, cap = inner - fixed - infoH;
+    heights.forEach(function (h, i) {
+      if (cur.length && used + h > cap) { pages.push(cur); cur = []; used = 0; cap = inner - fixed; }
+      cur.push(i); used += h;
+    });
+    var summary = o.summary && d.count;
+    // 没有统计页时签名栏在最后一页，放不下就把末尾几行挪到新的一页
+    if (!summary && cur.length && used + signH > cap) {
+      var moved = [];
+      while (cur.length > 1 && used + signH > cap) { var k = cur.pop(); used -= heights[k]; moved.unshift(k); }
+      pages.push(cur); cur = moved;
+    }
+    pages.push(cur);
+    var total = pages.length + (summary ? 1 : 0);
+
+    var html = pages.map(function (idx, pi) {
+      var last = pi === pages.length - 1 && !summary;
+      return '<article class="pg">' + head(pi + 1, total) + (pi === 0 ? info : '') +
+        table(idx.length ? idx.map(function (i) { return rows[i]; }).join('') : '<tr><td colspan="' + ncol + '" class="empty">这个期间没有记录</td></tr>') +
+        (o.blankStyle && o.blankStyle !== 'none' && idx.length ? '<div class="pg-void" data-s="' + o.blankStyle + '" data-p="' + (pi + 1) + '/' + total + '" aria-hidden="true"><span>以下空白</span></div>' : '') +
+        foot(pi + 1, total, last) + '</article>';
+    }).join('');
+    if (summary) {
+      var by = function (key) { var c = {}; d.items.forEach(function (q) { if (q[key]) c[q[key]] = (c[q[key]] || 0) + 1; }); return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).map(function (k) { return [k, c[k]]; }); };
+      var tbl = function (title, list) { return '<div class="sum-box"><h3>' + title + '</h3><table>' + list.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td class="num">' + r[1] + '</td></tr>'; }).join('') + '</table></div>'; };
+      var viaName = { '': '直频', RPT: '中继', SAT: '卫星', NET: '网络' }, via = {};
+      d.items.forEach(function (q) { var k = viaName[q.via || ''] || q.via; via[k] = (via[k] || 0) + 1; });
+      var bands = by('band').sort(function (a, b) { return (BAND_LOW[a[0]] || 0) - (BAND_LOW[b[0]] || 0); });
+      html += '<article class="pg">' + head(total, total) + '<section class="pg-sum"><h2>统计汇总</h2><p>' + esc(period) + '，共 ' + d.count + ' 条记录（通联 ' + d.qsos + '、守听 ' + d.swl + '），涉及 ' +
+        new Set(d.items.map(function (q) { return q.call; })).size + ' 个呼号、' + by('country').length + ' 个国家 / 地区。</p><div class="sum-grid">' +
+        tbl('波段', bands) + tbl('模式', by('mode')) + tbl('通联方式', Object.keys(via).map(function (k) { return [k, via[k]]; })) + tbl('国家 / 地区（前 15）', by('country').slice(0, 15)) + '</div>' +
+        '</section>' +
+        foot(total, total, true) + '</article>';
+    }
+    box.innerHTML = html;
+    // 自检：用排版尺寸（不受预览缩放影响）检查每页内容是否挤到页脚，挤到就加余量重排
+    var over = 0;
+    $$('.pg', box).forEach(function (p) {
+      var ft = $('.pg-foot', p), last = ft && ft.previousElementSibling;
+      while (last && last.classList.contains('pg-void')) last = last.previousElementSibling;
+      if (last) over = Math.max(over, last.offsetTop + last.offsetHeight - ft.offsetTop);
+    });
+    if (over > 0 && tries < 3) return renderPrint(o, extra + over + 4, tries + 1);
+    // 空白太小（不到约 12 mm）时不标注
+    $$('.pg-void', box).forEach(function (v) {
+      if (v.offsetHeight < 45) { v.remove(); return; }
+      if (v.getAttribute('data-s') !== 'diag') return;
+      // 斜线用 SVG 矢量绘制（打印和 PDF 里都是笔直、粗细均匀的实线）。
+      // 线旁平行一行微缩文字：呼号、数据摘要前 16 位、页码，肉眼看是一条细线，放大可核对。
+      var W = v.clientWidth, H = v.clientHeight, k = 10, X = W * k, Y = H * k, L = Math.sqrt(X * X + Y * Y);
+      var nx = -Y / L, ny = -X / L, off = 26;
+      var micro = (S.call || 'QSOLOG') + ' ' + d.digest.slice(0, 16) + ' ' + v.getAttribute('data-p') + ' · ';
+      var fs = 13, reps = Math.ceil(L / (micro.length * fs * 0.62)) + 1;
+      var ns = 'http://www.w3.org/2000/svg';
+      v.insertAdjacentHTML('afterbegin',
+        '<svg class="pg-diag" xmlns="' + ns + '" viewBox="0 0 ' + X + ' ' + Y + '" preserveAspectRatio="none" aria-hidden="true">' +
+          '<defs><path id="pgd-' + v.getAttribute('data-p').replace('/', '-') + '" d="M' + (nx * off).toFixed(1) + ' ' + (Y + ny * off).toFixed(1) + ' L' + (X + nx * off).toFixed(1) + ' ' + (ny * off).toFixed(1) + '"/></defs>' +
+          '<line x1="0" y1="' + Y + '" x2="' + X + '" y2="0" stroke="#6b6b6b" stroke-width="8" stroke-linecap="butt" shape-rendering="geometricPrecision"/>' +
+          '<text font-family="ui-monospace, Menlo, Consolas, monospace" font-size="' + fs + '" fill="#8c8c8c" letter-spacing="0.4">' +
+            '<textPath href="#pgd-' + v.getAttribute('data-p').replace('/', '-') + '">' + esc(new Array(reps + 1).join(micro)) + '</textPath></text>' +
+        '</svg>');
+    });
+  }
+
+  // ================================================================== 断网记录：待同步队列
+  function newClientId() {
+    if (window.crypto && crypto.getRandomValues) {
+      var b = new Uint8Array(16); crypto.getRandomValues(b);
+      return Array.prototype.map.call(b, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('');
+    }
+    return Date.now().toString(16) + Math.random().toString(16).slice(2);
+  }
+  function outbox() { return store('outbox') || []; }
+  function outboxSave(list) { store('outbox', list); renderOutbox(); }
+  function outboxAdd(data) { var l = outbox(); l.push({ id: data.client_id, data: data, at: new Date().toISOString(), error: '' }); outboxSave(l); }
+
+  var Sync = { busy: false, timer: null };
+  function setOffline(on) {
+    if (!!App.offline === !!on) { if (on) renderOutbox(); return; }
+    App.offline = !!on;
+    document.body.classList.toggle('is-offline', !!on);
+    renderOutbox();
+    if (on) toast('连不上服务器，进入离线记录模式', 'warn');
+  }
+  function syncOutbox(manual) {
+    var list = outbox();
+    if (Sync.busy || !list.length) { renderOutbox(); return Promise.resolve(); }
+    Sync.busy = true;
+    var ok = 0;
+    function next(i) {
+      var cur = outbox();
+      if (i >= cur.length) return Promise.resolve();
+      var it = cur[i];
+      if (it.error && !manual) return next(i + 1);     // 出过校验错误的等用户处理
+      return api('POST', '/api/qso', it.data).then(function () {
+        ok++;
+        outboxSave(outbox().filter(function (x) { return x.id !== it.id; }));
+        return next(i);
+      }, function (err) {
+        if (err.offline) { setOffline(true); return; }
+        if (err.status === 401) return;               // 需要重新登录，登录后再同步
+        cur = outbox();
+        cur.forEach(function (x) { if (x.id === it.id) x.error = err.message; });
+        outboxSave(cur);
+        return next(i + 1);
+      });
+    }
+    return next(0).then(function () {
+      Sync.busy = false;
+      if (ok) { setOffline(false); toast('已同步 ' + ok + ' 条离线记录'); loadRecent(); if (App.view === 'book') loadBook(true); }
+      renderOutbox();
+    }, function () { Sync.busy = false; });
+  }
+  function renderOutbox() {
+    var box = $('#outbox');
+    if (!box) return;
+    var list = outbox();
+    if (!list.length && !App.offline) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '<div class="ob-head">' + icon(App.offline ? 'i-alert' : 'i-up') + '<b>' + (App.offline ? '离线记录模式' : '待同步') + '</b>' +
+      '<span>' + (list.length ? list.length + ' 条记录保存在这台设备上，' + (App.offline ? '恢复连接后自动同步' : '正在同步') : '新记录会先保存在这台设备上') + '</span>' +
+      (list.length ? '<button type="button" class="link-btn" data-ob-sync>立即同步</button>' : '') + '</div>' +
+      (list.length ? '<ul class="ob-list">' + list.map(function (it) {
+        var d = it.data;
+        return '<li class="' + (it.error ? 'err' : '') + '"><span class="c">' + esc(d.call) + '</span><span class="t">' + esc(String(d.ts || '').slice(5, 16)) + '</span>' +
+          '<span class="m">' + esc([d.band, d.mode].filter(Boolean).join(' ')) + '</span>' +
+          (it.error ? '<span class="e" title="' + esc(it.error) + '">' + esc(it.error) + '</span>' : '') +
+          '<button type="button" class="link-btn" data-ob-edit="' + esc(it.id) + '">改</button><button type="button" class="link-btn danger" data-ob-del="' + esc(it.id) + '">删</button></li>';
+      }).join('') + '</ul>' : '');
+  }
+  function initOutbox() {
+    var box = $('#outbox');
+    if (!box) return;
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      if (b.hasAttribute('data-ob-sync')) { syncOutbox(true); return; }
+      var id = b.getAttribute('data-ob-del') || b.getAttribute('data-ob-edit'), it = outbox().filter(function (x) { return x.id === id; })[0];
+      if (!it) return;
+      if (b.hasAttribute('data-ob-del')) {
+        ask('删除这条离线记录？', it.data.call + ' 还没有同步到服务器，删除后无法找回。', '删除', true).then(function (ok) {
+          if (ok) outboxSave(outbox().filter(function (x) { return x.id !== id; }));
+        });
+        return;
+      }
+      // 改：把这条记录放回表单，修改后重新保存（会生成新的 client_id）
+      outboxSave(outbox().filter(function (x) { return x.id !== id; }));
+      go('log');
+      fillForm(Log.form, it.data);
+      Log.live = false; var lv = $('[data-live]', Log.form); if (lv) lv.checked = false;
+      applyState(Log.form);
+      toast('已放回表单，修改后点“保存”');
+    });
+    window.addEventListener('online', function () { syncOutbox(); });
+    window.addEventListener('offline', function () { setOffline(true); });
+    setInterval(function () { if (outbox().length) syncOutbox(); }, 20000);
+    renderOutbox();
+    if (outbox().length) setTimeout(syncOutbox, 1500);
+  }
+
+  function recompute() {
+    api('POST', '/api/recompute').then(function (r) { toast('已重新识别，更新了 ' + r.changed + ' 条记录'); }, function (err) { toast(err.message, 'err'); });
+  }
+
+  function doImport(f) {
+    var box = $('#import-result');
+    if (f.size > 32 * 1024 * 1024) { toast('文件过大（上限 32 MB）', 'err'); return; }
+    box.hidden = false;
+    box.textContent = '正在导入 ' + f.name + ' …';
+    api('POST', '/api/import?skip_dupes=' + ($('#import-skip').checked ? '1' : '0'), f, true).then(function (r) {
+      box.innerHTML = '共 <strong>' + r.total + '</strong> 条：新增 <strong>' + r.added + '</strong>，重复跳过 <strong>' +
+        r.duplicates + '</strong>，失败 <strong>' + r.failed + '</strong>' +
+        (r.errors.length ? '<ul>' + r.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '');
+      toast('导入完成：新增 ' + r.added + ' 条');
+    }, function (err) { box.textContent = err.message; toast(err.message, 'err'); });
+  }
+
+  // ================================================================== 记录页
+  // 按台站配置填入：使用呼号、操作员、设备、天线、地址；功率随设备与模式自动
+  function applyProfile(force) {
+    var S = App.settings, p = currentProfile(), els = Log.form.elements;
+    var rig = byId(S.rigs, p.rig), ant = byId(S.antennas, p.antenna), op = byId(S.operators, p.operator);
+    var addr = byId(S.addresses, p.address) || ((p.type || 'fixed') === 'fixed' ? homeAddress() : null);
+    var vals = {
+      station_call: p.call || myCall(), operator: op ? op.call : '', operator_name: op ? (op.name || op.call) : '',
+      license_no: (function () { var l = byId(S.licenses, p.license) || primaryLicense(); return l ? (l.number || l.call) : ''; })(),
+      my_rig: rig ? rig.name : '', my_antenna: ant ? ant.name : '',
+      my_province: addr ? addr.province : '', my_city: addr ? addr.city : '', my_district: addr ? addr.district : '',
+      my_landmark: addr ? addr.landmark : '', my_grid: addr ? addr.grid : ''
+    };
+    Object.keys(vals).forEach(function (k) { if (force || !els[k].value) els[k].value = vals[k] || ''; });
+    els._address.value = addr ? addr.name : '';
+    if (force) Log.powerManual = false;
+    autoPower();
+    applyPlace(Log.form);
+    updateSummary();
+  }
+
+  function modeGroup(m) {
+    if (m === 'SSB' || m === 'USB' || m === 'LSB' || m === 'FREEDV') return 'SSB';
+    if (m === 'CW') return 'CW';
+    if (m === 'AM') return 'AM';
+    if (m === 'FM' || m === 'DMR' || m === 'C4FM' || m === 'D-STAR' || m === 'M17') return 'FM';
+    return m ? 'DIGI' : '';
+  }
+  // 根据所选设备、模式、频段带出发射功率（手动改过功率后不再覆盖）
+  function autoPower() {
+    var els = Log.form.elements;
+    Log.powerSrc = '';
+    var rig = (App.settings.rigs || []).filter(function (r) { return r.name === els.my_rig.value.trim(); })[0];
+    var g = modeGroup(els.mode.value);
+    if (rig && g) {
+      var mhz = num(els.freq.value);
+      if (mhz === null) mhz = BAND_LOW[els.band.value];
+      var col = mhz != null && mhz >= 30 ? 'vhf' : 'hf';
+      var v = ((rig.power || {})[g] || {})[col];
+      if (v) {
+        Log.powerSrc = '按 ' + rig.name + ' ' + g + (col === 'hf' ? ' 短波' : ' 超短波');
+        if (!Log.powerManual) els.power.value = v;
+      }
+    }
+    updatePowerHint(Log.form);
+  }
+
+  // 呼号读法：按 ICAO / ITU 字母解释法（字母与数字）
+  var PHONETIC = { A: 'Alfa', B: 'Bravo', C: 'Charlie', D: 'Delta', E: 'Echo', F: 'Foxtrot', G: 'Golf', H: 'Hotel',
+    I: 'India', J: 'Juliett', K: 'Kilo', L: 'Lima', M: 'Mike', N: 'November', O: 'Oscar', P: 'Papa', Q: 'Quebec',
+    R: 'Romeo', S: 'Sierra', T: 'Tango', U: 'Uniform', V: 'Victor', W: 'Whiskey', X: 'X-ray', Y: 'Yankee', Z: 'Zulu' };
+  // ICAO / ITU 数字读法
+  var DIGIT_READ = ['Zero', 'One', 'Two', 'Tree', 'Fower', 'Fife', 'Six', 'Seven', 'Eight', 'Niner'];
+  function phoneticHtml(call) {
+    return String(call || '').toUpperCase().split('').map(function (c) {
+      if (PHONETIC[c]) return '<span class="ph"><b>' + c + '</b>' + esc(PHONETIC[c].slice(1)) + '</span>';
+      if (/[0-9]/.test(c)) return '<span class="ph ph-d"><b>' + c + '</b>' + DIGIT_READ[+c] + '</span>';
+      if (c === '/') return '<span class="ph ph-s"><b>/</b>Stroke</span>';
+      return '';
+    }).join('');
+  }
+  function updatePhonetic() {
+    var call = Log.form.elements.call.value.trim();
+    $('#call-phonetic').innerHTML = call ? phoneticHtml(call) : '';
+  }
+
+  function initLog() {
+    var form = Log.form = $('#log-form');
+    buildBar($('[data-bar="log"]', form));
+    buildForm($('[data-form="log"]', form), 'log');
+    var els = form.elements;
+    wireForm(form);
+
+    var live = $('[data-live]', form);
+    live.addEventListener('change', function () { Log.live = live.checked; tickClocks(); Live.lastRig = ''; if (Live.link) applyRig(Log.live ? Live.link.rig : null); });
+    ['date', 'time'].forEach(function (k) {
+      els[k].addEventListener('input', function () { Log.live = false; live.checked = false; });
+    });
+    els.mode.addEventListener('change', function () { setRstDefaults(false); updateChips(); refreshDupe(); });
+    els.band.addEventListener('change', refreshDupe);
+    els.freq.addEventListener('input', debounce(refreshDupe, 200));
+    form.addEventListener('statechange', function () { setRstDefaults(false); refreshDupe(); store('last', lastPrefs()); });
+    $$('[data-mode-chip]', form).forEach(function (c) {
+      c.addEventListener('click', function () {
+        els.mode.value = c.getAttribute('data-mode-chip');
+        els.mode.dispatchEvent(new Event('change'));
+      });
+    });
+    $('[data-profile]', form).addEventListener('change', function () {
+      store('profile', this.value);
+      applyProfile(true);
+      if (Log.lookup) lookup();
+    });
+    els.power.addEventListener('input', function (e) { if (e.isTrusted) { Log.powerManual = true; updatePowerHint(form); } });
+    els.mode.addEventListener('change', autoPower);
+    els.band.addEventListener('change', autoPower);
+    els.freq.addEventListener('input', debounce(autoPower, 150));
+    els.my_rig.addEventListener('change', autoPower);
+    els.my_rig.addEventListener('combopick', function () { Log.powerManual = false; autoPower(); });
+    els.my_grid.addEventListener('change', function () { if (Log.lookup) lookup(); });
+
+    var doLookup = debounce(lookup, 280);
+    bindCallInput(els.call, function () {
+      els.call.classList.remove('invalid');
+      updatePhonetic();
+      doLookup();
+    });
+    initCallpad(els.call, function () { els.rst_sent.focus(); els.rst_sent.select(); });
+    els.call.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        els.rst_sent.focus();
+        els.rst_sent.select();
+      }
+    });
+    ['name', 'grid', 'province', 'city', 'district', 'rig', 'antenna'].forEach(function (k) {
+      els[k].addEventListener('input', function () { delete Log.prefilled[k]; });
+    });
+    var more = $('details.more', form);
+    more.open = !!store('moreOpen');
+    more.addEventListener('toggle', function () { store('moreOpen', more.open); });
+
+    var sum = debounce(function () { updateSummary(); updatePlaceSummary(form); }, 60);
+    form.addEventListener('input', sum);
+    form.addEventListener('change', sum);
+    form.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-place-toggle]');
+      if (!b) return;
+      store('placeOpen', !placeOpen());
+      applyState(form);
+      if (placeOpen()) { var c = form.elements.country; setTimeout(function () { c.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }); }, 30); }
+    });
+    form.addEventListener('submit', function (e) { e.preventDefault(); saveLog(); });
+    form.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveLog(); }
+      if (e.key === 'Escape' && $('#dialog').hidden) { e.preventDefault(); resetLog(); }
+    });
+    $('#log-reset').addEventListener('click', function () { resetLog(); applyContestToForm(); });
+    initContest();
+  }
+
+  function lastPrefs() {
+    var els = Log.form.elements;
+    return { freq: els.freq.value, band: els.band.value, mode: els.mode.value, via: els.via.value, qso_type: els.qso_type.value };
+  }
+
+  function setRstDefaults(force) {
+    var els = Log.form.elements;
+    var def = defaultRst(els.mode.value);
+    ['rst_sent', 'rst_rcvd'].forEach(function (k) {
+      if (force || !els[k].value || els[k].value === Log.lastRst) els[k].value = def;
+      els[k].placeholder = def || (els.mode.value && !PHONE[els.mode.value] ? '-10' : '');
+    });
+    Log.lastRst = def;
+  }
+
+  function updateChips() {
+    var m = Log.form.elements.mode.value;
+    $$('[data-mode-chip]', Log.form).forEach(function (c) { c.classList.toggle('on', c.getAttribute('data-mode-chip') === m); });
+  }
+
+  // 保存后清空：保留频率、模式、方式、中继/卫星信息、比赛与我方信息，方便连续记录
+  var KEEP_AFTER_SAVE = { freq: 1, band: 1, mode: 1, power: 1, rpt_name: 1, freq_rx: 1, ctcss: 1, ctcss_rx: 1, _offset: 1,
+    sat_name: 1, sat_mode: 1, contest_id: 1, stx: 1, prop_mode: 1 };
+  PROFILE_KEYS.forEach(function (k) { KEEP_AFTER_SAVE[k] = 1; });
+
+  function resetLog(first) {
+    var form = Log.form, els = form.elements;
+    if (first) {
+      var last = store('last') || {};
+      DATA_FIELDS.forEach(function (f) { if (els[f.k]) els[f.k].value = ''; });
+      els.freq.value = last.freq || '';
+      els.band.value = last.band || '';
+      els.mode.value = last.mode || 'SSB';
+      els.qso_type.value = last.qso_type || '';
+      els.via.value = last.via || '';
+      applyProfile(true);
+    } else {
+      DATA_FIELDS.forEach(function (f) { if (!KEEP_AFTER_SAVE[f.k] && els[f.k]) els[f.k].value = ''; });
+      if (!els.power.value) els.power.value = currentProfile().power || '';
+    }
+    AUTO_KEYS.forEach(function (k) { if (els[k].tagName !== 'SELECT') { els[k].placeholder = ''; els[k].removeAttribute('data-auto'); } });
+    setRstDefaults(true);
+    updateChips();
+    Log.prefilled = {};
+    Log.live = true;
+    $('[data-live]', form).checked = true;
+    $$('.invalid', form).forEach(function (el) { el.classList.remove('invalid'); });
+    $('#log-error').textContent = '';
+    Log.powerManual = false;
+    if (!first) autoPower();
+    updatePhonetic();
+    applyState(form);
+    renderLookup(null);
+    tickClocks();
+    if (!first) els.call.focus();
+  }
+
+  function saveLog() {
+    var form = Log.form;
+    if (Log.live) tickClocks();
+    var data = readForm(form);
+    var msg = validate(form, data);
+    $('#log-error').textContent = msg;
+    if (msg) return;
+    var issue = data.qso_type === 'SWL' ? null : updatePowerHint(form);
+    var confirmIt = Promise.resolve(true);
+    if (!data.freq || !data.mode) {
+      confirmIt = ask('缺少' + (!data.freq ? '通信频率' : '通信模式'), '《业余无线电台管理办法》第三十六条要求日志如实记入通信时间、频率、模式和对象。' +
+        (!data.freq && data.band ? '目前只填了波段。' : '') + '仍要保存吗？', '仍然保存');
+    }
+    if (contestDupe(Contest.worked) && Contest.worked.id === (data.contest_id || '').toUpperCase()) {
+      confirmIt = confirmIt.then(function (ok) {
+        return ok ? ask('比赛内重复', data.call + ' 在本比赛中' + ({ band: '本波段', bandmode: '本波段本模式', once: '' }[contestState().dupe]) + '已经联络过，通常不计分。仍要保存吗？', '仍然保存') : false;
+      });
+    }
+    if (issue) {
+      confirmIt = confirmIt.then(function (ok) {
+        return ok ? ask('功率可能不合规', issue + '。请核对实际发射功率；如果确实如此，仍可如实保存。', '仍然保存', true) : false;
+      });
+    }
+    confirmIt.then(function (ok) {
+      if (!ok) { form.elements.power.focus(); return; }
+      var btn = $('#log-save');
+      btn.disabled = true;
+      data.client_id = newClientId();
+      api('POST', '/api/qso', data).then(function (q) {
+        setOffline(false);
+        store('last', lastPrefs());
+        if (data.via === 'RPT' && data.band && parseOff(form.elements._offset.value) !== null) {
+          var mem = store('offsets') || {};
+          mem[data.band] = fmtOff(parseOff(form.elements._offset.value));
+          store('offsets', mem);
+        }
+        toast((q.qso_type === 'SWL' ? '已保存守听 ' : '已保存 ') + q.call, 'ok', {
+          label: '撤销', fn: function () { api('DELETE', '/api/qso/' + q.id).then(function () { toast('已撤销'); loadRecent(); }); }
+        });
+        resetLog();
+        loadRecent();
+        if (contestState().on) refreshContest();
+      }, function (err) {
+        if (!err.offline) { $('#log-error').textContent = err.message; return; }
+        // 连不上服务器：先存在这台设备上，恢复连接后自动补传
+        outboxAdd(data);
+        setOffline(true);
+        store('last', lastPrefs());
+        toast('已离线保存 ' + data.call + '，恢复连接后自动同步', 'warn');
+        resetLog();
+        if (contestState().on) { var c = Contest.info; if (c) { c.next_serial = (c.next_serial || 1) + 1; c.count = (c.count || 0) + 1; } applyContestToForm(); renderContestFoot(); }
+      })
+        .then(function () { btn.disabled = false; });
+    });
+  }
+
+  function lookup() {
+    var call = Log.form.elements.call.value.trim();
+    var seq = ++Log.lookupSeq;
+    if (call.length < 3) { renderLookup(null); return; }
+    var mygrid = Log.form.elements.my_grid.value.trim();
+    api('GET', '/api/lookup?call=' + encodeURIComponent(call) + (mygrid ? '&mygrid=' + encodeURIComponent(mygrid) : ''))
+      .then(function (r) { if (seq === Log.lookupSeq) { renderLookup(r); callbook(call, seq); checkContestDupe(call); } }).catch(function () {});
+  }
+
+  function refreshDupe() { if (Log.lookup) renderLookup(Log.lookup); }
+
+  function renderLookup(r) {
+    Log.lookup = r;
+    var box = $('#lookup'), meta = $('#call-meta'), els = Log.form.elements;
+    Object.keys(Log.prefilled).forEach(function (k) { if (els[k].value === Log.prefilled[k]) els[k].value = ''; });
+    Log.prefilled = {};
+    AUTO_KEYS.forEach(function (k) { if (els[k].tagName !== 'SELECT') { els[k].placeholder = ''; els[k].removeAttribute('data-auto'); } });
+    if (!r) {
+      box.innerHTML = '<div class="lookup-empty">' + icon('i-search') + '<p>输入呼号后，这里会显示该电台的历史通联、所在地区与距离。</p></div>';
+      meta.innerHTML = '';
+      applyState(Log.form);
+      return;
+    }
+    var autoVals = { country: r.country, province: r.province, dxcc: r.dxcc, cqz: r.cqz, ituz: r.ituz };
+    Object.keys(autoVals).forEach(function (k) { if (autoVals[k]) { els[k].placeholder = autoVals[k]; els[k].setAttribute('data-auto', '1'); } });
+    applyPlace(Log.form);
+
+    var band = els.band.value, mode = els.mode.value, swl = els.qso_type.value === 'SWL';
+    var dupe = !swl && r.worked.some(function (w) { return w[0] === band && w[1] === mode; });
+    var badge = r.count === 0
+      ? '<span class="badge badge-new">' + (swl ? '首次守听' : '首次通联') + '</span>'
+      : dupe ? '<span class="badge badge-dupe">' + icon('i-alert') + '本波段模式已联络</span>'
+        : '<span class="badge badge-worked">已通联 ' + r.count + ' 次</span>';
+    var region = r.mobile ? (r.mobile === 'MM' ? '海上移动' : '航空移动') + '（不属于任何国家/地区）' : [r.country, r.province].filter(Boolean).join(' · ');
+    var mini = r.count === 0 ? '<span class="badge badge-new">' + (swl ? '首次守听' : '首次') + '</span>'
+      : dupe ? '<span class="badge badge-dupe">' + icon('i-alert') + '重复</span>'
+        : '<span class="badge badge-worked">联过 ' + r.count + ' 次</span>';
+    meta.innerHTML = '<div class="meta-line">' + (region ? '<span class="country">' + esc(region) + '</span>' : '') + mini + '</div>' +
+      (region && !r.mobile ? '<div class="country-sub">' + (r.zone_hint ? '在 ' + r.zone_hint.area + ' 区操作：' + r.zone_hint.provinces.join(' / ') + ' · ' : '') +
+        (r.cty_source === 'builtin' ? '前缀估算' : 'DXCC ' + (r.dxcc || '—') + ' · CQ ' + (r.cqz || '—') + ' · ITU ' + (r.ituz || '—')) +
+        (dupe ? ' · 本波段模式已联络' : '') + '</div>' : '');
+
+    var facts = [];
+    if (r.cqz) facts.push('CQ ' + r.cqz);
+    if (r.ituz) facts.push('ITU ' + r.ituz);
+    if (r.cont_name) facts.push(r.cont_name);
+    if (r.distance != null) facts.push(fmtKm(r.distance));
+    var html = '<div class="lookup-top"><p class="lookup-call">' + esc(r.call) + '</p>' + badge + '</div>' +
+      '<div class="lookup-country">' + esc(region || '未知地区') + (facts.length ? '<span class="facts">' + esc(facts.join(' · ')) + '</span>' : '') + '</div>';
+    if (r.count || r.swl_count) {
+      if (r.worked.length) {
+        html += '<div class="worked">' + r.worked.map(function (w) {
+          var hit = w[0] === band && w[1] === mode;
+          return '<span class="' + (hit ? 'hit' : '') + '">' + esc((w[0] || '?') + ' ' + (w[1] || '')) + '</span>';
+        }).join('') + '</div>';
+      }
+      html += '<ul class="mini-list">' + r.recent.map(function (q) {
+        return '<li><span class="d">' + esc(q.ts.slice(0, 16)) + '</span><span class="m">' +
+          esc([q.qso_type === 'SWL' ? '守听' : '', q.via ? VIA_NAME[q.via] : '', q.band, q.mode].filter(Boolean).join(' ')) + '</span></li>';
+      }).join('') + '</ul>';
+      var filled = [];
+      ['name', 'grid', 'province', 'city', 'district', 'rig', 'antenna'].forEach(function (k) {
+        if (!els[k].value && r.latest[k] && !(k === 'province' && r.latest[k] === r.province)) {
+          els[k].value = r.latest[k]; Log.prefilled[k] = r.latest[k]; filled.push(k);
+        }
+      });
+      if (filled.length) html += '<p class="prefill-note">已从历史记录带出姓名、位置等信息</p>';
+    }
+    updatePlaceSummary(Log.form);
+    var hq = Online.cfg && Online.cfg.hamqth;
+    if (callbookEnabled()) html += '<div class="callbook" id="callbook"><p class="cb-none">正在查询 HamQTH…</p></div>';
+    else if (hq && hq.enabled) html += '<div class="callbook" id="callbook"><button type="button" class="link-btn" id="cb-manual">查询 HamQTH</button></div>';
+    box.innerHTML = html;
+    var mb = $('#cb-manual');
+    if (mb) mb.addEventListener('click', function () { $('#callbook').innerHTML = '<p class="cb-none">正在查询 HamQTH…</p>'; callbook(r.call, Log.lookupSeq, true); });
+    applyState(Log.form);
+  }
+
+  function loadRecent() {
+    api('GET', '/api/qso?limit=8').then(function (r) {
+      var list = $('#recent-list');
+      if (!r.items.length) { list.innerHTML = '<li class="recent-empty">还没有记录。</li>'; return; }
+      list.innerHTML = r.items.map(function (q) {
+        var tag = q.qso_type === 'SWL' ? '守听' : q.via ? VIA_NAME[q.via] : '';
+        return '<li><button type="button" data-edit="' + q.id + '">' +
+          '<span class="c">' + esc(q.call) + (tag ? '<i class="mini-tag">' + tag + '</i>' : '') + '</span><span class="t">' + esc(q.ts.slice(5, 16)) + '</span>' +
+          '<span class="s">' + esc(q.name || place(q) || q.country || '') + '</span>' +
+          '<span class="b">' + esc([q.band, q.mode].filter(Boolean).join(' · ')) + '</span></button></li>';
+      }).join('');
+    }).catch(function () {});
+  }
+
+  // ================================================================== 单条记录导出为格式化 JSON
+  function recordJson(q) {
+    function prune(o) {
+      var r = {};
+      Object.keys(o).forEach(function (k) {
+        var v = o[k];
+        if (v === '' || v === null || v === undefined) return;
+        if (typeof v === 'object' && !Array.isArray(v)) { v = prune(v); if (!Object.keys(v).length) return; }
+        r[k] = v;
+      });
+      return r;
+    }
+    function n(v) { var f = num(v); return f === null ? null : f; }
+    function iso(t) { return t ? String(t).replace(' ', 'T') + 'Z' : null; }
+    var obj = {
+      format: 'qsolog-record@1',
+      id: q.id, call: q.call, type: q.qso_type === 'SWL' ? 'SWL' : 'QSO',
+      time_utc: q.ts ? q.ts.slice(0, 16).replace(' ', 'T') + 'Z' : null, time_off_utc: q.time_off ? q.time_off.slice(0, 5) : null,
+      via: { '': 'direct', RPT: 'repeater', SAT: 'satellite', NET: 'internet' }[q.via || ''],
+      radio: {
+        band: q.band, mode: q.mode, freq_mhz: n(q.freq), freq_rx_mhz: n(q.freq_rx),
+        offset_mhz: q.via === 'RPT' && q.freq && q.freq_rx ? Math.round((q.freq - q.freq_rx) * 1e6) / 1e6 : null,
+        tx_power_w: n(q.power), ctcss_tx: q.ctcss, ctcss_rx: q.ctcss_rx, repeater: q.rpt_name,
+        satellite: q.sat_name, sat_mode: q.sat_mode, propagation: q.prop_mode
+      },
+      report: { rst_sent: q.rst_sent, rst_rcvd: q.rst_rcvd, heard_with: q.heard_with },
+      contact: {
+        name: q.name, country: q.country, province: q.province, city: q.city, district: q.district, landmark: q.landmark,
+        qth: q.qth, grid: q.grid, dxcc: n(q.dxcc), continent: q.cont, cq_zone: n(q.cqz), itu_zone: n(q.ituz),
+        rig: q.rig, antenna: q.antenna, power_w: n(q.rx_pwr)
+      },
+      station: {
+        callsign: q.station_call, operator: q.operator, operator_name: q.operator_name, license_no: q.license_no, grid: q.my_grid,
+        province: q.my_province, city: q.my_city, district: q.my_district, landmark: q.my_landmark,
+        rig: q.my_rig, antenna: q.my_antenna, sota_ref: q.my_sota_ref, pota_ref: q.my_pota_ref
+      },
+      activity: { contest_id: q.contest_id, stx: q.stx, srx: q.srx, sota_ref: q.sota_ref, pota_ref: q.pota_ref, iota: q.iota },
+      qsl: { sent: q.qsl_sent, rcvd: q.qsl_rcvd, via: q.qsl_via, sent_via: q.qsl_sent_via, ref: q.qsl_ref, lotw_sent: q.lotw_sent,
+        lotw_rcvd: q.lotw_rcvd, eqsl_sent: q.eqsl_sent, eqsl_rcvd: q.eqsl_rcvd },
+      distance_km: q.distance, comment: q.comment, created_at: iso(q.created_at), updated_at: iso(q.updated_at)
+    };
+    return JSON.stringify(prune(obj), null, 2);
+  }
+  // http 局域网访问时浏览器不提供 clipboard API，退回 execCommand；仍失败则弹出文本框手动复制
+  function copyText(text) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(); });
+    }
+    return Promise.resolve(fallback());
+  }
+  function copyRecord(q) {
+    var text = recordJson(q);
+    copyText(text).then(function (ok) {
+      if (ok) { toast('已复制 ' + q.call + ' 的 JSON'); return; }
+      $('#jsonbox-text').value = text;
+      $('#jsonbox').hidden = false;
+      setTimeout(function () { $('#jsonbox-text').select(); }, 30);
+    });
+  }
+  function initJsonBox() {
+    $$('[data-close]', $('#jsonbox')).forEach(function (el) { el.addEventListener('click', function () { $('#jsonbox').hidden = true; }); });
+    $('#jsonbox-select').addEventListener('click', function () { $('#jsonbox-text').select(); });
+    $('#jsonbox').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); $('#jsonbox').hidden = true; } });
+  }
+
+  // ================================================================== 日志页
+  var FILTERS = ['q', 'band', 'mode', 'type', 'via', 'province', 'qsl', 'issue', 'from', 'to'];
+  function filterParams() {
+    var p = {};
+    FILTERS.forEach(function (k) { p[k] = $('#flt-' + k).value.trim(); });
+    return p;
+  }
+  function exportUrl(fmt, withFilters) {
+    var p = withFilters ? filterParams() : {};
+    delete p.issue;
+    p.format = fmt;
+    return '/api/export?' + Object.keys(p).filter(function (k) { return p[k]; })
+      .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(p[k]); }).join('&');
+  }
+
+  function initBook() {
+    $('#flt-band').insertAdjacentHTML('beforeend', bandOptions(true));
+    $('#flt-mode').insertAdjacentHTML('beforeend', modeOptions());
+    var reload = debounce(function () { loadBook(true); }, 250);
+    $('#flt-q').addEventListener('input', reload);
+    FILTERS.slice(1).forEach(function (k) { $('#flt-' + k).addEventListener('change', reload); });
+    $('#flt-clear').addEventListener('click', function () { FILTERS.forEach(function (k) { $('#flt-' + k).value = ''; }); loadBook(true); });
+    $('#flt-toggle').addEventListener('click', function () {
+      var f = $('.filters');
+      f.classList.toggle('open');
+      this.setAttribute('aria-expanded', String(f.classList.contains('open')));
+    });
+    $('#book-more').addEventListener('click', function () { loadBook(false); });
+    $('#book-body').addEventListener('click', function (e) {
+      var j = e.target.closest('[data-json]');
+      if (j) {
+        e.stopPropagation();
+        var q = Book.items.filter(function (x) { return x.id === +j.getAttribute('data-json'); })[0];
+        if (q) copyRecord(q);
+        return;
+      }
+      var tr = e.target.closest('tr[data-id]');
+      if (tr) openEdit(+tr.getAttribute('data-id'));
+    });
+    $('#book-body').addEventListener('keydown', function (e) {
+      var tr = e.target.closest('tr[data-id]');
+      if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openEdit(+tr.getAttribute('data-id')); }
+    });
+    $$('[data-export]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var a = document.createElement('a');
+        a.href = exportUrl(b.getAttribute('data-export'), !!b.closest('#view-book'));
+        a.download = '';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      });
+    });
+  }
+
+  function qslCell(q) {
+    function s(v, label, title) {
+      var c = v === 'Y' ? 'y' : (v === 'R' || v === 'Q') ? 'r' : '';
+      return '<span class="' + c + '" title="' + title + '">' + label + '</span>';
+    }
+    var lotw = q.lotw_rcvd === 'Y' ? '<span class="y" title="LoTW 已确认">L</span>' : '';
+    var eqsl = q.eqsl_rcvd === 'Y' ? '<span class="y" title="eQSL 已确认">E</span>' : '';
+    return '<span class="qsl">' + s(q.qsl_sent, '发', 'QSL 卡已发') + s(q.qsl_rcvd, '收', 'QSL 卡已收') + lotw + eqsl + '</span>';
+  }
+
+  function shortPlaceholders() {
+    var q = $('#flt-q');
+    if (q && window.matchMedia('(max-width: 720px)').matches) q.placeholder = '搜索呼号、姓名…';
+  }
+
+  function rowHtml(q) {
+    var swl = q.qso_type === 'SWL';
+    var rst = swl ? (q.rst_sent ? esc(q.rst_sent) : '<span class="dim">—</span>')
+      : (q.rst_sent || q.rst_rcvd ? esc(q.rst_sent || '—') + '<i>/</i>' + esc(q.rst_rcvd || '—') : '<span class="dim">—</span>');
+    var loc = place(q);
+    var whoParts = [q.name, loc, q.grid].filter(Boolean);
+    var who = whoParts.length
+      ? '<span class="n">' + esc(whoParts[0]) + '</span>' + (whoParts.length > 1 ? '<span class="q">' + esc(whoParts.slice(1).join(' · ')) + '</span>' : '')
+      : '<span class="dim">—</span>';
+    var tags = '';
+    if (swl) tags += '<span class="mini-tag swl">守听</span>';
+    if (q.via) tags += '<span class="mini-tag">' + VIA_NAME[q.via] + '</span>';
+    if (q.power_issue) tags += '<span class="mini-tag bad" title="' + esc(q.power_issue) + '">功率</span>';
+    var freqHtml = q.freq ? esc(fmtFreq(q.freq)) : '<span class="dim">—</span>';
+    if ((q.via === 'RPT' || q.via === 'SAT') && q.freq_rx) {
+      freqHtml = '<span class="fx" title="接收（下行）">' + esc(fmtFreq(q.freq_rx)) + '</span>' +
+        '<span class="q">' + (q.freq ? '<span class="nw">发 ' + esc(fmtFreq(q.freq)) + '</span>' : '') + (q.freq && q.via === 'RPT' ? '<span class="nw">（' + fmtOff(q.freq - q.freq_rx) + '）</span>' : '') +
+        (q.ctcss ? ' <span class="nw">· ' + esc(q.ctcss) + '</span>' : '') + '</span>';
+    }
+    return '<tr data-id="' + q.id + '" tabindex="0">' +
+      '<td class="td-date"><span class="d">' + esc(q.ts.slice(0, 10)) + '</span><span class="t">' + esc(q.ts.slice(11, 16)) + '</span></td>' +
+      '<td class="td-call"><span class="cs">' + esc(q.call) + '</span>' + tags + '</td>' +
+      '<td class="td-freq num">' + freqHtml + '</td>' +
+      '<td class="td-band">' + (q.band ? '<span class="tag">' + esc(q.band) + '</span>' : '<span class="dim">—</span>') + '</td>' +
+      '<td class="td-mode">' + (q.band ? '<span class="tag mobile-band">' + esc(q.band) + '</span>' : '') +
+        (q.mode ? '<span class="tag tag-mode">' + esc(q.mode) + '</span>' : '<span class="dim">—</span>') + '</td>' +
+      '<td class="td-rst">' + rst + '</td>' +
+      '<td class="td-who">' + who + '</td>' +
+      '<td class="td-country">' + esc(q.country || '') + '</td>' +
+      '<td class="td-qsl">' + qslCell(q) + '</td>' +
+      '<td class="td-act"><button type="button" class="icon-btn" data-json="' + q.id + '" title="复制 JSON" aria-label="复制 JSON">' + icon('i-copy') + '</button></td></tr>';
+  }
+
+  var bookSeq = 0;
+  function loadBook(reset) {
+    if (reset) Book.offset = 0;
+    var p = filterParams();
+    p.limit = Book.limit;
+    p.offset = Book.offset;
+    var qs = Object.keys(p).filter(function (k) { return p[k] !== '' && p[k] != null; })
+      .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(p[k]); }).join('&');
+    var seq = ++bookSeq;
+    api('GET', '/api/qso?' + qs).then(function (r) {
+      if (seq !== bookSeq) return;
+      Book.items = reset ? r.items : Book.items.concat(r.items);
+      Book.total = r.total;
+      Book.offset = Book.items.length;
+      var body = $('#book-body');
+      if (reset) body.innerHTML = r.items.map(rowHtml).join('');
+      else body.insertAdjacentHTML('beforeend', r.items.map(rowHtml).join(''));
+      $('#book-count').textContent = r.total ? r.total.toLocaleString() : '';
+      $('#book-empty').hidden = Book.items.length > 0;
+      $('.qso-table thead').hidden = Book.items.length === 0;
+      var more = $('#book-more');
+      more.hidden = Book.items.length >= r.total;
+      more.textContent = '加载更多（剩余 ' + (r.total - Book.items.length) + ' 条）';
+      var filtered = FILTERS.some(function (k) { return p[k]; });
+      var nf = FILTERS.slice(1).filter(function (k) { return p[k]; }).length;
+      $('#flt-badge').textContent = nf ? String(nf) : '';
+      if (nf && !$('.filters').classList.contains('open') && p.issue) $('.filters').classList.add('open');
+      $('.empty-title', $('#book-empty')).textContent = filtered ? '没有符合条件的记录' : '暂无通联记录';
+      $('.empty-desc', $('#book-empty')).textContent = filtered ? '试试调整或重置筛选条件。' : '去“记录”页添加第一条，或在“设置”中导入 ADIF。';
+    }).catch(function (err) { if (err.status !== 401) toast(err.message, 'err'); });
+  }
+
+  // ================================================================== 编辑弹窗
+  var Edit = { id: null, lastFocus: null, form: null };
+  function initEdit() {
+    var form = Edit.form = $('#edit-form');
+    buildBar($('[data-bar="edit"]', form));
+    buildForm($('[data-form="edit"]', form), 'edit');
+    wireForm(form);
+    bindCallInput(form.elements.call);
+    $$('[data-close]', $('#modal')).forEach(function (el) { el.addEventListener('click', closeEdit); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var data = readForm(form), err = $('.form-error', form);
+      var msg = validate(form, data);
+      err.textContent = msg;
+      if (msg) return;
+      var issue = data.qso_type === 'SWL' ? null : updatePowerHint(form);
+      (issue ? ask('功率可能不合规', issue + '。仍要保存吗？', '仍然保存', true) : Promise.resolve(true)).then(function (ok) {
+        if (!ok) return;
+        api('PUT', '/api/qso/' + Edit.id, data).then(function () {
+          toast('已更新 ' + data.call);
+          closeEdit();
+          refreshAfterChange();
+        }, function (e2) { err.textContent = e2.message; });
+      });
+    });
+    form.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true }));
+      }
+    });
+    $('#edit-json').addEventListener('click', function () { if (Edit.data) copyRecord(Edit.data); });
+    $('#edit-template').addEventListener('click', function () {
+      var q = readForm(form), L = Log.form.elements;
+      ['freq', 'freq_rx', 'band', 'mode', 'power', 'rpt_name', 'ctcss', 'ctcss_rx', 'sat_name', 'sat_mode', 'contest_id', 'prop_mode']
+        .forEach(function (k) { if (L[k].tagName === 'SELECT') ensureOption(L[k], q[k]); L[k].value = q[k] || ''; });
+      L.qso_type.value = q.qso_type;
+      L.via.value = q.via;
+      closeEdit();
+      go('log');
+      setRstDefaults(true);
+      updateChips();
+      applyState(Log.form);
+      L.call.value = '';
+      renderLookup(null);
+      setTimeout(function () { L.call.focus(); }, 50);
+      toast('已把频率、模式和' + (q.via ? VIA_NAME[q.via] : '') + '信息带到记录页');
+    });
+    $('#edit-delete').addEventListener('click', function () {
+      var call = form.elements.call.value, snapshot = Edit.data;
+      var young = snapshot && snapshot.ts && daysUntil(snapshot.ts.slice(0, 10)) > -730;
+      ask('删除这条记录？', '与 ' + call + ' 的这条记录将被删除。' + (young ? '注意：《业余无线电台管理办法》第三十六条要求电台日志保留 2 年以上，这条记录还不满 2 年。' : ''), '删除', true).then(function (ok) {
+        if (!ok) return;
+        api('DELETE', '/api/qso/' + Edit.id).then(function () {
+          toast('已删除 ' + call, 'ok', snapshot ? { label: '撤销', fn: function () {
+            api('POST', '/api/qso', snapshot).then(function () { toast('已恢复 ' + call); refreshAfterChange(); }, function (e3) { toast(e3.message, 'err'); });
+          } } : null);
+          closeEdit();
+          refreshAfterChange();
+        }, function (e2) { toast(e2.message, 'err'); });
+      });
+    });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-edit]');
+      if (b) openEdit(+b.getAttribute('data-edit'));
+      var g = e.target.closest('[data-goto]');
+      if (g) {
+        var issue = g.getAttribute('data-issue');
+        if (issue) { FILTERS.forEach(function (k) { $('#flt-' + k).value = ''; }); $('#flt-issue').value = issue; }
+        go(g.getAttribute('data-goto'));
+      }
+    });
+    $('#modal').addEventListener('keydown', function (e) {
+      if (!$('#dialog').hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeEdit(); return; }
+      if (e.key !== 'Tab') return;
+      var f = $$('input, select, textarea, button, summary', form).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    });
+  }
+
+  function refreshAfterChange() {
+    if (App.view === 'book') loadBook(true);
+    if (App.view === 'log') loadRecent();
+    if (App.view === 'stats') loadStats();
+  }
+
+  function openEdit(id) {
+    Edit.lastFocus = document.activeElement;
+    api('GET', '/api/qso/' + id).then(function (q) {
+      Edit.id = id;
+      Edit.data = q;
+      var form = Edit.form;
+      $$('.invalid', form).forEach(function (el) { el.classList.remove('invalid'); });
+      $('.form-error', form).textContent = '';
+      fillForm(form, q);
+      $('#edit-title').textContent = q.call;
+      $('#edit-sub').textContent = (q.qso_type === 'SWL' ? '编辑守听' : '编辑通联') + ' · #' + q.id;
+      showLinkedImages(id);
+      $('#modal').hidden = false;
+      document.body.style.overflow = 'hidden';
+      $('.modal-body', $('#modal')).scrollTop = 0;
+      setTimeout(function () { form.elements.call.focus(); }, 30);
+    }, function (err) { toast(err.message, 'err'); });
+  }
+
+  function closeEdit() {
+    $('#modal').hidden = true;
+    document.body.style.overflow = '';
+    if (Edit.lastFocus && Edit.lastFocus.focus) Edit.lastFocus.focus();
+  }
+
+  // ================================================================== 统计
+  function loadStats() {
+    api('GET', '/api/stats').then(renderStats).catch(function (err) { if (err.status !== 401) toast(err.message, 'err'); });
+    api('GET', '/api/awards').then(function (a) { App.awards = a; renderMap(); renderAwards(); }).catch(function () {});
+    if (!App.world) api('GET', '/static/world.json').then(function (w) { App.world = w; renderMap(); }).catch(function () {});
+  }
+
+  // ================================================================== 地图（等距圆柱投影，离线陆地轮廓）
+  var MAP_VIEWS = { world: [-180, -84, 360, 144], asia: [55, -58, 100, 63], china: [72, -55, 66, 40] };
+  function renderMap() {
+    var box = $('#map'), a = App.awards, w = App.world;
+    if (!box || !a || !w) return;
+    var view = store('mapView') || 'world', vb = MAP_VIEWS[view] || MAP_VIEWS.world, m = a.map;
+    $$('[data-map]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-map') === view)); });
+    var k = vb[2] / 360;                       // 缩放后圆点保持合适大小
+    var grat = '';
+    for (var lon = -150; lon < 180; lon += 30) grat += 'M' + lon + ' -90V90';
+    for (var lat = -60; lat <= 80; lat += 20) grat += 'M-180 ' + (-lat) + 'H180';
+    var maxN = m.points.reduce(function (x, p) { return Math.max(x, p.n); }, 1);
+    var lines = '', dots = '';
+    m.points.forEach(function (p, i) {
+      var r = (1.1 + 2.6 * Math.sqrt(p.n / maxN)) * k;
+      if (m.home && view === 'world') lines += '<path d="M' + m.home.lon + ' ' + (-m.home.lat) + 'L' + p.lon + ' ' + (-p.lat) + '"/>';
+      dots += '<circle data-pt="' + i + '" cx="' + p.lon + '" cy="' + (-p.lat) + '" r="' + r.toFixed(2) + '" class="' +
+        (p.ok ? 'ok' : 'no') + (p.kind === 'grid' ? '' : ' est') + '" stroke-width="' + (0.35 * k).toFixed(2) + '"><title>' +
+        esc(p.g + ' · ' + p.n + ' 次') + '</title></circle>';
+    });
+    var home = m.home ? '<g class="home" transform="translate(' + m.home.lon + ' ' + (-m.home.lat) + ') scale(' + k + ')"><circle r="3.2"/><circle r="1.3" class="c"/></g>' : '';
+    box.innerHTML = '<svg viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="通联地图">' +
+      '<rect x="-180" y="-90" width="360" height="180" class="sea"/><path class="grat" d="' + grat + '" stroke-width="' + (0.15 * k) + '"/>' +
+      '<path class="land" id="land" d="' + w.land + '" stroke-width="' + (0.25 * k) + '"/>' +
+      '<use href="#land" class="land" x="-360"/><use href="#land" class="land" x="360"/>' +
+      '<g class="arcs" stroke-width="' + (0.18 * k) + '">' + lines + '</g><g class="dots">' + dots + '</g>' + home + '</svg>';
+    $('#map-info').textContent = m.points.length
+      ? '共 ' + m.points.length + ' 个位置。点按圆点查看详情' + (m.unplaced ? '；另有 ' + m.unplaced + ' 条无法定位' : '') + '。示意图，只画陆地轮廓，不含国界。'
+      : '还没有可以在地图上显示的通联。填写对方网格后位置最准确。';
+  }
+
+  function mapInfo(i) {
+    var p = App.awards.map.points[i];
+    if (!p) return;
+    var kind = { grid: '网格 ' + p.g, prov: p.g + '（按省会估算）', country: p.g + '（按国家中心估算）' }[p.kind];
+    $('#map-info').innerHTML = '<b>' + esc(kind) + '</b> · ' + p.n + ' 次通联' + (p.ok ? ' · 有确认' : '') + ' · ' +
+      esc(p.calls.join('、') + (p.n > p.calls.length ? ' 等' : '')) + (p.bands.length ? ' · ' + esc(p.bands.join(' ')) : '') +
+      ' · 最近 ' + esc(p.last.slice(0, 10));
+    $$('#map circle.sel').forEach(function (c) { c.classList.remove('sel'); });
+    var c = $('#map [data-pt="' + i + '"]');
+    if (c) c.classList.add('sel');
+  }
+
+  // ================================================================== 奖状进度
+  var AWARD_NOTES = {
+    provinces: '按对方省份统计，包括港澳台共 34 个省级行政区。',
+    dxcc: '按国家 / 地区统计；上传 AD1C cty.dat 后按 DXCC 实体统计更准确。',
+    waz: 'CQ 分区（WAZ）共 40 个。',
+    wac: '六大洲（WAC）。没有 cty.dat 时按国家估算大洲。',
+    grids: '按对方网格前 4 位统计；VUCC 只计 6m 及以上波段，基础奖为 100 个网格。'
+  };
+  function renderAwards() {
+    var box = $('#awards'), a = App.awards;
+    if (!box || !a) return;
+    var tab = store('awardTab') || 'provinces', d = a[tab];
+    $$('[data-award]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-award') === tab)); });
+    function bar(label, x, total) {
+      var w = total ? Math.min(100, x.worked / total * 100) : 0, c = total ? Math.min(100, x.confirmed / total * 100) : 0;
+      return '<div class="aw-head"><div class="aw-nums"><b>' + x.worked + '</b>' + (total ? '<span>/ ' + total + '</span>' : '') +
+        '<em>' + esc(label) + ' · 已确认 ' + x.confirmed + '</em></div>' +
+        (total ? '<div class="aw-bar"><i class="w" data-w="' + w + '"></i><i class="c" data-w="' + c + '"></i></div>' : '') + '</div>';
+    }
+    function chip(text, n, ok, sub) {
+      return '<span class="aw-chip' + (n ? (ok ? ' ok' : ' w') : '') + '" title="' + esc(text + (n ? '：' + n + ' 次' + (ok ? '，已确认' : '') : '：未通联')) + '">' +
+        esc(text) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>';
+    }
+    var html = '';
+    if (tab === 'provinces') {
+      html = bar('个省级行政区', d, 34) + '<div class="aw-grid">' + d.all.map(function (p) { return chip(p.s, p.n, p.ok, p.n ? String(p.n) : ''); }).join('') + '</div>';
+    } else if (tab === 'waz') {
+      html = bar('个 CQ 分区', d, 40);
+      html += !d.worked && a.cty_source === 'builtin'
+        ? '<p class="aw-empty">需要 CQ 分区数据：到“设置 → 数据 → 国家 / 地区数据”上传 AD1C 的 cty.dat，然后点“重新识别已有记录”。</p>'
+        : '<div class="aw-grid zones">' + d.all.map(function (z) { return chip(String(z.k), z.n, z.ok); }).join('') + '</div>';
+    } else if (tab === 'wac') {
+      html = bar('个大洲', d, 6) + '<div class="aw-grid conts">' + d.all.map(function (c) { return chip(c.label, c.n, c.ok, c.n ? String(c.n) : ''); }).join('') + '</div>';
+    } else if (tab === 'dxcc') {
+      html = bar('个国家 / 地区', d, null) + (d.items.length ? '<div class="aw-grid list">' + d.items.map(function (x) { return chip(x.label, x.n, x.ok, String(x.n)); }).join('') + '</div>' : '<p class="aw-empty">还没有通联。</p>');
+      html += '<p class="aw-sub">DXCC 奖起点为 100 个实体（已确认）：当前已确认 <b>' + d.confirmed + '</b> / 100</p>';
+    } else {
+      var v = a.vucc;
+      html = bar('个网格（全部波段）', d, null) +
+        '<p class="aw-sub">VUCC（6m 及以上）：已通联 <b>' + v.worked + '</b>，已确认 <b>' + v.confirmed + '</b> / 100</p>' +
+        (d.items.length ? '<div class="aw-grid list mono">' + d.items.map(function (x) { return chip(x.k, x.n, x.ok, String(x.n)); }).join('') + '</div>' : '<p class="aw-empty">还没有填写网格的通联。</p>');
+    }
+    box.innerHTML = html + '<p class="aw-note">' + esc(AWARD_NOTES[tab]) + ' 确认指纸质 QSL、LoTW 或 eQSL 任一收到。</p>';
+    $$('[data-w]', box).forEach(function (el) { el.style.width = el.getAttribute('data-w') + '%'; });
+  }
+
+  function initStatsExtras() {
+    document.addEventListener('click', function (e) {
+      var mv = e.target.closest('[data-map]');
+      if (mv) { store('mapView', mv.getAttribute('data-map')); renderMap(); return; }
+      var at = e.target.closest('[data-award]');
+      if (at) { store('awardTab', at.getAttribute('data-award')); renderAwards(); return; }
+      var pt = e.target.closest('#map [data-pt]');
+      if (pt) mapInfo(+pt.getAttribute('data-pt'));
+    });
+  }
+
+  function renderStats(s) {
+    var pct = s.total ? Math.round(s.confirmed / s.total * 100) : 0;
+    var useDxcc = s.dxcc > 0;
+    var kpis = [
+      ['通联', s.total, s.this_month + ' 本月' + (s.swl ? ' · 守听 ' + s.swl : '')],
+      ['独立呼号', s.calls, s.total ? (s.total / Math.max(s.calls, 1)).toFixed(1) + ' 次 / 呼号' : '—'],
+      [useDxcc ? 'DXCC 实体' : '国家 / 地区', useDxcc ? s.dxcc : s.countries, s.cty_source === 'builtin' ? '按呼号前缀估算' : '按 AD1C 数据识别'],
+      ['中国省份', s.provinces_worked, '共 ' + (s.provinces || []).length + ' 个省级行政区（含港澳台）'],
+      ['QSL 确认', s.confirmed, pct + '% · 含 LoTW/eQSL'],
+      ['最远距离', s.farthest ? Math.round(s.farthest.distance) : 0, s.farthest ? 'km · ' + s.farthest.call : '填写双方网格后计算']
+    ];
+    $('#kpis').innerHTML = kpis.map(function (k) {
+      return '<div class="card kpi"><div class="kpi-label">' + k[0] + '</div><div class="kpi-value">' +
+        Number(k[1] || 0).toLocaleString() + '</div><div class="kpi-sub">' + esc(k[2]) + '</div></div>';
+    }).join('');
+    $('#stats-range').textContent = s.first ? (s.first.slice(0, 10) + ' — ' + s.last.slice(0, 10)) : '';
+    bandGroups($('#chart-bands'), s.bands);
+    barList($('#chart-modes'), s.modes.map(function (m) { return { k: modeLabel(m.k), n: m.n }; }), true);
+    barList($('#chart-countries'), s.countries_top, true);
+    barList($('#chart-via'), s.via, true);
+    colChart($('#chart-months'), s.months.map(function (m) { return { k: m.k.slice(5) === '01' ? m.k.slice(2, 4) + '年' : String(+m.k.slice(5)) + '月', n: m.n, t: m.k }; }));
+    colChart($('#chart-hours'), s.hours.map(function (h) { return { k: pad(h.k), n: h.n, t: pad(h.k) + ':00 UTC' }; }));
+    $('#prov-note').textContent = '已通联 ' + s.provinces_worked + ' / ' + s.provinces.length + '（含港澳台）';
+    $('#chart-provinces').innerHTML = s.provinces.map(function (p) {
+      return '<div class="prov' + (p.n ? ' on' : '') + '" title="' + esc(p.k) + '：' + p.n + ' 次"><span class="pk">' + esc(p.s || provShort(p.k)) +
+        '</span><span class="pn">' + (p.n || '—') + '</span></div>';
+    }).join('');
+    var c = $('#compliance');
+    if (!s.license_set) {
+      c.innerHTML = '<p class="muted">还没有设置操作证类别或执照功率。</p><button class="btn btn-ghost btn-sm" data-goto="settings">去设置</button>';
+    } else if (!s.power_issues) {
+      c.innerHTML = '<div class="ok-line">' + icon('i-check') + '所有填写了功率的记录都在上限之内</div>';
+    } else {
+      c.innerHTML = '<div class="kpi-value bad-text">' + s.power_issues + '</div><p class="muted">条记录的功率超出了当前执照的上限</p>' +
+        '<button class="btn btn-ghost btn-sm" data-goto="book" data-issue="power">查看这些记录</button>';
+    }
+  }
+
+  // 波段按 ITU 频段归类（长中波 / 短波 / VHF / UHF / 微波），点开看具体波段
+  var BAND_CLASSES = [
+    ['lf', '长波 / 中波', 'LF · MF', 0, 3], ['hf', '短波', 'HF', 3, 30], ['vhf', '甚高频 V 段', 'VHF', 30, 300],
+    ['uhf', '特高频 U 段', 'UHF', 300, 3000], ['shf', '微波', 'SHF 及以上', 3000, 1e9]
+  ];
+  function bandGroupOf(band) {
+    var lo = BAND_LOW[band];
+    if (lo == null) return 'other';
+    for (var i = 0; i < BAND_CLASSES.length; i++) if (lo >= BAND_CLASSES[i][3] && lo < BAND_CLASSES[i][4]) return BAND_CLASSES[i][0];
+    return 'other';
+  }
+  function bandGroups(el, rows) {
+    if (!rows.length) { el.innerHTML = '<div class="chart-empty">暂无数据</div>'; return; }
+    var defs = BAND_CLASSES.concat([['other', '其他', '未识别', 0, 0]]), groups = {};
+    rows.forEach(function (r) { var g = bandGroupOf(r.k); (groups[g] = groups[g] || []).push(r); });
+    var list = defs.filter(function (d) { return groups[d[0]]; }).map(function (d) {
+      var items = groups[d[0]].sort(function (a, b) { return (BAND_LOW[a.k] || 0) - (BAND_LOW[b.k] || 0); });
+      return { id: d[0], name: d[1], tag: d[2], n: items.reduce(function (s, r) { return s + r.n; }, 0), items: items };
+    });
+    var open = store('bandGroupOpen') || {}, max = Math.max.apply(null, list.map(function (g) { return g.n; }));
+    var total = list.reduce(function (s, g) { return s + g.n; }, 0);
+    el.innerHTML = list.map(function (g) {
+      var isOpen = !!open[g.id], subMax = Math.max.apply(null, g.items.map(function (r) { return r.n; }));
+      return '<div class="bg-group' + (isOpen ? ' open' : '') + '">' +
+        '<button type="button" class="bar-row bg-head" data-bgroup="' + g.id + '" aria-expanded="' + isOpen + '" aria-controls="bg-' + g.id + '" title="' + esc(g.name) + '：' + g.n + ' 次，' + g.items.length + ' 个波段">' +
+          '<span class="k"><svg class="bg-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+          '<b>' + esc(g.name) + '</b><small>' + esc(g.tag) + '</small></span>' +
+          '<span class="bar-track"><span class="bar-fill" data-w="' + (g.n / max * 100).toFixed(1) + '"></span></span>' +
+          '<span class="v">' + g.n.toLocaleString() + '<small>' + Math.round(g.n / total * 100) + '%</small></span></button>' +
+        '<div class="bg-sub" id="bg-' + g.id + '"' + (isOpen ? '' : ' hidden') + '>' + g.items.map(function (r) {
+          return '<div class="bar-row" title="' + esc(r.k) + '：' + r.n + ' 次"><span class="k">' + esc(r.k) + '</span>' +
+            '<span class="bar-track"><span class="bar-fill sub" data-w="' + (r.n / subMax * 100).toFixed(1) + '"></span></span>' +
+            '<span class="v">' + r.n.toLocaleString() + '</span></div>';
+        }).join('') + '</div></div>';
+    }).join('');
+    function grow(scope) {
+      $$('.bar-fill', scope).forEach(function (b) {
+        b.style.setProperty('--w', '0%');
+        requestAnimationFrame(function () { b.style.setProperty('--w', b.getAttribute('data-w') + '%'); });
+      });
+    }
+    grow(el);
+    el.onclick = function (e) {
+      var b = e.target.closest('[data-bgroup]');
+      if (!b) return;
+      var id = b.getAttribute('data-bgroup'), st = store('bandGroupOpen') || {}, now = !st[id];
+      st[id] = now; store('bandGroupOpen', st);
+      b.setAttribute('aria-expanded', String(now));
+      b.parentNode.classList.toggle('open', now);
+      var sub = $('#bg-' + id);
+      sub.hidden = !now;
+      if (now) grow(sub);
+    };
+  }
+
+  function barList(el, rows, textKey) {
+    if (!rows.length) { el.innerHTML = '<div class="chart-empty">暂无数据</div>'; return; }
+    var max = Math.max.apply(null, rows.map(function (r) { return r.n; }));
+    el.innerHTML = rows.map(function (r) {
+      return '<div class="bar-row' + (textKey ? ' text-k' : '') + '" title="' + esc(r.k) + '：' + r.n + ' 次">' +
+        '<span class="k">' + esc(r.k) + '</span><span class="bar-track"><span class="bar-fill"></span></span>' +
+        '<span class="v">' + r.n.toLocaleString() + '</span></div>';
+    }).join('');
+    $$('.bar-fill', el).forEach(function (b, i) {
+      b.style.setProperty('--w', '0%');
+      requestAnimationFrame(function () { b.style.setProperty('--w', (rows[i].n / max * 100).toFixed(1) + '%'); });
+    });
+  }
+
+  function colChart(el, rows) {
+    var max = Math.max.apply(null, rows.map(function (r) { return r.n; }).concat([1]));
+    var peak = rows.reduce(function (a, r, i) { return r.n > rows[a].n ? i : a; }, 0);
+    el.innerHTML = rows.map(function (r, i) {
+      return '<div class="col' + (i === peak && r.n ? ' peak' : '') + '" title="' + esc(r.t) + '：' + r.n + ' 次">' +
+        '<span class="col-v">' + r.n + '</span><span class="col-bar' + (r.n ? '' : ' zero') + '"></span>' +
+        '<span class="col-k">' + esc(r.k) + '</span></div>';
+    }).join('');
+    $$('.col', el).forEach(function (c, i) {
+      var h = (rows[i].n / max * 100).toFixed(1) + '%';
+      var bar = $('.col-bar', c), v = $('.col-v', c);
+      bar.style.setProperty('--h', '0%');
+      v.style.setProperty('--h', h);
+      requestAnimationFrame(function () { bar.style.setProperty('--h', h); });
+    });
+  }
+
+  // ================================================================== 键盘
+  function initKeys() {
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && $('#dialog').hidden) {
+        if (openCombo) { openCombo.close(); return; }
+        if (!$('#jsonbox').hidden) { $('#jsonbox').hidden = true; return; }
+        if (!$('#sheet').hidden) { closeSheet(); return; }
+        if (!$('#modal').hidden) { closeEdit(); return; }
+      }
+      if ($('#shell').hidden || !$('#modal').hidden || !$('#sheet').hidden || !$('#dialog').hidden) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isTyping(e)) {
+        if (e.key === 'Escape' && e.target.id === 'flt-q') e.target.blur();
+        return;
+      }
+      var k = e.key.toLowerCase();
+      if (k === 'n') { e.preventDefault(); go('log'); }
+      else if (k === 'l') { e.preventDefault(); go('book'); }
+      else if (k === 's') { e.preventDefault(); go('stats'); }
+      else if (k === 't') { e.preventDefault(); go('tools'); }
+      else if (e.key === '/') { e.preventDefault(); if (App.view !== 'book') go('book'); setTimeout(function () { $('#flt-q').focus(); }, 30); }
+    });
+  }
+
+  // ================================================================== 启动
+  function boot() {
+    loadGeo();
+    initJsonBox();
+    applyTheme();
+    initDialog();
+    initAuth();
+    initLog();
+    initBook();
+    initEdit();
+    initSheet();
+    initSettings();
+    initOnline();
+    initOnboard();
+    initLinkage();
+    initRestore();
+    initOutbox();
+    var ar = $('#about-refresh');
+    if (ar) ar.addEventListener('click', loadAbout);
+    initLicenses();
+    initMcp();
+    initRepDir();
+    initAccount();
+    // 图片文件缺失（例如只恢复了数据库）时显示占位
+    document.addEventListener('error', function (e) {
+      var t = e.target;
+      if (t && t.tagName === 'IMG' && t.parentNode && !t.classList.contains('pg-logo')) t.parentNode.classList.add('img-missing');
+    }, true);
+    var pb = $('#print-open');
+    if (pb) pb.addEventListener('click', openPrint);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#print-view').hidden) closePrint(); });
+    initStatsExtras();
+    initTools();
+    initKeys();
+    initControls(document);
+    $$('[data-view]').forEach(function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-view')); }); });
+    window.addEventListener('hashchange', route);
+    tickClocks();
+    setInterval(tickClocks, 1000);
+    if (window.matchMedia) {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      var onChange = function () { applyTheme(); };
+      if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
+    }
+    api('GET', '/api/state').then(function (s) {
+      App.serverTime = s.server_time;
+      if (s.setup_needed) showAuth(true);
+      else if (!s.authenticated) showAuth(false);
+      else enterApp();
+    }, function (err) {
+      if (err.offline && store('settingsCache')) { setOffline(true); enterApp(); return; }
+      $('#boot').innerHTML = '<p class="noscript">' + esc(err.message) + '</p>';
+    });
+    // HTTPS 或本机访问时注册 Service Worker，断网也能打开页面
+    if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(function () {});
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

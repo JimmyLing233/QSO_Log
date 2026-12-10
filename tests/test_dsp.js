@@ -1,0 +1,215 @@
+// 解码器回归测试：用内置编码器生成 SSTV / NOAA APT / 气象传真信号，再解码比对。
+// 噪声用固定种子，结果可重复。用法：node tests/test_dsp.js
+'use strict';
+const path = require('path');
+require(path.join(__dirname, '..', 'app', 'static', 'dsp.js'));
+const D = globalThis.QSODSP;
+let seed = 20261208;
+function rand() { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; }
+const results = [];
+function check(name, ok, detail) {
+  results.push(ok);
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  ' + detail : ''));
+}
+
+function testImage(w, h) {
+  const px = new Uint8ClampedArray(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const o = (y * w + x) * 3, bar = Math.floor(x / (w / 8));
+    const bars = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255], [0, 0, 0]];
+    if (y < h / 3) { px.set(bars[bar], o); }
+    else if (y < 2 * h / 3) { const g = Math.round(x / (w - 1) * 255); px.set([g, g, g], o); }
+    else { px.set([Math.round(x / w * 255), Math.round((y - 2 * h / 3) / (h / 3) * 255), 128 + Math.round(100 * Math.sin(x / 12))], o); }
+  }
+  return px;
+}
+function yuvOf(r, g, b) { const Y = 0.299 * r + 0.587 * g + 0.114 * b; return [Y, (b - Y) * 0.564 + 128, (r - Y) * 0.713 + 128]; }
+
+function encodeSSTV(vis, fsOut, opt) {
+  const m = D.MODES[vis], W = m.w, H = m.h, img = testImage(W, H);
+  const clock = opt.clock || 1, pieces = [];
+  const tone = (f, ms) => pieces.push([f, ms * clock]);
+  const val = v => 1500 + Math.max(0, Math.min(255, v)) / 255 * 800;
+  tone(0, 800);   // 静默
+  tone(1900, 300); tone(1200, 10); tone(1900, 300); tone(1200, 30);
+  let ones = 0;
+  for (let b = 0; b < 7; b++) { const bit = (vis >> b) & 1; ones += bit; tone(bit ? 1100 : 1300, 30); }
+  tone(ones % 2 ? 1100 : 1300, 30); tone(1200, 30);
+  if (m.scottie) tone(1200, 9);
+  const P = (x, y) => { const o = (y * W + x) * 3; return [img[o], img[o + 1], img[o + 2]]; };
+  for (let n = 0; n < m.rows; n++) {
+    let sepCount = 0, prev = '';
+    for (const [name, dur] of m.segs) {
+      if (name === 'sync') { tone(1200, dur); prev = name; continue; }
+      if (name === 'porch') { tone(prev === 'sep' && (m.color === 'r36' || m.color === 'yuv') ? 1900 : 1500, dur); prev = name; continue; }
+      if (name === 'sep') {
+        let f = 1500;
+        if (m.color === 'r36') f = n % 2 ? 2300 : 1500;
+        if (m.color === 'yuv') f = sepCount ? 2300 : 1500;
+        sepCount++; tone(f, dur); prev = name; continue;
+      }
+      prev = name;
+      const pw = dur / W;
+      for (let x = 0; x < W; x++) {
+        let v;
+        if (name === 'R' || name === 'G' || name === 'B') v = P(x, n)['RGB'.indexOf(name)];
+        else if (name === 'Y') v = yuvOf(...P(x, n))[0];
+        else if (name === 'Y0') v = yuvOf(...P(x, 2 * n))[0];
+        else if (name === 'Y1') v = yuvOf(...P(x, 2 * n + 1))[0];
+        else if (name === 'RY' || name === 'BY') {
+          const rows = m.color === 'pd' ? [2 * n, 2 * n + 1] : [n];
+          const k = name === 'RY' ? 2 : 1;
+          v = rows.reduce((s, y) => s + yuvOf(...P(x, y))[k], 0) / rows.length;
+        } else if (name === 'C') {
+          const pair = [n - (n % 2), n - (n % 2) + 1].filter(y => y < H), k = n % 2 ? 1 : 2;
+          v = pair.reduce((s, y) => s + yuvOf(...P(x, y))[k], 0) / pair.length;
+        }
+        tone(val(v), pw);
+      }
+    }
+  }
+  tone(0, 500);
+  // 相位连续的调频信号
+  const total = pieces.reduce((s, p) => s + p[1], 0), N = Math.ceil(total / 1000 * fsOut), out = new Float32Array(N);
+  let t = 0, ph = 0, idx = 0;
+  for (const [f, ms] of pieces) {
+    t += ms / 1000 * fsOut;
+    while (idx < t && idx < N) { if (f) { ph += 2 * Math.PI * (f + (opt.shift || 0)) / fsOut; out[idx] = 0.5 * Math.sin(ph); } idx++; }
+  }
+  if (opt.noise) for (let i = 0; i < N; i++) out[i] += opt.noise * gauss();
+  return { samples: out, img, m };
+}
+function gauss() { let u = 0, v = 0; while (!u) u = rand(); v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+function compare(src, res, m) {
+  let err = 0, n = 0;
+  const rows = res.rows;
+  for (let y = 4; y < Math.min(rows, m.h) - 2; y++) for (let x = 4; x < m.w - 4; x++) {
+    const o = (y * m.w + x), so = o * 3, d = o * 4;
+    for (let c = 0; c < 3; c++) { err += Math.abs(src[so + c] - res.data[d + c]); n++; }
+  }
+  return err / n;
+}
+
+
+function runSSTV(vis, opt) {
+  const fsDec = 12000, enc = encodeSSTV(vis, fsDec, opt);
+  let result = null, started = null;
+  const dec = new D.SSTVDecoder(fsDec, { file: true, mode: opt.force ? vis : 0, onStart: (m, code) => { started = code; }, onDone: r => { result = result || r; } });
+  for (let i = 0; i < enc.samples.length; i += 2048) dec.push(enc.samples.subarray(i, i + 2048));
+  dec.finish();
+  return { name: enc.m.name, started, result, mae: result ? compare(enc.img, result, enc.m) : Infinity };
+}
+
+// ---------------------------------------------------------------- APT
+function encodeAPT(lines, opt) {
+  const W = 2080, fsA = 20800, img = new Uint8ClampedArray(W * lines);
+  const sync = [0, 0, 0, 0]; for (let i = 0; i < 7; i++) sync.push(1, 1, 0, 0); for (let i = 0; i < 7; i++) sync.push(0);
+  for (let y = 0; y < lines; y++) for (let x = 0; x < W; x++) {
+    let v;
+    if (x < 39) v = sync[x] ? 244 : 11;
+    else if (x < 86) v = 20;                        // 空白
+    else if (x < 995) v = Math.round(128 + 100 * Math.sin((x + y * 3) / 40) * Math.cos(y / 30));
+    else v = Math.round((x - 995) / 1085 * 255);
+    img[y * W + x] = v;
+  }
+  const offset = opt.offset || 0, N = (lines * W + offset) * 5, out = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const wIdx = Math.floor((i / 5 - offset) * (opt.clock || 1));
+    const v = wIdx >= 0 && wIdx < lines * W ? img[wIdx] : 0;
+    out[i] = (0.05 + 0.9 * v / 255) * Math.sin(2 * Math.PI * 2400 * i / fsA) + (opt.noise || 0) * gauss();
+  }
+  return { samples: out, img };
+}
+
+function encodeFax(opt) {
+  const FS = opt.fs || 6000, lpm = opt.lpm || 120, ioc = opt.ioc || 576, W = Math.round(Math.PI * ioc), H = opt.lines || 300;
+  const clock = 1 + (opt.ppm || 0) / 1e6, P = 60 / lpm * clock;   // 发射端行周期（秒）
+  const img = new Uint8ClampedArray(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let v = 255;
+    if (x < 30) v = 0;                                            // 左边黑框
+    else if ((x - 200) ** 2 + (y - 150) ** 2 < 90 ** 2) v = 0;    // 黑圆
+    else if (y % 40 < 2 || x % 150 < 2) v = 60;                   // 网格线（类似天气图经纬线）
+    else if (x > 1200) v = Math.round((x - 1200) / (W - 1200) * 255);
+    img[y * W + x] = v;
+  }
+  const segs = []; // [startSec, durSec, fn(tSec)->freq]
+  let t = 1.0;
+  const startHz = ioc === 576 ? 300 : 675;
+  segs.push([t, 5, tt => (Math.floor(tt * startHz * 2) % 2) ? 2300 : 1500]); t += 5;
+  const phLines = 60;
+  segs.push([t, phLines * P, tt => { const u = (tt / P) % 1; return u < 0.025 || u > 0.975 ? 2300 : 1500; }]); t += phLines * P;
+  segs.push([t, H * P, tt => { const y = Math.floor(tt / P), x = Math.floor((tt / P - y) * W); return 1500 + img[y * W + Math.min(W - 1, x)] / 255 * 800; }]); t += H * P;
+  segs.push([t, 5, tt => (Math.floor(tt * 450 * 2) % 2) ? 2300 : 1500]); t += 5;
+  segs.push([t, 6, () => 1500]); t += 6;
+  const N = Math.ceil((t + 1) * FS), out = new Float32Array(N); let ph = 0;
+  let si = 0;
+  for (let i = 0; i < N; i++) {
+    const ts = i / FS; while (si < segs.length && ts >= segs[si][0] + segs[si][1]) si++;
+    let f = 0;
+    if (si < segs.length && ts >= segs[si][0]) f = segs[si][2](ts - segs[si][0]) + (opt.shift || 0);
+    if (f) { ph += 2 * Math.PI * f / FS; out[i] = 0.5 * Math.sin(ph); }
+    out[i] += (opt.noise || 0) * gauss();
+  }
+  return { samples: out, img, W, H };
+}
+
+function runFax(opt) {
+  const enc = encodeFax(opt);
+  let res = null;
+  const dec = new D.WefaxDecoder(6000, { file: true, onDone: r => { res = r; } });
+  for (let i = 0; i < enc.samples.length; i += 4096) dec.push(enc.samples.subarray(i, i + 4096));
+  dec.finish();
+  if (!res) return null;
+  const img = res.render();
+  let err = 0, n = 0;
+  for (let y = 5; y < Math.min(img.height, enc.H) - 5; y++) for (let x = 40; x < enc.W - 40; x += 3) { err += Math.abs(img.data[(y * img.width + x) * 4] - enc.img[y * enc.W + x]); n++; }
+  return { res, rows: img.height, mae: err / n, H: enc.H };
+}
+
+// ---- SSTV：全部模式，含时钟误差与噪声
+for (const vis of [8, 12, 44, 40, 60, 56, 93, 99, 95, 98, 96]) {
+  const r = runSSTV(vis, { noise: 0.15, clock: 1.0015 });
+  check('SSTV ' + r.name + ' 识别 VIS', r.started === vis, 'got ' + r.started);
+  check('SSTV ' + r.name + ' 图像误差', r.mae < 35, 'MAE ' + r.mae.toFixed(1));
+}
+let r = runSSTV(44, { noise: 0.15, clock: 1.0015, force: true });
+check('SSTV 手动指定模式', r.result && r.mae < 35, 'MAE ' + r.mae.toFixed(1));
+r = runSSTV(95, { noise: 0.15, clock: 1.0015, shift: 90 });
+check('SSTV 偏调 +90 Hz', r.started === 95 && Math.abs(r.result.offset - 90) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
+r = runSSTV(44, { noise: 0.15, clock: 0.9985, shift: -110 });
+check('SSTV 偏调 -110 Hz', r.started === 44 && Math.abs(r.result.offset + 110) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
+r = runSSTV(8, { noise: 0.35, clock: 1 });
+check('SSTV 较强噪声仍能出图', r.result && r.mae < 70, 'MAE ' + r.mae.toFixed(1));
+
+// ---- NOAA APT
+const a = encodeAPT(300, { offset: 777, noise: 0.08, clock: 1.0005 });
+const ar = D.decodeAPT(a.samples, 20800);
+let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, n = 0;
+for (let y = 5; y < Math.min(ar.height, 290); y++) for (let x = 100; x < 990; x++) {
+  const p = a.img[y * 2080 + x], q = ar.data[(y * 2080 + x) * 4];
+  sx += p; sy += q; sxx += p * p; syy += q * q; sxy += p * q; n++;
+}
+const corr = (n * sxy - sx * sy) / Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy));
+check('APT 行数', Math.abs(ar.height - 300) <= 2, ar.height + ' 行');
+check('APT 图像相关系数', corr > 0.9, corr.toFixed(4));
+
+// ---- 气象传真
+for (const [name, opt, maxMae] of [
+  ['WEFAX 120 LPM 无噪声', { lines: 200 }, 5],
+  ['WEFAX 时钟 +400 ppm', { lines: 200, ppm: 400, noise: 0.15 }, 35],
+  ['WEFAX 时钟 -700 ppm 强噪声', { lines: 200, ppm: -700, noise: 0.3 }, 65],
+  ['WEFAX 60 LPM', { lines: 120, lpm: 60, ppm: 200, noise: 0.15 }, 35],
+  ['WEFAX IOC 288', { lines: 150, ioc: 288, lpm: 120, noise: 0.15 }, 35],
+  ['WEFAX 偏调 +60 Hz', { lines: 200, ppm: 300, noise: 0.15, shift: 60 }, 35]
+]) {
+  const f = runFax(opt);
+  const ok = f && f.res.lpm === (opt.lpm || 120) && f.res.ioc === (opt.ioc || 576) && Math.abs(f.res.ppm - (opt.ppm || 0)) <= 80 &&
+    Math.abs(f.rows - f.H) <= 4 && f.mae < maxMae;
+  check(name, ok, f ? ('LPM ' + f.res.lpm + ' IOC ' + f.res.ioc + ' ppm ' + f.res.ppm + ' 行 ' + f.rows + ' MAE ' + f.mae.toFixed(1)) : '没有出图');
+}
+
+const pass = results.filter(Boolean).length;
+console.log('\n' + pass + ' / ' + results.length + ' 通过');
+process.exit(pass === results.length ? 0 : 1);

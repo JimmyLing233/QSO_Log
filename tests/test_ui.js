@@ -1,0 +1,161 @@
+// 浏览器冒烟测试：在临时目录启动服务器，用 Playwright 走一遍主要页面。
+// 需要 Node 和 Playwright（含 Chromium）。用法：node tests/test_ui.js
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const net = require('net');
+const { spawn } = require('child_process');
+const { chromium, devices } = require('playwright');
+
+const ROOT = path.join(__dirname, '..');
+const results = [];
+function check(name, ok, detail) {
+  results.push(!!ok);
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined && !ok ? '  ' + detail : ''));
+}
+function freePort() {
+  return new Promise(res => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+}
+async function waitUp(url) {
+  for (let i = 0; i < 100; i++) {
+    try { const r = await fetch(url + '/api/state'); if (r.ok) return true; } catch (e) { /* 还没起来 */ }
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return false;
+}
+function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length; }
+
+(async () => {
+  const port = await freePort(), U = 'http://127.0.0.1:' + port;
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'qsolog-ui-'));
+  const env = Object.assign({}, process.env, { DATA_DIR: data, PORT: String(port), HOST: '127.0.0.1', WSJTX_PORT: '0' });
+  delete env.ADMIN_PASSWORD;
+  const srv = spawn('python3', [path.join(ROOT, 'app', 'server.py')], { env, stdio: 'ignore' });
+  let browser;
+  try {
+    if (!await waitUp(U)) throw new Error('服务器没有启动');
+    browser = await chromium.launch();
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: 'zh-CN' });
+    const p = await ctx.newPage();
+    const errs = [];
+    p.on('pageerror', e => errs.push(e.message));
+
+    // ---- 首次设置
+    await p.goto(U);
+    await p.waitForSelector('#auth-call-wrap:not([hidden])');
+    check('首次打开显示初始化表单', true);
+    await p.fill('#auth-call', 'BG1TST');
+    await p.fill('#auth-password', 'testpass123');
+    await p.fill('#auth-confirm', 'testpass123');
+    await p.evaluate(() => localStorage.setItem('qsolog.onboarded', 'true'));
+    await p.click('#auth-submit');
+    await p.waitForSelector('#shell:not([hidden])');
+    check('初始化后进入主界面', true);
+
+    // ---- 记一条通联
+    await p.goto(U + '/#log');
+    await p.fill('#f-call', 'JA1UI');
+    await p.fill('[name=freq]', '14.074');
+    await p.waitForTimeout(300);
+    await p.click('#log-save');
+    await p.waitForTimeout(400);
+    if (await p.isVisible('#dialog-ok')) { await p.click('#dialog-ok'); await p.waitForTimeout(400); }
+    const list = await p.evaluate(() => fetch('/api/qso?limit=5', { headers: { 'X-Requested-With': 'QSOLog' } }).then(r => r.json()));
+    check('表单保存通联', list.items.some(q => q.call === 'JA1UI' && q.band === '20m'), JSON.stringify(list.items.map(q => q.call)));
+
+    // 再塞一些不同波段的记录
+    await p.evaluate(async () => {
+      const rows = [['BY1AA', '7.05', 'SSB'], ['BH4BB', '145.5', 'FM'], ['BD7CC', '438.5', 'FM'], ['K1DD', '28.074', 'FT8'], ['VK2EE', '50.313', 'FT8']];
+      for (let i = 0; i < 60; i++) {
+        const r = rows[i % rows.length];
+        await fetch('/api/qso', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'QSOLog' },
+          body: JSON.stringify({ call: r[0], freq: r[1], mode: r[2], ts: '2026-11-' + String(1 + (i % 28)).padStart(2, '0') + ' 0' + (i % 10) + ':00', comment: i % 7 ? '' : '这是一条比较长的备注，用来检查打印时多行备注的分页是否正确，'.repeat(3) }) });
+      }
+    });
+
+    // ---- 统计：波段大类
+    await p.goto(U + '/#stats');
+    await p.waitForSelector('#chart-bands .bg-head');
+    const groups = await p.$$eval('#chart-bands .bg-head', a => a.map(x => x.getAttribute('data-bgroup')));
+    check('统计：波段按大类分组', ['hf', 'vhf', 'uhf'].every(g => groups.includes(g)), groups.join(','));
+    await p.click('[data-bgroup="vhf"]');
+    const sub = await p.$$eval('#bg-vhf .bar-row .k', a => a.map(x => x.textContent));
+    check('统计：点开 V 段看到具体波段', await p.getAttribute('[data-bgroup="vhf"]', 'aria-expanded') === 'true' && sub.join() === '6m,2m', sub.join());
+    await p.click('[data-bgroup="vhf"]');
+    check('统计：再点收起', await p.isHidden('#bg-vhf'));
+
+    // ---- 工具页逐个打开
+    await p.goto(U + '/#tools');
+    await p.waitForSelector('#tool-nav [data-tool]');
+    const tools = await p.$$eval('#tool-nav [data-tool]', a => a.map(x => x.getAttribute('data-tool')));
+    for (const t of tools) { await p.click('[data-tool="' + t + '"]'); await p.waitForTimeout(150); }
+    check('工具页：' + tools.length + ' 个工具都能打开', tools.length >= 10 && !errs.length, errs.join(' | '));
+
+    // ---- 打印 / PDF
+    await p.goto(U + '/#book');
+    await p.click('#print-open');
+    await p.click('[data-pv-preset] [data-v="all"]');
+    await p.waitForTimeout(800);
+    for (const orient of ['landscape', 'portrait']) {
+      await p.click('[data-pv-orient] [data-v="' + orient + '"]');
+      await p.waitForTimeout(400);
+      const n = await p.$$eval('.pv-pages .pg', a => a.length);
+      const label = await p.textContent('.pv-pages .pg .pg-no');
+      const pdf = await p.pdf({ preferCSSPageSize: true, printBackground: true });
+      check('打印 ' + orient + '：预览页数与 PDF 一致', n >= 2 && pdfPages(pdf) === n && label.includes('/ ' + n), 'preview ' + n + ' pdf ' + pdfPages(pdf) + ' ' + label);
+    }
+    // 打印时每页必须是完整的 A4 尺寸（防止屏幕缩放规则误用到打印上）
+    for (const orient of ['landscape', 'portrait']) {
+      await p.click('[data-pv-orient] [data-v="' + orient + '"]');
+      await p.waitForTimeout(300);
+      await p.emulateMedia({ media: 'print' });
+      const size = await p.$eval('.pv-pages .pg', el => { const r = el.getBoundingClientRect(); return [Math.round(r.width / 96 * 25.4), Math.round(r.height / 96 * 25.4)]; });
+      await p.emulateMedia({ media: 'screen' });
+      const want = orient === 'landscape' ? [297, 209] : [210, 296];
+      check('打印 ' + orient + '：每页为完整 A4', Math.abs(size[0] - want[0]) <= 1 && Math.abs(size[1] - want[1]) <= 1, size.join('×') + ' mm');
+    }
+    const blank = await p.$$eval('.pv-pages .pg-void', a => a.length);
+    check('打印：末页标注“以下空白”', blank >= 1, blank);
+    const sign = await p.$$eval('.pv-pages .pg', a => a.map(x => !!x.querySelector('.pg-sign')));
+    check('打印：签名栏与数据摘要只在最后一页', sign[sign.length - 1] && sign.filter(Boolean).length === 1);
+    await p.keyboard.press('Escape');
+    check('打印：Esc 关闭预览', await p.isHidden('#print-view'));
+
+    // ---- 日志表格在各种桌面宽度下不溢出
+    await p.goto(U + '/#book');
+    await p.waitForSelector('.qso-table tbody tr');
+    const bad = [];
+    for (const w of [1920, 1440, 1391, 1280, 1200, 1100, 1024, 961, 900, 800]) {
+      await p.setViewportSize({ width: w, height: 900 });
+      await p.waitForTimeout(150);
+      const r = await p.evaluate(() => ({ page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        table: document.querySelector('.qso-table').getBoundingClientRect().width, card: document.querySelector('.table-card').clientWidth }));
+      if (r.page > 0 || (w > 960 && r.table > r.card + 1)) bad.push(w + ':' + JSON.stringify(r));
+    }
+    check('日志表格：桌面各宽度下页面不横向滚动、表格不被截断', !bad.length, bad.join(' '));
+    await p.setViewportSize({ width: 1366, height: 900 });
+
+    // ---- 手机
+    const m = await browser.newContext(Object.assign({}, devices['iPhone 13'], { locale: 'zh-CN', storageState: await ctx.storageState() }));
+    const mp = await m.newPage();
+    mp.on('pageerror', e => errs.push('mobile: ' + e.message));
+    for (const v of ['log', 'book', 'stats', 'tools', 'settings']) {
+      await mp.goto(U + '/#' + v);
+      await mp.waitForSelector('#shell:not([hidden])');
+      await mp.waitForTimeout(300);
+      const over = await mp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check('手机 ' + v + ' 页没有横向溢出', over <= 1, over + 'px');
+    }
+    check('全程没有脚本错误', !errs.length, errs.join(' | '));
+  } catch (e) {
+    check('运行', false, e.stack);
+  } finally {
+    if (browser) await browser.close();
+    srv.kill();
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+  const pass = results.filter(Boolean).length;
+  console.log('\n' + pass + ' / ' + results.length + ' 通过');
+  process.exit(pass === results.length ? 0 : 1);
+})();

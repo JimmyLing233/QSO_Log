@@ -28,9 +28,17 @@ cp -a data ~/qso-log-data-backup-$(date +%Y%m%d)
 cp docker-compose.yml ~/docker-compose.yml.mine
 ```
 
-## 2. 上传并解压新版本
+## 2. 取得新版本
 
-把新版本的压缩包（下面以 `qso-log-新版本.zip` 代称，换成实际文件名）传到服务器。例如在电脑上用 `scp`（`用户名` 和 `服务器IP` 换成你的）：
+**用 `git clone` 安装的**，在项目目录里拉取即可（`data/` 不在仓库里，不会被动到），然后直接跳到第 3 步：
+
+```bash
+cd ~/qso-log && git pull
+```
+
+如果提示本地有改动（通常是改过 `docker-compose.yml`），先执行 `git stash`，`git pull` 之后再 `git stash pop` 把自己的改动合并回来。
+
+**用压缩包安装的**，把新版本的压缩包（下面以 `qso-log-新版本.zip` 代称，换成实际文件名）传到服务器。例如在电脑上用 `scp`（`用户名` 和 `服务器IP` 换成你的）：
 
 ```bash
 scp qso-log-新版本.zip 用户名@服务器IP:~/

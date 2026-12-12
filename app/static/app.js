@@ -3249,7 +3249,7 @@
       list = QSOAPRS.parseLines(ta.value);
       if (!list.length) { out.innerHTML = '<p class="tl-hint">粘贴一行 APRS 数据包，例如从 aprs.fi 的原始数据、APRS-IS、Dire Wolf 的输出里复制。</p>'; return; }
       if (sel >= list.length) sel = 0;
-      var many = list.length > 1 ? '<div class="tl-table-wrap aprs-list"><table class="tl-table"><thead><tr><th>#</th><th></th><th>呼号</th><th>类型</th><th>位置</th><th>内容</th></tr></thead><tbody>' +
+      var many = list.length > 1 ? '<div class="tl-table-wrap aprs-list" tabindex="0" role="region" aria-label="数据包列表"><table class="tl-table"><thead><tr><th>#</th><th></th><th>呼号</th><th>类型</th><th>位置</th><th>内容</th></tr></thead><tbody>' +
         list.slice(0, 500).map(function (r, i) {
           var pt = QSOAPRS.toPoint(r), w = r.weather;
           var wsum = w ? [w.temp_c != null ? w.temp_c + ' °C' : '', w.wind_dir != null || w.wind_kmh != null ? '风 ' + (w.wind_dir != null ? w.wind_dir + '° ' : '') + (w.wind_kmh != null ? w.wind_kmh + ' km/h' : '') : '', w.humidity != null ? '湿度 ' + w.humidity + '%' : ''].filter(Boolean).join(' · ') : '';
@@ -3847,7 +3847,7 @@
         '<label class="switch"><input type="checkbox" name="rot"><span class="switch-ui"></span><span>旋转 180°</span></label></div>' +
       '</div>' +
       '<div data-save></div>' +
-      '<h3 class="sol-h">常见气象传真台</h3><div class="tl-table-wrap"><table class="tl-table fax-st"><thead><tr><th>电台</th><th>频率（公布频率）</th><th>内容</th></tr></thead><tbody>' +
+      '<h3 class="sol-h">常见气象传真台</h3><div class="tl-table-wrap" tabindex="0" role="region" aria-label="常见气象传真台"><table class="tl-table fax-st"><thead><tr><th>电台</th><th>频率（公布频率）</th><th>内容</th></tr></thead><tbody>' +
         FAX_STATIONS.map(function (s) { return '<tr><td>' + esc(s[0]) + '</td><td class="mono">' + esc(s[1]) + '</td><td class="note">' + esc(s[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<h3 class="sol-h">参数说明</h3><dl class="fax-params">' +
         '<div><dt>行速（旋转速度）</dt><dd>每分钟扫描的行数，也就是传真机转鼓每分钟的转数（行/分 = rpm）。绝大多数台用 <b>120</b>。设错时图会严重倾斜、模糊；保持“自动识别”或选 120 即可。</dd></div>' +

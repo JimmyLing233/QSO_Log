@@ -2150,8 +2150,8 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 .ap-legend i { color: var(--ink-3); }
 .ap-legend i.ap-src::before { background: #2f80ed; } .ap-legend i.ap-dst::before { background: #8b5cf6; } .ap-legend i.ap-path::before { background: #8a8f98; }
 .ap-legend i.ap-q::before { background: #16a34a; } .ap-legend i.ap-dti::before { background: #e5484d; }
-.ap-line .ap-src, .aprs-card b.ap-src { color: #2f80ed; } .ap-line .ap-dst, .aprs-card b.ap-dst { color: #8b5cf6; } .ap-line .ap-path, .aprs-card b.ap-path { color: var(--ink-2); }
-.ap-line .ap-q, .aprs-card b.ap-q { color: #16a34a; } .ap-line .ap-dti, .aprs-card b.ap-dti { color: #e5484d; font-weight: 700; } .ap-line .ap-pay { color: var(--ink); }
+.ap-line .ap-src, .aprs-card b.ap-src { color: #1d4ed8; } .ap-line .ap-dst, .aprs-card b.ap-dst { color: #6d28d9; } .ap-line .ap-path, .aprs-card b.ap-path { color: var(--ink-2); }
+.ap-line .ap-q, .aprs-card b.ap-q { color: #166534; } .ap-line .ap-dti, .aprs-card b.ap-dti { color: #b91c1c; font-weight: 700; } .ap-line .ap-pay { color: var(--ink); }
 .ap-line .ap-bad { color: var(--warn); }
 :root[data-theme="dark"] .ap-line .ap-src, :root[data-theme="dark"] .aprs-card b.ap-src { color: #6aa8ff; }
 :root[data-theme="dark"] .ap-line .ap-dst, :root[data-theme="dark"] .aprs-card b.ap-dst { color: #b59cff; }

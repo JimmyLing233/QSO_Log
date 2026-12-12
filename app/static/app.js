@@ -2450,7 +2450,7 @@
     { id: 'sstv', icon: 'i-image', name: 'SSTV 解码', desc: '实时收听或录音文件解码慢扫描电视' },
     { id: 'fax', icon: 'i-fax', name: '气象传真', desc: 'JMH 等短波气象传真天气图' },
     { id: 'apt', icon: 'i-sat', name: '气象卫星 APT', desc: '解码 NOAA APT 录音' },
-    { id: 'aprs', icon: 'i-aprs', name: 'APRS 解码', desc: '解析 APRS 数据包：位置、路径、气象、消息' },
+    { id: 'aprs', icon: 'i-aprs', name: 'APRS 解码', desc: '解析 APRS 数据包' },
     { id: 'gallery', icon: 'i-gallery', name: '图片库', desc: 'SSTV 与卫星云图，可关联通联记录' }
   ];
   var Tools = { timer: null };

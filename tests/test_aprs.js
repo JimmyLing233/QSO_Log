@@ -125,6 +125,27 @@ check('逐行解析：跳过空行和 # 注释', A.parseLines('# aprsc 2.1\n\nBG
 check('没有位置时地图点为 null', A.toPoint(P('>just status')) === null);
 check('坏数据不抛异常', (() => { try { ['', ':', 'A>B:', 'A>B:!', 'A>B:@1', 'A>B:;x', 'A>B:`', 'A>B:_', 'A>B:T#', 'A>B:}', 'A>B:$GPRMC,'].forEach(A.parse); return true; } catch (e) { return false; } })());
 
+// ---- 复制来源的行首
+r = A.parse('2026-12-12 16:00:00 CST: BG1ABC-9>APRS:!3954.12N/11623.45E>x');
+check('去掉 aprs.fi 原始数据页的时间前缀', !r.error && r.from === 'BG1ABC-9' && r.received === '2026-12-12 16:00:00 CST', r);
+r = A.parse('[0.3] BG1ABC>APRS:>hello');
+check('去掉 Dire Wolf 的通道标记', !r.error && r.status === 'hello' && r.prefixTags[0] === '0.3', r);
+check('Dire Wolf 发射标记 [0L]', !A.parse('[0L] BG1ABC>APRS:>tx').error);
+
+// ---- 生成信标（编码后再解码，必须一致）
+for (const [name, o] of [
+  ['北半球东经，带航向速度海拔', { call: 'BG1ABC-9', path: 'WIDE1-1,WIDE2-1', lat: 39.902, lon: 116.390833, table: '/', code: '>', course: 88, speed_kmh: 66.7, altitude_m: 46, comment: 'Hi', messaging: true }],
+  ['南半球西经', { call: 'VK2ABC', lat: -33.8675, lon: -151.207, table: '/', code: '-' }],
+  ['接近 60 分进位', { call: 'BG1ABC', lat: 39.99999, lon: 116.99999 }],
+  ['叠加字符符号', { call: 'BG1ABC-10', lat: 31.2, lon: 121.5, table: 'I', code: '&', comment: 'iGate' }]
+]) {
+  const line = A.encodePosition(o), d = A.parse(line);
+  check('信标：' + name, !d.error && near(d.lat, o.lat, 1 / 6000) && near(d.lon, o.lon, 1 / 6000) && (o.code ? d.symbol.code === o.code : true) &&
+    (o.course != null ? d.course === o.course : true) && (o.altitude_m != null ? Math.abs(d.altitude_m - o.altitude_m) < 0.5 : true) && d.messaging === !!o.messaging, [line, d.lat, d.lon]);
+}
+let amb = A.parse(A.encodePosition({ call: 'BG1ABC', lat: 39.902, lon: 116.39, ambiguity: 3 }));
+check('信标：位置模糊 3 位', amb.ambiguity === 3 && Math.abs(amb.lat - 39.902) < 0.2, amb);
+
 // ---- 符号图标（emoji / 自绘几何图形 / 文字徽章；不附带任何第三方图片）
 check('图标：/> 汽车用 emoji', /aps-emoji/.test(A.symbolHtml('/', '>')) && A.symbolHtml('/', '>').indexOf('🚗') >= 0);
 check('图标：/# 数字中继画星形', /aps-shape/.test(A.symbolHtml('/', '#')) && /<svg/.test(A.symbolHtml('/', '#')));

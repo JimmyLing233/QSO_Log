@@ -3062,6 +3062,25 @@
         '<textarea class="input mono aprs-in" rows="3" spellcheck="false" autocomplete="off" placeholder="BG1ABC-9>APRS,WIDE1-1,WIDE2-1:!3954.12N/11623.45E>Mobile"></textarea></label>' +
       '<div class="aprs-try"><span>试试：</span>' + APRS_EXAMPLES.map(function (e, i) { return '<button type="button" class="chip" data-ex="' + i + '">' + esc(e[0]) + '</button>'; }).join('') + '</div>' +
       '<div data-r="aprs"></div>' +
+      '<details class="aprs-syms aprs-gen"><summary>' + icon('i-wave') + '生成信标</summary>' +
+        '<p class="tl-hint">填好呼号、位置和符号，生成标准的 APRS 位置报告，可以复制到 Dire Wolf、APRSdroid 或支持 APRS 的电台里当信标。</p>' +
+        '<div class="tl-form aprs-gen-f">' +
+          '<label class="field"><span class="field-label">呼号</span><input class="input mono upper" data-g="call" maxlength="9" autocomplete="off" spellcheck="false" placeholder="BG1ABC-9"></label>' +
+          '<label class="field"><span class="field-label">纬度<em>度，北正南负</em></span><input class="input mono" data-g="lat" inputmode="decimal" autocomplete="off" placeholder="39.9020"></label>' +
+          '<label class="field"><span class="field-label">经度<em>度，东正西负</em></span><input class="input mono" data-g="lon" inputmode="decimal" autocomplete="off" placeholder="116.3908"></label>' +
+          '<label class="field"><span class="field-label">或网格</span><input class="input mono" data-g="grid" maxlength="8" autocomplete="off" spellcheck="false" placeholder="OM89ev"></label>' +
+          '<label class="field"><span class="field-label">符号<em>表 + 代码，如 /> 、/-、/[</em></span><input class="input mono" data-g="sym" maxlength="2" autocomplete="off" spellcheck="false" value="/-"></label>' +
+          '<label class="field"><span class="field-label">路径</span><select class="input select" data-g="path"><option value="WIDE1-1,WIDE2-1">WIDE1-1,WIDE2-1（移动台常用）</option><option value="WIDE2-1">WIDE2-1（固定台常用）</option><option value="WIDE1-1">WIDE1-1</option><option value="">不经中继</option></select></label>' +
+          '<label class="field"><span class="field-label">位置精度</span><select class="input select" data-g="amb"><option value="0">精确</option><option value="1">约 0.1′（约 180 米）</option><option value="2">约 1′（约 1.8 公里）</option><option value="3">约 10′（约 18 公里）</option><option value="4">约 1°（约 110 公里）</option></select></label>' +
+          '<label class="field"><span class="field-label">海拔<em>米，可空</em></span><input class="input mono" data-g="alt" inputmode="decimal" autocomplete="off"></label>' +
+          '<label class="field span-all"><span class="field-label">注释</span><input class="input" data-g="comment" maxlength="43" autocomplete="off" placeholder="例如 QTH、设备、联系频率"></label>' +
+          '<label class="switch span-all"><input type="checkbox" data-g="msg" checked><span class="switch-ui"></span><span>可以接收消息（报告类型 =，不勾为 !）</span></label>' +
+        '</div>' +
+        '<div class="btn-row"><button type="button" class="btn btn-ghost btn-sm" data-g-me>' + icon('i-pin') + '用我的网格</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-g-geo>' + icon('i-globe') + '用当前位置</button></div>' +
+        '<div data-r="gen"></div>' +
+        '<p class="tl-hint">发射信标需要有效的操作证和电台执照，并在当地规定的 APRS 频率上发射（国内常用 144.640 MHz，以当地无线电管理机构和频率规划为准）。APRS 数据会被公开显示在网上地图上，在意隐私时请调低位置精度。</p>' +
+      '</details>' +
       '<details class="aprs-syms"><summary>' + icon('i-aprs') + '符号图标与对照表</summary>' +
         '<p class="tl-hint">图标默认用系统自带的 emoji 和自绘的几何图形（数字中继的星形、网关的菱形、数字圆等），不同系统的 emoji 外观略有差别。叠加字符显示在图标右下角或图形中间。点按符号可复制代码。</p>' +
         '<div class="aprs-sprite" data-sprite></div>' +
@@ -3069,6 +3088,7 @@
         '<div data-r="syms"></div>' +
       '</details>' +
       '<p class="tl-note">全部在浏览器里解析，不联网、不发送任何数据。支持位置（含压缩格式、位置模糊、DAO 精度扩展）、Mic-E、对象、物品、消息与确认、公告、状态、气象、遥测、原始 NMEA、第三方转发等。格式依据 APRS 协议规范 1.0.1 及 1.1/1.2 补充。</p>';
+    initControls(box);
     var ta = $('.aprs-in', box), out = $('[data-r="aprs"]', box), sel = 0, list = [];
     function renderSprite() {
       var has = store('aprsSprite'), off = store('aprsSpriteOff');
@@ -3090,7 +3110,31 @@
       $('[data-r="syms"]', box).innerHTML = grp('/', '主符号表（/）') + grp('\\', '备用符号表（\\，可叠加字符）') +
         (all.length ? '' : '<p class="tl-hint">没有找到“' + esc(q) + '”。</p>');
     }
-    function rerenderAll() { renderSprite(); renderSyms(); render(); }
+    function rerenderAll() { renderSprite(); renderSyms(); render(); renderGen(); }
+    var gq = function (k) { return $('[data-g="' + k + '"]', box); };
+    function renderGen() {
+      var outEl = $('[data-r="gen"]', box), call = gq('call').value.trim().toUpperCase(), sym = gq('sym').value;
+      var lat = toolFloat(gq('lat').value), lon = toolFloat(gq('lon').value), g = gq('grid').value.trim();
+      if ((lat == null || lon == null) && g) { var gb = gridBox(g); if (gb) { lat = gb.lat; lon = gb.lon; } }
+      var err = !/^[A-Z0-9]{3,7}(-([0-9]|1[0-5]))?$/.test(call) ? '呼号格式不对（如 BG1ABC 或 BG1ABC-9，SSID 0–15）'
+        : lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180 ? '请填写有效的经纬度，或网格（如 OM89ev）'
+        : !/^[\/\\0-9A-Z][!-~]$/.test(sym) ? '符号应为 2 个字符：符号表（/ 或 \\ 或叠加字符）+ 代码' : '';
+      // 内容没变就不重画：输入框失去焦点时的 change 事件若重画，会把正要点击的按钮换掉，导致点击丢失
+      var put = function (h) { if (outEl._h !== h) { outEl.innerHTML = h; outEl._h = h; } };
+      if (err) { put('<p class="tl-warn">' + esc(err) + '</p>'); return; }
+      var alt = toolFloat(gq('alt').value);
+      var o = { call: call, path: gq('path').value, lat: lat, lon: lon, table: sym[0], code: sym[1], comment: gq('comment').value.replace(/[|~]/g, '').trim(),
+        messaging: gq('msg').checked, ambiguity: +gq('amb').value, altitude_m: alt };
+      var line = QSOAPRS.encodePosition(o), info = line.slice(line.indexOf(':') + 1), chk = QSOAPRS.parse(line);
+      var dw = 'CBEACON every=30 ' + (o.path ? 'via=' + o.path + ' ' : '') + 'info="' + info.replace(/"/g, "'") + '"';
+      put('<div class="aprs-out"><div class="aprs-out-h"><b>数据包（TNC2）</b><button type="button" class="icon-btn" data-copy="' + esc(line) + '" aria-label="复制数据包">' + icon('i-copy') + '</button></div><code class="mono">' + esc(line) + '</code></div>' +
+        '<div class="aprs-out"><div class="aprs-out-h"><b>Dire Wolf 配置（每 30 分钟发一次）</b><button type="button" class="icon-btn" data-copy="' + esc(dw) + '" aria-label="复制 Dire Wolf 配置">' + icon('i-copy') + '</button></div><code class="mono">' + esc(dw) + '</code></div>' +
+        '<p class="tl-hint">' + (chk.error ? '<span class="bad-text">自检失败：' + esc(chk.error) + '</span>' :
+          '自检：' + aprsSym(o.table, o.code, 'sm') + ' 解码得到 ' + chk.lat.toFixed(4) + '°, ' + chk.lon.toFixed(4) + '°（' + latLonToGrid(chk.lat, chk.lon, 6) + '）' +
+          (o.ambiguity ? '，位置模糊 ' + o.ambiguity + ' 位' : '') + ' · <button type="button" class="linklike" data-g-try>放到上面解码看看</button>') + '</p>');
+    }
+    box.addEventListener('input', function (e) { if (e.target.closest('.aprs-gen')) renderGen(); });
+    box.addEventListener('change', function (e) { if (e.target.closest('.aprs-gen')) renderGen(); });
     $('[data-sym-q]', box).addEventListener('input', debounce(renderSyms, 120));
     box.addEventListener('change', function (e) {
       if (!e.target.matches('[data-sprite-file]')) return;
@@ -3152,7 +3196,9 @@
         row('目的地址', '<b class="mono ap-dst">' + esc(r.to) + '</b> <span class="muted">' + (r.type === 'mice' ? '这里的 6 位字符编码了纬度和 Mic-E 消息，不是收件人' : '标识发送的软件或设备（tocall），不是收件人' + (r.tocall ? '：' + esc(r.tocall) : '')) + '</span>') +
         row('数据类型', '<b class="mono ap-dti">' + esc(r.dti === '\x1c' || r.dti === '\x1d' ? 'Mic-E' : r.dti) + '</b> ' + esc(r.typeName || '') +
           (r.messaging != null ? '<span class="muted">（' + (r.messaging ? '支持' : '不支持') + '收消息' + (r.timestamp ? '，带时间戳' : '') + '）</span>' : '')) +
-        row('时间', r.timestamp ? esc(r.timestamp.text) : ''));
+        row('时间', r.timestamp ? esc(r.timestamp.text) : '') +
+        row('接收时间', r.received ? esc(r.received) + ' <span class="muted">（复制来源的行首时间）</span>' : '') +
+        row('接收标记', r.prefixTags && r.prefixTags.length ? '<span class="mono">' + esc(r.prefixTags.join(' ')) + '</span> <span class="muted">（Dire Wolf 等软件的通道 / 电平标记）</span>' : ''));
       if (r.path && r.path.length) h += card('i-link', '路径与来源', r.path.map(function (p, i) {
         return row(p.q ? 'q 标记' : (r.igate === p.call ? 'iGate / 服务器' : '第 ' + (i + 1) + ' 跳'), '<b class="mono ' + (p.q || r.igate === p.call ? 'ap-q' : 'ap-path') + '">' + esc(p.call) + (p.used ? '*' : '') + '</b> <span class="muted">' + esc(p.note) + '</span>');
       }).join(''));
@@ -3165,6 +3211,7 @@
           row('格式', { uncompressed: '非压缩', compressed: '压缩（Base91）', mice: 'Mic-E', nmea: 'NMEA' }[r.format] + (r.ambiguity ? '，位置模糊 ' + r.ambiguity + ' 位（只精确到约 ' + ['', '0.1′', '1′', '10′', '1°'][r.ambiguity] + '）' : '') + (r.dao ? '，DAO ' + esc(r.dao) : '')) +
           row('符号', r.symbol ? '<span class="aps-row">' + aprsSym(r.symbol.table, r.symbol.code, 'lg') + '<span><b class="mono">' + esc(r.symbol.table + r.symbol.code) + '</b> ' + esc(r.symbol.name) + (r.symbol.overlay ? '（叠加字符 ' + esc(r.symbol.overlay) + '）' : '') + '</span></span>' : '') +
           row('距离', pi ? Math.round(pi.km) + ' km · 方位 ' + Math.round(pi.bearing) + '°（' + compass(pi.bearing) + '）<span class="muted">（相对我的网格 ' + esc(myGrid()) + '）</span>' : '') +
+          row('记录', '<button type="button" class="btn btn-ghost btn-sm" data-aprs-log="' + esc(r.from.split('-')[0]) + '|' + latLonToGrid(r.lat, r.lon, 6) + '">' + icon('i-plus') + '用 ' + esc(r.from.split('-')[0]) + ' 和网格 ' + latLonToGrid(r.lat, r.lon, 6) + ' 新建记录</button>') +
           row('地图', '<a href="https://www.openstreetmap.org/?mlat=' + r.lat + '&amp;mlon=' + r.lon + '#map=13/' + r.lat + '/' + r.lon + '" target="_blank" rel="noopener noreferrer">在 OpenStreetMap 上打开 ' + icon('i-ext') + '</a>'));
       }
       var mv = row('航向', r.course != null ? r.course + '°（' + compass(r.course) + '）' : '') +
@@ -3215,12 +3262,33 @@
     box.addEventListener('click', function (e) {
       var ex = e.target.closest('[data-ex]');
       if (ex) { ta.value = APRS_EXAMPLES[+ex.getAttribute('data-ex')][1]; sel = 0; render(); return; }
+      var lg = e.target.closest('[data-aprs-log]');
+      if (lg) {
+        var parts = lg.getAttribute('data-aprs-log').split('|'), f = Log.form;
+        if (f) {
+          f.elements.call.value = parts[0]; f.elements.call.dispatchEvent(new Event('input', { bubbles: true }));
+          if (f.elements.grid) f.elements.grid.value = parts[1];
+          go('log'); toast('已填入呼号 ' + parts[0] + ' 和网格 ' + parts[1] + '，请补全其他内容');
+        }
+        return;
+      }
+      if (e.target.closest('[data-g-me]')) { var mg = myGrid(); if (!mg) { toast('还没有设置固定台网格（设置 → 常用地址）', 'err'); return; } gq('grid').value = mg; gq('lat').value = ''; gq('lon').value = ''; renderGen(); return; }
+      if (e.target.closest('[data-g-geo]')) {
+        if (!navigator.geolocation) { toast('这个浏览器不支持定位', 'err'); return; }
+        navigator.geolocation.getCurrentPosition(function (pos) { gq('lat').value = pos.coords.latitude.toFixed(5); gq('lon').value = pos.coords.longitude.toFixed(5); gq('grid').value = ''; renderGen(); },
+          function () { toast('定位失败：需要用 HTTPS 打开并允许定位', 'err'); }, { timeout: 10000 });
+        return;
+      }
+      if (e.target.closest('[data-g-try]')) { var ln = $('.aprs-gen code', box); if (ln) { ta.value = ln.textContent; sel = 0; render(); ta.scrollIntoView({ block: 'center' }); } return; }
       if (e.target.closest('[data-sprite-toggle]')) { store('aprsSpriteOff', !store('aprsSpriteOff')); aprsSpriteLoad().then(rerenderAll); return; }
       if (e.target.closest('[data-sprite-clear]')) { store('aprsSprite', null); store('aprsSpriteOff', false); aprsSpriteLoad().then(rerenderAll); toast('已删除图集'); return; }
       var tr = e.target.closest('.aprs-list tr[data-i]');
       if (tr) { sel = +tr.getAttribute('data-i'); render(); }
     });
-    render(); renderSprite(); renderSyms();
+    var me = (App.settings && App.settings.me) || {};
+    gq('call').value = me.call ? me.call + '-9' : '';
+    var mg0 = myGrid(); if (mg0) gq('grid').value = mg0;
+    render(); renderSprite(); renderSyms(); renderGen();
     aprsSpriteLoad().then(function (ok) { if (ok) rerenderAll(); });
   }
 
@@ -3255,10 +3323,6 @@
       e.preventDefault();
       var n = items[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length];
       n.focus(); n.click(); setTimeout(function () { var x = $('[data-tool="' + n.getAttribute('data-tool') + '"]'); if (x) x.focus(); }, 0);
-    });
-    document.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-copy]');
-      if (b) copyText(b.getAttribute('data-copy')).then(function (ok) { toast(ok ? '已复制 ' + b.getAttribute('data-copy') : '复制失败', ok ? 'ok' : 'err'); });
     });
   }
 
@@ -3548,7 +3612,7 @@
       '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">一幅图约 10–20 分钟；录音没有从开始信号录起时，打开“不等开始信号”</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
         '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status>等待开始信号</div><canvas class="dec-canvas fax" data-canvas width="1810" height="60"></canvas></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status>等待开始信号</div><canvas class="dec-canvas fax idle" data-canvas width="1810" height="60"></canvas></div>' +
       '<div class="fax-adjust" hidden>' +
         '<label class="field tl-field"><span class="field-label">倾斜校正<em data-ppm-v></em></span><input type="range" name="ppm" min="-3000" max="3000" step="5"></label>' +
         '<label class="field tl-field"><span class="field-label">左右平移<em data-shift-v></em></span><input type="range" name="shift" min="0" max="999" step="1" value="0"></label>' +
@@ -3587,7 +3651,7 @@
         onStart: function (i) {
           // 新的一幅开始：清空画布和上一幅的调整项
           adj.hidden = true; $('[data-save]', box).innerHTML = ''; res = null;
-          info = i; canvas.width = i.width; canvas.height = 60; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          info = i; canvas.classList.remove('idle'); canvas.width = i.width; canvas.height = 60; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
           status.innerHTML = '<b>WEFAX</b> · IOC ' + i.ioc + (i.manual ? ' · 手动开始' : ' · 正在定相…');
         },
         onPhase: function (p) { status.innerHTML = '<b>WEFAX</b> · ' + faxParams(p.lpm, info.ioc, p.pulseMs) + ' · 时钟偏差 ' + Math.round(p.ppm) + ' ppm · 正在接收…'; },
@@ -4663,7 +4727,7 @@
       if (cp) {
         var text = cp.getAttribute('data-copy');
         copyText(text).then(function (ok) {
-          if (ok) { toast('已复制'); return; }
+          if (ok) { toast('已复制' + (text.length <= 24 && !/\n/.test(text) ? ' ' + text : '')); return; }
           $('#jsonbox-text').value = text; $('#jsonbox').hidden = false;
           setTimeout(function () { $('#jsonbox-text').select(); }, 30);
         });

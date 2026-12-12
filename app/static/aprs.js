@@ -472,9 +472,29 @@
     return err;
   }
 
+  // 常见复制来源的行首：aprs.fi 原始数据页“2026-12-12 16:00:00 CST: ”、Dire Wolf 的“[0.3] ”“[0L] ”、ISO 时间等
+  var PREFIXES = [
+    [/^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?\s*(?:[A-Z]{2,5}|Z|[+-]\d{2}:?\d{2})?)\s*:\s+/, 'time'],
+    [/^\[(\d{1,2}[.:]?[0-9LRr]?|\d{2}:\d{2}:\d{2}(?:\.\d+)?)\]\s*/, 'tag'],
+    [/^(\d{2}:\d{2}:\d{2})\s+/, 'time']
+  ];
+  function stripPrefix(raw) {
+    var received = '', tags = [], changed = true;
+    while (changed) {
+      changed = false;
+      for (var i = 0; i < PREFIXES.length; i++) {
+        var m = PREFIXES[i][0].exec(raw);
+        if (m) { if (PREFIXES[i][1] === 'time') received = m[1].trim(); else tags.push(m[1]); raw = raw.slice(m[0].length); changed = true; }
+      }
+    }
+    return { line: raw, received: received, tags: tags };
+  }
+
   function parse(line) {
     var raw = String(line == null ? '' : line).replace(/[\r\n]+$/, '');
     var r = { raw: raw, warnings: [] };
+    var pre = stripPrefix(raw.trim());
+    if (pre.line !== raw.trim()) { r.raw = raw = pre.line; r.received = pre.received; r.prefixTags = pre.tags; }
     var m = /^([A-Za-z0-9-]{1,9})>([A-Za-z0-9-]{1,9})((?:,[^,:]+)*):(.*)$/.exec(raw.trim());
     if (!m) { r.error = '不是 TNC2 格式。应为“源呼号>目的地址,路径:信息”，例如 BG1ABC-9>APRS,WIDE1-1:!3954.12N/11623.45E>'; return r; }
     r.from = m[1].toUpperCase(); r.to = m[2].toUpperCase();
@@ -512,5 +532,28 @@
       time: r.timestamp ? r.timestamp.text : '', weather: r.weather || null, killed: r.object ? !r.object.live : false };
   }
 
-  root.QSOAPRS = { parse: parse, parseLines: parseLines, toPoint: toPoint, symbolInfo: symbolInfo, symbolHtml: symbolHtml, symbolList: symbolList, TYPE_NAME: TYPE_NAME };
+  // ---------------------------------------------------------------- 生成位置报告（信标）
+  function pad(n, w) { var s = String(n); while (s.length < w) s = '0' + s; return s; }
+  function encLatLon(v, isLat, amb) {
+    var a = Math.abs(v), deg = Math.floor(a), min = Math.round((a - deg) * 60 * 100) / 100;
+    if (min >= 60) { deg += 1; min = 0; }
+    var mm = pad(Math.floor(min), 2) + '.' + pad(Math.round((min - Math.floor(min)) * 100), 2);
+    var s = pad(deg, isLat ? 2 : 3) + mm;
+    // 位置模糊：从最后一位起依次换成空格（跳过小数点）
+    var chars = s.split(''), n = 0;
+    for (var i = chars.length - 1; i >= 0 && n < (amb || 0); i--) { if (chars[i] !== '.') { chars[i] = ' '; n++; } if (i <= chars.length - 6) break; }
+    return chars.join('') + (isLat ? (v >= 0 ? 'N' : 'S') : (v >= 0 ? 'E' : 'W'));
+  }
+  // o: { call, path, lat, lon, table, code, comment, messaging, ambiguity, course, speed_kmh, altitude_m, phg }
+  function encodePosition(o) {
+    var table = o.table || '/', code = o.code || '-';
+    var body = (o.messaging ? '=' : '!') + encLatLon(o.lat, true, o.ambiguity) + table + encLatLon(o.lon, false, o.ambiguity) + code;
+    if (o.course != null || o.speed_kmh != null) body += pad(Math.round(o.course || 0) % 360 || (o.course != null ? 360 : 0), 3) + '/' + pad(Math.min(999, Math.round((o.speed_kmh || 0) / KNOT_KMH)), 3);
+    else if (o.phg) body += 'PHG' + o.phg;
+    if (o.altitude_m != null && o.altitude_m !== '') body += '/A=' + (o.altitude_m < 0 ? '-' + pad(Math.round(-o.altitude_m / FT_M), 5) : pad(Math.round(o.altitude_m / FT_M), 6));
+    if (o.comment) body += (o.altitude_m != null && o.altitude_m !== '' ? ' ' : '') + o.comment;
+    return (o.call || 'N0CALL') + '>' + (o.tocall || 'APRS') + (o.path ? ',' + o.path : '') + ':' + body;
+  }
+
+  root.QSOAPRS = { parse: parse, parseLines: parseLines, toPoint: toPoint, symbolInfo: symbolInfo, symbolHtml: symbolHtml, symbolList: symbolList, encodePosition: encodePosition, TYPE_NAME: TYPE_NAME };
 })(typeof window !== 'undefined' ? window : globalThis);

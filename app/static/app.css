@@ -2110,3 +2110,11 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 [data-combo="repeater"] ~ .combo-panel .combo-opt { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; padding: 8px 10px; }
 [data-combo="repeater"] ~ .combo-panel .combo-opt span { white-space: normal; overflow: visible; font-weight: 600; }
 [data-combo="repeater"] ~ .combo-panel .combo-opt em { font-family: var(--mono); font-size: 12px; white-space: normal; margin: 0; text-align: left; }
+
+/* 工具页醒目的注意事项 */
+.tl-caution { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 16px; border-radius: 12px;
+  background: var(--warn-soft); color: var(--ink); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); font-size: 13px; line-height: 1.7; }
+.tl-caution > svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--warn); }
+.tl-caution b:first-child { color: var(--warn); }
+.tl-caution ul { margin: 2px 0 0; padding-left: 18px; }
+.tl-caution li + li { margin-top: 2px; }

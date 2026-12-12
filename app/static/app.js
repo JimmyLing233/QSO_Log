@@ -3307,6 +3307,12 @@
   function toolFax(box) {
     var secure = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
     box.innerHTML =
+      '<div class="tl-caution" role="note">' + icon('i-alert') + '<div><b>注意</b><ul>' +
+        '<li>气象传真属于非业余业务，只用于个人收听和学习研究。收到的天气图<b>不要公开转发或发布</b>（朋友圈、群聊、论坛、网站等）：《业余无线电台管理办法》规定，业余无线电台不得传播、公布无意接收的非业余业务信息。</li>' +
+        '<li>天气图的著作权归发布的气象、海事部门所有；图上的海岸线和界线仅为示意，不能当作地图使用或发布。</li>' +
+        '<li>只接收面向所有船舶播发的气象传真，不要用来收听船舶与海岸电台之间的通信。</li>' +
+        '<li>解码结果仅供参考，航行与出海安全请以官方发布的天气预报和航行警告为准。</li>' +
+      '</ul></div></div>' +
       '<div class="dec-bar">' +
         '<div class="seg" role="radiogroup" aria-label="输入方式" data-src>' +
           '<button type="button" role="radio" data-v="live" aria-checked="' + String(store('faxSrc') !== 'file') + '">' + icon('i-wave') + '实时收听</button>' +

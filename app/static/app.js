@@ -3119,7 +3119,9 @@
   // ---------------------------------------------------------------- SSTV
   var SSTV_RATE = 12000;
   function toolSstv(box) {
-    var modes = Object.keys(QSODSP.MODES).map(function (k) { return QSODSP.MODES[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    var FAMS = ['Robot', 'Martin', 'Scottie', 'PD', 'Wraase', 'Pasokon', 'MMSSTV'];
+    var modes = Object.keys(QSODSP.MODES).map(function (k) { return QSODSP.MODES[k]; })
+      .sort(function (a, b) { return (FAMS.indexOf(a.family) - FAMS.indexOf(b.family)) || (a.line * a.rows - b.line * b.rows); });
     var secure = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
     var curFreq = Log.form ? Log.form.elements.freq.value : '';
     box.innerHTML =
@@ -3128,7 +3130,12 @@
           '<button type="button" role="radio" data-v="live" aria-checked="' + String(store('sstvSrc') !== 'file') + '">' + icon('i-wave') + '实时收听</button>' +
           '<button type="button" role="radio" data-v="file" aria-checked="' + String(store('sstvSrc') === 'file') + '">' + icon('i-up') + '录音文件</button></div>' +
         '<label class="field dec-mode"><span class="field-label">模式</span><select class="input select" name="mode"><option value="0">自动识别（VIS）</option>' +
-          modes.map(function (m) { return '<option value="' + m.vis + '">' + esc(m.name) + '（' + m.w + '×' + m.h + '）</option>'; }).join('') + '</select></label>' +
+          FAMS.map(function (f) {
+            var list = modes.filter(function (m) { return m.family === f; });
+            return list.length ? '<optgroup label="' + esc(f) + '">' + list.map(function (m) {
+              return '<option value="' + m.vis + '">' + esc(m.name) + '（' + m.w + '×' + m.h + (m.color === 'bw' ? '，黑白' : '') + '）</option>';
+            }).join('') + '</optgroup>' : '';
+          }).join('') + '</select></label>' +
         '<label class="switch dec-dn"><input type="checkbox" name="denoise"' + (store('sstvDenoise') ? ' checked' : '') + '><span class="switch-ui"></span><span>降噪</span></label>' +
       '</div>' +
       '<div class="dec-src" data-pane="live">' +
@@ -3142,7 +3149,7 @@
       '<div class="dec-stage"><div class="dec-status" data-status>等待信号</div><canvas class="dec-canvas" data-canvas width="320" height="256"></canvas></div>' +
       '<div class="dec-list" data-list></div>' +
       '<div data-save></div>' +
-      '<p class="tl-note">支持 Robot 36/72、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240，自动识别 VIS 码，自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p>';
+      '<p class="tl-note">支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p>';
     var canvas = $('[data-canvas]', box), ctx = canvas.getContext('2d'), status = $('[data-status]', box);
     var mode = $('[name=mode]', box), dn = $('[name=denoise]', box);
     initControls(box);

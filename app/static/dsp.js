@@ -83,6 +83,8 @@
 
   // ================================================================== SSTV 模式表（时长单位：毫秒）
   // 结构：segs 为一行内的各段 [类型, 时长]；类型 sync/porch/sep/G/B/R/Y/Y0/Y1/RY/BY/C
+  // 时序依据：JL Barber N7CXI《Proposal for SSTV Mode Specifications》（2000）、Dave Jones KB4YZ《SSTV modes - line timing》（1999），
+  // 以及 MMSSTV 公布的 MP 系列参数；键为 VIS 码，MMSSTV 扩展模式为 16 位扩展 VIS（低字节 0x23 在前）。
   function mode(o) { o.line = o.segs.reduce(function (s, x) { return s + x[1]; }, 0); return o; }
   var MODES = {
     8: mode({ name: 'Robot 36', w: 320, h: 240, color: 'r36', segs: [['sync', 9], ['porch', 3], ['Y', 88], ['sep', 4.5], ['porch', 1.5], ['C', 44]] }),
@@ -97,11 +99,34 @@
     95: mode({ name: 'PD 120', w: 640, h: 496, color: 'pd', segs: [['sync', 20], ['porch', 2.08], ['Y0', 121.6], ['RY', 121.6], ['BY', 121.6], ['Y1', 121.6]] }),
     98: mode({ name: 'PD 160', w: 512, h: 400, color: 'pd', segs: [['sync', 20], ['porch', 2.08], ['Y0', 195.584], ['RY', 195.584], ['BY', 195.584], ['Y1', 195.584]] }),
     96: mode({ name: 'PD 180', w: 640, h: 496, color: 'pd', segs: [['sync', 20], ['porch', 2.08], ['Y0', 183.04], ['RY', 183.04], ['BY', 183.04], ['Y1', 183.04]] }),
-    97: mode({ name: 'PD 240', w: 640, h: 496, color: 'pd', segs: [['sync', 20], ['porch', 2.08], ['Y0', 244.48], ['RY', 244.48], ['BY', 244.48], ['Y1', 244.48]] })
+    97: mode({ name: 'PD 240', w: 640, h: 496, color: 'pd', segs: [['sync', 20], ['porch', 2.08], ['Y0', 244.48], ['RY', 244.48], ['BY', 244.48], ['Y1', 244.48]] }),
+    94: mode({ name: 'PD 290', w: 800, h: 616, color: 'pd', segs: [['sync', 20], ['porch', 2.08], ['Y0', 228.8], ['RY', 228.8], ['BY', 228.8], ['Y1', 228.8]] }),
+    // Robot 24 彩色：Robot 72 的 2/3 缩放（160×120）
+    4: mode({ name: 'Robot 24', w: 160, h: 120, color: 'yuv', segs: [['sync', 6], ['porch', 2], ['Y', 92], ['sep', 3], ['porch', 1], ['RY', 46], ['sep', 3], ['porch', 1], ['BY', 46]] }),
+    // Robot 黑白：同步脉冲后只有亮度
+    2: mode({ name: 'B/W 8', w: 160, h: 120, color: 'bw', segs: [['sync', 7], ['Y', 59.9]] }),
+    6: mode({ name: 'B/W 12', w: 160, h: 120, color: 'bw', segs: [['sync', 7], ['Y', 93]] }),
+    10: mode({ name: 'B/W 24', w: 320, h: 240, color: 'bw', segs: [['sync', 7], ['Y', 93]] }),
+    // Wraase SC-2：R、G、B 依次，无分隔段
+    59: mode({ name: 'Wraase SC2-60', w: 320, h: 256, color: 'rgb', segs: [['sync', 5.5225], ['porch', 0.5], ['R', 78.127], ['G', 78.127], ['B', 78.127]] }),
+    63: mode({ name: 'Wraase SC2-120', w: 320, h: 256, color: 'rgb', segs: [['sync', 5.5225], ['porch', 0.5], ['R', 156.4925], ['G', 156.4925], ['B', 156.4925]] }),
+    55: mode({ name: 'Wraase SC2-180', w: 320, h: 256, color: 'rgb', segs: [['sync', 5.5225], ['porch', 0.5], ['R', 235.05], ['G', 235.05], ['B', 235.05]] }),
+    // Pasokon：R、G、B 之后各有一段分隔
+    113: mode({ name: 'Pasokon P3', w: 640, h: 496, color: 'rgb', segs: [['sync', 5.208], ['porch', 1.042], ['R', 133.333], ['sep', 1.042], ['G', 133.333], ['sep', 1.042], ['B', 133.333], ['sep', 1.042]] }),
+    114: mode({ name: 'Pasokon P5', w: 640, h: 496, color: 'rgb', segs: [['sync', 7.813], ['porch', 1.563], ['R', 200], ['sep', 1.563], ['G', 200], ['sep', 1.563], ['B', 200], ['sep', 1.563]] }),
+    115: mode({ name: 'Pasokon P7', w: 640, h: 496, color: 'rgb', segs: [['sync', 10.417], ['porch', 2.083], ['R', 266.667], ['sep', 2.083], ['G', 266.667], ['sep', 2.083], ['B', 266.667], ['sep', 2.083]] }),
+    // MMSSTV MP 系列：与 PD 相同的两行一组结构，扩展 VIS
+    0x2523: mode({ name: 'MMSSTV MP73', w: 320, h: 256, color: 'pd', segs: [['sync', 9], ['porch', 1], ['Y0', 140], ['RY', 140], ['BY', 140], ['Y1', 140]] }),
+    0x2923: mode({ name: 'MMSSTV MP115', w: 320, h: 256, color: 'pd', segs: [['sync', 9], ['porch', 1], ['Y0', 223], ['RY', 223], ['BY', 223], ['Y1', 223]] }),
+    0x2A23: mode({ name: 'MMSSTV MP140', w: 320, h: 256, color: 'pd', segs: [['sync', 9], ['porch', 1], ['Y0', 270], ['RY', 270], ['BY', 270], ['Y1', 270]] }),
+    0x2C23: mode({ name: 'MMSSTV MP175', w: 320, h: 256, color: 'pd', segs: [['sync', 9], ['porch', 1], ['Y0', 340], ['RY', 340], ['BY', 340], ['Y1', 340]] })
   };
+  // 界面里按系列分组排列
+  var FAMILY = [['Robot', /^(Robot|B\/W)/], ['Martin', /^Martin/], ['Scottie', /^Scottie/], ['PD', /^PD/], ['Wraase', /^Wraase/], ['Pasokon', /^Pasokon/], ['MMSSTV', /^MMSSTV/]];
   Object.keys(MODES).forEach(function (k) {
     var m = MODES[k], t = 0;
     m.vis = +k;
+    m.family = (FAMILY.filter(function (f) { return f[1].test(m.name); })[0] || ['其他'])[0];
     m.rows = m.color === 'pd' ? m.h / 2 : m.h;            // 每“行”信号对应的图像行数：PD 一行含两行图像
     m.at = {};
     m.segs.forEach(function (s) { if (!(s[0] in m.at)) m.at[s[0]] = t; t += s[1]; });
@@ -167,7 +192,7 @@
 
   // ---- VIS 码：1900 Hz 引导 300 ms，1200 Hz 起始位 30 ms，8 位（1100 = 1，1300 = 0，低位在前，第 8 位偶校验），1200 Hz 停止位
   SSTVDecoder.prototype.searchVis = function () {
-    var ms = this.ms, end = this.raw.n - Math.round(320 * ms), step = Math.round(5 * ms);
+    var ms = this.ms, end = this.raw.n - Math.round(560 * ms), step = Math.round(5 * ms);   // 留足 MMSSTV 16 位扩展 VIS 的长度
     var best = null;
     for (var t = Math.max(this.scanFrom, Math.round(330 * ms)); t < end; t += step) {
       // 粗筛：起始位前 20 ms 是引导音、后 20 ms 是 1200 Hz 附近的单音
@@ -186,28 +211,29 @@
           this.tone(1900 + off, t + d - 20 * ms, t + d) - this.tone(1900 + off, t + d, t + d + 20 * ms);
         if (e > bestEdge) { bestEdge = e; bestT = t + d; }
       }
-      var stop = this.tone(1200 + off, bestT + 275 * ms, bestT + 295 * ms);
+      var self = this, readBit = function (i) {
+        var a0 = bestT + (30 + 30 * i + 5) * ms, a1 = a0 + 20 * ms;
+        return self.tone(1100 + off, a0, a1) > self.tone(1300 + off, a0, a1) ? 1 : 0;
+      };
+      var b, raw = 0, ones = 0, nbits = 8;
+      for (b = 0; b < 8; b++) { var bit = readBit(b); raw |= bit << b; ones += bit; }
+      // MMSSTV 扩展 VIS：第一个字节为 0x23，紧接着再发 8 位（不带校验），共 16 位后才是停止位
+      if (raw === 0x23) { for (b = 0; b < 8; b++) raw |= readBit(8 + b) << (8 + b); nbits = 16; }
+      var stop = this.tone(1200 + off, bestT + (30 + 30 * nbits + 5) * ms, bestT + (30 + 30 * nbits + 25) * ms);
       if (stop < 0.12) continue;
-      var b, bits = 0, ones = 0;
-      for (b = 0; b < 8; b++) {
-        var a0 = bestT + (30 + 30 * b + 5) * ms, a1 = a0 + 20 * ms;
-        var bit = this.tone(1100 + off, a0, a1) > this.tone(1300 + off, a0, a1) ? 1 : 0;
-        if (b < 7) bits |= bit << b;
-        ones += bit;
-      }
-      if (ones % 2 !== 0) continue;   // 校验失败
-      best = { t: bestT, code: bits, off: off };
+      if (nbits === 8 && ones % 2 !== 0) continue;   // 校验失败
+      best = { t: bestT, code: nbits === 8 ? raw & 0x7F : raw, off: off, len: (60 + 30 * nbits) * ms };
       break;
     }
     if (!best) { this.scanFrom = Math.max(this.scanFrom, end); return; }
     var m = this.forced || MODES[best.code];
     if (!m) {
-      if (this.cb.onError && (this.lastErr || 0) < best.t - 5000 * ms) { this.lastErr = best.t; this.cb.onError('收到未知的 VIS 码 ' + best.code + '，可以手动选择模式'); }
-      this.scanFrom = best.t + Math.round(300 * ms);
+      if (this.cb.onError && (this.lastErr || 0) < best.t - 5000 * ms) { this.lastErr = best.t; this.cb.onError('收到未知的 VIS 码 ' + (best.code > 255 ? '0x' + best.code.toString(16).toUpperCase() : best.code) + '，可以手动选择模式'); }
+      this.scanFrom = best.t + Math.round(best.len);
       return;
     }
     this.off = best.off;
-    this.pending = { m: m, t0: best.t + 300 * ms + (m.scottie ? 9 * ms : 0), code: best.code, after: best.t + 300 * ms };
+    this.pending = { m: m, t0: best.t + best.len + (m.scottie ? 9 * ms : 0), code: best.code, after: best.t + best.len };
     this.confirm();
   };
 
@@ -260,8 +286,18 @@
 
   // 按已找到的同步脉冲做线性拟合（稳健：去掉偏差最大的点后再拟合），修正采样率偏差造成的倾斜
   SSTVDecoder.prototype.fit = function () {
-    var pts = this.syncs;
-    if (pts.length < 6) return;
+    var pts = this.syncs, nominal0 = this.mode.line * this.ms;
+    if (pts.length < 6) {
+      // 刚开始只有几个同步脉冲：先用首尾两点估计行周期，跟上时钟偏差（长行模式每行漂移可达几毫秒）
+      if (pts.length >= 2) {
+        var p0 = pts[0], p1 = pts[pts.length - 1];
+        if (p1[0] > p0[0]) {
+          var per = (p1[1] - p0[1]) / (p1[0] - p0[0]);
+          if (Math.abs(per / nominal0 - 1) < 0.02) { this.period = per; this.t0 = p0[1] - p0[0] * per - this.mode.syncAt * this.ms; }
+        }
+      }
+      return;
+    }
     function lsq(arr) {
       var n = arr.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
       arr.forEach(function (p) { sx += p[0]; sy += p[1]; sxx += p[0] * p[0]; sxy += p[0] * p[1]; });
@@ -342,6 +378,7 @@
       }
     }
     if (m.color === 'rgb') put(n, seg('R'), seg('G'), seg('B'));
+    else if (m.color === 'bw') { var L = seg('Y'); put(n, L, L, L); }
     else if (m.color === 'yuv') yuv(n, seg('Y'), seg('BY'), seg('RY'));
     else if (m.color === 'pd') { var U = seg('BY'), V = seg('RY'); yuv(2 * n, seg('Y0'), U, V); yuv(2 * n + 1, seg('Y1'), U, V); }
     else if (m.color === 'r36') {

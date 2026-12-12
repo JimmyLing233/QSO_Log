@@ -32,9 +32,14 @@ function encodeSSTV(vis, fsOut, opt) {
   const val = v => 1500 + Math.max(0, Math.min(255, v)) / 255 * 800;
   tone(0, 800);   // 静默
   tone(1900, 300); tone(1200, 10); tone(1900, 300); tone(1200, 30);
-  let ones = 0;
-  for (let b = 0; b < 7; b++) { const bit = (vis >> b) & 1; ones += bit; tone(bit ? 1100 : 1300, 30); }
-  tone(ones % 2 ? 1100 : 1300, 30); tone(1200, 30);
+  if (vis > 255) {   // MMSSTV 扩展 VIS：16 位，低位在前，不带校验
+    for (let b = 0; b < 16; b++) tone((vis >> b) & 1 ? 1100 : 1300, 30);
+  } else {
+    let ones = 0;
+    for (let b = 0; b < 7; b++) { const bit = (vis >> b) & 1; ones += bit; tone(bit ? 1100 : 1300, 30); }
+    tone(ones % 2 ? 1100 : 1300, 30);
+  }
+  tone(1200, 30);
   if (m.scottie) tone(1200, 9);
   const P = (x, y) => { const o = (y * W + x) * 3; return [img[o], img[o + 1], img[o + 2]]; };
   for (let n = 0; n < m.rows; n++) {
@@ -86,6 +91,7 @@ function compare(src, res, m) {
   const rows = res.rows;
   for (let y = 4; y < Math.min(rows, m.h) - 2; y++) for (let x = 4; x < m.w - 4; x++) {
     const o = (y * m.w + x), so = o * 3, d = o * 4;
+    if (m.color === 'bw') { err += Math.abs(yuvOf(src[so], src[so + 1], src[so + 2])[0] - res.data[d]); n++; continue; }
     for (let c = 0; c < 3; c++) { err += Math.abs(src[so + c] - res.data[d + c]); n++; }
   }
   return err / n;
@@ -169,7 +175,8 @@ function runFax(opt) {
 }
 
 // ---- SSTV：全部模式，含时钟误差与噪声
-for (const vis of [8, 12, 44, 40, 60, 56, 93, 99, 95, 98, 96]) {
+for (const vis of [8, 12, 44, 40, 60, 56, 93, 99, 95, 98, 96,
+  76, 97, 4, 2, 6, 10, 59, 63, 55, 113, 114, 115, 94, 0x2523, 0x2923, 0x2A23, 0x2C23]) {
   const r = runSSTV(vis, { noise: 0.15, clock: 1.0015 });
   check('SSTV ' + r.name + ' 识别 VIS', r.started === vis, 'got ' + r.started);
   check('SSTV ' + r.name + ' 图像误差', r.mae < 35, 'MAE ' + r.mae.toFixed(1));

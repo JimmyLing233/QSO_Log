@@ -754,6 +754,147 @@
     return out;
   }
 
-  root.QSODSP = { WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
+  // ================================================================== SSTV 编码（发图）
+  // 生成可直接用电台发射的 SSTV 音频。时序与解码器共用同一张模式表；VIS 头、各段频率按规范：
+  //   同步 1200 Hz，前肩 / 分隔 1500 Hz（Robot 色差前的前肩为 1900 Hz，Robot 偶数行分隔 1500 / 奇数行 2300 Hz），
+  //   像素 1500（黑）–2300 Hz（白）。相位连续合成，每段按累计时间精确取样点，长图也不会因舍入误差倾斜。
+  // img：{ width, height, data: RGBA }，尺寸必须等于模式的 w × h
+  // opts：fs 采样率（默认 22050）、level 幅度 0–1（默认 0.7）、leadMs 开头静音、voxMs VOX 前导（1900 Hz）、
+  //       cwId 结尾 CW 呼号文本、cwWpm、cwHz、tailMs 结尾静音
+  var MORSE = { A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....', I: '..', J: '.---', K: '-.-', L: '.-..', M: '--', N: '-.',
+    O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..', '0': '-----', '1': '.----',
+    '2': '..---', '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.', '/': '-..-.' };
+  function sstvYuv(r, g, b) { var Y = 0.299 * r + 0.587 * g + 0.114 * b; return [Y, (b - Y) * 0.564 + 128, (r - Y) * 0.713 + 128]; }
+  function encodeSSTV(img, vis, opts) {
+    opts = opts || {};
+    var m = MODES[vis];
+    if (!m) throw new Error('不支持的 SSTV 模式');
+    if (!img || img.width !== m.w || img.height !== m.h) throw new Error('图像尺寸应为 ' + m.w + '×' + m.h);
+    var fs = opts.fs || 22050, amp = Math.max(0.05, Math.min(1, opts.level == null ? 0.7 : opts.level));
+    var W = m.w, H = m.h, px = img.data, segs = [];   // [频率 Hz（0 为静音）, 时长 ms]
+    var tone = function (f, ms) { if (ms > 0) segs.push([f, ms]); };
+    var P = function (x, y) { var o = (Math.min(H - 1, y) * W + x) * 4; return [px[o], px[o + 1], px[o + 2]]; };
+    var val = function (v) { return 1500 + Math.max(0, Math.min(255, v)) / 255 * 800; };
+    tone(0, opts.leadMs == null ? 300 : opts.leadMs);
+    tone(1900, opts.voxMs || 0);                       // VOX 前导：与引导音同频，接收方只会当作较长的引导音
+    tone(1900, 300); tone(1200, 10); tone(1900, 300); tone(1200, 30);
+    if (vis > 255) { for (var b = 0; b < 16; b++) tone((vis >> b) & 1 ? 1100 : 1300, 30); }   // MMSSTV 16 位扩展 VIS
+    else {
+      var ones = 0;
+      for (b = 0; b < 7; b++) { var bit = (vis >> b) & 1; ones += bit; tone(bit ? 1100 : 1300, 30); }
+      tone(ones % 2 ? 1100 : 1300, 30);              // 偶校验
+    }
+    tone(1200, 30);                                   // 停止位
+    if (m.scottie) tone(1200, 9);                     // Scottie：VIS 后先发一个同步脉冲
+    for (var n = 0; n < m.rows; n++) {
+      var sepCount = 0, prev = '';
+      for (var k = 0; k < m.segs.length; k++) {
+        var name = m.segs[k][0], dur = m.segs[k][1];
+        if (name === 'sync') { tone(1200, dur); prev = name; continue; }
+        if (name === 'porch') { tone(prev === 'sep' && (m.color === 'r36' || m.color === 'yuv') ? 1900 : 1500, dur); prev = name; continue; }
+        if (name === 'sep') {
+          var sf = 1500;
+          if (m.color === 'r36') sf = n % 2 ? 2300 : 1500;
+          if (m.color === 'yuv') sf = sepCount ? 2300 : 1500;
+          sepCount++; tone(sf, dur); prev = name; continue;
+        }
+        prev = name;
+        var pw = dur / W;
+        for (var x = 0; x < W; x++) {
+          var v;
+          if (name === 'R' || name === 'G' || name === 'B') v = P(x, n)['RGB'.indexOf(name)];
+          else if (name === 'Y') v = sstvYuv.apply(null, P(x, n))[0];
+          else if (name === 'Y0') v = sstvYuv.apply(null, P(x, 2 * n))[0];
+          else if (name === 'Y1') v = sstvYuv.apply(null, P(x, 2 * n + 1))[0];
+          else if (name === 'RY' || name === 'BY') {
+            var kk = name === 'RY' ? 2 : 1;
+            v = m.color === 'pd' ? (sstvYuv.apply(null, P(x, 2 * n))[kk] + sstvYuv.apply(null, P(x, 2 * n + 1))[kk]) / 2 : sstvYuv.apply(null, P(x, n))[kk];
+          } else if (name === 'C') {
+            var y0 = n - (n % 2), k2 = n % 2 ? 1 : 2;
+            v = (sstvYuv.apply(null, P(x, y0))[k2] + sstvYuv.apply(null, P(x, Math.min(H - 1, y0 + 1)))[k2]) / 2;
+          } else v = 0;
+          segs.push([val(v), pw]);
+        }
+      }
+    }
+    // 结尾 CW 呼号（表明电台身份）
+    if (opts.cwId) {
+      var unit = 1200 / (opts.cwWpm || 20), cwHz = opts.cwHz || 1000;
+      tone(0, 400);
+      String(opts.cwId).toUpperCase().split('').forEach(function (ch, i) {
+        if (ch === ' ') { tone(0, unit * 4); return; }
+        var code = MORSE[ch];
+        if (!code) return;
+        code.split('').forEach(function (s2, j) { tone(cwHz, s2 === '.' ? unit : unit * 3); if (j < code.length - 1) tone(0, unit); });
+        tone(0, unit * 3);
+      });
+    }
+    tone(0, opts.tailMs == null ? 300 : opts.tailMs);
+    // 相位连续合成：用累计时间（双精度）换算到采样点，段边界不累积舍入误差
+    var total = 0; for (k = 0; k < segs.length; k++) total += segs[k][1];
+    var N = Math.ceil(total / 1000 * fs), out = new Float32Array(N), ph = 0, t = 0, idx = 0, fade = Math.round(fs * 0.004);
+    for (k = 0; k < segs.length; k++) {
+      var f = segs[k][0]; t += segs[k][1];
+      var end = Math.min(N, Math.round(t / 1000 * fs));
+      for (; idx < end; idx++) {
+        if (f) { ph += 2 * Math.PI * f / fs; if (ph > 1e6) ph %= 2 * Math.PI; out[idx] = amp * Math.sin(ph); }
+        else out[idx] = 0;
+      }
+    }
+    // 每段声音的开头和结尾做 4 ms 余弦淡入淡出，避免爆音和电台的瞬态
+    var inSound = false, start = 0;
+    for (var i2 = 0; i2 <= N; i2++) {
+      var nz = i2 < N && out[i2] !== 0;
+      if (nz && !inSound) { inSound = true; start = i2; }
+      if ((!nz || i2 === N) && inSound) {
+        inSound = false;
+        var len = i2 - start, fl = Math.min(fade, Math.floor(len / 2));
+        if (len > 4 * fade) {
+          for (var j2 = 0; j2 < fl; j2++) { var w = 0.5 - 0.5 * Math.cos(Math.PI * j2 / fl); out[start + j2] *= w; out[i2 - 1 - j2] *= w; }
+        }
+      }
+    }
+    return { samples: out, fs: fs, seconds: total / 1000, mode: m };
+  }
+
+  // 测试音：用于调整音量（1500 / 1900 / 2300 Hz 依次各 1 秒，循环）
+  function testTone(fs, seconds, level) {
+    fs = fs || 22050; seconds = seconds || 6;
+    var N = Math.round(fs * seconds), out = new Float32Array(N), ph = 0, a = level == null ? 0.7 : level, fr = [1500, 1900, 2300];
+    for (var i = 0; i < N; i++) { ph += 2 * Math.PI * fr[Math.floor(i / fs) % 3] / fs; out[i] = a * Math.sin(ph); }
+    return out;
+  }
+
+  // 模拟“手机外放 → 手台麦克风 → FM 信道 → 对方电台”的劣化，用于发射前自检：
+  //   话音带通 300–2700 Hz、软削波（过载）、白噪声、收发双方声卡时钟偏差
+  function simulateRadio(samples, fs, opt) {
+    opt = opt || {};
+    var x = Float32Array.from(samples);
+    function biquad(arr, type, f0, q) {
+      var w0 = 2 * Math.PI * f0 / fs, al = Math.sin(w0) / (2 * q), cs = Math.cos(w0), b0, b1, b2, a0, a1, a2;
+      if (type === 'hp') { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = (1 + cs) / 2; } else { b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = (1 - cs) / 2; }
+      a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al;
+      var x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (var i = 0; i < arr.length; i++) {
+        var y = (b0 * arr[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
+        x2 = x1; x1 = arr[i]; y2 = y1; y1 = y; arr[i] = y;
+      }
+    }
+    biquad(x, 'hp', opt.lo || 300, 0.707); biquad(x, 'hp', opt.lo || 300, 0.707);
+    biquad(x, 'lp', opt.hi || 2700, 0.707); biquad(x, 'lp', opt.hi || 2700, 0.707);
+    var drive = opt.drive || 1.6, seed = 12345;
+    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    for (var i = 0; i < x.length; i++) {
+      var v = Math.tanh(x[i] * drive) / Math.tanh(drive);                 // 过载时的软削波
+      var u = rnd() || 1e-9, u2 = rnd();
+      x[i] = v + (opt.noise == null ? 0.05 : opt.noise) * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * u2);
+    }
+    // 时钟偏差：按比例重采样
+    var ratio = 1 + (opt.ppm == null ? 2000 : opt.ppm) / 1e6, M = Math.floor(x.length / ratio), y2 = new Float32Array(M);
+    for (i = 0; i < M; i++) { var p2 = i * ratio, i0 = Math.floor(p2), fr = p2 - i0; y2[i] = x[i0] * (1 - fr) + (x[i0 + 1] || 0) * fr; }
+    return y2;
+  }
+
+  root.QSODSP = { encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
     FreqDemod: FreqDemod, lowpass: lowpass, Resampler: Resampler, median3: median3 };
 })(typeof window !== 'undefined' ? window : globalThis);

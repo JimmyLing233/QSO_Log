@@ -2207,3 +2207,24 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 
 /* 还没收到图像时不显示白色纸面（深色模式下会成一条白边） */
 .dec-canvas.fax.idle { display: none; }
+
+/* ================================================================ SSTV 发图 */
+.tx-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; align-items: start; margin-top: 4px; }
+.tx-preview { background: #000; border-radius: 10px; overflow: hidden; display: flex; justify-content: center; }
+.tx-preview canvas { width: 100%; height: auto; display: block; image-rendering: auto; }
+.tx-left .btn-row { margin-top: 10px; }
+.tx-right { display: flex; flex-direction: column; gap: 10px; }
+.tx-right .tl-hint { margin: -4px 0 0; }
+.tx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tx-right .sol-h { margin: 6px 0 0; }
+.tx-actions { margin: 16px 0 10px; }
+.tx-result { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--surface); display: flex; flex-direction: column; gap: 12px; }
+.tx-check { display: flex; gap: 14px; align-items: flex-start; }
+.tx-check canvas { width: 160px; height: auto; border-radius: 6px; background: #000; flex: none; }
+.tx-check p { margin: 4px 0 0; font-size: 13px; line-height: 1.6; }
+.tx-ack span:last-child { font-size: 13px; }
+.tx-progress { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-2); }
+.tx-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.tx-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s linear; }
+.tx-tips { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.8; color: var(--ink-2); }
+@media (max-width: 860px) { .tx-grid { grid-template-columns: minmax(0, 1fr); } .tx-check { flex-direction: column; } .tx-check canvas { width: 100%; max-width: 320px; } }

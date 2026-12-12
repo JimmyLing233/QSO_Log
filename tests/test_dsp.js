@@ -191,6 +191,32 @@ check('SSTV 偏调 -110 Hz', r.started === 44 && Math.abs(r.result.offset + 110)
 r = runSSTV(8, { noise: 0.35, clock: 1 });
 check('SSTV 较强噪声仍能出图', r.result && r.mae < 70, 'MAE ' + r.mae.toFixed(1));
 
+// ---- SSTV 发图：程序自带的编码器 → 模拟手台信道（话音带通、过载、噪声、时钟偏差）→ 解码器
+function rgbaImage(w, h) {
+  const rgb = testImage(w, h), d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { d[i * 4] = rgb[i * 3]; d[i * 4 + 1] = rgb[i * 3 + 1]; d[i * 4 + 2] = rgb[i * 3 + 2]; d[i * 4 + 3] = 255; }
+  return { width: w, height: h, data: d, rgb };
+}
+function txRoundTrip(vis, chan) {
+  const m = D.MODES[vis], img = rgbaImage(m.w, m.h);
+  const enc = D.encodeSSTV(img, vis, { fs: 22050, voxMs: 500, cwId: 'DE BG1TST', level: 0.9 });
+  const a = new D.Resampler(enc.fs, 12000).process(D.simulateRadio(enc.samples, enc.fs, chan));
+  let res = null, started = null;
+  const dec = new D.SSTVDecoder(12000, { file: true, onStart: (mm, c) => { started = c; }, onDone: r => { res = res || r; } });
+  for (let i = 0; i < a.length; i += 4096) dec.push(a.subarray(i, i + 4096));
+  dec.finish();
+  return { name: m.name, vis: started === vis, mae: res ? compare(img.rgb, res, m) : Infinity };
+}
+for (const vis of Object.keys(D.MODES).map(Number)) {
+  const r = txRoundTrip(vis, {});
+  check('SSTV 发图 ' + r.name + '（模拟手台信道）', r.vis && r.mae < 40, 'VIS ' + r.vis + ' MAE ' + r.mae.toFixed(1));
+}
+for (const vis of [8, 44, 95, 0x2523]) {
+  const r = txRoundTrip(vis, { lo: 400, hi: 2500, drive: 3, noise: 0.15, ppm: -3000 });
+  check('SSTV 发图 ' + r.name + '（恶劣信道：窄带、重度削波、强噪声、-0.3% 时钟）', r.vis && r.mae < 60, 'VIS ' + r.vis + ' MAE ' + r.mae.toFixed(1));
+}
+check('SSTV 发图：尺寸不对时报错', (() => { try { D.encodeSSTV({ width: 10, height: 10, data: new Uint8ClampedArray(400) }, 8); return false; } catch (e) { return /尺寸/.test(e.message); } })());
+
 // ---- NOAA APT
 const a = encodeAPT(300, { offset: 777, noise: 0.08, clock: 1.0005 });
 const ar = D.decodeAPT(a.samples, 20800);

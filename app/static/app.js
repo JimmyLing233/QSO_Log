@@ -2448,6 +2448,7 @@
     { id: 'tones', icon: 'i-tone', name: '亚音速查', desc: 'CTCSS 亚音频率与 DCS 数字码' },
     { id: 'q', icon: 'i-book', name: 'Q 简语与缩语', desc: '常用 Q 简语、缩语与数字代码' },
     { id: 'sstv', icon: 'i-image', name: 'SSTV 解码', desc: '实时收听或录音文件解码慢扫描电视' },
+    { id: 'sstvtx', icon: 'i-send', name: 'SSTV 发图', desc: '生成 SSTV 图像音频，用电台发出' },
     { id: 'fax', icon: 'i-fax', name: '气象传真', desc: 'JMH 等短波气象传真天气图' },
     { id: 'apt', icon: 'i-sat', name: '气象卫星 APT', desc: '解码 NOAA APT 录音' },
     { id: 'aprs', icon: 'i-aprs', name: 'APRS 解码', desc: '解析 APRS 数据包' },
@@ -3292,7 +3293,7 @@
     aprsSpriteLoad().then(function (ok) { if (ok) rerenderAll(); });
   }
 
-  var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, fax: toolFax, apt: toolApt, aprs: toolAprs, gallery: toolGallery };
+  var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, sstvtx: toolSstvTx, fax: toolFax, apt: toolApt, aprs: toolAprs, gallery: toolGallery };
   function renderTools() {
     var cur = store('tool') || 'grid';
     if (!TOOL_FN[cur]) cur = 'grid';
@@ -3570,6 +3571,232 @@
         Tools.cleanup = stopLive;
       }, function (e) { status.textContent = '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message); });
     });
+  }
+
+  // ---------------------------------------------------------------- SSTV 发图
+  var SSTV_TX_RATE = 22050;
+  function sstvSeconds(m, voxMs) { return (m.line * m.rows + 660 + (m.vis > 255 ? 240 : 0) + (voxMs || 0)) / 1000; }
+  function sstvDur(s) { s = Math.round(s); return s >= 60 ? Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒' : s + ' 秒'; }
+  function wavBlob(samples, rate, gain) {
+    var n = samples.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    var w = function (o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.round(samples[i] * gain * 32767))), true);
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  function toolSstvTx(box) {
+    var FAMS = ['Robot', 'Martin', 'Scottie', 'PD', 'Wraase', 'Pasokon', 'MMSSTV'];
+    var modes = Object.keys(QSODSP.MODES).map(function (k) { return QSODSP.MODES[k]; })
+      .sort(function (a, b) { return (FAMS.indexOf(a.family) - FAMS.indexOf(b.family)) || (a.line * a.rows - b.line * b.rows); });
+    var me = (App.settings && App.settings.me) || {}, cur = +(store('sstvTxMode') || 8);
+    if (!QSODSP.MODES[cur]) cur = 8;
+    box.innerHTML =
+      '<div class="tl-caution" role="note">' + icon('i-alert') + '<div><b>发射与图片合规提示</b><ul>' +
+        '<li>发射需要持有有效的业余无线电台<b>操作证和电台执照</b>，只能在执照核准的频率范围和功率内发射，并遵守《业余无线电台管理办法》等规定。</li>' +
+        '<li>按当地频率规划选择 SSTV 频率（短波常用 14.230 MHz USB 等；V/U 段按当地的话音 / 图像频率），<b>不要占用中继台和卫星频率</b>（例如 145.800 MHz 是国际空间站的下行频率，只能接收）。发射前先守听，确认频率空闲。</li>' +
+        '<li>每次发射都要表明本台呼号：图片上带呼号，结尾可加 CW 呼号。</li>' +
+        '<li>图片内容只限业余无线电相关（本台呼号、信号报告、设备、风景等）。<b>不得</b>含广告或商业信息，不得含违法、淫秽、暴力或虚假内容，不得加密或隐藏信息。</li>' +
+        '<li>使用他人的照片或作品须有权使用，注意肖像权和著作权；不要发送身份证、住址、车牌等个人隐私。</li>' +
+      '</ul></div></div>' +
+      '<div class="tx-grid">' +
+        '<div class="tx-left">' +
+          '<div class="tx-preview"><canvas data-pv></canvas></div>' +
+          '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-image') + '选择图片<input type="file" accept="image/*" hidden data-pick></label>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-testimg>' + icon('i-spark') + '测试图</button></div>' +
+        '</div>' +
+        '<div class="tx-right">' +
+          '<label class="field"><span class="field-label">模式</span><select class="input select" data-tx="mode">' + FAMS.map(function (f) {
+            var list = modes.filter(function (m) { return m.family === f; });
+            return list.length ? '<optgroup label="' + esc(f) + '">' + list.map(function (m) {
+              return '<option value="' + m.vis + '"' + (m.vis === cur ? ' selected' : '') + '>' + esc(m.name) + '（' + m.w + '×' + m.h + (m.color === 'bw' ? '，黑白' : '') + '，约 ' + sstvDur(sstvSeconds(m)) + '）</option>';
+            }).join('') + '</optgroup>' : '';
+          }).join('') + '</select></label>' +
+          '<p class="tl-hint">FM 手台常用 <b>Robot 36</b>（36 秒）、PD 90、Martin M2；短波 SSB 常用 Martin M1、Scottie S1、PD 120。</p>' +
+          '<div class="tx-row"><label class="field"><span class="field-label">第一行（呼号）</span><input class="input mono upper" data-tx="t1" maxlength="20" value="' + esc(me.call || '') + '"></label>' +
+            '<label class="field"><span class="field-label">第二行</span><input class="input" data-tx="t2" maxlength="32" placeholder="例如 UR 595、OM89、73"></label></div>' +
+          '<div class="tx-row"><label class="field"><span class="field-label">文字位置</span><select class="input select" data-tx="pos"><option value="top">顶部</option><option value="bottom">底部</option><option value="none">不加文字</option></select></label>' +
+            '<label class="field"><span class="field-label">图片适配</span><select class="input select" data-tx="fit"><option value="cover">裁剪铺满</option><option value="contain">完整显示（留黑边）</option></select></label></div>' +
+          '<h3 class="sol-h">发射设置</h3>' +
+          '<label class="field tl-field"><span class="field-label">音量<em data-lvl-v></em></span><input type="range" data-tx="level" min="10" max="100" step="1" value="' + (store('sstvTxLevel') || 60) + '"></label>' +
+          '<div class="tx-row"><label class="field"><span class="field-label">VOX 前导</span><select class="input select" data-tx="vox"><option value="0">不加（手动按 PTT）</option><option value="500">0.5 秒</option><option value="1000">1 秒（声控启动慢时）</option></select></label>' +
+            '<label class="field"><span class="field-label">开始前倒计时</span><select class="input select" data-tx="cd"><option value="3">3 秒（留时间按 PTT）</option><option value="5">5 秒</option><option value="0">不倒计时</option></select></label></div>' +
+          '<label class="switch"><input type="checkbox" data-tx="cw" checked><span class="switch-ui"></span><span>结尾发 CW 呼号（DE ' + esc(me.call || '本台呼号') + '）</span></label>' +
+        '</div>' +
+      '</div>' +
+      '<div class="btn-row tx-actions"><button type="button" class="btn btn-primary" data-gen>' + icon('i-check') + '生成并自检</button>' +
+        '<button type="button" class="btn btn-ghost" data-tone>' + icon('i-tone') + '测试音（调音量）</button></div>' +
+      '<div data-r="tx"></div>' +
+      '<details class="aprs-syms"><summary>' + icon('i-tower') + '用手台麦克风发射的要点</summary><ul class="tx-tips">' +
+        '<li><b>最好用音频线</b>：电脑 / 手机耳机口接电台的麦克风输入（或数据口），比外放对着麦克风清晰得多，也不受环境噪音影响。</li>' +
+        '<li><b>外放对着手台麦克风时</b>：扬声器距离麦克风 2–5 厘米、正对；环境安静；关掉手机的音效增强、降噪和“音量平衡”。</li>' +
+        '<li><b>音量</b>：先用“测试音”，让对方（或另一台电台）听起来响亮但<b>不失真</b>。太大会削波，画面出现条纹；太小会噪点多。一般 50%–70% 合适。</li>' +
+        '<li><b>按 PTT</b>：点“播放”后有倒计时，在倒计时内按住 PTT，播完再松开。用声控（VOX）时打开“VOX 前导”，让电台先启动再开始发图。</li>' +
+        '<li><b>发射超时</b>：很多手台默认 60–180 秒自动断开（TOT），请选时长更短的模式，或在电台菜单里调整。</li>' +
+        '<li><b>接收方</b>：对方用 QSO Log 的“SSTV 解码”、MMSSTV、Robot36 App 等都能自动识别模式。</li>' +
+      '</ul></details>';
+    initControls(box);
+    var q = function (k) { return $('[data-tx="' + k + '"]', box); }, pv = $('[data-pv]', box), out = $('[data-r="tx"]', box);
+    var src = null, built = null, player = null;
+    ['pos', 'fit', 'vox', 'cd'].forEach(function (k) { var v = store('sstvTx_' + k); if (v != null) q(k).value = v; });
+    function mode() { return QSODSP.MODES[+q('mode').value]; }
+    function drawTest(cx, w, h) {
+      var bars = ['#fff', '#ff0', '#0ff', '#0f0', '#f0f', '#f00', '#00f', '#000'];
+      for (var i = 0; i < 8; i++) { cx.fillStyle = bars[i]; cx.fillRect(Math.floor(i * w / 8), 0, Math.ceil(w / 8), Math.round(h * 0.62)); }
+      var g = cx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#000'); g.addColorStop(1, '#fff');
+      cx.fillStyle = g; cx.fillRect(0, Math.round(h * 0.62), w, h);
+    }
+    // 按模式分辨率准备图像：适配、叠加文字（白字黑描边，噪声里也清楚）
+    function compose() {
+      var m = mode(); pv.width = m.w; pv.height = m.h;
+      var cx = pv.getContext('2d');
+      cx.fillStyle = '#000'; cx.fillRect(0, 0, m.w, m.h);
+      if (src) {
+        var sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height, cover = q('fit').value === 'cover';
+        var sc = cover ? Math.max(m.w / sw, m.h / sh) : Math.min(m.w / sw, m.h / sh), dw = sw * sc, dh = sh * sc;
+        cx.imageSmoothingQuality = 'high';
+        cx.drawImage(src, (m.w - dw) / 2, (m.h - dh) / 2, dw, dh);
+      } else drawTest(cx, m.w, m.h);
+      var pos = q('pos').value, t1 = q('t1').value.trim().toUpperCase(), t2 = q('t2').value.trim();
+      if (pos !== 'none' && (t1 || t2)) {
+        var big = Math.round(m.h * 0.13), small = Math.round(m.h * 0.075), pad = Math.round(m.h * 0.04);
+        cx.textBaseline = 'top'; cx.lineJoin = 'round';
+        var lines = [[t1, big], [t2, small]].filter(function (l) { return l[0]; });
+        var total = lines.reduce(function (a, l) { return a + l[1] * 1.15; }, 0), y = pos === 'top' ? pad : m.h - pad - total;
+        lines.forEach(function (l) {
+          cx.font = '700 ' + l[1] + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+          var tw = cx.measureText(l[0]).width, fit = Math.min(1, (m.w - pad * 2) / tw);
+          if (fit < 1) cx.font = '700 ' + Math.floor(l[1] * fit) + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+          cx.lineWidth = Math.max(2, l[1] * 0.16); cx.strokeStyle = '#000'; cx.strokeText(l[0], pad, y);
+          cx.fillStyle = '#fff'; cx.fillText(l[0], pad, y);
+          y += l[1] * 1.15;
+        });
+      }
+      built = null; stop(); out.innerHTML = '';
+    }
+    function stop() {
+      if (player) { try { player.src.stop(); } catch (e) { /* 已停止 */ } clearInterval(player.timer); clearInterval(player.cd); player.ctx.close(); player = null; }
+      var pb = $('[data-play]', box); if (pb) pb.disabled = false;
+    }
+    Tools.cleanup = stop;
+    function grade(mae) { return mae < 12 ? ['优秀', 'good-text'] : mae < 25 ? ['良好', 'good-text'] : mae < 40 ? ['可以辨认', ''] : ['较差', 'bad-text']; }
+    function generate() {
+      var m = mode(), btn = $('[data-gen]', box);
+      btn.disabled = true; out.innerHTML = '<p class="tl-hint">正在生成音频并模拟手台信道自检…' + (sstvSeconds(m) > 150 ? '（长模式需要几秒钟）' : '') + '</p>';
+      setTimeout(function () {
+        try {
+          var img = pv.getContext('2d').getImageData(0, 0, m.w, m.h), call = q('t1').value.trim().toUpperCase();
+          var cwOk = q('cw').checked && /^[A-Z0-9\/]{3,12}$/.test(call);
+          var enc = QSODSP.encodeSSTV(img, m.vis, { fs: SSTV_TX_RATE, level: 0.9, voxMs: +q('vox').value, cwId: cwOk ? 'DE ' + call : '' });
+          // 自检：模拟“外放 → 手台麦克风 → FM 信道”，再用本程序的解码器解一遍
+          var sim = QSODSP.simulateRadio(enc.samples, enc.fs, {}), rs = new QSODSP.Resampler(enc.fs, SSTV_RATE).process(sim);
+          var res = null, vis = null;
+          var dec = new QSODSP.SSTVDecoder(SSTV_RATE, { file: true, onStart: function (mm, code) { vis = code; }, onDone: function (r) { res = res || r; } });
+          for (var i = 0; i < rs.length; i += 8192) dec.push(rs.subarray(i, i + 8192));
+          dec.finish();
+          var err = 0, n = 0;
+          if (res) for (var y = 2; y < Math.min(res.rows, m.h) - 2; y += 2) for (var x = 2; x < m.w - 2; x += 2) {
+            var o = (y * m.w + x) * 4;
+            if (m.color === 'bw') { err += Math.abs(0.299 * img.data[o] + 0.587 * img.data[o + 1] + 0.114 * img.data[o + 2] - res.data[o]); n++; }
+            else for (var c = 0; c < 3; c++) { err += Math.abs(img.data[o + c] - res.data[o + c]); n++; }
+          }
+          var mae = n ? err / n : 999, g = grade(mae), visOk = vis === m.vis;
+          built = { enc: enc, mode: m, call: call };
+          var tot = enc.seconds;
+          out.innerHTML = '<div class="tx-result">' +
+            '<div class="tx-check"><canvas data-chk></canvas><div><b>自检</b><p>模式识别（VIS）：<span class="' + (visOk ? 'good-text">通过' : 'bad-text">未通过') + '</span></p>' +
+              '<p>画面还原：<span class="' + g[1] + '">' + g[0] + '</span> <span class="muted">（模拟手台麦克风、话音带通、过载、噪声和时钟偏差后解码）</span></p>' +
+              '<p>时长 ' + sstvDur(tot) + (tot > 60 ? ' · <span class="bad-text">超过 60 秒，注意手台发射超时（TOT）</span>' : '') + (cwOk ? ' · 结尾 CW：DE ' + esc(call) : '') + '</p></div></div>' +
+            '<label class="switch tx-ack"><input type="checkbox" data-ack' + (store('sstvTxAck') ? ' checked' : '') + '><span class="switch-ui"></span><span>我持有有效的操作证和电台执照，发射频率、功率和图片内容符合上面的提示</span></label>' +
+            '<div class="btn-row"><button type="button" class="btn btn-primary" data-play' + (store('sstvTxAck') ? '' : ' disabled') + '>' + icon('i-wave') + '播放（发射）</button>' +
+              '<button type="button" class="btn btn-ghost" data-stop>停止</button>' +
+              '<button type="button" class="btn btn-ghost" data-wav>' + icon('i-down') + '下载 WAV</button></div>' +
+            '<div class="tx-progress" hidden><div class="tx-bar"><i data-bar></i></div><span data-ptext></span></div></div>';
+          if (res) {
+            var cc = $('[data-chk]', out); cc.width = res.width; cc.height = Math.min(res.rows, res.height);
+            cc.getContext('2d').putImageData(new ImageData(res.data.slice(0, cc.width * cc.height * 4), cc.width, cc.height), 0, 0);
+          }
+        } catch (e) { out.innerHTML = '<p class="tl-warn">' + esc(e.message) + '</p>'; }
+        btn.disabled = false;
+      }, 30);
+    }
+    function play(samples, rate, label, onEnd) {
+      stop();
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { toast('这个浏览器不能播放音频', 'err'); return; }
+      var ctx = new AC(), buf = ctx.createBuffer(1, samples.length, rate);
+      buf.getChannelData(0).set(samples);
+      var s2 = ctx.createBufferSource(), gain = ctx.createGain();
+      gain.gain.value = +q('level').value / 100;
+      s2.buffer = buf; s2.connect(gain); gain.connect(ctx.destination);
+      player = { ctx: ctx, src: s2, gain: gain };
+      var bar = $('[data-bar]', box), ptext = $('[data-ptext]', box), prog = $('.tx-progress', box), total = samples.length / rate;
+      var begin = function () {
+        var t0 = ctx.currentTime; s2.start();
+        if (prog) prog.hidden = false;
+        player.timer = setInterval(function () {
+          var e = ctx.currentTime - t0;
+          if (bar) bar.style.width = Math.min(100, e / total * 100) + '%';
+          if (ptext) ptext.textContent = label + ' ' + sstvDur(e) + ' / ' + sstvDur(total);
+        }, 250);
+        s2.onended = function () { stop(); if (ptext) ptext.textContent = label + '结束'; if (onEnd) onEnd(); };
+      };
+      var cd = +q('cd').value;
+      if (label === '发射' && cd > 0) {
+        if (prog) prog.hidden = false;
+        var left = cd;
+        if (ptext) ptext.textContent = left + ' 秒后开始，请按住 PTT…';
+        player.cd = setInterval(function () { left--; if (left <= 0) { clearInterval(player.cd); begin(); } else if (ptext) ptext.textContent = left + ' 秒后开始，请按住 PTT…'; }, 1000);
+      } else begin();
+    }
+    box.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t.matches('[data-pick]') && t.files[0]) {
+        var f = t.files[0];
+        if (!/^image\//.test(f.type)) { toast('请选择图片文件', 'err'); return; }
+        if (f.size > 30 * 1024 * 1024) { toast('图片太大（上限 30 MB）', 'err'); return; }
+        // 内容安全策略只允许 data: 图片（不允许 blob:），所以用 FileReader 读成 data URL
+        var fr = new FileReader();
+        fr.onload = function () {
+          var im = new Image();
+          im.onload = function () { src = im; compose(); };
+          im.onerror = function () { toast('图片无法读取（支持 JPG、PNG、WebP 等常见格式）', 'err'); };
+          im.src = fr.result;
+        };
+        fr.onerror = function () { toast('图片无法读取', 'err'); };
+        fr.readAsDataURL(f);
+        return;
+      }
+      if (t.matches('[data-ack]')) { store('sstvTxAck', t.checked); var pb = $('[data-play]', box); if (pb) pb.disabled = !t.checked; return; }
+      var k = t.getAttribute('data-tx');
+      if (k === 'mode') { store('sstvTxMode', +t.value); compose(); }
+      else if (k === 'pos' || k === 'fit') { store('sstvTx_' + k, t.value); compose(); }
+      else if (k === 'vox' || k === 'cd') { store('sstvTx_' + k, t.value); if (k === 'vox') { built = null; out.innerHTML = ''; } }
+      else if (k === 'cw') { built = null; out.innerHTML = ''; }
+    });
+    box.addEventListener('input', function (e) {
+      var k = e.target.getAttribute('data-tx');
+      if (k === 't1' || k === 't2') compose();
+      if (k === 'level') { $('[data-lvl-v]', box).textContent = e.target.value + '%'; store('sstvTxLevel', +e.target.value); if (player) player.gain.gain.value = +e.target.value / 100; }
+    });
+    box.addEventListener('click', function (e) {
+      if (e.target.closest('[data-testimg]')) { src = null; compose(); return; }
+      if (e.target.closest('[data-gen]')) { generate(); return; }
+      if (e.target.closest('[data-tone]')) { play(QSODSP.testTone(SSTV_TX_RATE, 6, 0.9), SSTV_TX_RATE, '测试音'); var pr = $('.tx-progress', box); if (!pr) toast('播放测试音：1500 / 1900 / 2300 Hz 各 1 秒，循环 6 秒'); return; }
+      if (e.target.closest('[data-stop]')) { stop(); return; }
+      if (e.target.closest('[data-play]') && built) {
+        if (!$('[data-ack]', box).checked) { toast('请先确认合规提示', 'err'); return; }
+        $('[data-play]', box).disabled = true;
+        play(built.enc.samples, built.enc.fs, '发射'); return;
+      }
+      if (e.target.closest('[data-wav]') && built) {
+        var b = wavBlob(built.enc.samples, built.enc.fs, +q('level').value / 100), a = document.createElement('a');
+        a.href = URL.createObjectURL(b); a.download = 'sstv-' + built.mode.name.replace(/\s+/g, '') + (built.call ? '-' + built.call.replace(/\//g, '_') : '') + '.wav';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      }
+    });
+    $('[data-lvl-v]', box).textContent = q('level').value + '%';
+    compose();
   }
 
   // ---------------------------------------------------------------- 气象传真（WEFAX）

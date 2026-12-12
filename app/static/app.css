@@ -2163,3 +2163,35 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 .aprs-list tr[data-i] { cursor: pointer; }
 .aprs-list tr.on td { background: var(--accent-soft); }
 @media (max-width: 760px) { .aprs-card dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* APRS 符号图标 */
+.aps { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; vertical-align: middle; line-height: 1; }
+.aps-sm { width: 20px; height: 20px; } .aps-md { width: 26px; height: 26px; } .aps-lg { width: 34px; height: 34px; }
+.aps svg, .aps img { width: 100%; height: 100%; display: block; }
+.aps-emoji i { font-style: normal; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.aps-sm.aps-emoji i { font-size: 16px; } .aps-md.aps-emoji i { font-size: 21px; } .aps-lg.aps-emoji i { font-size: 28px; }
+.aps-badge i { font-style: normal; font-weight: 700; font-family: var(--mono); font-size: 10px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 6px; min-width: 100%; height: 72%; display: inline-flex; align-items: center; justify-content: center; padding: 0 2px; box-sizing: border-box; }
+.aps-lg.aps-badge i { font-size: 12px; }
+.aps-unknown i { color: var(--ink-3); border-style: dashed; }
+.aps-ov { position: absolute; right: -3px; bottom: -3px; min-width: 13px; height: 13px; padding: 0 2px; border-radius: 4px; background: #111827; color: #fff;
+  font: 700 9px/13px var(--mono); text-align: center; box-shadow: 0 0 0 1.5px var(--surface); }
+.aps-lg .aps-ov { min-width: 15px; height: 15px; font-size: 10px; line-height: 15px; }
+.aps-row { display: inline-flex; align-items: center; gap: 10px; }
+.aps-cell { width: 28px; text-align: center; }
+.aprs-syms { margin: 4px 0 14px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.aprs-syms > summary { cursor: pointer; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.aprs-syms > summary svg { width: 16px; height: 16px; color: var(--accent); }
+.aprs-syms[open] > summary { margin-bottom: 8px; }
+.aprs-sprite { border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.aprs-sp-h { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13.5px; }
+.aprs-sprite .tl-hint code { font-family: var(--mono); font-size: 11.5px; background: var(--surface-2); padding: 0 4px; border-radius: 4px; }
+.aprs-sym-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.aprs-sym { display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left;
+  padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; color: var(--ink); }
+.aprs-sym:hover { border-color: var(--ink-3); }
+.aprs-sym .aps { grid-row: 1 / 3; }
+.aprs-sym b { font-size: 12.5px; }
+.aprs-sym span { font-size: 12px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 深色模式下给黑色系图形（网关菱形、节点靶心、黑方框）加一圈浅色描边，避免和背景融在一起 */
+:root[data-theme="dark"] .aps-shape svg { filter: drop-shadow(0 0 .5px rgba(255, 255, 255, .6)); }

@@ -6,36 +6,111 @@
  *   QSOAPRS.parse(line)      解析一行，返回对象（字段见下方 result）；解析失败时 result.error 有说明
  *   QSOAPRS.parseLines(text) 逐行解析，忽略空行和 # 开头的服务器注释
  *   QSOAPRS.toPoint(result)  取出地图用的点：{ call, lat, lon, symbol, course, speed_kmh, altitude_m, comment, time }，没有位置时为 null
+ *   QSOAPRS.symbolHtml(table, code, size, sprite)  符号图标的 HTML（emoji / 自绘几何图形 / 文字徽章；可选用户导入的图集）
+ *   QSOAPRS.symbolList()     全部有图标的符号，供对照表使用
  */
 (function (root) {
   'use strict';
 
   var KNOT_KMH = 1.852, MPH_KMH = 1.609344, FT_M = 0.3048;
 
-  // ---------------------------------------------------------------- 符号（主符号表 /）
-  var PRIMARY = {
-    '!': '警察局', '#': '数字中继', '$': '电话', '%': 'DX Cluster', '&': '短波网关', "'": '小型飞机', '(': '移动卫星站',
-    ')': '轮椅（无障碍）', '*': '雪地摩托', '+': '红十字', ',': '童子军', '-': '房屋（固定台）', '.': '叉号', '/': '红点',
-    ':': '火情', ';': '营地 / 便携操作', '<': '摩托车', '=': '火车', '>': '汽车', '?': '文件服务器', '@': '台风预测路径',
-    A: '救护站', B: 'BBS', C: '独木舟', E: '目击 / 观察点', F: '拖拉机 / 农用车', G: '网格方块', H: '酒店', I: 'TCP/IP',
-    K: '学校', L: '电脑用户', M: 'MacAPRS', N: 'NTS 电台', O: '气球', P: '警察', R: '房车', S: '航天飞机', T: 'SSTV',
-    U: '公交车', V: 'ATV（业余电视）', W: '国家气象站点', X: '直升机', Y: '帆船', Z: 'WinAPRS', '[': '行人', '\\': '三角（测向站）',
-    ']': '邮局', '^': '大型飞机', _: '气象站', '`': '碟形天线', a: '救护车', b: '自行车', c: '事故指挥所', d: '消防局',
-    e: '马匹', f: '消防车', g: '滑翔机', h: '医院', i: 'IOTA 岛屿', j: '吉普车', k: '卡车', l: '笔记本电脑',
-    m: 'Mic-E 中继', n: '节点', o: '应急指挥中心', p: '狗', q: '网格方块（128 米以上）', r: '中继台', s: '船（机动）',
-    t: '卡车停靠站', u: '大货车', v: '面包车', w: '水站', x: 'xAPRS（Unix）', y: '八木天线（固定台）'
-  };
-  for (var d = 0; d <= 9; d++) PRIMARY[String(d)] = '数字 ' + d;
-  // 备用符号表（\ 或叠加字符）里较常见、含义明确的几个
-  var ALTERNATE = { '#': '数字中继（叠加）', '&': '网关（叠加字母表示类型，I 为 iGate）', '-': '房屋（短波）', '>': '汽车（叠加）',
-    _: '气象站（叠加）', '^': '飞机（叠加）' };
+  // ---------------------------------------------------------------- 符号
+  // 每个符号：[中文名称, 图标]。图标是 emoji（由用户系统的字体显示，项目不带图片），
+  // 或 # 开头的几何图形（APRS 特有的星形、菱形、数字圆等，见 shapeSvg），或 @ 开头的文字徽章（商标类符号不画标志）。
+  var SYM = { '/': {
+    '!': ['警察局', '🚔'], '"': ['（保留）', ''], '#': ['数字中继', '#star'], '$': ['电话', '☎️'], '%': ['DX Cluster', '@DX'], '&': ['短波网关', '#diamond:H'],
+    "'": ['小型飞机', '🛩️'], '(': ['移动卫星站', '🛰️'], ')': ['轮椅（无障碍）', '♿'], '*': ['雪地摩托', '🛷'], '+': ['红十字', '#cross'], ',': ['童子军', '⚜️'],
+    '-': ['房屋（固定台）', '🏠'], '.': ['叉号', '#xmark'], '/': ['红点', '#dot'], ':': ['火情', '🔥'], ';': ['营地 / 便携操作', '⛺'], '<': ['摩托车', '🏍️'],
+    '=': ['火车', '🚂'], '>': ['汽车', '🚗'], '?': ['文件服务器', '🗄️'], '@': ['台风预测路径', '🌀'], A: ['救护站', '⛑️'], B: ['BBS', '📬'], C: ['独木舟', '🛶'],
+    D: ['（保留）', ''], E: ['目击 / 观察点', '👁️'], F: ['拖拉机 / 农用车', '🚜'], G: ['网格方块', '#grid:3'], H: ['酒店', '🏨'], I: ['TCP/IP', '🌐'], J: ['（保留）', ''],
+    K: ['学校', '🏫'], L: ['电脑用户', '🖥️'], M: ['MacAPRS', '@Mac'], N: ['NTS 电台', '📨'], O: ['气球', '🎈'], P: ['警察', '🚓'], Q: ['（未定义）', ''], R: ['房车', '🚐'],
+    S: ['航天飞机', '🚀'], T: ['SSTV', '📺'], U: ['公交车', '🚌'], V: ['ATV（业余电视）', '📹'], W: ['国家气象站点', '#circle:W:#2563eb'], X: ['直升机', '🚁'], Y: ['帆船', '⛵'],
+    Z: ['WinAPRS', '@Win'], '[': ['行人', '🚶'], '\\': ['测向站（三角）', '#tri:#0f766e'], ']': ['邮局', '📮'], '^': ['大型飞机', '✈️'], _: ['气象站', '#circle:WX:#2563eb'],
+    '`': ['碟形天线', '📡'], a: ['救护车', '🚑'], b: ['自行车', '🚲'], c: ['事故指挥所', '#box:IC:#dc2626'], d: ['消防局', '🧯'], e: ['马匹', '🐎'], f: ['消防车', '🚒'],
+    g: ['滑翔机', '🪂'], h: ['医院', '🏥'], i: ['IOTA 岛屿', '🏝️'], j: ['吉普车', '🚙'], k: ['卡车', '🚚'], l: ['笔记本电脑', '💻'], m: ['Mic-E 中继', '📶'],
+    n: ['节点', '#bull'], o: ['应急指挥中心', '#box:EOC:#dc2626'], p: ['狗', '🐕'], q: ['网格方块（2×2）', '#grid:2'], r: ['中继台', '🗼'], s: ['船（机动）', '🚤'],
+    t: ['卡车停靠站', '⛽'], u: ['大货车', '🚛'], v: ['面包车', '🚐'], w: ['水站', '💧'], x: ['X Window（Unix）', '@X11'], y: ['八木天线（固定台）', '🏡'], z: ['避难所', '🏚️'],
+    '{': ['（保留）', ''], '|': ['（TNC 保留）', ''], '}': ['（保留）', ''], '~': ['（TNC 保留）', '']
+  }, '\\': {
+    '!': ['紧急', '🚨'], '"': ['（保留）', ''], '#': ['数字中继（叠加）', '#star'], '$': ['银行 / ATM', '🏦'], '%': ['电厂', '🏭'], '&': ['网关（I = iGate，R = 只收，T = 单向）', '#diamond'],
+    "'": ['事故现场', '💥'], '(': ['多云', '☁️'], ')': ['火情监测（卫星）', '🛰️'], '*': ['雪', '❄️'], '+': ['教堂', '⛪'], ',': ['女童子军', '⚜️'], '-': ['房屋（短波）', '🏠'],
+    '.': ['位置不明', '❓'], '/': ['航点 / 目的地', '📍'], '0': ['圆圈（叠加数字）', '#circle::#475569'], '8': ['无线网络', '📶'], '9': ['加油站', '⛽'], ':': ['冰雹', '🌨️'],
+    ';': ['公园 / 野餐', '🌳'], '<': ['大风预警旗', '🚩'], '>': ['汽车（叠加）', '🚗'], '?': ['信息亭', 'ℹ️'], '@': ['台风', '🌀'], A: ['方框（叠加）', '#box::#ffffff'],
+    B: ['吹雪', '🌬️'], C: ['海岸警卫队', '⚓'], D: ['毛毛雨', '🌦️'], E: ['烟', '💨'], F: ['冻雨', '🧊'], G: ['阵雪', '🌨️'], H: ['霾', '🌫️'], I: ['阵雨', '🌦️'], J: ['闪电', '⚡'],
+    K: ['Kenwood', '@KW'], L: ['灯塔', '🗼'], M: ['MARS', '@MARS'], N: ['航标', '⚓'], O: ['火箭', '🚀'], P: ['停车场', '🅿️'], Q: ['地震', '〰️'], R: ['餐厅', '🍴'], S: ['卫星', '🛰️'],
+    T: ['雷暴', '⛈️'], U: ['晴', '☀️'], V: ['VORTAC 导航台', '#hex'], W: ['国家气象站点（叠加）', '#circle::#2563eb'], X: ['药店', '💊'], Y: ['电台 / 设备', '📻'], '[': ['墙云', '☁️'],
+    '^': ['飞机（叠加）', '✈️'], _: ['气象站（叠加）', '#circle:WX:#2563eb'], '`': ['雨', '🌧️'], a: ['ARRL / ARES / WinLink（叠加）', '#diamond::#dc2626'], b: ['扬沙 / 浮尘', '🌪️'],
+    c: ['民防 / RACES（叠加）', '#tri:#1d4ed8'], d: ['DX 报告', '@DX'], e: ['冰粒', '🌨️'], f: ['漏斗云', '🌪️'], g: ['大风旗', '🚩'], h: ['商店 / 交易会', '🛒'], i: ['兴趣点（叠加）', '#box::#111827'],
+    j: ['施工区', '🚧'], k: ['越野车', '🚙'], l: ['区域', '#box::#64748b'], m: ['里程碑 / 数值标牌', '#box::#16a34a'], n: ['三角（叠加）', '#tri:#7c3aed'], o: ['小圆点', '#dot:#334155'],
+    p: ['局部多云', '⛅'], r: ['洗手间', '🚻'], s: ['船（叠加）', '🚤'], t: ['龙卷风', '🌪️'], u: ['卡车（叠加）', '🚚'], v: ['面包车（叠加）', '🚐'], w: ['洪水', '🌊'], x: ['障碍 / 事故', '⚠️'],
+    y: ['气象观察员', '👀'], z: ['避难所（叠加）', '🏚️'], '{': ['雾', '🌫️']
+  } };
+  for (var d = 0; d <= 9; d++) SYM['/'][String(d)] = ['数字 ' + d, '#circle:' + d + ':#475569'];
 
   function symbolInfo(table, code) {
     if (table == null || code == null) return null;
     var primary = table === '/', overlay = /^[0-9A-Z]$/.test(table) ? table : (/^[a-j]$/.test(table) ? String.fromCharCode(table.charCodeAt(0) - 49) : '');
-    var name = primary ? PRIMARY[code] : ALTERNATE[code];
-    return { table: table, code: code, overlay: overlay, primary: primary,
-      name: name || (primary ? '主符号表 ' : '备用符号表 ') + code };
+    var e = SYM[primary ? '/' : '\\'][code];
+    return { table: table, code: code, overlay: overlay, primary: primary, icon: e ? e[1] : '',
+      name: (e && e[0]) || (primary ? '主符号表 ' : '备用符号表 ') + code };
+  }
+
+  // ---------------------------------------------------------------- 图标
+  function escHtml(v) { return String(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function svgText(t, color, fs) {
+    if (!t) return '';
+    fs = fs || (t.length > 2 ? 8 : t.length > 1 ? 10 : 13);
+    return '<text x="12" y="12.5" text-anchor="middle" dominant-baseline="central" font-family="system-ui,-apple-system,sans-serif" font-weight="700" font-size="' + fs + '" fill="' + color + '">' + escHtml(t) + '</text>';
+  }
+  // 几何图形：传统 APRS 的形状与颜色惯例（简单几何图形，自行绘制）
+  function shapeSvg(spec, overlay) {
+    var p = spec.slice(1).split(':'), kind = p[0], txt = overlay || p[1] || '', col = p[2] || '', body = '';
+    var dark = function (c) { return c === '#ffffff' ? '#111827' : '#ffffff'; };
+    // 深色填充的图形加一圈白边：浅色背景上看不出，深色背景上不会和背景融在一起
+    var edge = function (c) { return /^#(111827|000|334155|475569)/.test(c) ? ' stroke="#ffffff" stroke-opacity=".85" stroke-width="1.3"' : ' stroke="#000" stroke-opacity=".35"'; };
+    switch (kind) {
+      case 'star': body = '<path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5L7 14l-5.3-5 7.2-.9z" fill="#16a34a" stroke="#14532d" stroke-width="1"/>' + svgText(txt || '', '#fff', 9); break;
+      case 'diamond': col = col || '#111827'; body = '<path d="M12 1.5L22.5 12 12 22.5 1.5 12z" fill="' + col + '"' + edge(col) + '/>' + svgText(txt, '#fff'); break;
+      case 'circle': col = col || '#475569'; body = '<circle cx="12" cy="12" r="10" fill="' + col + '" stroke="#000" stroke-opacity=".3"/>' + svgText(txt, '#fff'); break;
+      case 'dot': body = '<circle cx="12" cy="12" r="6" fill="' + (p[1] || '#dc2626') + '" stroke="#000" stroke-opacity=".3"/>'; break;
+      case 'xmark': body = '<path d="M5 5l14 14M19 5L5 19" stroke="#dc2626" stroke-width="4" stroke-linecap="round"/>'; break;
+      case 'cross': body = '<rect x="2" y="2" width="20" height="20" rx="3" fill="#fff" stroke="#d1d5db"/><path d="M9.5 5h5v4.5H19v5h-4.5V19h-5v-4.5H5v-5h4.5z" fill="#dc2626"/>'; break;
+      case 'tri': col = p[1] && p[1][0] === '#' ? p[1] : (col || '#0f766e'); txt = overlay || ''; body = '<path d="M12 2.5L22 21H2z" fill="' + col + '" stroke="#000" stroke-opacity=".3"/>' + svgText(txt, '#fff', 9).replace('y="12.5"', 'y="15"'); break;
+      case 'box': col = col || '#475569'; body = '<rect x="2" y="3" width="20" height="18" rx="3" fill="' + col + '"' + edge(col) + '/>' + svgText(txt, dark(col)); break;
+      case 'grid': var n = +p[1] || 3, g = '', st = 20 / n;
+        for (var i = 1; i < n; i++) g += '<path d="M' + (2 + i * st) + ' 2V22M2 ' + (2 + i * st) + 'H22" stroke="#1d4ed8" stroke-width="1.2"/>';
+        body = '<rect x="2" y="2" width="20" height="20" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>' + g; break;
+      case 'bull': body = '<circle cx="12" cy="12" r="10" fill="#fff" stroke="#111827" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="none" stroke="#111827" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="#111827"/>'; break;
+      case 'hex': body = '<path d="M7 3h10l5 9-5 9H7l-5-9z" fill="#fff" stroke="#1d4ed8" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="#1d4ed8"/>'; break;
+      default: return '';
+    }
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>';
+  }
+  // 返回符号图标的 HTML（只用 class，不用内联样式，符合严格的内容安全策略）
+  //   size：'sm' | 'md' | 'lg'；sprite：可选，用户自己导入的符号图集（函数，返回图片 dataURL 或 null）
+  function symbolHtml(table, code, size, sprite) {
+    var info = symbolInfo(table, code);
+    if (!info) return '';
+    var cls = 'aps aps-' + (size || 'md'), label = escHtml(info.name + '（' + table + code + '）');
+    var ov = info.overlay ? '<b class="aps-ov">' + escHtml(info.overlay) + '</b>' : '';
+    var url = sprite ? sprite(table, code) : null;
+    if (url) return '<span class="' + cls + ' aps-img" role="img" aria-label="' + label + '" title="' + label + '"><img src="' + escHtml(url) + '" alt=""></span>';
+    var ic = info.icon;
+    if (ic && ic[0] === '#') {
+      // 星形、菱形等把叠加字符画在图形中间
+      var inShape = /^#(star|diamond|circle|box|tri)/.test(ic);
+      return '<span class="' + cls + ' aps-shape" role="img" aria-label="' + label + '" title="' + label + '">' + shapeSvg(ic, inShape ? info.overlay : '') + (inShape ? '' : ov) + '</span>';
+    }
+    if (ic && ic[0] === '@') return '<span class="' + cls + ' aps-badge" role="img" aria-label="' + label + '" title="' + label + '"><i>' + escHtml(ic.slice(1)) + '</i>' + ov + '</span>';
+    if (ic) return '<span class="' + cls + ' aps-emoji" role="img" aria-label="' + label + '" title="' + label + '"><i>' + ic + '</i>' + ov + '</span>';
+    return '<span class="' + cls + ' aps-badge aps-unknown" role="img" aria-label="' + label + '" title="' + label + '"><i>' + escHtml(code) + '</i>' + ov + '</span>';
+  }
+  function symbolList() {
+    var out = [];
+    ['/', '\\'].forEach(function (t) {
+      for (var c = 33; c <= 126; c++) { var ch = String.fromCharCode(c), e = SYM[t][ch]; if (e && e[1]) out.push({ table: t, code: ch, name: e[0] }); }
+    });
+    return out;
   }
 
   // ---------------------------------------------------------------- 目的地址（tocall）：常见软件 / 设备
@@ -437,5 +512,5 @@
       time: r.timestamp ? r.timestamp.text : '', weather: r.weather || null, killed: r.object ? !r.object.live : false };
   }
 
-  root.QSOAPRS = { parse: parse, parseLines: parseLines, toPoint: toPoint, symbolInfo: symbolInfo, TYPE_NAME: TYPE_NAME };
+  root.QSOAPRS = { parse: parse, parseLines: parseLines, toPoint: toPoint, symbolInfo: symbolInfo, symbolHtml: symbolHtml, symbolList: symbolList, TYPE_NAME: TYPE_NAME };
 })(typeof window !== 'undefined' ? window : globalThis);

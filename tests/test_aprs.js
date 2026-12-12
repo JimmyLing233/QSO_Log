@@ -125,6 +125,17 @@ check('逐行解析：跳过空行和 # 注释', A.parseLines('# aprsc 2.1\n\nBG
 check('没有位置时地图点为 null', A.toPoint(P('>just status')) === null);
 check('坏数据不抛异常', (() => { try { ['', ':', 'A>B:', 'A>B:!', 'A>B:@1', 'A>B:;x', 'A>B:`', 'A>B:_', 'A>B:T#', 'A>B:}', 'A>B:$GPRMC,'].forEach(A.parse); return true; } catch (e) { return false; } })());
 
+// ---- 符号图标（emoji / 自绘几何图形 / 文字徽章；不附带任何第三方图片）
+check('图标：/> 汽车用 emoji', /aps-emoji/.test(A.symbolHtml('/', '>')) && A.symbolHtml('/', '>').indexOf('🚗') >= 0);
+check('图标：/# 数字中继画星形', /aps-shape/.test(A.symbolHtml('/', '#')) && /<svg/.test(A.symbolHtml('/', '#')));
+check('图标：I& iGate 菱形中间是叠加字母 I', /aps-shape/.test(A.symbolHtml('I', '&')) && />I<\/text>/.test(A.symbolHtml('I', '&')));
+check('图标：叠加字符画在 emoji 右下角', /aps-ov">3</.test(A.symbolHtml('3', '>')));
+check('图标：商标类符号只显示文字（/M）', /aps-badge/.test(A.symbolHtml('/', 'M')) && A.symbolHtml('/', 'M').indexOf('Mac') >= 0);
+check('图标：未定义的符号显示通用徽章', /aps-unknown/.test(A.symbolHtml('\\', 'q')));
+check('图标：用户导入的图集优先', /aps-img/.test(A.symbolHtml('/', '>', 'md', () => 'data:image/png;base64,AAAA')));
+check('图标：对照表覆盖主表和备用表', A.symbolList().filter(x => x.table === '/').length >= 80 && A.symbolList().filter(x => x.table === '\\').length >= 70, A.symbolList().length);
+check('图标：每个符号都有中文名称', A.symbolList().every(x => x.name && !/^主符号表|^备用符号表/.test(x.name)));
+
 const pass = results.filter(Boolean).length;
 console.log('\n' + pass + ' / ' + results.length + ' 通过');
 process.exit(pass === results.length ? 0 : 1);

@@ -3027,6 +3027,31 @@
   var APRS_SSID = { 0: '固定台（不带 SSID）', 1: '其他固定台 / 数字中继', 2: '其他 / 数字中继', 3: '其他 / 数字中继', 4: '其他 / 数字中继',
     5: '其他网络（D-STAR、手机 App 等）', 6: '特别活动、卫星', 7: '手台', 8: '船、房车、第二台车', 9: '车载台', 10: '互联网、iGate、EchoLink',
     11: '气球、飞机', 12: 'APRStt / 单向追踪器', 13: '气象站', 14: '货车', 15: '其他' };
+  // 用户自己导入的符号图集（例如 aprs.fi 使用的 OH7LZB 图集）：不随程序分发，存在这台设备的浏览器里
+  var AprsSprite = { sheets: null, cache: {}, ready: false };
+  function aprsSpriteLoad() {
+    var saved = store('aprsSprite');
+    AprsSprite.cache = {}; AprsSprite.ready = false; AprsSprite.sheets = null;
+    if (!saved || !saved[0] || !saved[1] || store('aprsSpriteOff')) return Promise.resolve(false);
+    return Promise.all([0, 1, 2].map(function (k) {
+      return new Promise(function (ok) { if (!saved[k]) return ok(null); var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = saved[k]; });
+    })).then(function (ims) { if (!ims[0] || !ims[1]) return false; AprsSprite.sheets = ims; AprsSprite.ready = true; return true; });
+  }
+  function aprsSprite(table, code) {
+    if (!AprsSprite.ready) return null;
+    var key = table + code;
+    if (AprsSprite.cache[key] !== undefined) return AprsSprite.cache[key];
+    var sh = AprsSprite.sheets, base = sh[table === '/' ? 0 : 1], idx = code.charCodeAt(0) - 33;
+    if (idx < 0 || idx > 93) return (AprsSprite.cache[key] = null);
+    var cell = base.naturalWidth / 16, cv = document.createElement('canvas'), cx = cv.getContext('2d');
+    cv.width = cv.height = cell;
+    cx.drawImage(base, (idx % 16) * cell, Math.floor(idx / 16) * cell, cell, cell, 0, 0, cell, cell);
+    var ov = table !== '/' && table !== '\\' ? table.charCodeAt(0) - 33 : -1;
+    if (ov >= 0 && sh[2]) cx.drawImage(sh[2], (ov % 16) * cell, Math.floor(ov / 16) * cell, cell, cell, 0, 0, cell, cell);
+    return (AprsSprite.cache[key] = cv.toDataURL('image/png'));
+  }
+  function aprsSym(table, code, size) { return QSOAPRS.symbolHtml(table, code, size, aprsSprite); }
+
   function aprsDm(v, isLat) {
     var a = Math.abs(v), d = Math.floor(a), m = (a - d) * 60;
     return d + '° ' + m.toFixed(3) + '′ ' + (isLat ? (v >= 0 ? 'N' : 'S') : (v >= 0 ? 'E' : 'W'));
@@ -3037,8 +3062,70 @@
         '<textarea class="input mono aprs-in" rows="3" spellcheck="false" autocomplete="off" placeholder="BG1ABC-9>APRS,WIDE1-1,WIDE2-1:!3954.12N/11623.45E>Mobile"></textarea></label>' +
       '<div class="aprs-try"><span>试试：</span>' + APRS_EXAMPLES.map(function (e, i) { return '<button type="button" class="chip" data-ex="' + i + '">' + esc(e[0]) + '</button>'; }).join('') + '</div>' +
       '<div data-r="aprs"></div>' +
+      '<details class="aprs-syms"><summary>' + icon('i-aprs') + '符号图标与对照表</summary>' +
+        '<p class="tl-hint">图标默认用系统自带的 emoji 和自绘的几何图形（数字中继的星形、网关的菱形、数字圆等），不同系统的 emoji 外观略有差别。叠加字符显示在图标右下角或图形中间。点按符号可复制代码。</p>' +
+        '<div class="aprs-sprite" data-sprite></div>' +
+        '<div class="tl-search"><input class="input" type="search" data-sym-q placeholder="搜索：汽车、气象、>、#…" aria-label="搜索 APRS 符号" autocomplete="off"></div>' +
+        '<div data-r="syms"></div>' +
+      '</details>' +
       '<p class="tl-note">全部在浏览器里解析，不联网、不发送任何数据。支持位置（含压缩格式、位置模糊、DAO 精度扩展）、Mic-E、对象、物品、消息与确认、公告、状态、气象、遥测、原始 NMEA、第三方转发等。格式依据 APRS 协议规范 1.0.1 及 1.1/1.2 补充。</p>';
     var ta = $('.aprs-in', box), out = $('[data-r="aprs"]', box), sel = 0, list = [];
+    function renderSprite() {
+      var has = store('aprsSprite'), off = store('aprsSpriteOff');
+      $('[data-sprite]', box).innerHTML = '<div class="aprs-sp-h"><b>使用 aprs.fi 的符号图集（可选）</b><span class="muted">' +
+        (has ? (off ? '已导入，当前未启用' : '已导入并启用') : '未导入') + '</span></div>' +
+        '<p class="tl-hint">想要和 aprs.fi 一模一样的图标，可以自己下载 OH7LZB 的 aprs-symbols 图集（github.com/hessu/aprs-symbols 的 png 目录），选择 <code>aprs-symbols-24-0@2x.png</code>、<code>-1@2x.png</code>、<code>-2@2x.png</code> 三个文件导入（分别是主表、备用表和叠加字符，其他尺寸也可以）。图集只保存在这台设备的浏览器里，不会上传；图集的版权归其作者，QSO Log 不附带这套图片。</p>' +
+        '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-up') + '选择图集文件<input type="file" accept="image/png" multiple hidden data-sprite-file></label>' +
+        (has ? '<button type="button" class="btn btn-ghost btn-sm" data-sprite-toggle>' + (off ? '启用图集' : '改用内置图标') + '</button><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-sprite-clear>删除图集</button>' : '') + '</div>';
+    }
+    function renderSyms() {
+      var q = ($('[data-sym-q]', box).value || '').trim().toLowerCase();
+      var all = QSOAPRS.symbolList().filter(function (x) { return !q || (x.table + x.code).toLowerCase().indexOf(q) >= 0 || x.name.toLowerCase().indexOf(q) >= 0; });
+      var grp = function (t, title) {
+        var items = all.filter(function (x) { return x.table === t; });
+        return items.length ? '<h3 class="sol-h">' + title + ' <em>' + items.length + ' 个</em></h3><div class="aprs-sym-grid">' + items.map(function (x) {
+          return '<button type="button" class="aprs-sym" data-copy="' + esc(x.table + x.code) + '">' + aprsSym(x.table, x.code, 'lg') + '<b class="mono">' + esc(x.table + x.code) + '</b><span>' + esc(x.name) + '</span></button>';
+        }).join('') + '</div>' : '';
+      };
+      $('[data-r="syms"]', box).innerHTML = grp('/', '主符号表（/）') + grp('\\', '备用符号表（\\，可叠加字符）') +
+        (all.length ? '' : '<p class="tl-hint">没有找到“' + esc(q) + '”。</p>');
+    }
+    function rerenderAll() { renderSprite(); renderSyms(); render(); }
+    $('[data-sym-q]', box).addEventListener('input', debounce(renderSyms, 120));
+    box.addEventListener('change', function (e) {
+      if (!e.target.matches('[data-sprite-file]')) return;
+      var files = Array.prototype.slice.call(e.target.files || []);
+      if (!files.length) return;
+      // 按文件名里的 -0 / -1 / -2 判断主表、备用表、叠加字符；没有编号时按选择顺序
+      var slots = {};
+      files.forEach(function (f, i) { var m = /-([012])(@\dx)?\.png$/i.exec(f.name); slots[m ? +m[1] : i] = f; });
+      if (!slots[0] || !slots[1]) { toast('至少需要主表（-0）和备用表（-1）两个文件', 'err'); return; }
+      Promise.all([0, 1, 2].map(function (k) {
+        var f = slots[k];
+        if (!f) return Promise.resolve(null);
+        if (f.size > 4 * 1024 * 1024) return Promise.reject(new Error(f.name + ' 太大'));
+        return new Promise(function (ok, no) {
+          var fr = new FileReader();
+          fr.onload = function () {
+            var im = new Image();
+            im.onload = function () {
+              if (im.naturalWidth % 16 || im.naturalHeight * 16 !== im.naturalWidth * 6) no(new Error(f.name + ' 不是 16×6 排列的符号图集'));
+              else ok(fr.result);
+            };
+            im.onerror = function () { no(new Error(f.name + ' 不是有效的 PNG 图片')); };
+            im.src = fr.result;
+          };
+          fr.onerror = function () { no(new Error('读取失败')); };
+          fr.readAsDataURL(f);
+        });
+      })).then(function (urls) {
+        store('aprsSprite', urls);
+        var back = store('aprsSprite');
+        if (!back || back[0] !== urls[0]) { store('aprsSprite', null); toast('浏览器存储空间不足，换小一点的尺寸（例如 aprs-symbols-24-0.png）', 'err'); return; }
+        store('aprsSpriteOff', false);
+        return aprsSpriteLoad().then(function (ok) { toast(ok ? '已导入符号图集' : '图集加载失败', ok ? 'ok' : 'err'); rerenderAll(); });
+      }, function (er) { toast(er.message, 'err'); });
+    });
     ta.value = store('aprsInput') || APRS_EXAMPLES[0][1];
     function row(k, v) { return v === '' || v == null ? '' : '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; }
     function card(icn, title, body) { return body ? '<section class="aprs-card"><h4>' + icon(icn) + title + '</h4><dl>' + body + '</dl></section>' : ''; }
@@ -3076,7 +3163,7 @@
           row('经度', '<span class="mono">' + r.lon.toFixed(5) + '°</span> <span class="muted">' + aprsDm(r.lon, false) + '</span>') +
           row('网格', '<span class="mono">' + latLonToGrid(r.lat, r.lon, 6) + '</span>') +
           row('格式', { uncompressed: '非压缩', compressed: '压缩（Base91）', mice: 'Mic-E', nmea: 'NMEA' }[r.format] + (r.ambiguity ? '，位置模糊 ' + r.ambiguity + ' 位（只精确到约 ' + ['', '0.1′', '1′', '10′', '1°'][r.ambiguity] + '）' : '') + (r.dao ? '，DAO ' + esc(r.dao) : '')) +
-          row('符号', r.symbol ? '<b class="mono">' + esc(r.symbol.table + r.symbol.code) + '</b> ' + esc(r.symbol.name) + (r.symbol.overlay ? '（叠加 ' + esc(r.symbol.overlay) + '）' : '') : '') +
+          row('符号', r.symbol ? '<span class="aps-row">' + aprsSym(r.symbol.table, r.symbol.code, 'lg') + '<span><b class="mono">' + esc(r.symbol.table + r.symbol.code) + '</b> ' + esc(r.symbol.name) + (r.symbol.overlay ? '（叠加字符 ' + esc(r.symbol.overlay) + '）' : '') + '</span></span>' : '') +
           row('距离', pi ? Math.round(pi.km) + ' km · 方位 ' + Math.round(pi.bearing) + '°（' + compass(pi.bearing) + '）<span class="muted">（相对我的网格 ' + esc(myGrid()) + '）</span>' : '') +
           row('地图', '<a href="https://www.openstreetmap.org/?mlat=' + r.lat + '&amp;mlon=' + r.lon + '#map=13/' + r.lat + '/' + r.lon + '" target="_blank" rel="noopener noreferrer">在 OpenStreetMap 上打开 ' + icon('i-ext') + '</a>'));
       }
@@ -3114,11 +3201,12 @@
       list = QSOAPRS.parseLines(ta.value);
       if (!list.length) { out.innerHTML = '<p class="tl-hint">粘贴一行 APRS 数据包，例如从 aprs.fi 的原始数据、APRS-IS、Dire Wolf 的输出里复制。</p>'; return; }
       if (sel >= list.length) sel = 0;
-      var many = list.length > 1 ? '<div class="tl-table-wrap aprs-list"><table class="tl-table"><thead><tr><th>#</th><th>呼号</th><th>类型</th><th>位置</th><th>内容</th></tr></thead><tbody>' +
+      var many = list.length > 1 ? '<div class="tl-table-wrap aprs-list"><table class="tl-table"><thead><tr><th>#</th><th></th><th>呼号</th><th>类型</th><th>位置</th><th>内容</th></tr></thead><tbody>' +
         list.slice(0, 500).map(function (r, i) {
           var pt = QSOAPRS.toPoint(r), w = r.weather;
           var wsum = w ? [w.temp_c != null ? w.temp_c + ' °C' : '', w.wind_dir != null || w.wind_kmh != null ? '风 ' + (w.wind_dir != null ? w.wind_dir + '° ' : '') + (w.wind_kmh != null ? w.wind_kmh + ' km/h' : '') : '', w.humidity != null ? '湿度 ' + w.humidity + '%' : ''].filter(Boolean).join(' · ') : '';
-          return '<tr data-i="' + i + '"' + (i === sel ? ' class="on"' : '') + '><td>' + (i + 1) + '</td><td class="mono">' + esc(r.from || '—') + '</td><td>' + esc(r.error ? '⚠ ' + (r.typeName || '无法解析') : r.typeName || '') + '</td>' +
+          var sy = (r.inner && r.inner.symbol) || r.symbol;
+          return '<tr data-i="' + i + '"' + (i === sel ? ' class="on"' : '') + '><td>' + (i + 1) + '</td><td class="aps-cell">' + (sy ? aprsSym(sy.table, sy.code, 'sm') : '') + '</td><td class="mono">' + esc(r.from || '—') + '</td><td>' + esc(r.error ? '⚠ ' + (r.typeName || '无法解析') : r.typeName || '') + '</td>' +
             '<td class="mono">' + (pt ? latLonToGrid(pt.lat, pt.lon, 6) : '') + '</td><td class="note">' + esc(wsum || (pt && pt.comment) || (r.message && r.message.text) || r.comment || r.status || '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' + (list.length > 500 ? '<p class="tl-hint">只列出前 500 行。</p>' : '') : '';
       out.innerHTML = many + detail(list[sel], false);
@@ -3127,10 +3215,13 @@
     box.addEventListener('click', function (e) {
       var ex = e.target.closest('[data-ex]');
       if (ex) { ta.value = APRS_EXAMPLES[+ex.getAttribute('data-ex')][1]; sel = 0; render(); return; }
+      if (e.target.closest('[data-sprite-toggle]')) { store('aprsSpriteOff', !store('aprsSpriteOff')); aprsSpriteLoad().then(rerenderAll); return; }
+      if (e.target.closest('[data-sprite-clear]')) { store('aprsSprite', null); store('aprsSpriteOff', false); aprsSpriteLoad().then(rerenderAll); toast('已删除图集'); return; }
       var tr = e.target.closest('.aprs-list tr[data-i]');
       if (tr) { sel = +tr.getAttribute('data-i'); render(); }
     });
-    render();
+    render(); renderSprite(); renderSyms();
+    aprsSpriteLoad().then(function (ok) { if (ok) rerenderAll(); });
   }
 
   var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, fax: toolFax, apt: toolApt, aprs: toolAprs, gallery: toolGallery };

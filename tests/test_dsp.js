@@ -144,8 +144,9 @@ function encodeFax(opt) {
   let t = 1.0;
   const startHz = ioc === 576 ? 300 : 675;
   segs.push([t, 5, tt => (Math.floor(tt * startHz * 2) % 2) ? 2300 : 1500]); t += 5;
-  const phLines = 60;
-  segs.push([t, phLines * P, tt => { const u = (tt / P) % 1; return u < 0.025 || u > 0.975 ? 2300 : 1500; }]); t += phLines * P;
+  const phLines = Math.round(30 / P);   // 定相信号约 30 秒（WMO 惯例）
+  const half = (opt.pulseMs ? opt.pulseMs / 1000 / (60 / lpm) : 0.05) / 2;   // 定相脉冲跨在行首两侧，默认共占行长 5%
+  segs.push([t, phLines * P, tt => { const u = (tt / P) % 1; return u < half || u > 1 - half ? 2300 : 1500; }]); t += phLines * P;
   segs.push([t, H * P, tt => { const y = Math.floor(tt / P), x = Math.floor((tt / P - y) * W); return 1500 + img[y * W + Math.min(W - 1, x)] / 255 * 800; }]); t += H * P;
   segs.push([t, 5, tt => (Math.floor(tt * 450 * 2) % 2) ? 2300 : 1500]); t += 5;
   segs.push([t, 6, () => 1500]); t += 6;
@@ -164,7 +165,7 @@ function encodeFax(opt) {
 function runFax(opt) {
   const enc = encodeFax(opt);
   let res = null;
-  const dec = new D.WefaxDecoder(6000, { file: true, onDone: r => { res = r; } });
+  const dec = new D.WefaxDecoder(6000, { file: true, pulseMs: opt.decPulseMs || 0, onDone: r => { res = r; } });
   for (let i = 0; i < enc.samples.length; i += 4096) dec.push(enc.samples.subarray(i, i + 4096));
   dec.finish();
   if (!res) return null;
@@ -209,12 +210,21 @@ for (const [name, opt, maxMae] of [
   ['WEFAX 时钟 -700 ppm 强噪声', { lines: 200, ppm: -700, noise: 0.3 }, 65],
   ['WEFAX 60 LPM', { lines: 120, lpm: 60, ppm: 200, noise: 0.15 }, 35],
   ['WEFAX IOC 288', { lines: 150, ioc: 288, lpm: 120, noise: 0.15 }, 35],
-  ['WEFAX 偏调 +60 Hz', { lines: 200, ppm: 300, noise: 0.15, shift: 60 }, 35]
+  ['WEFAX 偏调 +60 Hz', { lines: 200, ppm: 300, noise: 0.15, shift: 60 }, 35],
+  ['WEFAX 同步信号 15 ms（自动测量）', { lines: 200, ppm: 300, noise: 0.15, pulseMs: 15 }, 35],
+  ['WEFAX 同步信号 10 ms（自动测量）', { lines: 200, ppm: -300, noise: 0.15, pulseMs: 10 }, 35],
+  ['WEFAX 同步信号 40 ms（自动测量）', { lines: 200, ppm: 200, noise: 0.15, pulseMs: 40 }, 35],
+  ['WEFAX 同步信号 20 ms（手动指定 20 ms）', { lines: 200, ppm: 300, noise: 0.15, pulseMs: 20, decPulseMs: 20 }, 35],
+  ['WEFAX 100 LPM', { lines: 150, lpm: 100, ppm: 200, noise: 0.15 }, 35],
+  ['WEFAX 180 LPM', { lines: 200, lpm: 180, ppm: 200, noise: 0.15 }, 35],
+  ['WEFAX 90 LPM', { lines: 150, lpm: 90, ppm: -250, noise: 0.15 }, 35],
+  ['WEFAX 240 LPM', { lines: 200, lpm: 240, ppm: 150, noise: 0.15 }, 35]
 ]) {
   const f = runFax(opt);
   const ok = f && f.res.lpm === (opt.lpm || 120) && f.res.ioc === (opt.ioc || 576) && Math.abs(f.res.ppm - (opt.ppm || 0)) <= 80 &&
-    Math.abs(f.rows - f.H) <= 4 && f.mae < maxMae;
-  check(name, ok, f ? ('LPM ' + f.res.lpm + ' IOC ' + f.res.ioc + ' ppm ' + f.res.ppm + ' 行 ' + f.rows + ' MAE ' + f.mae.toFixed(1)) : '没有出图');
+    Math.abs(f.rows - f.H) <= 4 && f.mae < maxMae &&
+    (!opt.pulseMs || Math.abs(f.res.pulseMs - (opt.decPulseMs || opt.pulseMs)) <= 3);
+  check(name, ok, f ? ('LPM ' + f.res.lpm + ' IOC ' + f.res.ioc + ' ppm ' + f.res.ppm + ' 行 ' + f.rows + ' 同步 ' + f.res.pulseMs + 'ms MAE ' + f.mae.toFixed(1)) : '没有出图');
 }
 
 const pass = results.filter(Boolean).length;

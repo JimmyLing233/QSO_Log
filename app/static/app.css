@@ -2118,3 +2118,12 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 .tl-caution b:first-child { color: var(--warn); }
 .tl-caution ul { margin: 2px 0 0; padding-left: 18px; }
 .tl-caution li + li { margin-top: 2px; }
+
+.fax-params { margin: 0 0 10px; display: grid; gap: 8px; }
+.fax-params > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; line-height: 1.7; }
+.fax-params dt { font-weight: 600; }
+.fax-params dd { margin: 0; color: var(--ink-2); }
+@media (max-width: 760px) { .fax-params > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.fax-st td.mono { white-space: normal; word-spacing: -2px; }
+.fax-st td:first-child { width: 34%; }
+.fax-st td.note { width: 30%; min-width: 150px; }

@@ -510,7 +510,7 @@
   // ================================================================== 气象传真 WEFAX（JMH、DWD 等 HF 无线电传真）
   // 副载波调频：1500 Hz 黑、2300 Hz 白。开始信号为黑白交替的 300 Hz（IOC 576）或 675 Hz（IOC 288），结束信号 450 Hz。
   // 之后约 30 秒定相信号：每行一个窄脉冲，用来确定行首。每行像素数 = π × IOC。
-  var FAX_LPM = [120, 90, 60, 240];
+  var FAX_LPM = [120, 60, 90, 100, 180, 240];   // 常见行速（每分钟行数，即转鼓每分钟的转数 rpm）
   function WefaxDecoder(fs, opts) {
     opts = opts || {};
     this.fs = fs; this.cb = opts;
@@ -560,7 +560,8 @@
     if (this.cb.onStart) this.cb.onStart({ ioc: ioc, lpm: this.lpm, width: this.width, manual: manual });
   };
   // 定相：把一段信号按行周期折叠平均，找出最窄最突出的脉冲位置，作为行首
-  WefaxDecoder.prototype.fold = function (a, lines, P) {
+  // wFrac：按多宽（占行长的比例）去找脉冲；返回脉冲中心 pos、实测宽度 width（采样数）
+  WefaxDecoder.prototype.fold = function (a, lines, P, manualFrac) {
     var F = this.f, bins = 1600, prof = new Float64Array(bins), cnt = 0;
     for (var k = 0; k < lines; k++) {
       var s = a + k * P;
@@ -571,33 +572,55 @@
     if (!cnt) return null;
     for (b = 0; b < bins; b++) prof[b] /= cnt;
     var sorted = Array.prototype.slice.call(prof).sort(function (x, y) { return x - y; }), med = sorted[bins >> 1];
-    var w = Math.round(bins * 0.05), best = 0, bestV = 0, sign = 1;
+    var w = Math.round(bins * 0.05), best = 0, bestV = 0, sign = 1;   // 先按标准宽度（行长 5%）找脉冲
     for (b = 0; b < bins; b++) {
       var acc = 0;
       for (var j = 0; j < w; j++) acc += prof[(b + j) % bins] - med;
       if (Math.abs(acc) > Math.abs(bestV)) { bestV = acc; best = b; sign = acc > 0 ? 1 : -1; }
     }
     var spread = sorted[Math.floor(bins * 0.9)] - sorted[Math.floor(bins * 0.1)];
-    return { pos: best / bins * P, strength: Math.abs(bestV) / w, spread: spread, sign: sign };
+    // 量出脉冲的实际边沿：从窗口里最突出的点向两侧找“超过峰值一半”的连续区间
+    var peak = best, pv = 0;
+    for (j = 0; j < w; j++) { var v = (prof[(best + j) % bins] - med) * sign; if (v > pv) { pv = v; peak = best + j; } }
+    var lo = peak, hi = peak, lim = Math.round(bins * 0.12);
+    while (peak - lo < lim && (prof[((lo - 1) % bins + bins) % bins] - med) * sign > pv / 2) lo--;
+    while (hi - peak < lim && (prof[(hi + 1) % bins] - med) * sign > pv / 2) hi++;
+    var measured = (hi - lo + 1) / bins, center = (lo + hi + 1) / 2;
+    // 手动指定“同步信号长度”：在脉冲附近按指定宽度重新找最突出的位置，取其中心作为行首
+    if (manualFrac) {
+      var w2 = Math.max(2, Math.round(bins * manualFrac)), b2 = peak, v2 = -Infinity;
+      for (b = peak - lim; b <= peak + lim; b++) {
+        var acc2 = 0;
+        for (j = 0; j < w2; j++) acc2 += (prof[((b + j) % bins + bins) % bins] - med) * sign;
+        if (acc2 > v2) { v2 = acc2; b2 = b; }
+      }
+      center = b2 + w2 / 2; measured = w2 / bins;
+    }
+    return { pos: best / bins * P, center: center / bins * P, width: measured * P, win: w / bins * P,
+      strength: Math.abs(bestV) / w, spread: spread, sign: sign };
   };
+  // 找定相脉冲用的窗口宽度（占行长的比例）：手动指定“同步信号长度”时按指定值，否则先按 5% 找，再量实际宽度
+  WefaxDecoder.prototype.wFrac = function (P) { return this.cb.pulseMs ? this.cb.pulseMs / 1000 * this.fs / P : 0; };
   WefaxDecoder.prototype.autoPhase = function () {
     var fs = this.fs, a = this.t0 + 1 * fs;
     // 识别行速：哪种行周期折叠出来的脉冲最突出
     var bestL = this.lpm, bestS = -1, bestR = null;
     var cands = this.cb.lpm ? [this.cb.lpm] : FAX_LPM;
     for (var i = 0; i < cands.length; i++) {
-      var P = 60 / cands[i] * fs, r = this.fold(a, Math.floor(10 * fs / P), P);
+      var P = 60 / cands[i] * fs, r = this.fold(a, Math.floor(10 * fs / P), P, this.wFrac(P));
       if (r && r.strength > bestS) { bestS = r.strength; bestL = cands[i]; bestR = r; }
     }
     if (!bestR || bestR.strength < 150) return false;      // 没有明显的定相脉冲
     this.lpm = bestL; this.period = 60 / bestL * fs;
     // 斜率：每 4 秒折叠一次求脉冲位置，对时间做直线拟合
     var P0 = this.period, pts = [], seg = Math.max(2, Math.round(4 * fs / P0)), r1 = null;
+    // 用实测（或手动指定）的脉冲宽度做匹配窗口，逐段定位脉冲中心：既抗噪声，又不受窗口比脉冲宽造成的偏差影响
+    var match = this.cb.pulseMs ? this.wFrac(P0) : Math.min(0.12, Math.max(0.01, bestR.width / P0));
     for (var k = 0; k + seg <= Math.floor(26 * fs / P0); k += seg) {
-      var r = this.fold(a + k * P0, seg, P0);
+      var r = this.fold(a + k * P0, seg, P0, match);
       if (!r || r.strength < 100) continue;
       if (!r1) r1 = r;
-      var pos = r.pos;
+      var pos = r.center;
       if (pts.length) { var prev = pts[pts.length - 1][1]; while (pos - prev > P0 / 2) pos -= P0; while (prev - pos > P0 / 2) pos += P0; }
       pts.push([k, pos]);
     }
@@ -611,10 +634,13 @@
       r1 = { pos: (sy - slope * sx) / nn };
     }
     this.ppm = ppm;
-    this.phase = (r1 || bestR).pos + 0.025 * P0;           // 定相脉冲跨在行首两侧（各 2.5%），行首取脉冲中心
+    // 定相脉冲跨在行首两侧，行首取脉冲中心（实测宽度；手动指定“同步信号长度”时按指定宽度）
+    // 折叠是从 a（图像开始后 1 秒）起算的，换算回相对图像开始的位置；行周期不能整除 1 秒时（如 100 行/分）这一步不能省
+    this.phase = (((r1 ? r1.pos : bestR.center) + (a - this.t0)) % P0 + P0) % P0;
+    this.pulseMs = Math.round((this.cb.pulseMs ? this.cb.pulseMs / 1000 * fs : bestR.width) / fs * 1000);
     this.pulseSign = bestR.sign;
     this.phased = true;
-    if (this.cb.onPhase) this.cb.onPhase({ lpm: this.lpm, ppm: ppm });
+    if (this.cb.onPhase) this.cb.onPhase({ lpm: this.lpm, ppm: ppm, pulseMs: this.pulseMs });
     return true;
   };
   WefaxDecoder.prototype.lineStart = function (n, ppm, shift) {
@@ -653,7 +679,9 @@
   WefaxDecoder.prototype.isPhasingRow = function (r) {
     var W = this.width, k = Math.max(4, Math.round(W / 80)), sm = new Float32Array(W), acc = 0;
     for (var x = 0; x < W; x++) { acc += r[x]; if (x >= k) acc -= r[x - k]; sm[x] = acc / Math.min(x + 1, k); }
-    var e = Math.round(W * 0.025), mid = 0, n = 0, left = 0, right = 0;
+    // 行首两侧各占脉冲宽度的一半（按实测宽度，没有测到时按标准的 5%）
+    var half = this.pulseMs && this.lpm ? this.pulseMs / 1000 / (60 / this.lpm) / 2 : 0.025;
+    var e = Math.max(3, Math.round(W * Math.min(0.06, Math.max(0.005, half)))), mid = 0, n = 0, left = 0, right = 0;
     for (x = 0; x < W; x++) {
       if (x < e) left += r[x]; else if (x >= W - e) right += r[x]; else if (x > 2 * e && x < W - 2 * e) { mid += sm[x]; n++; }
     }
@@ -679,7 +707,7 @@
     this.state = 'done';
     var self = this, startRow = this.manual ? 0 : this.firstImageRow();
     var result = {
-      ioc: this.ioc, lpm: this.lpm, width: this.width, ppm: Math.round(this.ppm), reason: why, phased: this.phased,
+      ioc: this.ioc, lpm: this.lpm, width: this.width, ppm: Math.round(this.ppm), reason: why, phased: this.phased, pulseMs: this.phased ? this.pulseMs : 0,
       // 按给定斜率（ppm）与左右平移（行宽的比例）重新生成图像
       render: function (ppm, shift, invert) {
         var H = self.next - startRow, W = self.width, data = new Uint8ClampedArray(W * Math.max(1, H) * 4);

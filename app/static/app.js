@@ -3304,6 +3304,12 @@
     ['DDH/DDK 汉堡（德国气象局）', '3855 / 7880 / 13882.5 kHz', '北大西洋、欧洲天气图'],
     ['NMC 旧金山 / NMG 新奥尔良 / NOJ 阿拉斯加（美国）', '多个频率', '太平洋、墨西哥湾、阿拉斯加']
   ];
+  // 气象传真的参数下拉：记住上次的选择
+  function faxSelect(name, label, opts) {
+    var cur = String(store('fax_' + name) || '0');
+    return '<label class="field dec-mode sm"><span class="field-label">' + label + '</span><select class="input select" name="' + name + '" data-fax-opt>' +
+      opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>';
+  }
   function toolFax(box) {
     var secure = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
     box.innerHTML =
@@ -3317,8 +3323,9 @@
         '<div class="seg" role="radiogroup" aria-label="输入方式" data-src>' +
           '<button type="button" role="radio" data-v="live" aria-checked="' + String(store('faxSrc') !== 'file') + '">' + icon('i-wave') + '实时收听</button>' +
           '<button type="button" role="radio" data-v="file" aria-checked="' + String(store('faxSrc') === 'file') + '">' + icon('i-up') + '录音文件</button></div>' +
-        '<label class="field dec-mode sm"><span class="field-label">行速</span><select class="input select" name="lpm"><option value="0">自动</option><option value="120">120 行/分</option><option value="90">90 行/分</option><option value="60">60 行/分</option><option value="240">240 行/分</option></select></label>' +
-        '<label class="field dec-mode sm"><span class="field-label">IOC</span><select class="input select" name="ioc"><option value="0">自动</option><option value="576">576</option><option value="288">288</option></select></label>' +
+        faxSelect('lpm', '行速（旋转速度）', [['0', '自动识别'], ['120', '120 行/分（rpm）· 常用'], ['60', '60 行/分（rpm）'], ['90', '90 行/分（rpm）'], ['100', '100 行/分（rpm）'], ['180', '180 行/分（rpm）'], ['240', '240 行/分（rpm）']]) +
+        faxSelect('ioc', 'IOC（合作指数）', [['0', '自动识别'], ['576', '576 · 常用'], ['288', '288']]) +
+        faxSelect('pulse', '同步信号长度', [['0', '自动测量'], ['10', '10 ms'], ['15', '15 ms'], ['20', '20 ms'], ['25', '25 ms'], ['30', '30 ms'], ['40', '40 ms']]) +
         '<label class="switch dec-dn"><input type="checkbox" name="manual"><span class="switch-ui"></span><span>不等开始信号</span></label>' +
       '</div>' +
       '<div class="dec-src" data-pane="live">' +
@@ -3336,9 +3343,14 @@
         '<label class="switch"><input type="checkbox" name="rot"><span class="switch-ui"></span><span>旋转 180°</span></label></div>' +
       '</div>' +
       '<div data-save></div>' +
-      '<h3 class="sol-h">常见气象传真台</h3><div class="tl-table-wrap"><table class="tl-table"><thead><tr><th>电台</th><th>频率（公布频率）</th><th>内容</th></tr></thead><tbody>' +
+      '<h3 class="sol-h">常见气象传真台</h3><div class="tl-table-wrap"><table class="tl-table fax-st"><thead><tr><th>电台</th><th>频率（公布频率）</th><th>内容</th></tr></thead><tbody>' +
         FAX_STATIONS.map(function (s) { return '<tr><td>' + esc(s[0]) + '</td><td class="mono">' + esc(s[1]) + '</td><td class="note">' + esc(s[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<p class="tl-note">频率与节目表会调整，收听前请查看各气象机构公布的最新节目表。制式：副载波调频，1500 Hz 黑、2300 Hz 白；开始信号 300 Hz（IOC 576）/ 675 Hz（IOC 288），结束信号 450 Hz。程序用定相信号自动对齐行首、测出时钟偏差；没有定相信号时，用上面的滑块手动拉正。</p>';
+      '<h3 class="sol-h">参数说明</h3><dl class="fax-params">' +
+        '<div><dt>行速（旋转速度）</dt><dd>每分钟扫描的行数，也就是传真机转鼓每分钟的转数（行/分 = rpm）。绝大多数台用 <b>120</b>。设错时图会严重倾斜、模糊；保持“自动识别”或选 120 即可。</dd></div>' +
+        '<div><dt>IOC（合作指数）</dt><dd>决定每行的像素数和图的宽高比（每行约 π × IOC 个像素）。几乎都是 <b>576</b>；开始信号 300 Hz 表示 576、675 Hz 表示 288。设错时图会被横向拉长或压扁。</dd></div>' +
+        '<div><dt>同步信号长度</dt><dd>定相信号里每行行首那一小段脉冲的宽度，用来对齐每行的起点。各台不完全相同，常见 15–25 ms。“自动测量”会量出实际宽度并显示在上方；如果图像左右错位，可以换成 15 ms、20 ms 等再解一次。</dd></div>' +
+      '</dl>' +
+      '<p class="tl-note">频率与节目表会调整，收听前请查看各气象机构公布的最新节目表。制式：副载波调频，1500 Hz 黑、2300 Hz 白；开始信号 300 Hz（IOC 576）/ 675 Hz（IOC 288），结束信号 450 Hz。没有收到定相信号时，用上面的“左右平移”滑块手动拉正。</p>';
     var canvas = $('[data-canvas]', box), ctx = canvas.getContext('2d'), status = $('[data-status]', box), adj = $('.fax-adjust', box);
     var q = function (n) { return $('[name="' + n + '"]', box); };
     initControls(box);
@@ -3351,9 +3363,13 @@
     $('[data-src]', box).addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) { stop(); setSrc(b.getAttribute('data-v')); } });
 
     var res = null, info = null, live = null;
+    function faxParams(lpm, ioc, pulse) {
+      return '行速 ' + lpm + ' 行/分（rpm）· IOC ' + ioc + (pulse ? ' · 同步信号 ' + pulse + ' ms' : '');
+    }
+    box.addEventListener('change', function (e) { if (e.target.matches('[data-fax-opt]')) store('fax_' + e.target.name, e.target.value); });
     function makeDecoder(file) {
       return new QSODSP.WefaxDecoder(FAX_RATE, {
-        file: file, lpm: +q('lpm').value || 0, ioc: +q('ioc').value || 0, manual: q('manual').checked,
+        file: file, lpm: +q('lpm').value || 0, ioc: +q('ioc').value || 0, pulseMs: +q('pulse').value || 0, manual: q('manual').checked,
         onTone: function (ioc) { status.innerHTML = '收到开始信号（IOC ' + ioc + '）…'; },
         onStart: function (i) {
           // 新的一幅开始：清空画布和上一幅的调整项
@@ -3361,7 +3377,7 @@
           info = i; canvas.width = i.width; canvas.height = 60; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
           status.innerHTML = '<b>WEFAX</b> · IOC ' + i.ioc + (i.manual ? ' · 手动开始' : ' · 正在定相…');
         },
-        onPhase: function (p) { status.innerHTML = '<b>WEFAX</b> · ' + p.lpm + ' 行/分 · IOC ' + info.ioc + ' · 时钟偏差 ' + Math.round(p.ppm) + ' ppm · 正在接收…'; },
+        onPhase: function (p) { status.innerHTML = '<b>WEFAX</b> · ' + faxParams(p.lpm, info.ioc, p.pulseMs) + ' · 时钟偏差 ' + Math.round(p.ppm) + ' ppm · 正在接收…'; },
         onLine: function (d, n, row) {
           if (n >= canvas.height) {   // 画布按需加高
             var keep = ctx.getImageData(0, 0, canvas.width, canvas.height), h = canvas.height * 2;   // 只在加高时读回，次数很少
@@ -3370,14 +3386,14 @@
           var img = ctx.createImageData(d.width, 1);
           for (var x = 0; x < d.width; x++) { var o = x * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = row[x]; img.data[o + 3] = 255; }
           ctx.putImageData(img, 0, n);
-          if (n % 10 === 0) status.innerHTML = '<b>WEFAX</b> · ' + d.lpm + ' 行/分 · IOC ' + d.ioc + ' · 第 ' + (n + 1) + ' 行';
+          if (n % 10 === 0) status.innerHTML = '<b>WEFAX</b> · ' + faxParams(d.lpm, d.ioc, d.phased ? d.pulseMs : 0) + ' · 第 ' + (n + 1) + ' 行';
         },
         onDone: function (r) {
           if (r.height < 20) { status.textContent = '图像太短，已丢弃'; return; }
           res = r;
           q('ppm').value = r.ppm; q('shift').value = 0; q('invert').checked = false; q('rot').checked = false;
           adj.hidden = false; redraw(); saveForm();
-          status.innerHTML = '<b>WEFAX</b> · ' + r.lpm + ' 行/分 · IOC ' + r.ioc + ' · ' + r.height + ' 行 · 时钟偏差 ' + r.ppm + ' ppm' + (r.phased ? '' : ' · 未找到定相信号，请用滑块拉正');
+          status.innerHTML = '<b>WEFAX</b> · ' + faxParams(r.lpm, r.ioc, r.pulseMs) + ' · ' + r.height + ' 行 · 时钟偏差 ' + r.ppm + ' ppm' + (r.phased ? '' : ' · 未找到定相信号，请用“左右平移”拉正，或换一个“同步信号长度”重新解码');
           toast('收到一幅气象传真图');
         }
       });

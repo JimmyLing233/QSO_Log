@@ -122,6 +122,15 @@ function freePort() {
     // 设置各分页
     await p.goto(U + '/#settings');
     for (const t of ['station', 'radio', 'link', 'data', 'system']) { await p.click('[data-tab="' + t + '"]'); await probeC('设置 · ' + t); }
+    // APRS 解码：数据包里带 HTML（注释、消息、对象名、状态、路径、第三方内层）
+    await p.evaluate(P => {
+      const lines = ['BG1XSS-9>APRS,WIDE1-1:!3954.12N/11623.45E>' + P, 'BG1XSS>APRS::BG1ABC   :' + P + '{1', 'BG1XSS>APRS:>' + P,
+        'BG1XSS>APRS:;' + (P + '         ').slice(0, 9) + '*092345z3954.12N/11623.45E>' + P, 'BG1XSS>APRS:}' + 'X>Y:' + P, P];
+      localStorage.setItem('qsolog.aprsInput', JSON.stringify(lines.join('\n')));
+      localStorage.setItem('qsolog.tool', '"aprs"');
+    }, P);
+    await p.goto(U + '/#tools'); await p.waitForTimeout(600); await probeC('APRS 解码');
+    for (let i = 1; i < 6; i++) { await p.click('.aprs-list tr[data-i="' + i + '"]'); await probeC('APRS 解码 · 第 ' + (i + 1) + ' 行'); }
     // 图片库
     await p.evaluate(() => { localStorage.setItem('qsolog.tool', '"gallery"'); });
     await p.goto(U + '/#tools'); await p.waitForTimeout(600); await probeC('图片库');

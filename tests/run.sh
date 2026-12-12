@@ -17,6 +17,7 @@ run "网页 HTTPS 与登录续期" python3 tests/test_https.py
 run "中继目录" python3 tests/test_repeaters.py
 if command -v node >/dev/null 2>&1; then
   run "解码器回归（SSTV / APT / 气象传真）" node tests/test_dsp.js
+  run "APRS 数据包解析" node tests/test_aprs.js
   if [ "$1" != "quick" ]; then
     if node -e "require('playwright')" >/dev/null 2>&1; then
       run "浏览器冒烟测试" node tests/test_ui.js

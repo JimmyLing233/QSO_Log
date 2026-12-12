@@ -2127,3 +2127,39 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 .fax-st td.mono { white-space: normal; word-spacing: -2px; }
 .fax-st td:first-child { width: 34%; }
 .fax-st td.note { width: 30%; min-width: 150px; }
+
+/* ================================================================ APRS 解码 */
+.aprs-in { resize: vertical; min-height: 76px; font-size: 13px; line-height: 1.6; }
+.aprs-try { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 16px; font-size: 13px; color: var(--ink-3); }
+.aprs-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; background: var(--surface); }
+.aprs-card h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: .06em; color: var(--ink-3); display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.aprs-card h4 svg { width: 15px; height: 15px; color: var(--accent); }
+.aprs-card dl { margin: 0; }
+.aprs-card dl > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.6; }
+.aprs-card dl > div:first-child { border-top: 0; }
+.aprs-card dt { color: var(--ink-3); }
+.aprs-card dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.aprs-card dd .muted { font-size: 12.5px; }
+.aprs-card dd a { color: var(--accent); display: inline-flex; align-items: center; gap: 4px; }
+.aprs-card dd a svg { width: 13px; height: 13px; }
+.aprs-raw { background: var(--surface-2); }
+.ap-line { font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; padding: 4px 0 8px; }
+.ap-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-3); }
+.ap-legend i { font-style: normal; display: inline-flex; align-items: center; gap: 5px; }
+.ap-legend i::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.ap-legend i { color: var(--ink-3); }
+.ap-legend i.ap-src::before { background: #2f80ed; } .ap-legend i.ap-dst::before { background: #8b5cf6; } .ap-legend i.ap-path::before { background: #8a8f98; }
+.ap-legend i.ap-q::before { background: #16a34a; } .ap-legend i.ap-dti::before { background: #e5484d; }
+.ap-line .ap-src, .aprs-card b.ap-src { color: #2f80ed; } .ap-line .ap-dst, .aprs-card b.ap-dst { color: #8b5cf6; } .ap-line .ap-path, .aprs-card b.ap-path { color: var(--ink-2); }
+.ap-line .ap-q, .aprs-card b.ap-q { color: #16a34a; } .ap-line .ap-dti, .aprs-card b.ap-dti { color: #e5484d; font-weight: 700; } .ap-line .ap-pay { color: var(--ink); }
+.ap-line .ap-bad { color: var(--warn); }
+:root[data-theme="dark"] .ap-line .ap-src, :root[data-theme="dark"] .aprs-card b.ap-src { color: #6aa8ff; }
+:root[data-theme="dark"] .ap-line .ap-dst, :root[data-theme="dark"] .aprs-card b.ap-dst { color: #b59cff; }
+:root[data-theme="dark"] .ap-line .ap-q, :root[data-theme="dark"] .aprs-card b.ap-q { color: #4ade80; }
+:root[data-theme="dark"] .ap-line .ap-dti, :root[data-theme="dark"] .aprs-card b.ap-dti { color: #ff7a7e; }
+.aprs-inner { background: var(--surface-2); }
+.aprs-inner .aprs-card { background: var(--surface); }
+.aprs-list { margin-bottom: 14px; max-height: 320px; overflow: auto; }
+.aprs-list tr[data-i] { cursor: pointer; }
+.aprs-list tr.on td { background: var(--accent-soft); }
+@media (max-width: 760px) { .aprs-card dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }

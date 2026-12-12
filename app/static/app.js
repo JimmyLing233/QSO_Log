@@ -2450,6 +2450,7 @@
     { id: 'sstv', icon: 'i-image', name: 'SSTV 解码', desc: '实时收听或录音文件解码慢扫描电视' },
     { id: 'fax', icon: 'i-fax', name: '气象传真', desc: 'JMH 等短波气象传真天气图' },
     { id: 'apt', icon: 'i-sat', name: '气象卫星 APT', desc: '解码 NOAA APT 录音' },
+    { id: 'aprs', icon: 'i-aprs', name: 'APRS 解码', desc: '解析 APRS 数据包：位置、路径、气象、消息' },
     { id: 'gallery', icon: 'i-gallery', name: '图片库', desc: 'SSTV 与卫星云图，可关联通联记录' }
   ];
   var Tools = { timer: null };
@@ -3011,7 +3012,128 @@
     render('');
   }
 
-  var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, fax: toolFax, apt: toolApt, gallery: toolGallery };
+  // ---------------------------------------------------------------- APRS 数据包解码（本地解析，不联网）
+  var APRS_EXAMPLES = [
+    ['位置（汽车）', 'BG1ABC-9>APDW16,WIDE1-1,WIDE2-1,qAR,BG1XYZ-10:!3954.12N/11623.45E>088/036/A=000150 Mobile in Beijing'],
+    ['Mic-E', 'BG1ABC-7>S32UVT,WIDE1-1,qAR,BG1XYZ-10:`(_fn"Oj/]"4-}=TM-D710 on the road'],
+    ['压缩位置', 'BG1ABC-9>APRS,WIDE2-1:=/5L!!<*e7>7P[Compressed'],
+    ['气象', 'BG1ABC-13>APRS,TCPIP*,qAC,T2CHINA:@092345z3954.12N/11623.45E_220/004g005t077r000p000P000h50b09900'],
+    ['遥测', 'BG1ABC-11>APRS,TCPIP*:T#005,199,000,255,073,123,01101001'],
+    ['对象', 'BG1ABC>APRS,WIDE2-1:;REPEATER *092345z3954.12N/11623.45Er439.460MHz T088 -500'],
+    ['消息', 'BG1ABC-9>APRS,WIDE1-1::BG1XYZ-7 :Hello from QSO Log{12'],
+    ['第三方转发', 'BG1XYZ-10>APRS,TCPIP*:}BG1ABC-7>APRS,TCPIP,BG1XYZ-10*:>Status via gateway']
+  ];
+  // APRS 惯用的 SSID 含义（WB4APR 建议，仅供参考，并非强制）
+  var APRS_SSID = { 0: '固定台（不带 SSID）', 1: '其他固定台 / 数字中继', 2: '其他 / 数字中继', 3: '其他 / 数字中继', 4: '其他 / 数字中继',
+    5: '其他网络（D-STAR、手机 App 等）', 6: '特别活动、卫星', 7: '手台', 8: '船、房车、第二台车', 9: '车载台', 10: '互联网、iGate、EchoLink',
+    11: '气球、飞机', 12: 'APRStt / 单向追踪器', 13: '气象站', 14: '货车', 15: '其他' };
+  function aprsDm(v, isLat) {
+    var a = Math.abs(v), d = Math.floor(a), m = (a - d) * 60;
+    return d + '° ' + m.toFixed(3) + '′ ' + (isLat ? (v >= 0 ? 'N' : 'S') : (v >= 0 ? 'E' : 'W'));
+  }
+  function toolAprs(box) {
+    box.innerHTML =
+      '<label class="field"><span class="field-label">数据包（TNC2 格式，可一次粘贴多行）</span>' +
+        '<textarea class="input mono aprs-in" rows="3" spellcheck="false" autocomplete="off" placeholder="BG1ABC-9>APRS,WIDE1-1,WIDE2-1:!3954.12N/11623.45E>Mobile"></textarea></label>' +
+      '<div class="aprs-try"><span>试试：</span>' + APRS_EXAMPLES.map(function (e, i) { return '<button type="button" class="chip" data-ex="' + i + '">' + esc(e[0]) + '</button>'; }).join('') + '</div>' +
+      '<div data-r="aprs"></div>' +
+      '<p class="tl-note">全部在浏览器里解析，不联网、不发送任何数据。支持位置（含压缩格式、位置模糊、DAO 精度扩展）、Mic-E、对象、物品、消息与确认、公告、状态、气象、遥测、原始 NMEA、第三方转发等。格式依据 APRS 协议规范 1.0.1 及 1.1/1.2 补充。</p>';
+    var ta = $('.aprs-in', box), out = $('[data-r="aprs"]', box), sel = 0, list = [];
+    ta.value = store('aprsInput') || APRS_EXAMPLES[0][1];
+    function row(k, v) { return v === '' || v == null ? '' : '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; }
+    function card(icn, title, body) { return body ? '<section class="aprs-card"><h4>' + icon(icn) + title + '</h4><dl>' + body + '</dl></section>' : ''; }
+    function colored(r) {
+      var raw = r.raw, gt = raw.indexOf('>'), colon = raw.indexOf(':');
+      if (gt < 0 || colon < 0 || r.from == null) return '<span class="ap-bad">' + esc(raw) + '</span>';
+      var head = raw.slice(gt + 1, colon).split(','), path = head.slice(1).map(function (p) {
+        var c = /^qA/.test(p) ? 'ap-q' : (r.igate && p.replace('*', '') === r.igate ? 'ap-q' : 'ap-path');
+        return '<span class="' + c + '">' + esc(p) + '</span>';
+      });
+      var info = raw.slice(colon + 1);
+      return '<span class="ap-src">' + esc(raw.slice(0, gt)) + '</span>&gt;<span class="ap-dst">' + esc(head[0]) + '</span>' +
+        (path.length ? ',' + path.join(',') : '') + ':<span class="ap-dti">' + esc(info.slice(0, 1)) + '</span><span class="ap-pay">' + esc(info.slice(1)) + '</span>';
+    }
+    function detail(r, nested) {
+      var h = '';
+      if (!nested) h += '<section class="aprs-card aprs-raw"><h4>' + icon('i-wave') + '数据包</h4><div class="mono ap-line">' + colored(r) + '</div>' +
+        '<div class="ap-legend"><i class="ap-src">源呼号</i><i class="ap-dst">目的地址（tocall）</i><i class="ap-path">路径</i><i class="ap-q">q 标记 / iGate</i><i class="ap-dti">数据类型与内容</i></div></section>';
+      if (r.error) h += '<div class="cert-warn">' + icon('i-alert') + '<span>' + esc(r.error) + '</span></div>';
+      if (r.from == null) return h;
+      var ssid = +(r.from.split('-')[1] || 0);
+      h += card('i-tower', '报头',
+        row('源呼号', '<b class="mono ap-src">' + esc(r.from) + '</b> <span class="muted">SSID ' + ssid + (APRS_SSID[ssid] ? ' · 常用于' + esc(APRS_SSID[ssid]) : '') + '</span>') +
+        row('目的地址', '<b class="mono ap-dst">' + esc(r.to) + '</b> <span class="muted">' + (r.type === 'mice' ? '这里的 6 位字符编码了纬度和 Mic-E 消息，不是收件人' : '标识发送的软件或设备（tocall），不是收件人' + (r.tocall ? '：' + esc(r.tocall) : '')) + '</span>') +
+        row('数据类型', '<b class="mono ap-dti">' + esc(r.dti === '\x1c' || r.dti === '\x1d' ? 'Mic-E' : r.dti) + '</b> ' + esc(r.typeName || '') +
+          (r.messaging != null ? '<span class="muted">（' + (r.messaging ? '支持' : '不支持') + '收消息' + (r.timestamp ? '，带时间戳' : '') + '）</span>' : '')) +
+        row('时间', r.timestamp ? esc(r.timestamp.text) : ''));
+      if (r.path && r.path.length) h += card('i-link', '路径与来源', r.path.map(function (p, i) {
+        return row(p.q ? 'q 标记' : (r.igate === p.call ? 'iGate / 服务器' : '第 ' + (i + 1) + ' 跳'), '<b class="mono ' + (p.q || r.igate === p.call ? 'ap-q' : 'ap-path') + '">' + esc(p.call) + (p.used ? '*' : '') + '</b> <span class="muted">' + esc(p.note) + '</span>');
+      }).join(''));
+      if (r.lat != null) {
+        var mine = gridBox(myGrid()), pi = mine ? pathInfo(mine, r) : null;
+        h += card('i-pin', '位置',
+          row('纬度', '<span class="mono">' + r.lat.toFixed(5) + '°</span> <span class="muted">' + aprsDm(r.lat, true) + '</span>') +
+          row('经度', '<span class="mono">' + r.lon.toFixed(5) + '°</span> <span class="muted">' + aprsDm(r.lon, false) + '</span>') +
+          row('网格', '<span class="mono">' + latLonToGrid(r.lat, r.lon, 6) + '</span>') +
+          row('格式', { uncompressed: '非压缩', compressed: '压缩（Base91）', mice: 'Mic-E', nmea: 'NMEA' }[r.format] + (r.ambiguity ? '，位置模糊 ' + r.ambiguity + ' 位（只精确到约 ' + ['', '0.1′', '1′', '10′', '1°'][r.ambiguity] + '）' : '') + (r.dao ? '，DAO ' + esc(r.dao) : '')) +
+          row('符号', r.symbol ? '<b class="mono">' + esc(r.symbol.table + r.symbol.code) + '</b> ' + esc(r.symbol.name) + (r.symbol.overlay ? '（叠加 ' + esc(r.symbol.overlay) + '）' : '') : '') +
+          row('距离', pi ? Math.round(pi.km) + ' km · 方位 ' + Math.round(pi.bearing) + '°（' + compass(pi.bearing) + '）<span class="muted">（相对我的网格 ' + esc(myGrid()) + '）</span>' : '') +
+          row('地图', '<a href="https://www.openstreetmap.org/?mlat=' + r.lat + '&amp;mlon=' + r.lon + '#map=13/' + r.lat + '/' + r.lon + '" target="_blank" rel="noopener noreferrer">在 OpenStreetMap 上打开 ' + icon('i-ext') + '</a>'));
+      }
+      var mv = row('航向', r.course != null ? r.course + '°（' + compass(r.course) + '）' : '') +
+        row('速度', r.speed_kmh != null ? r.speed_kmh + ' km/h <span class="muted">（' + round1(r.speed_kn) + ' 节）</span>' : '') +
+        row('海拔', r.altitude_m != null ? Math.round(r.altitude_m) + ' 米' + (r.altitude_ft != null ? ' <span class="muted">（' + r.altitude_ft + ' 英尺）</span>' : '') : '') +
+        row('作用范围', r.range_km != null ? r.range_km + ' km' : '') +
+        row('PHG', r.phg ? '功率 ' + r.phg.power_w + ' W · 天线高 ' + r.phg.height_m + ' 米 · 增益 ' + r.phg.gain_dbi + ' dBi · ' + r.phg.dir : '');
+      h += card('i-gauge', '运动与电台', mv);
+      if (r.mice) h += card('i-tower', 'Mic-E', row('状态消息', esc(r.mice.message)) + row('设备', esc(r.mice.device || '')) + row('数据', r.mice.current ? '当前 GPS 数据' : '旧数据'));
+      if (r.weather) {
+        var w = r.weather;
+        h += card('i-sun', '气象', row('风', (w.wind_dir != null ? w.wind_dir + '°（' + compass(w.wind_dir) + '） ' : '') + (w.wind_kmh != null ? w.wind_kmh + ' km/h' : '')) +
+          row('阵风', w.gust_kmh != null ? w.gust_kmh + ' km/h' : '') + row('温度', w.temp_c != null ? w.temp_c + ' °C' : '') +
+          row('湿度', w.humidity != null ? w.humidity + '%' : '') + row('气压', w.pressure_hpa != null ? w.pressure_hpa + ' hPa' : '') +
+          row('雨量', [w.rain_1h_mm != null ? '1 小时 ' + w.rain_1h_mm + ' mm' : '', w.rain_24h_mm != null ? '24 小时 ' + w.rain_24h_mm + ' mm' : '', w.rain_midnight_mm != null ? '零点以来 ' + w.rain_midnight_mm + ' mm' : ''].filter(Boolean).join(' · ')) +
+          row('光照', w.lum_wm2 != null ? w.lum_wm2 + ' W/m²' : '') + row('积雪', w.snow_cm != null ? w.snow_cm + ' cm' : ''));
+      }
+      if (r.telemetry) h += card('i-chart', '遥测', row('序号', esc(r.telemetry.seq)) + r.telemetry.analog.map(function (v, i) { return row('模拟量 ' + (i + 1), v == null ? '' : String(v)); }).join('') +
+        row('开关量', r.telemetry.bits ? '<span class="mono">' + esc(r.telemetry.bits) + '</span>' : '') + row('附注', esc(r.telemetry.comment)));
+      if (r.object) h += card('i-flag', r.type === 'item' ? '物品' : '对象', row('名称', '<b>' + esc(r.object.name) + '</b>') + row('状态', r.object.live ? '有效' : '已删除'));
+      if (r.message) h += card('i-book', r.type === 'bulletin' ? '公告' : '消息', row('收件人', '<b class="mono">' + esc(r.message.to) + '</b>') + row('类型', esc(r.message.kind || '')) +
+        row('内容', esc(r.message.text)) + row('消息编号', esc(r.message.id || r.message.ref || '')));
+      if (r.capabilities) h += card('i-tower', '站点能力', row('能力', esc(r.capabilities.join('、'))));
+      if (r.query != null) h += card('i-search', '查询', row('内容', '<span class="mono">' + esc(r.query) + '</span>'));
+      var extra = row('注释', esc(r.comment || '')) + row('状态', esc(r.status || '')) + row('NMEA', esc(r.nmea || '')) + row('前缀', esc(r.prefix || '')) +
+        (r.warnings.length ? row('提示', esc(r.warnings.join('；'))) : '');
+      h += card('i-edit', '注释与其他', extra);
+      if (r.inner) h += '<section class="aprs-card aprs-inner"><h4>' + icon('i-link') + '内层数据包（由 ' + esc(r.from) + ' 代为转发）</h4><div class="mono ap-line">' + colored(r.inner) + '</div>' + detail(r.inner, true) + '</section>';
+      return h;
+    }
+    function round1(v) { return Math.round(v * 10) / 10; }
+    function render() {
+      store('aprsInput', ta.value.slice(0, 20000));
+      list = QSOAPRS.parseLines(ta.value);
+      if (!list.length) { out.innerHTML = '<p class="tl-hint">粘贴一行 APRS 数据包，例如从 aprs.fi 的原始数据、APRS-IS、Dire Wolf 的输出里复制。</p>'; return; }
+      if (sel >= list.length) sel = 0;
+      var many = list.length > 1 ? '<div class="tl-table-wrap aprs-list"><table class="tl-table"><thead><tr><th>#</th><th>呼号</th><th>类型</th><th>位置</th><th>内容</th></tr></thead><tbody>' +
+        list.slice(0, 500).map(function (r, i) {
+          var pt = QSOAPRS.toPoint(r), w = r.weather;
+          var wsum = w ? [w.temp_c != null ? w.temp_c + ' °C' : '', w.wind_dir != null || w.wind_kmh != null ? '风 ' + (w.wind_dir != null ? w.wind_dir + '° ' : '') + (w.wind_kmh != null ? w.wind_kmh + ' km/h' : '') : '', w.humidity != null ? '湿度 ' + w.humidity + '%' : ''].filter(Boolean).join(' · ') : '';
+          return '<tr data-i="' + i + '"' + (i === sel ? ' class="on"' : '') + '><td>' + (i + 1) + '</td><td class="mono">' + esc(r.from || '—') + '</td><td>' + esc(r.error ? '⚠ ' + (r.typeName || '无法解析') : r.typeName || '') + '</td>' +
+            '<td class="mono">' + (pt ? latLonToGrid(pt.lat, pt.lon, 6) : '') + '</td><td class="note">' + esc(wsum || (pt && pt.comment) || (r.message && r.message.text) || r.comment || r.status || '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' + (list.length > 500 ? '<p class="tl-hint">只列出前 500 行。</p>' : '') : '';
+      out.innerHTML = many + detail(list[sel], false);
+    }
+    ta.addEventListener('input', debounce(function () { sel = 0; render(); }, 150));
+    box.addEventListener('click', function (e) {
+      var ex = e.target.closest('[data-ex]');
+      if (ex) { ta.value = APRS_EXAMPLES[+ex.getAttribute('data-ex')][1]; sel = 0; render(); return; }
+      var tr = e.target.closest('.aprs-list tr[data-i]');
+      if (tr) { sel = +tr.getAttribute('data-i'); render(); }
+    });
+    render();
+  }
+
+  var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, fax: toolFax, apt: toolApt, aprs: toolAprs, gallery: toolGallery };
   function renderTools() {
     var cur = store('tool') || 'grid';
     if (!TOOL_FN[cur]) cur = 'grid';

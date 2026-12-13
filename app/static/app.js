@@ -1669,6 +1669,11 @@
     $('#jsonbox').hidden = true;
     if (openCombo) openCombo.close();
     var v = (location.hash || '').replace('#', '');
+    if (v.indexOf('tools/') === 0) {   // 工具的独立地址：#tools/sstv
+      var tid = v.slice(6);
+      if (TOOL_FN[tid]) store('tool', tid);
+      v = 'tools';
+    }
     if (VIEWS.indexOf(v) === -1) v = 'log';
     App.view = v;
     VIEWS.forEach(function (name) { $('#view-' + name).hidden = name !== v; });
@@ -2474,24 +2479,60 @@
   }
 
   // ================================================================== 工具
+  var TOOL_GROUPS = [['calc', '计算'], ['ref', '速查'], ['prop', '传播'], ['data', '图像与数据']];
   var TOOLS = [
-    { id: 'grid', icon: 'i-globe', name: '网格计算', desc: '经纬度与网格互转，距离和天线方位' },
-    { id: 'antenna', icon: 'i-tower', name: '天线计算', desc: '偶极子、垂直、八木与同轴线长度' },
-    { id: 'swr', icon: 'i-gauge', name: '驻波与功率', desc: '驻波、回波损耗、dBm、馈线损耗、S 表' },
-    { id: 'link', icon: 'i-link', name: '链路预算', desc: 'EIRP、路径损耗、接收电平与视距' },
-    { id: 'bands', icon: 'i-wave', name: '波段速查', desc: '频率范围、各类证书可用功率、FT8 频率' },
-    { id: 'gray', icon: 'i-sun', name: '灰线与昼夜', desc: '实时昼夜分界线、日出日落时间' },
-    { id: 'solar', icon: 'i-spark', name: '太阳与传播', desc: '太阳通量、K 指数与短波传播估算' },
-    { id: 'tones', icon: 'i-tone', name: '亚音速查', desc: 'CTCSS 亚音频率与 DCS 数字码' },
-    { id: 'q', icon: 'i-book', name: 'Q 简语与缩语', desc: '常用 Q 简语、缩语与数字代码' },
-    { id: 'sstv', icon: 'i-image', name: 'SSTV 解码', desc: '实时收听或录音文件解码慢扫描电视' },
-    { id: 'sstvtx', icon: 'i-send', name: 'SSTV 发图', desc: '生成 SSTV 图像音频，用电台发出' },
-    { id: 'fax', icon: 'i-fax', name: '气象传真', desc: 'JMH 等短波气象传真天气图' },
-    { id: 'apt', icon: 'i-sat', name: '气象卫星 APT', desc: '解码 NOAA APT 录音' },
-    { id: 'aprs', icon: 'i-aprs', name: 'APRS 解码', desc: '解析 APRS 数据包' },
-    { id: 'gallery', icon: 'i-gallery', name: '图片库', desc: 'SSTV 与卫星云图，可关联通联记录' }
+    { id: 'grid', g: 'calc', icon: 'i-globe', name: '网格计算', desc: '经纬度与网格互转，距离和天线方位', kw: 'maidenhead locator 经纬度 距离 方位 qth 坐标' },
+    { id: 'antenna', g: 'calc', icon: 'i-tower', name: '天线计算', desc: '偶极子、垂直、八木与同轴线长度', kw: 'dipole yagi gp 波长 振子 同轴 馈线 巴伦' },
+    { id: 'swr', g: 'calc', icon: 'i-gauge', name: '驻波与功率', desc: '驻波、回波损耗、dBm、馈线损耗、S 表', kw: 'swr vswr dbm dbw mw 回波 衰减 s表 s meter' },
+    { id: 'link', g: 'calc', icon: 'i-link', name: '链路预算', desc: 'EIRP、路径损耗、接收电平与视距', kw: 'eirp erp fspl dbi 增益 视距 自由空间' },
+    { id: 'bands', g: 'ref', icon: 'i-wave', name: '波段速查', desc: '频率范围、各类证书可用功率、FT8 频率', kw: 'band plan 频段 ft4 ft8 频率 功率 操作证' },
+    { id: 'tones', g: 'ref', icon: 'i-tone', name: '亚音速查', desc: 'CTCSS 亚音频率与 DCS 数字码', kw: 'ctcss dcs 哑音 亚音频 中继' },
+    { id: 'q', g: 'ref', icon: 'i-book', name: 'Q 简语与缩语', desc: '常用 Q 简语、缩语与数字代码', kw: 'qso qth qsl qrz 73 88 cw 缩写' },
+    { id: 'gray', g: 'prop', icon: 'i-sun', name: '灰线与昼夜', desc: '实时昼夜分界线、日出日落时间', kw: 'greyline grayline 日出 日落 晨昏' },
+    { id: 'solar', g: 'prop', icon: 'i-spark', name: '太阳与传播', desc: '太阳通量、K 指数与短波传播估算', kw: 'sfi flux k a 指数 黑子 muf 电离层 传播' },
+    { id: 'sstv', g: 'data', icon: 'i-image', name: 'SSTV 解码', desc: '实时收听或录音文件解码慢扫描电视', kw: '慢扫描 接收 图像 robot martin scottie pd' },
+    { id: 'sstvtx', g: 'data', icon: 'i-send', name: 'SSTV 发图', desc: '生成 SSTV 图像音频，用电台发出', kw: '慢扫描 发射 发送 编码 图像' },
+    { id: 'fax', g: 'data', icon: 'i-fax', name: '气象传真', desc: 'JMH 等短波气象传真天气图', kw: 'wefax hf fax 天气图 jmh xsg' },
+    { id: 'apt', g: 'data', icon: 'i-sat', name: '气象卫星 APT', desc: '解码 NOAA APT 录音', kw: 'noaa 卫星 云图 137' },
+    { id: 'aprs', g: 'data', icon: 'i-aprs', name: 'APRS 解码', desc: '解析 APRS 数据包', kw: '数据包 信标 位置 mic-e beacon packet' },
+    { id: 'gallery', g: 'data', icon: 'i-gallery', name: '图片库', desc: 'SSTV 与卫星云图，可关联通联记录', kw: '图片 相册 图库 云图' }
   ];
   var Tools = { timer: null };
+
+  // 耗时计算放进 Web Worker；浏览器不支持或加载失败时退回页面里计算
+  var DspWorker = { w: null, seq: 0, wait: {}, broken: false };
+  function dspTask(cmd, p, transfer) {
+    function local() {
+      return new Promise(function (ok, no) { setTimeout(function () { try { ok(QSODSP.tasks[cmd](p)); } catch (e) { no(e); } }, 30); });
+    }
+    if (DspWorker.broken || !window.Worker) return local();
+    if (!DspWorker.w) {
+      try {
+        DspWorker.w = new Worker('/static/dspworker.js');
+        DspWorker.w.onmessage = function (e) {
+          var m = e.data, h = DspWorker.wait[m.id];
+          if (!h) return;
+          delete DspWorker.wait[m.id];
+          if (m.error) h.no(new Error(m.error)); else h.ok(m.r);
+        };
+        DspWorker.w.onerror = function (e) {
+          if (e && e.preventDefault) e.preventDefault();
+          DspWorker.broken = true;
+          var pending = DspWorker.wait; DspWorker.wait = {};
+          try { DspWorker.w.terminate(); } catch (x) { /* ignore */ }
+          DspWorker.w = null;
+          Object.keys(pending).forEach(function (k) { pending[k].retry(); });
+        };
+      } catch (e) { DspWorker.broken = true; return local(); }
+    }
+    return new Promise(function (ok, no) {
+      var id = ++DspWorker.seq;
+      // 交给 Worker 的数组会被转移；保留副本，Worker 出错时还能在页面里重算
+      var keep = transfer && transfer.length ? null : p;
+      DspWorker.wait[id] = { ok: ok, no: no, retry: function () { (keep ? Promise.resolve() : Promise.reject(new Error('后台计算失败，请重试'))).then(function () { return local(); }).then(ok, no); } };
+      DspWorker.w.postMessage({ id: id, cmd: cmd, p: p }, transfer || []);
+    });
+  }
 
   function toolFloat(v) {
     var s = String(v == null ? '' : v).trim().replace(/，/g, '.').replace(/[０-９．－]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
@@ -3331,13 +3372,29 @@
   }
 
   var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, sstvtx: toolSstvTx, fax: toolFax, apt: toolApt, aprs: toolAprs, gallery: toolGallery };
+  function toolMatch(t, q) {
+    if (!q) return true;
+    var hay = (t.name + ' ' + t.desc + ' ' + t.kw + ' ' + t.id).toLowerCase();
+    return q.split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0; });
+  }
+  // 工具列表：分组显示，可按名称、说明或关键词筛选；每个工具有独立地址 #tools/<id>
+  function renderToolNav(cur) {
+    var q = ($('#tool-search') ? $('#tool-search').value : '').trim().toLowerCase();
+    var html = TOOL_GROUPS.map(function (g) {
+      var items = TOOLS.filter(function (t) { return t.g === g[0] && toolMatch(t, q); });
+      if (!items.length) return '';
+      return '<div class="tool-group" role="group" aria-label="' + g[1] + '"><p class="tool-gh" aria-hidden="true">' + g[1] + '</p>' + items.map(function (t) {
+        return '<a class="tool-item" href="#tools/' + t.id + '" data-tool="' + t.id + '"' + (t.id === cur ? ' aria-current="page"' : '') + '>' + icon(t.icon) +
+          '<span><b>' + t.name + '</b><em>' + t.desc + '</em></span></a>';
+      }).join('') + '</div>';
+    }).join('');
+    $('#tool-nav').innerHTML = html || '<p class="tool-none">没有找到匹配的工具</p>';
+  }
   function renderTools() {
     var cur = store('tool') || 'grid';
     if (!TOOL_FN[cur]) cur = 'grid';
-    $('#tool-nav').innerHTML = TOOLS.map(function (t) {
-      return '<button type="button" class="tool-item" role="tab" data-tool="' + t.id + '" aria-selected="' + String(t.id === cur) + '" aria-controls="tool-panel">' + icon(t.icon) +
-        '<span><b>' + t.name + '</b><em>' + t.desc + '</em></span></button>';
-    }).join('');
+    if (location.hash !== '#tools/' + cur && history.replaceState) history.replaceState(null, '', '#tools/' + cur);
+    renderToolNav(cur);
     var t = TOOLS.filter(function (x) { return x.id === cur; })[0];
     clearInterval(Tools.timer);
     if (Tools.cleanup) { Tools.cleanup(); Tools.cleanup = null; }
@@ -3345,14 +3402,24 @@
     panel.innerHTML = '<header class="tool-head"><h2>' + t.name + '</h2><p>' + t.desc + '</p></header><div class="tool-body"></div>';
     panel.setAttribute('aria-label', t.name);
     TOOL_FN[cur]($('.tool-body', panel));
+    if (Tools.focusId) {   // 从列表切换工具后，焦点留在列表里刚选的那一项
+      var f = $('#tool-nav [data-tool="' + Tools.focusId + '"]'); Tools.focusId = null;
+      if (f) f.focus();
+    }
+    if (Tools.scrollPanel) { Tools.scrollPanel = false; $('#tool-panel').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }); }
+  }
+  function openTool(id, fromNav) {
+    if (!TOOL_FN[id]) return;
+    store('tool', id);
+    if (fromNav) { Tools.focusId = id; Tools.scrollPanel = window.matchMedia('(max-width: 720px)').matches; }
+    if (location.hash === '#tools/' + id) renderTools(); else location.hash = 'tools/' + id;
   }
   function initTools() {
     $('#tool-nav').addEventListener('click', function (e) {
       var b = e.target.closest('[data-tool]');
-      if (!b) return;
-      store('tool', b.getAttribute('data-tool'));
-      renderTools();
-      if (window.matchMedia('(max-width: 720px)').matches) $('#tool-panel').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      if (!b || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;   // 允许在新标签页打开
+      e.preventDefault();
+      openTool(b.getAttribute('data-tool'), true);
     });
     $('#tool-nav').addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -3360,7 +3427,13 @@
       if (i < 0) return;
       e.preventDefault();
       var n = items[(i + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length];
-      n.focus(); n.click(); setTimeout(function () { var x = $('[data-tool="' + n.getAttribute('data-tool') + '"]'); if (x) x.focus(); }, 0);
+      openTool(n.getAttribute('data-tool'), true);
+    });
+    var search = $('#tool-search');
+    search.addEventListener('input', function () { renderToolNav(store('tool') || 'grid'); });
+    search.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); var first = $('#tool-nav [data-tool]'); if (first) openTool(first.getAttribute('data-tool'), true); }
+      if (e.key === 'Escape' && search.value) { e.preventDefault(); search.value = ''; renderToolNav(store('tool') || 'grid'); }
     });
   }
 
@@ -3720,17 +3793,14 @@
     function generate() {
       var m = mode(), btn = $('[data-gen]', box);
       btn.disabled = true; out.innerHTML = '<p class="tl-hint">正在生成音频并模拟手台信道自检…' + (sstvSeconds(m) > 150 ? '（长模式需要几秒钟）' : '') + '</p>';
-      setTimeout(function () {
+      var img = pv.getContext('2d').getImageData(0, 0, m.w, m.h), call = q('t1').value.trim().toUpperCase();
+      var cwOk = q('cw').checked && /^[A-Z0-9\/]{3,12}$/.test(call);
+      // 自检：模拟“外放 → 手台麦克风 → FM 信道”，再用本程序的解码器解一遍（在后台线程里算）
+      dspTask('sstvtx', { img: { width: img.width, height: img.height, data: img.data }, vis: m.vis,
+        opts: { fs: SSTV_TX_RATE, level: 0.9, voxMs: +q('vox').value, cwId: cwOk ? 'DE ' + call : '' }, checkRate: SSTV_RATE }).then(function (t) {
+        if (!document.body.contains(box)) return;
         try {
-          var img = pv.getContext('2d').getImageData(0, 0, m.w, m.h), call = q('t1').value.trim().toUpperCase();
-          var cwOk = q('cw').checked && /^[A-Z0-9\/]{3,12}$/.test(call);
-          var enc = QSODSP.encodeSSTV(img, m.vis, { fs: SSTV_TX_RATE, level: 0.9, voxMs: +q('vox').value, cwId: cwOk ? 'DE ' + call : '' });
-          // 自检：模拟“外放 → 手台麦克风 → FM 信道”，再用本程序的解码器解一遍
-          var sim = QSODSP.simulateRadio(enc.samples, enc.fs, {}), rs = new QSODSP.Resampler(enc.fs, SSTV_RATE).process(sim);
-          var res = null, vis = null;
-          var dec = new QSODSP.SSTVDecoder(SSTV_RATE, { file: true, onStart: function (mm, code) { vis = code; }, onDone: function (r) { res = res || r; } });
-          for (var i = 0; i < rs.length; i += 8192) dec.push(rs.subarray(i, i + 8192));
-          dec.finish();
+          var enc = { samples: t.samples, fs: t.fs, seconds: t.seconds }, res = t.res, vis = t.vis;
           var err = 0, n = 0;
           if (res) for (var y = 2; y < Math.min(res.rows, m.h) - 2; y += 2) for (var x = 2; x < m.w - 2; x += 2) {
             var o = (y * m.w + x) * 4;
@@ -3753,9 +3823,10 @@
             var cc = $('[data-chk]', out); cc.width = res.width; cc.height = Math.min(res.rows, res.height);
             cc.getContext('2d').putImageData(new ImageData(res.data.slice(0, cc.width * cc.height * 4), cc.width, cc.height), 0, 0);
           }
+          if (Tools.afterTx) Tools.afterTx(built, pv);
         } catch (e) { out.innerHTML = '<p class="tl-warn">' + esc(e.message) + '</p>'; }
         btn.disabled = false;
-      }, 30);
+      }, function (e) { out.innerHTML = '<p class="tl-warn">' + esc(e.message) + '</p>'; btn.disabled = false; });
     }
     function play(samples, rate, label, onEnd) {
       stop();
@@ -3914,22 +3985,21 @@
         onTone: function (ioc) { status.innerHTML = '收到开始信号（IOC ' + ioc + '）…'; },
         onStart: function (i) {
           // 新的一幅开始：清空画布和上一幅的调整项
-          adj.hidden = true; $('[data-save]', box).innerHTML = ''; res = null;
+          adj.hidden = true; $('[data-save]', box).innerHTML = ''; res = null; clearTimeout(pend.t); pend.t = 0; pend.rows = [];
           info = i; canvas.classList.remove('idle'); canvas.width = i.width; canvas.height = 60; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
           status.innerHTML = '<b>WEFAX</b> · IOC ' + i.ioc + (i.manual ? ' · 手动开始' : ' · 正在定相…');
         },
         onPhase: function (p) { status.innerHTML = '<b>WEFAX</b> · ' + faxParams(p.lpm, info.ioc, p.pulseMs) + ' · 时钟偏差 ' + Math.round(p.ppm) + ' ppm · 正在接收…'; },
         onLine: function (d, n, row) {
-          if (n >= canvas.height) {   // 画布按需加高
-            var keep = ctx.getImageData(0, 0, canvas.width, canvas.height), h = canvas.height * 2;   // 只在加高时读回，次数很少
-            canvas.height = h; ctx.putImageData(keep, 0, 0);
-          }
-          var img = ctx.createImageData(d.width, 1);
-          for (var x = 0; x < d.width; x++) { var o = x * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = row[x]; img.data[o + 3] = 255; }
-          ctx.putImageData(img, 0, n);
-          if (n % 10 === 0) status.innerHTML = '<b>WEFAX</b> · ' + faxParams(d.lpm, d.ioc, d.phased ? d.pulseMs : 0) + ' · 第 ' + (n + 1) + ' 行';
+          // 先攒起来，每 0.2 秒一次画到画布上：大画布每次重绘都很费时，逐行画会让页面卡顿
+          if (!pend.rows.length) pend.start = n;
+          if (n !== pend.start + pend.rows.length) { flushLines(); pend.start = n; }
+          pend.rows.push(row.slice ? row.slice() : Array.prototype.slice.call(row));
+          pend.d = d;
+          if (!pend.t) pend.t = setTimeout(flushLines, 200);
         },
         onDone: function (r) {
+          flushLines();
           if (r.height < 20) { status.textContent = '图像太短，已丢弃'; return; }
           res = r;
           q('ppm').value = r.ppm; q('shift').value = 0; q('invert').checked = false; q('rot').checked = false;
@@ -3938,6 +4008,26 @@
           toast('收到一幅气象传真图');
         }
       });
+    }
+    var pend = { rows: [], start: 0, t: 0, d: null };
+    function flushLines() {
+      clearTimeout(pend.t); pend.t = 0;
+      var rows = pend.rows, d = pend.d;
+      if (!rows.length || !document.body.contains(box)) { pend.rows = []; return; }
+      pend.rows = [];
+      var last = pend.start + rows.length;
+      if (last > canvas.height) {   // 画布按需加高（只在加高时读回，次数很少）
+        var keep = ctx.getImageData(0, 0, canvas.width, canvas.height), h = canvas.height;
+        while (h < last) h *= 2;
+        canvas.height = h; ctx.putImageData(keep, 0, 0);
+      }
+      var w = d.width, img = ctx.createImageData(w, rows.length), px = img.data;
+      for (var y = 0; y < rows.length; y++) {
+        var row = rows[y], o = y * w * 4;
+        for (var x = 0; x < w; x++, o += 4) { px[o] = px[o + 1] = px[o + 2] = row[x]; px[o + 3] = 255; }
+      }
+      ctx.putImageData(img, 0, pend.start);
+      status.innerHTML = '<b>WEFAX</b> · ' + faxParams(d.lpm, d.ioc, d.phased ? d.pulseMs : 0) + ' · 第 ' + last + ' 行';
     }
     function redraw() {
       if (!res) return;
@@ -3976,11 +4066,14 @@
       status.textContent = '正在读取 ' + f.name + ' …';
       f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, FAX_RATE); }).then(function (a) {
         status.textContent = '正在解码（' + Math.round(a.duration / 60) + ' 分钟录音）…';
-        var d = makeDecoder(true), pos = 0, chunk = FAX_RATE * 10;
+        var d = makeDecoder(true), pos = 0, chunk = FAX_RATE;
         (function step() {
           if (!document.body.contains(box)) return;
-          var end = Math.min(a.samples.length, pos + chunk);
-          d.push(a.samples.subarray(pos, end)); pos = end;
+          var t0 = Date.now();
+          do {
+            var end = Math.min(a.samples.length, pos + chunk);
+            d.push(a.samples.subarray(pos, end)); pos = end;
+          } while (pos < a.samples.length && Date.now() - t0 < 25);
           bar.style.width = (pos / a.samples.length * 100).toFixed(1) + '%';
           if (pos < a.samples.length) { setTimeout(step, 0); return; }
           d.finish(); prog.hidden = true;
@@ -4070,7 +4163,7 @@
       f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, QSODSP.APT_RATE); }).then(function (a) {
         status.textContent = '正在解码 ' + Math.round(a.duration) + ' 秒录音，请稍候…';
         bar.style.width = '30%';
-        return new Promise(function (ok) { setTimeout(function () { ok(QSODSP.decodeAPT(a.samples, QSODSP.APT_RATE)); }, 50); });
+        return dspTask('apt', { samples: a.samples }, [a.samples.buffer]);
       }).then(function (r) {
         prog.hidden = true;
         if (r.height < 10) { status.textContent = '没有解出图像：录音太短或不是 APT 信号'; return; }

@@ -895,6 +895,38 @@
     return y2;
   }
 
-  root.QSODSP = { encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
+  // ================================================================== 后台任务（在 Web Worker 里运行，不卡页面；没有 Worker 时在页面里直接运行）
+  // 每个任务只收发可结构化克隆的数据（数组、TypedArray、普通对象）。
+  var tasks = {
+    // SSTV 发图：编码，并可选“模拟手台信道 → 解码”自检
+    sstvtx: function (p) {
+      var enc = encodeSSTV(p.img, p.vis, p.opts);
+      var out = { samples: enc.samples, fs: enc.fs, seconds: enc.seconds, res: null, vis: null };
+      if (p.checkRate) {
+        var sim = simulateRadio(enc.samples, enc.fs, {}), rs = new Resampler(enc.fs, p.checkRate).process(sim), res = null;
+        var dec = new SSTVDecoder(p.checkRate, { file: true, onStart: function (mm, code) { out.vis = code; }, onDone: function (r) { res = res || r; } });
+        for (var i = 0; i < rs.length; i += 8192) dec.push(rs.subarray(i, i + 8192));
+        dec.finish();
+        if (res) out.res = { width: res.width, height: res.height, rows: res.rows, data: res.data };
+      }
+      return out;
+    },
+    // NOAA APT 整段录音解码
+    apt: function (p) {
+      var r = decodeAPT(p.samples, APT_RATE);
+      return { width: r.width, height: r.height, rows: r.rows, data: r.data, starts: r.starts };
+    }
+  };
+  function taskTransfer(r) {
+    var t = [];
+    (function walk(o, depth) {
+      if (!o || depth > 3) return;
+      if (ArrayBuffer.isView(o)) { if (t.indexOf(o.buffer) < 0) t.push(o.buffer); return; }
+      if (typeof o === 'object') Object.keys(o).forEach(function (k) { walk(o[k], depth + 1); });
+    })(r, 0);
+    return t;
+  }
+
+  root.QSODSP = { tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
     FreqDemod: FreqDemod, lowpass: lowpass, Resampler: Resampler, median3: median3 };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -344,8 +344,14 @@
           <p class="view-hint">除“太阳与传播”外都在本地计算，不需要联网</p>
         </header>
         <div class="tools">
-          <nav class="tool-nav" id="tool-nav" role="tablist" aria-label="工具列表" aria-orientation="vertical"></nav>
-          <section class="card tool-panel" id="tool-panel" role="tabpanel" tabindex="-1"></section>
+          <div class="tool-side">
+            <label class="search tool-search">
+              <svg viewBox="0 0 24 24"><use href="#i-search"/></svg>
+              <input id="tool-search" class="input" type="search" placeholder="搜索工具：驻波、亚音…" autocomplete="off" spellcheck="false" aria-label="搜索工具" aria-controls="tool-nav">
+            </label>
+            <nav class="tool-nav" id="tool-nav" aria-label="工具列表"></nav>
+          </div>
+          <section class="card tool-panel" id="tool-panel" role="region" tabindex="-1"></section>
         </div>
       </section>
 

@@ -91,6 +91,20 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
     const tools = await p.$$eval('#tool-nav [data-tool]', a => a.map(x => x.getAttribute('data-tool')));
     for (const t of tools) { await p.click('[data-tool="' + t + '"]'); await p.waitForTimeout(150); }
     check('工具页：' + tools.length + ' 个工具都能打开', tools.length >= 10 && !errs.length, errs.join(' | '));
+    check('工具页：分组显示', (await p.$$eval('#tool-nav .tool-gh', a => a.map(x => x.textContent))).join() === '计算,速查,传播,图像与数据');
+    check('工具页：地址跟随当前工具', (await p.evaluate(() => location.hash)) === '#tools/' + tools[tools.length - 1]);
+    await p.goto(U + '/#tools/aprs');
+    await p.waitForSelector('#tool-panel h2');
+    check('工具页：独立地址直接打开', (await p.textContent('#tool-panel h2')) === 'APRS 解码' && (await p.getAttribute('[data-tool="aprs"]', 'aria-current')) === 'page');
+    await p.fill('#tool-search', 'ctcss');
+    const found = await p.$$eval('#tool-nav [data-tool]', a => a.map(x => x.getAttribute('data-tool')));
+    check('工具页：搜索关键词', found.join() === 'tones', found.join());
+    await p.press('#tool-search', 'Enter');
+    await p.waitForTimeout(200);
+    check('工具页：搜索后回车打开', (await p.textContent('#tool-panel h2')) === '亚音速查' && (await p.evaluate(() => location.hash)) === '#tools/tones');
+    await p.fill('#tool-search', 'zzzz');
+    check('工具页：没有匹配时提示', (await p.textContent('#tool-nav')).includes('没有找到'));
+    await p.fill('#tool-search', '');
 
     // ---- 打印 / PDF
     await p.goto(U + '/#book');

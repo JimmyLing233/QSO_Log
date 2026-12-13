@@ -238,6 +238,31 @@ for (const [name, list, chan] of [
   check(name, r.imgs === list.length && r.got.join() === want.join(), '图像 ' + r.imgs + ' 呼号 ' + JSON.stringify(r.got));
 }
 check('FSK ID：只保留可用字符', D.fskIdText('bg1ux 中文!') === 'BG1UX');
+// ---- CW：编码时间与解码
+const T20 = D.cwTiming(20), TF = D.cwTiming(18, 10);
+check('CW 时间：20 WPM 点长 60 ms、字间 180 ms、词间 420 ms', T20.dit === 60 && T20.charGap === 180 && T20.wordGap === 420);
+check('CW 时间：Farnsworth 18/10 拉长字间与词间', Math.abs(TF.dit - 66.67) < 0.01 && TF.charGap > 3 * TF.dit && Math.abs(TF.wordGap / TF.charGap - 7 / 3) < 1e-9);
+check('CW：PARIS 正好 50 个点长', (() => { const e = D.encodeCW('PARIS', { fs: 8000, wpm: 20, leadMs: 0, tailMs: 0 }); return Math.abs(e.seconds - 43 * 0.06) < 1e-9; })());
+check('CW：勤务符号连发', D.cwUnits('CQ <SK> <XX>').map(u => u.ch).join('|') === 'C|Q| |<SK>| |X|X');
+function cwLev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+const CWTXT = 'CQ CQ DE BG1UX BG1UX K <SK> 599 5NN TU 73 QTH BEIJING';
+for (const [name, o, maxCer, wpmTol] of [
+  ['CW 解码 20 WPM 无噪声', { wpm: 20, hz: 700 }, 0, 1],
+  ['CW 解码 12 WPM', { wpm: 12, hz: 600, noise: 0.05 }, 0.02, 1],
+  ['CW 解码 40 WPM', { wpm: 40, hz: 550, noise: 0.05 }, 0.03, 2],
+  ['CW 解码 Farnsworth 15/5', { wpm: 15, eff: 5, hz: 700, noise: 0.05 }, 0.05, 1],
+  ['CW 解码 手键节奏 ±15%', { wpm: 18, hz: 650, noise: 0.1, jitter: 0.15 }, 0.02, 2],
+  ['CW 解码 强噪声', { wpm: 25, hz: 1000, noise: 0.5 }, 0.02, 2]
+]) {
+  const e = D.encodeCW(CWTXT, { fs: 8000, wpm: o.wpm, eff: o.eff, hz: o.hz, level: 0.5, jitter: o.jitter, seed: 3 });
+  const x = e.samples.map(v => v + (o.noise || 0) * gauss());
+  let out = ''; const dec = new D.CWDecoder(8000, { onChar: c => { out += c; } });
+  for (let i = 0; i < x.length; i += 512) dec.push(x.subarray(i, i + 512));
+  dec.finish();
+  const cer = cwLev(out.trim(), CWTXT) / CWTXT.length, st = dec.status();
+  check(name, cer <= maxCer && Math.abs(st.wpm - o.wpm) <= wpmTol && Math.abs(st.hz - o.hz) <= 15, JSON.stringify(out.trim()) + ' ' + st.wpm + ' WPM ' + st.hz + ' Hz');
+}
+check('CW 解码：只有噪声时不出字', (() => { const x = new Float32Array(8000 * 5).map(() => 0.3 * gauss()); let out = ''; const dec = new D.CWDecoder(8000, { onChar: c => { out += c; } }); dec.push(x); dec.finish(); return out.replace(/ /g, '').length <= 2; })());
 check('SSTV 发图：尺寸不对时报错', (() => { try { D.encodeSSTV({ width: 10, height: 10, data: new Uint8ClampedArray(400) }, 8); return false; } catch (e) { return /尺寸/.test(e.message); } })());
 
 // ---- NOAA APT

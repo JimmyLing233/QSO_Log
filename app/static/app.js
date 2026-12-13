@@ -2479,7 +2479,7 @@
   }
 
   // ================================================================== 工具
-  var TOOL_GROUPS = [['calc', '计算'], ['ref', '速查'], ['prop', '传播'], ['data', '图像与数据']];
+  var TOOL_GROUPS = [['calc', '计算'], ['ref', '速查'], ['prop', '传播'], ['cw', 'CW 电报'], ['data', '图像与数据']];
   var TOOLS = [
     { id: 'grid', g: 'calc', icon: 'i-globe', name: '网格计算', desc: '经纬度与网格互转，距离和天线方位', kw: 'maidenhead locator 经纬度 距离 方位 qth 坐标' },
     { id: 'antenna', g: 'calc', icon: 'i-tower', name: '天线计算', desc: '偶极子、垂直、八木与同轴线长度', kw: 'dipole yagi gp 波长 振子 同轴 馈线 巴伦' },
@@ -2490,6 +2490,9 @@
     { id: 'q', g: 'ref', icon: 'i-book', name: 'Q 简语与缩语', desc: '常用 Q 简语、缩语与数字代码', kw: 'qso qth qsl qrz 73 88 cw 缩写' },
     { id: 'gray', g: 'prop', icon: 'i-sun', name: '灰线与昼夜', desc: '实时昼夜分界线、日出日落时间', kw: 'greyline grayline 日出 日落 晨昏' },
     { id: 'solar', g: 'prop', icon: 'i-spark', name: '太阳与传播', desc: '太阳通量、K 指数与短波传播估算', kw: 'sfi flux k a 指数 黑子 muf 电离层 传播' },
+    { id: 'cw', g: 'cw', icon: 'i-key', name: '电码与发报', desc: '电码表、文字转电码播放、速度换算', kw: 'cw morse 摩尔斯 莫尔斯 电码 wpm farnsworth 发报 勤务符号' },
+    { id: 'cwpractice', g: 'cw', icon: 'i-ear', name: '抄收练习', desc: 'Koch 法、随机组、呼号、报文，自动核对', kw: 'cw morse koch 练习 抄收 听力 考试' },
+    { id: 'cwdec', g: 'cw', icon: 'i-wave', name: 'CW 解码', desc: '实时收听或录音文件转成文字', kw: 'cw morse decode 解码 抄报 自动' },
     { id: 'sstv', g: 'data', icon: 'i-image', name: 'SSTV 解码', desc: '实时收听或录音文件解码慢扫描电视', kw: '慢扫描 接收 图像 robot martin scottie pd' },
     { id: 'sstvtx', g: 'data', icon: 'i-send', name: 'SSTV 发图', desc: '生成 SSTV 图像音频，用电台发出', kw: '慢扫描 发射 发送 编码 图像' },
     { id: 'fax', g: 'data', icon: 'i-fax', name: '气象传真', desc: 'JMH 等短波气象传真天气图', kw: 'wefax hf fax 天气图 jmh xsg' },
@@ -3057,6 +3060,363 @@
     gain('dbi'); link(); los();
   }
 
+  // ---------------------------------------------------------------- CW 电报：电码与发报、抄收练习、解码
+  var CW_RATE = 22050, CW_DEC_RATE = 8000;
+  // Koch 法的字符顺序：先学 K、M，再逐个加新字符
+  var KOCH = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
+  function cwOpts() {
+    var o = store('cwOpts') || {};
+    return { wpm: o.wpm || 20, eff: o.eff || 0, hz: o.hz || 700, level: o.level || 60 };
+  }
+  function cwSettingsHtml(o) {
+    return '<div class="tl-grid tl-4">' +
+      '<label class="field tl-field"><span class="field-label">速度<em>WPM</em></span><input class="input mono" data-cw="wpm" type="number" min="5" max="50" step="1" value="' + o.wpm + '"></label>' +
+      '<label class="field tl-field"><span class="field-label">Farnsworth<em>整体速度</em></span><select class="input select" data-cw="eff"><option value="0">不用</option>' +
+        [5, 8, 10, 12, 15, 18].map(function (v) { return '<option value="' + v + '"' + (o.eff === v ? ' selected' : '') + '>' + v + ' WPM</option>'; }).join('') + '</select></label>' +
+      '<label class="field tl-field"><span class="field-label">音调<em>Hz</em></span><input class="input mono" data-cw="hz" type="number" min="300" max="1200" step="10" value="' + o.hz + '"></label>' +
+      '<label class="field tl-field"><span class="field-label">音量<em data-cw-lv>' + o.level + '%</em></span><input type="range" data-cw="level" min="5" max="100" value="' + o.level + '"></label>' +
+    '</div>';
+  }
+  function cwReadOpts(box) {
+    var g = function (k) { var el = $('[data-cw="' + k + '"]', box); return el ? +el.value : 0; };
+    var o = { wpm: Math.max(5, Math.min(50, g('wpm') || 20)), eff: g('eff'), hz: Math.max(300, Math.min(1200, g('hz') || 700)), level: Math.max(5, Math.min(100, g('level') || 60)) };
+    if (o.eff >= o.wpm) o.eff = 0;
+    store('cwOpts', o);
+    return o;
+  }
+  // 播放一段采样；返回停止函数。onTick(秒) 用于同步显示当前字符
+  function cwPlay(samples, rate, level, onTick, onEnd) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { toast('这个浏览器不能播放音频', 'err'); return function () {}; }
+    var ctx = new AC(), buf = ctx.createBuffer(1, samples.length, rate), src = ctx.createBufferSource(), gain = ctx.createGain(), timer = null, done = false;
+    buf.getChannelData(0).set(samples);
+    gain.gain.value = level / 100;
+    src.buffer = buf; src.connect(gain); gain.connect(ctx.destination);
+    var t0 = ctx.currentTime + 0.05;
+    src.start(t0);
+    if (onTick) timer = setInterval(function () { onTick(ctx.currentTime - t0); }, 40);
+    function stop() {
+      if (done) return; done = true;
+      clearInterval(timer);
+      try { src.stop(); } catch (e) { /* 已停止 */ }
+      ctx.close();
+      if (onEnd) onEnd();
+    }
+    src.onended = stop;
+    return stop;
+  }
+  function morseText(code) { return code.replace(/\./g, '·').replace(/-/g, '−'); }
+
+  function toolCw(box) {
+    var o = cwOpts(), me = (App.settings && App.settings.me) || {};
+    var chars = Object.keys(QSODSP.MORSE);
+    var group = function (title, list) {
+      return '<h3 class="sol-h">' + title + '</h3><div class="cw-table">' + list.map(function (c) {
+        var code = c.charAt(0) === '<' ? QSODSP.PROSIGNS[c.slice(1, -1)] : QSODSP.MORSE[c];
+        return '<button type="button" class="cw-key" data-cw-char="' + esc(c) + '" title="点按播放"><b>' + esc(c) + '</b><span>' + morseText(code) + '</span></button>';
+      }).join('') + '</div>';
+    };
+    box.innerHTML =
+      '<section class="tl-sec"><h3>发报</h3>' +
+        '<label class="field tl-field"><span class="field-label">要发的内容<em>勤务符号写成 &lt;SK&gt;、&lt;AR&gt;、&lt;KN&gt;、&lt;BT&gt;</em></span>' +
+          '<textarea class="input mono upper cw-text" data-cw-text rows="2" maxlength="500" spellcheck="false" autocapitalize="characters">' + esc('CQ CQ DE ' + (me.call || 'BG1ABC') + ' ' + (me.call || 'BG1ABC') + ' K') + '</textarea></label>' +
+        cwSettingsHtml(o) +
+        '<div class="tl-actions"><button type="button" class="btn btn-primary" data-cw-play>' + icon('i-wave') + '播放</button>' +
+          '<button type="button" class="btn btn-ghost" data-cw-stop>停止</button>' +
+          '<button type="button" class="btn btn-ghost" data-cw-wav>' + icon('i-down') + '下载 WAV</button><span class="tl-hint" data-cw-dur></span></div>' +
+        '<div class="cw-show mono" data-cw-show aria-live="off"></div>' +
+      '</section>' +
+      '<section class="tl-sec"><h3>速度换算</h3><div class="tl-result" data-cw-calc></div></section>' +
+      '<section class="tl-sec">' +
+        group('字母', chars.filter(function (c) { return /[A-Z]/.test(c); })) +
+        group('数字', chars.filter(function (c) { return /[0-9]/.test(c); })) +
+        group('标点', chars.filter(function (c) { return !/[A-Z0-9]/.test(c); })) +
+        group('勤务符号（连发，中间不留字间隔）', Object.keys(QSODSP.PROSIGNS).map(function (k) { return '<' + k + '>'; })) +
+      '</section>' +
+      '<p class="tl-note">时间按 PARIS 标准：点长 = 1200 ÷ WPM 毫秒，划 = 3 个点长，点划之间 1 个点长，字符之间 3 个，词之间 7 个。' +
+        'Farnsworth：字符按设定的速度发，字符和词之间的间隔按较慢的“整体速度”拉长，适合初学时先记住每个字符的节奏。声音的起落各有 5 毫秒的渐变，听起来不会“咔嗒”响。</p>';
+    initControls(box);
+    var stopFn = null, text = $('[data-cw-text]', box), show = $('[data-cw-show]', box);
+    function build() {
+      var p = cwReadOpts(box);
+      return { p: p, enc: QSODSP.encodeCW(text.value, { fs: CW_RATE, wpm: p.wpm, eff: p.eff, hz: p.hz, level: 0.9 }) };
+    }
+    function calc() {
+      var p = cwReadOpts(box), T = QSODSP.cwTiming(p.wpm, p.eff), u = QSODSP.cwUnits(text.value);
+      $('[data-cw-calc]', box).innerHTML =
+        outRow('点长', fixed(T.dit, 0) + ' ms', '划 ' + fixed(T.dah, 0) + ' ms') +
+        outRow('字符间隔', fixed(T.charGap, 0) + ' ms', '词间隔 ' + fixed(T.wordGap, 0) + ' ms') +
+        outRow('每分钟', '约 ' + p.wpm * 5 + ' 个字符', (p.eff ? '整体约 ' + p.eff * 5 + ' 个' : '按平均 5 个字符一个词'));
+      show.innerHTML = u.map(function (x, i) {
+        return x.ch === ' ' ? '<span class="cw-sp"></span>' : '<span class="cw-u" data-i="' + i + '"><b>' + esc(x.ch) + '</b><i>' + morseText(x.code) + '</i></span>';
+      }).join('');
+      $('[data-cw-lv]', box).textContent = p.level + '%';
+    }
+    function stop() { if (stopFn) { var f = stopFn; stopFn = null; f(); } }
+    Tools.cleanup = stop;
+    box.addEventListener('input', debounce(calc, 150));
+    box.addEventListener('change', calc);
+    box.addEventListener('click', function (e) {
+      var k = e.target.closest('[data-cw-char]');
+      if (k) {
+        stop();
+        var p = cwReadOpts(box), c = k.getAttribute('data-cw-char');
+        stopFn = cwPlay(QSODSP.encodeCW(c, { fs: CW_RATE, wpm: p.wpm, hz: p.hz, level: 0.9, leadMs: 50 }).samples, CW_RATE, p.level);
+        return;
+      }
+      if (e.target.closest('[data-cw-stop]')) { stop(); return; }
+      if (e.target.closest('[data-cw-play]')) {
+        stop();
+        var b = build(), units = $$('.cw-u', show), marks = b.enc.marks, idx = -1;
+        if (!marks.length) { toast('没有可以发的字符', 'err'); return; }
+        $('[data-cw-dur]', box).textContent = '时长 ' + sstvDur(b.enc.seconds);
+        stopFn = cwPlay(b.enc.samples, CW_RATE, b.p.level, function (t) {
+          var i = 0; while (i + 1 < marks.length && marks[i + 1].t <= t) i++;
+          if (i !== idx && t >= marks[0].t) { units.forEach(function (u, j) { u.classList.toggle('on', j === i); }); idx = i; }
+        }, function () { units.forEach(function (u) { u.classList.remove('on'); }); });
+        return;
+      }
+      if (e.target.closest('[data-cw-wav]')) {
+        var w = build();
+        if (!w.enc.marks.length) { toast('没有可以发的字符', 'err'); return; }
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(wavBlob(w.enc.samples, CW_RATE, w.p.level / 100));
+        a.download = 'cw-' + w.p.wpm + 'wpm.wav';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      }
+    });
+    calc();
+  }
+
+  // ---- 抄收练习
+  var CW_DX_PREFIX = ['JA1', 'JH2', 'HL5', 'DS4', 'BV2', 'VR2', 'W1', 'K6', 'N2', 'VE3', 'DL1', 'G4', 'F5', 'I2', 'EA3', 'UA9', 'VK2', 'ZL1', 'PY2', 'LU1', 'HS0', '9M2', 'YB1', 'DU1', 'OH2', 'SM5'];
+  function cwRandom(n) { return Math.floor(Math.random() * n); }
+  function cwPick(list) { return list[cwRandom(list.length)]; }
+  function cwCall() {
+    var L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', suf = function (n) { var s = ''; for (var i = 0; i < n; i++) s += L[cwRandom(26)]; return s; };
+    if (Math.random() < 0.55) return 'B' + cwPick('ADGHI'.split('')) + cwRandom(10) + suf(Math.random() < 0.8 ? 3 : 2) + (Math.random() < 0.1 ? '/P' : '');
+    var p = cwPick(CW_DX_PREFIX);
+    return p + suf(p.length >= 3 ? cwPick([2, 3]) : cwPick([2, 3]));
+  }
+  function cwPractice(kind, n, koch) {
+    var out = [], i, j;
+    if (kind === 'koch' || kind === 'letters' || kind === 'digits' || kind === 'mixed') {
+      var set = kind === 'koch' ? KOCH.slice(0, Math.max(2, koch)) : kind === 'letters' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : kind === 'digits' ? '0123456789' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      for (i = 0; i < n; i++) { var g = ''; for (j = 0; j < 5; j++) g += set[cwRandom(set.length)]; out.push(g); }
+    } else if (kind === 'calls') {
+      for (i = 0; i < n; i++) out.push(cwCall());
+    } else if (kind === 'q') {
+      var words = QCODES.map(function (x) { return x[0]; }).concat(ABBRS.map(function (x) { return x[0]; }).filter(function (w) { return /^[A-Z0-9\/]+$/.test(w); }));
+      for (i = 0; i < n; i++) out.push(cwPick(words));
+    } else {
+      // 常用报文：一次简短的 CW 通联
+      var a = cwCall(), b = cwCall(), rst = cwPick(['599', '579', '559', '5NN', '449']), name = cwPick(['LI', 'WANG', 'ZHANG', 'TOM', 'BOB', 'KEN', 'HANS']), qth = cwPick(['BEIJING', 'SHANGHAI', 'TOKYO', 'BERLIN', 'BOSTON', 'SYDNEY', 'CHENGDU']);
+      var lines = ['CQ CQ DE ' + a + ' ' + a + ' K', b + ' DE ' + a + ' GM UR RST ' + rst + ' ' + rst + ' NAME ' + name + ' QTH ' + qth + ' HW? ' + b + ' DE ' + a + ' KN',
+        a + ' DE ' + b + ' R TNX FER CALL UR ' + rst + ' OP ' + name + ' <BK>', 'TU 73 GL ' + b + ' DE ' + a + ' <SK>'];
+      out.push(lines.slice(0, Math.max(1, Math.min(4, Math.ceil(n / 3)))).join(' '));
+    }
+    return out.join(' ');
+  }
+  // 对照：逐字符对齐（编辑距离），标出抄对、抄错、漏抄、多抄
+  function cwCompare(want, got) {
+    var A = QSODSP.cwUnits(want).map(function (u) { return u.ch; }), B = QSODSP.cwUnits(got).map(function (u) { return u.ch; });
+    var m = A.length, n = B.length, d = [], i, j;
+    for (i = 0; i <= m; i++) { d.push(new Array(n + 1)); d[i][0] = i; }
+    for (j = 0; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (A[i - 1] === B[j - 1] ? 0 : 1));
+    var ops = []; i = m; j = n;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + (A[i - 1] === B[j - 1] ? 0 : 1)) { ops.push([A[i - 1] === B[j - 1] ? 'ok' : 'bad', A[i - 1], B[j - 1]]); i--; j--; }
+      else if (i > 0 && d[i][j] === d[i - 1][j] + 1) { ops.push(['miss', A[i - 1], '']); i--; }
+      else { ops.push(['extra', '', B[j - 1]]); j--; }
+    }
+    ops.reverse();
+    var total = A.filter(function (c) { return c !== ' '; }).length, right = ops.filter(function (o) { return o[0] === 'ok' && o[1] !== ' '; }).length;
+    return { ops: ops, total: total, right: right, pct: total ? Math.round(right / total * 100) : 0 };
+  }
+  function toolCwPractice(box) {
+    var o = cwOpts(), st = store('cwPractice') || {};
+    box.innerHTML =
+      '<section class="tl-sec"><div class="tl-grid tl-3">' +
+        '<label class="field tl-field"><span class="field-label">练习内容</span><select class="input select" data-p="kind">' +
+          [['koch', 'Koch 法（逐步加字符）'], ['letters', '字母，5 个一组'], ['digits', '数字，5 个一组'], ['mixed', '字母数字混合'], ['calls', '呼号'], ['q', 'Q 简语与缩语'], ['qso', '常用报文（一次通联）']]
+            .map(function (k) { return '<option value="' + k[0] + '"' + (st.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="field tl-field" data-p-koch><span class="field-label">Koch 级别<em data-p-kset></em></span><input class="input mono" data-p="koch" type="number" min="2" max="' + KOCH.length + '" value="' + (st.koch || 2) + '"></label>' +
+        '<label class="field tl-field"><span class="field-label">数量<em>组 / 个</em></span><input class="input mono" data-p="n" type="number" min="1" max="50" value="' + (st.n || 10) + '"></label>' +
+      '</div>' + cwSettingsHtml(o) +
+      '<div class="tl-actions"><button type="button" class="btn btn-primary" data-p-new>' + icon('i-wave') + '出题并播放</button>' +
+        '<button type="button" class="btn btn-ghost" data-p-again disabled>再听一遍</button><button type="button" class="btn btn-ghost" data-p-stop>停止</button></div></section>' +
+      '<section class="tl-sec"><label class="field tl-field"><span class="field-label">抄下来的内容<em>用空格分组，抄不出的字可以留空</em></span>' +
+        '<textarea class="input mono upper cw-text" data-p-ans rows="3" maxlength="800" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="边听边写，播完再核对"></textarea></label>' +
+        '<div class="tl-actions"><button type="button" class="btn btn-primary" data-p-check disabled>' + icon('i-check') + '核对</button><span class="tl-hint" data-p-msg></span></div>' +
+        '<div class="cw-diff mono" data-p-diff></div></section>' +
+      '<section class="tl-sec"><h3>最近的成绩</h3><div data-p-hist></div></section>' +
+      '<p class="tl-note">Koch 法：一开始就用目标速度（建议 20 WPM 以上）听两个字符，正确率稳定在 90% 以上再升一级、加一个新字符。速度不变、间隔拉长可以配合 Farnsworth 使用。正确率按字符计（不含空格）。</p>';
+    initControls(box);
+    var q = function (k) { return $('[data-p="' + k + '"]', box); }, cur = null, stopFn = null;
+    function stop() { if (stopFn) { var f = stopFn; stopFn = null; f(); } }
+    Tools.cleanup = stop;
+    function sync() {
+      var kind = q('kind').value, lv = Math.max(2, Math.min(KOCH.length, +q('koch').value || 2));
+      $('[data-p-koch]', box).hidden = kind !== 'koch';
+      $('[data-p-kset]', box).textContent = KOCH.slice(0, lv).split('').join(' ');
+      store('cwPractice', { kind: kind, koch: lv, n: Math.max(1, Math.min(50, +q('n').value || 10)) });
+    }
+    function hist() {
+      var h = store('cwHistory') || [];
+      $('[data-p-hist]', box).innerHTML = h.length ? '<div class="tl-table-wrap" tabindex="0" role="region" aria-label="最近的成绩"><table class="tl-table"><thead><tr><th>时间</th><th>内容</th><th>速度</th><th>正确率</th></tr></thead><tbody>' +
+        h.slice().reverse().map(function (r) { return '<tr><td class="mono">' + esc(r.t) + '</td><td>' + esc(r.k) + '</td><td class="mono">' + esc(r.s) + '</td><td class="mono ' + (r.p >= 90 ? 'good-text' : r.p < 60 ? 'bad-text' : '') + '">' + r.p + '%</td></tr>'; }).join('') +
+        '</tbody></table></div><div class="tl-actions"><button type="button" class="linklike" data-p-clear>清空成绩</button></div>' : '<p class="tl-hint">还没有练习记录。</p>';
+    }
+    function play() {
+      stop();
+      var p = cwReadOpts(box);
+      stopFn = cwPlay(QSODSP.encodeCW(cur.text, { fs: CW_RATE, wpm: p.wpm, eff: p.eff, hz: p.hz, level: 0.9, leadMs: 400 }).samples, CW_RATE, p.level, null, function () {
+        $('[data-p-msg]', box).textContent = '播完了，写好后点“核对”';
+      });
+      $('[data-p-msg]', box).textContent = '正在播放…';
+    }
+    box.addEventListener('change', sync);
+    box.addEventListener('input', function (e) { if (e.target.getAttribute('data-p')) sync(); });
+    box.addEventListener('click', function (e) {
+      if (e.target.closest('[data-p-new]')) {
+        sync();
+        var s = store('cwPractice'), p = cwReadOpts(box);
+        cur = { text: cwPractice(s.kind, s.n, s.koch), kind: q('kind').options[q('kind').selectedIndex].text + (s.kind === 'koch' ? ' ' + s.koch + ' 级' : ''), wpm: p.wpm, eff: p.eff };
+        $('[data-p-ans]', box).value = ''; $('[data-p-diff]', box).innerHTML = '';
+        $('[data-p-again]', box).disabled = false; $('[data-p-check]', box).disabled = false;
+        play();
+        $('[data-p-ans]', box).focus();
+        return;
+      }
+      if (e.target.closest('[data-p-again]') && cur) { play(); return; }
+      if (e.target.closest('[data-p-stop]')) { stop(); return; }
+      if (e.target.closest('[data-p-clear]')) { store('cwHistory', []); hist(); return; }
+      if (e.target.closest('[data-p-check]') && cur) {
+        stop();
+        var r = cwCompare(cur.text, $('[data-p-ans]', box).value);
+        $('[data-p-diff]', box).innerHTML = '<div class="cw-row"><span class="cw-lab">原文</span>' + r.ops.map(function (op) {
+          return op[1] === ' ' ? '<span class="cw-sp"></span>' : op[0] === 'extra' ? '' : '<span class="cw-c ' + op[0] + '">' + esc(op[1]) + '</span>';
+        }).join('') + '</div><div class="cw-row"><span class="cw-lab">你抄的</span>' + r.ops.map(function (op) {
+          return op[2] === ' ' ? '<span class="cw-sp"></span>' : op[0] === 'miss' ? '<span class="cw-c miss">_</span>' : '<span class="cw-c ' + op[0] + '">' + esc(op[2]) + '</span>';
+        }).join('') + '</div>';
+        $('[data-p-msg]', box).innerHTML = '正确 <b>' + r.right + ' / ' + r.total + '</b>，<b class="' + (r.pct >= 90 ? 'good-text' : r.pct < 60 ? 'bad-text' : '') + '">' + r.pct + '%</b>' +
+          (r.pct >= 90 && q('kind').value === 'koch' ? '，可以升一级了' : '');
+        var h = store('cwHistory') || [];
+        h.push({ t: nowUtcInput(), k: cur.kind, s: cur.wpm + (cur.eff ? '/' + cur.eff : '') + ' WPM', p: r.pct });
+        store('cwHistory', h.slice(-30));
+        hist();
+        $('[data-p-check]', box).disabled = true;
+      }
+    });
+    sync(); hist();
+  }
+
+  // ---- CW 解码
+  function toolCwDec(box) {
+    var secure = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    box.innerHTML =
+      '<div class="segmented dec-mode" role="radiogroup" aria-label="来源"><button type="button" role="radio" data-src="live" aria-checked="true">实时收听</button><button type="button" role="radio" data-src="file" aria-checked="false">录音文件</button></div>' +
+      '<div class="dec-src" data-pane="live">' + (secure ? '<div class="tl-actions"><button type="button" class="btn btn-primary" data-live>' + icon('i-wave') + '开始收听</button>' +
+          '<span class="hint-text">电台音频接到电脑 / 手机的麦克风输入，或对着扬声器；收 CW 时滤波器开窄一些（500 Hz 左右）效果更好</span></div>'
+        : '<p class="tl-warn">实时收听需要用 HTTPS 打开本页（浏览器只在安全连接下允许使用麦克风）。可以先用“录音文件”。</p>') + '</div>' +
+      '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div></div>' +
+      '<div class="tl-grid tl-3 cw-dec-opts">' +
+        '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–1200 Hz）</option>' +
+          [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + '">固定 ' + v + ' Hz</option>'; }).join('') + '</select></label>' +
+      '</div>' +
+      '<div class="cw-meter"><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span><span class="cw-led" data-d-led aria-hidden="true"></span></div>' +
+      '<div class="cw-out mono" data-d-out tabindex="0" role="log" aria-live="polite" aria-label="解码结果"></div>' +
+      '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span data-d-calls></span></div>' +
+      '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。</p>';
+    initControls(box);
+    var out = $('[data-d-out]', box), live = null, text = '';
+    function render(st) {
+      out.textContent = text;
+      out.scrollTop = out.scrollHeight;
+      if (st) {
+        $('[data-d-hz]', box).textContent = st.hz ? st.hz + ' Hz' : '—';
+        $('[data-d-wpm]', box).textContent = st.wpm ? st.wpm + ' WPM' : '—';
+        $('[data-d-snr]', box).textContent = st.snr ? Math.round(st.snr) + ' dB' : '—';
+      }
+      // DE 后面的呼号
+      var calls = [], re = /\bDE\s+([A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?)/g, m;
+      while ((m = re.exec(text))) if (calls.indexOf(m[1]) < 0) calls.push(m[1]);
+      $('[data-d-calls]', box).innerHTML = calls.slice(-4).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
+    }
+    function makeDec() {
+      var hz = +$('[data-d="hz"]', box).value || 0;
+      return new QSODSP.CWDecoder(CW_DEC_RATE, { hz: hz, onChar: function (c, st) { text += c; if (text.length > 4000) text = text.slice(-3000); render(st); } });
+    }
+    function stopLive() {
+      if (!live) return;
+      try { live.proc.disconnect(); live.src.disconnect(); live.stream.getTracks().forEach(function (t) { t.stop(); }); live.ctx.close(); } catch (e) { /* ignore */ }
+      clearInterval(live.timer);
+      live.dec.finish();
+      live = null;
+      var b = $('[data-live]', box); if (b) { b.innerHTML = icon('i-wave') + '开始收听'; b.classList.remove('btn-danger'); }
+      $('[data-d-led]', box).classList.remove('on');
+      Tools.cleanup = null;
+    }
+    $$('[data-src]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        $$('[data-src]', box).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+        $$('[data-pane]', box).forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== b.getAttribute('data-src'); });
+        if (b.getAttribute('data-src') === 'file') stopLive();
+      });
+    });
+    var lb = $('[data-live]', box);
+    if (lb) lb.addEventListener('click', function () {
+      if (live) { stopLive(); return; }
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
+        var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
+        var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1), rs = new QSODSP.Resampler(actx.sampleRate, CW_DEC_RATE), d = makeDec();
+        live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d };
+        proc.onaudioprocess = function (ev) { if (live) live.dec.push(rs.process(ev.inputBuffer.getChannelData(0))); };
+        live.timer = setInterval(function () { if (!live) return; var st = live.dec.status(); $('[data-d-led]', box).classList.toggle('on', st.on); render(st); }, 150);
+        src.connect(proc); proc.connect(actx.destination);
+        lb.innerHTML = icon('i-x') + '停止收听'; lb.classList.add('btn-danger');
+        Tools.cleanup = stopLive;
+      }, function (e) { toast('无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), 'err'); });
+    });
+    var fileIn = $('[data-file]', box);
+    $('[data-pick]', box).addEventListener('click', function () { fileIn.click(); });
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files[0]; fileIn.value = '';
+      if (!f) return;
+      if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
+      text = ''; render();
+      out.textContent = '正在读取 ' + f.name + ' …';
+      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
+        var d = makeDec(), pos = 0;
+        (function step() {
+          if (!document.body.contains(box)) return;
+          var t0 = Date.now();
+          do { var end = Math.min(a.samples.length, pos + CW_DEC_RATE); d.push(a.samples.subarray(pos, end)); pos = end; } while (pos < a.samples.length && Date.now() - t0 < 25);
+          if (pos < a.samples.length) { setTimeout(step, 0); return; }
+          d.finish(); render(d.status());
+          if (!text.trim()) out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。';
+        })();
+      }).catch(function (e) { out.textContent = e.message; });
+    });
+    box.addEventListener('click', function (e) {
+      if (e.target.closest('[data-d-clear]')) { text = ''; render(); return; }
+      if (e.target.closest('[data-d-copy]')) { if (navigator.clipboard) navigator.clipboard.writeText(text.trim()).then(function () { toast('已复制'); }); return; }
+      var c = e.target.closest('[data-d-call]');
+      if (c) {
+        var call = c.getAttribute('data-d-call');
+        go('log');
+        setTimeout(function () {
+          var L = Log.form.elements;
+          L.call.value = call; L.call.dispatchEvent(new Event('input', { bubbles: true }));
+          ensureOption(L.mode, 'CW'); L.mode.value = 'CW'; L.mode.dispatchEvent(new Event('change'));
+          L.call.focus();
+        }, 60);
+      }
+    });
+    $('[data-d="hz"]', box).addEventListener('change', function () { if (live) { live.dec.finish(); live.dec = makeDec(); } });
+  }
+
   // ---------------------------------------------------------------- 亚音速查
   function toolTones(box) {
     var tones = (App.settings && App.settings.ctcss) || [];
@@ -3359,7 +3719,7 @@
     aprsSpriteLoad().then(function (ok) { if (ok) rerenderAll(); });
   }
 
-  var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, sstvtx: toolSstvTx, fax: toolFax, apt: toolApt, aprs: toolAprs, gallery: toolGallery };
+  var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, sstvtx: toolSstvTx, cw: toolCw, cwpractice: toolCwPractice, cwdec: toolCwDec, fax: toolFax, apt: toolApt, aprs: toolAprs, gallery: toolGallery };
   function toolMatch(t, q) {
     if (!q) return true;
     var hay = (t.name + ' ' + t.desc + ' ' + t.kw + ' ' + t.id).toLowerCase();

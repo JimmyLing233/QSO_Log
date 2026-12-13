@@ -98,8 +98,23 @@ function compare(src, res, m) {
 }
 
 
+// 稳定载波（opt.carrier = 频率，与信号一样强）、QSB 衰落（opt.qsb = dB，0.2 Hz）
+function hurt(x, fsr, opt) {
+  if (!opt.carrier && !opt.qsb) return x;
+  if (opt.lead) { const z = new Float32Array(x.length + Math.round(opt.lead * fsr)); z.set(x, z.length - x.length); x = z; }   // 发射之前载波就已经在了
+  const pk = opt.carrierLevel || 0.5;   // 与信号幅度（0.5）一样强
+  const y = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) {
+    const t = i / fsr; let v = x[i];
+    if (opt.qsb) v *= Math.pow(10, -opt.qsb / 20 * (0.5 - 0.5 * Math.cos(2 * Math.PI * 0.2 * t)));
+    if (opt.carrier) v += pk * Math.sin(2 * Math.PI * opt.carrier * t);
+    y[i] = v;
+  }
+  return y;
+}
 function runSSTV(vis, opt) {
   const fsDec = 12000, enc = encodeSSTV(vis, fsDec, opt);
+  enc.samples = hurt(enc.samples, fsDec, opt);
   let result = null, started = null;
   const dec = new D.SSTVDecoder(fsDec, { file: true, mode: opt.force ? vis : 0, onStart: (m, code) => { started = code; }, onDone: r => { result = result || r; } });
   for (let i = 0; i < enc.samples.length; i += 2048) dec.push(enc.samples.subarray(i, i + 2048));
@@ -164,6 +179,7 @@ function encodeFax(opt) {
 
 function runFax(opt) {
   const enc = encodeFax(opt);
+  enc.samples = hurt(enc.samples, 6000, opt);
   let res = null;
   const dec = new D.WefaxDecoder(6000, { file: true, pulseMs: opt.decPulseMs || 0, onDone: r => { res = r; } });
   for (let i = 0; i < enc.samples.length; i += 4096) dec.push(enc.samples.subarray(i, i + 4096));
@@ -188,6 +204,10 @@ r = runSSTV(95, { noise: 0.15, clock: 1.0015, shift: 90 });
 check('SSTV 偏调 +90 Hz', r.started === 95 && Math.abs(r.result.offset - 90) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
 r = runSSTV(44, { noise: 0.15, clock: 0.9985, shift: -110 });
 check('SSTV 偏调 -110 Hz', r.started === 44 && Math.abs(r.result.offset + 110) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
+r = runSSTV(8, { noise: 0.15, clock: 1, carrier: 1700, lead: 4 });
+check('SSTV 图像频带内有一样强的载波（干扰单音消除）', r.result && r.mae < 35, 'MAE ' + r.mae.toFixed(1));
+r = runSSTV(95, { noise: 0.15, clock: 1, carrier: 1000, lead: 4 });
+check('SSTV PD 120 + 1000 Hz 载波', r.result && r.mae < 35, 'MAE ' + r.mae.toFixed(1));
 r = runSSTV(8, { noise: 0.35, clock: 1 });
 check('SSTV 较强噪声仍能出图', r.result && r.mae < 70, 'MAE ' + r.mae.toFixed(1));
 
@@ -324,6 +344,17 @@ for (let y = 5; y < Math.min(ar.height, 290); y++) for (let x = 100; x < 990; x+
 const corr = (n * sxy - sx * sy) / Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy));
 check('APT 行数', Math.abs(ar.height - 300) <= 2, ar.height + ' 行');
 check('APT 图像相关系数', corr > 0.9, corr.toFixed(4));
+function aptCorr(opt) {
+  const e = encodeAPT(200, Object.assign({ offset: 777, noise: 0.08 }, opt));
+  const r2 = D.decodeAPT(hurt(e.samples, 20800, opt), 20800);
+  let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, n = 0;
+  for (let y = 5; y < Math.min(r2.height, 190); y++) for (let x = 100; x < 990; x += 2) { const p = e.img[y * 2080 + x], q = r2.data[(y * 2080 + x) * 4]; sx += p; sy += q; sxx += p * p; syy += q * q; sxy += p * q; n++; }
+  return (n * sxy - sx * sy) / Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy));
+}
+let ac = aptCorr({ qsb: 15 });
+check('APT QSB 衰落 15 dB（按同步条逐行增益）', ac > 0.7, ac.toFixed(3));
+ac = aptCorr({ carrier: 1000 });
+check('APT 有一样强的 1000 Hz 载波', ac > 0.9, ac.toFixed(3));
 
 // ---- 气象传真
 for (const [name, opt, maxMae] of [
@@ -333,6 +364,9 @@ for (const [name, opt, maxMae] of [
   ['WEFAX 60 LPM', { lines: 120, lpm: 60, ppm: 200, noise: 0.15 }, 35],
   ['WEFAX IOC 288', { lines: 150, ioc: 288, lpm: 120, noise: 0.15 }, 35],
   ['WEFAX 偏调 +60 Hz', { lines: 200, ppm: 300, noise: 0.15, shift: 60 }, 35],
+  ['WEFAX 偏调 -120 Hz（按开始信号校准黑白）', { lines: 200, noise: 0.1, shift: -120 }, 25],
+  ['WEFAX 有一样强的 1000 Hz 载波', { lines: 200, noise: 0.1, carrier: 1000 }, 30],
+  ['WEFAX 图像频带内 1700 Hz 载波', { lines: 200, noise: 0.1, carrier: 1700 }, 30],
   ['WEFAX 同步信号 15 ms（自动测量）', { lines: 200, ppm: 300, noise: 0.15, pulseMs: 15 }, 35],
   ['WEFAX 同步信号 10 ms（自动测量）', { lines: 200, ppm: -300, noise: 0.15, pulseMs: 10 }, 35],
   ['WEFAX 同步信号 40 ms（自动测量）', { lines: 200, ppm: 200, noise: 0.15, pulseMs: 40 }, 35],

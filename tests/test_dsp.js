@@ -215,6 +215,29 @@ for (const vis of [8, 44, 95, 0x2523]) {
   const r = txRoundTrip(vis, { lo: 400, hi: 2500, drive: 3, noise: 0.15, ppm: -3000 });
   check('SSTV 发图 ' + r.name + '（恶劣信道：窄带、重度削波、强噪声、-0.3% 时钟）', r.vis && r.mae < 60, 'VIS ' + r.vis + ' MAE ' + r.mae.toFixed(1));
 }
+// ---- FSK ID（MMSSTV / QSSTV 兼容）：图像后面的呼号
+function fskRun(list, chan) {
+  // list: [[vis, call], ...] 依次发多幅图，返回解出的呼号与图像数
+  const parts = list.map(([vis, call]) => { const m = D.MODES[vis]; return D.encodeSSTV(rgbaImage(m.w, m.h), vis, { fs: 22050, fskId: call, cwId: call ? 'DE ' + call : '', level: 0.9 }).samples; });
+  const all = new Float32Array(parts.reduce((n, x) => n + x.length, 0)); let o = 0; parts.forEach(x => { all.set(x, o); o += x.length; });
+  const a = new D.Resampler(22050, 12000).process(chan ? D.simulateRadio(all, 22050, chan) : all);
+  const got = []; let imgs = 0;
+  const dec = new D.SSTVDecoder(12000, { file: true, onDone: () => imgs++, onFskId: c => got.push(c) });
+  for (let i = 0; i < a.length; i += 4096) dec.push(a.subarray(i, i + 4096));
+  dec.finish();
+  return { got, imgs };
+}
+for (const [name, list, chan] of [
+  ['FSK ID：Robot 36 无噪声', [[8, 'BG1UX']], null],
+  ['FSK ID：Martin M1 手台信道', [[44, 'BA1AA/P']], {}],
+  ['FSK ID：PD 120 恶劣信道', [[95, 'JA1XYZ']], { lo: 400, hi: 2500, drive: 3, noise: 0.15, ppm: -3000 }],
+  ['FSK ID：连续两幅图、两个呼号', [[8, 'BG1UX'], [2, 'BH4ABC-1']], {}],
+  ['FSK ID：没发时不误报', [[8, ''], [44, ''], [94, '']], { noise: 0.1 }]
+]) {
+  const r = fskRun(list, chan), want = list.map(x => x[1]).filter(Boolean);
+  check(name, r.imgs === list.length && r.got.join() === want.join(), '图像 ' + r.imgs + ' 呼号 ' + JSON.stringify(r.got));
+}
+check('FSK ID：只保留可用字符', D.fskIdText('bg1ux 中文!') === 'BG1UX');
 check('SSTV 发图：尺寸不对时报错', (() => { try { D.encodeSSTV({ width: 10, height: 10, data: new Uint8ClampedArray(400) }, 8); return false; } catch (e) { return /尺寸/.test(e.message); } })());
 
 // ---- NOAA APT

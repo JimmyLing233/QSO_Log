@@ -2499,6 +2499,25 @@
   ];
   var Tools = { timer: null };
 
+  // 从 SSTV 发图 / 解码跳到记录页：模式 SSTV、时间为发射开始时间，保存后把图片关联到这条通联
+  function logSstvQso(modeName, ts, img, call) {
+    go('log');
+    setTimeout(function () {
+      var form = Log.form, L = form.elements;
+      Log.live = false;
+      var live = $('[data-live]', form); if (live) live.checked = false;
+      if (ts) { L.date.value = ts.slice(0, 10); L.time.value = ts.slice(11, 16); }
+      ensureOption(L.mode, 'SSTV');
+      L.mode.value = 'SSTV';
+      L.mode.dispatchEvent(new Event('change'));
+      if (!L.comment.value) L.comment.value = 'SSTV ' + modeName;
+      if (call) { L.call.value = call; L.call.dispatchEvent(new Event('input', { bubbles: true })); }
+      Log.linkImage = img && img.id ? img.id : null;
+      L.call.focus();
+      toast(img ? '已填好模式和时间；保存后这幅图会关联到这条通联' : '已填好模式和时间，请补充对方呼号');
+    }, 60);
+  }
+
   // 耗时计算放进 Web Worker；浏览器不支持或加载失败时退回页面里计算
   var DspWorker = { w: null, seq: 0, wait: {}, broken: false };
   function dspTask(cmd, p, transfer) {
@@ -3573,6 +3592,19 @@
           renderList();
           toast('收到一幅 ' + r.mode.name + ' 图像');
         },
+        // 图像后面的 FSK ID：对方呼号，自动填进保存表单
+        onFskId: function (call) {
+          var it = Img.session[0];
+          if (!it || it.fsk) return;
+          it.fsk = call;
+          if (Img.cur === 0) {
+            status.insertAdjacentHTML('beforeend', ' · FSK ID <b>' + esc(call) + '</b>');
+            var f = $('[data-save] form', box);
+            if (f && !f.elements.call.value) { f.elements.call.value = call; f.elements.call.dispatchEvent(new Event('change')); }
+          }
+          renderList();
+          toast('收到 FSK ID：' + call);
+        },
         onError: function (msg) { status.textContent = msg; }
       });
     }
@@ -3583,15 +3615,18 @@
       var r = it.r;
       drawRGBA(canvas, r.width, r.height, r.data, dn.checked);
       status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + r.rows + ' 行 · ' + esc(it.time) + ' UTC' +
-        (r.offset ? ' · 频偏 ' + (r.offset > 0 ? '+' : '') + r.offset + ' Hz' : '') + ' · 时钟校正 ' + ((r.slant - 1) * 1e6).toFixed(0) + ' ppm';
+        (r.offset ? ' · 频偏 ' + (r.offset > 0 ? '+' : '') + r.offset + ' Hz' : '') + ' · 时钟校正 ' + ((r.slant - 1) * 1e6).toFixed(0) + ' ppm' +
+        (it.fsk ? ' · FSK ID <b>' + esc(it.fsk) + '</b>' : '');
       var sv = $('[data-save]', box);
       sv.innerHTML = '<h3 class="sol-h">保存这幅图</h3>' + saveFormHtml({ title: r.mode.name, ts: it.time, freq: it.freq,
-        call: Log.form ? Log.form.elements.call.value : '', extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + '下载 PNG</button>' });
+        call: it.fsk || (Log.form ? Log.form.elements.call.value : ''), extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + '下载 PNG</button>' });
       var form = $('form', sv);
       wireSaveForm(form, function (data) {
         data.kind = 'sstv'; data.mode = r.mode.name;
         return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) {
-          it.saved = img.id; renderList(); toast('已保存到图片库');
+          it.saved = img.id; renderList();
+          if (!data.qso_id) toast('已保存到图片库', 'ok', { keep: true, label: '记一条 SSTV 通联', fn: function () { logSstvQso(r.mode.name, it.time, img, data.call || it.fsk || ''); } });
+          else toast('已保存到图片库');
           sv.innerHTML = '<p class="tl-hint">已保存为图片库 #' + img.id + '。</p>';
         });
       });
@@ -3731,7 +3766,9 @@
           '<label class="field tl-field"><span class="field-label">音量<em data-lvl-v></em></span><input type="range" data-tx="level" min="10" max="100" step="1" value="' + (store('sstvTxLevel') || 60) + '"></label>' +
           '<div class="tx-row"><label class="field"><span class="field-label">VOX 前导</span><select class="input select" data-tx="vox"><option value="0">不加（手动按 PTT）</option><option value="500">0.5 秒</option><option value="1000">1 秒（声控启动慢时）</option></select></label>' +
             '<label class="field"><span class="field-label">开始前倒计时</span><select class="input select" data-tx="cd"><option value="3">3 秒（留时间按 PTT）</option><option value="5">5 秒</option><option value="0">不倒计时</option></select></label></div>' +
+          '<label class="switch"><input type="checkbox" data-tx="fsk"' + (store('sstvTx_fsk') === false ? '' : ' checked') + '><span class="switch-ui"></span><span>图像后发 FSK ID（MMSSTV、QSSTV 和本程序会自动显示呼号）</span></label>' +
           '<label class="switch"><input type="checkbox" data-tx="cw" checked><span class="switch-ui"></span><span>结尾发 CW 呼号（DE ' + esc(me.call || '本台呼号') + '）</span></label>' +
+          '<label class="switch"><input type="checkbox" data-tx="keep"' + (store('sstvTx_keep') === false ? '' : ' checked') + '><span class="switch-ui"></span><span>发射完成后把这幅图存进图片库</span></label>' +
         '</div>' +
       '</div>' +
       '<div class="btn-row tx-actions"><button type="button" class="btn btn-primary" data-gen>' + icon('i-check') + '生成并自检</button>' +
@@ -3795,9 +3832,10 @@
       btn.disabled = true; out.innerHTML = '<p class="tl-hint">正在生成音频并模拟手台信道自检…' + (sstvSeconds(m) > 150 ? '（长模式需要几秒钟）' : '') + '</p>';
       var img = pv.getContext('2d').getImageData(0, 0, m.w, m.h), call = q('t1').value.trim().toUpperCase();
       var cwOk = q('cw').checked && /^[A-Z0-9\/]{3,12}$/.test(call);
+      var fskOk = q('fsk').checked && /^[A-Z0-9\/-]{3,16}$/.test(call);
       // 自检：模拟“外放 → 手台麦克风 → FM 信道”，再用本程序的解码器解一遍（在后台线程里算）
       dspTask('sstvtx', { img: { width: img.width, height: img.height, data: img.data }, vis: m.vis,
-        opts: { fs: SSTV_TX_RATE, level: 0.9, voxMs: +q('vox').value, cwId: cwOk ? 'DE ' + call : '' }, checkRate: SSTV_RATE }).then(function (t) {
+        opts: { fs: SSTV_TX_RATE, level: 0.9, voxMs: +q('vox').value, cwId: cwOk ? 'DE ' + call : '', fskId: fskOk ? call : '' }, checkRate: SSTV_RATE }).then(function (t) {
         if (!document.body.contains(box)) return;
         try {
           var enc = { samples: t.samples, fs: t.fs, seconds: t.seconds }, res = t.res, vis = t.vis;
@@ -3813,6 +3851,7 @@
           out.innerHTML = '<div class="tx-result">' +
             '<div class="tx-check"><canvas data-chk></canvas><div><b>自检</b><p>模式识别（VIS）：<span class="' + (visOk ? 'good-text">通过' : 'bad-text">未通过') + '</span></p>' +
               '<p>画面还原：<span class="' + g[1] + '">' + g[0] + '</span> <span class="muted">（模拟手台麦克风、话音带通、过载、噪声和时钟偏差后解码）</span></p>' +
+              (fskOk ? '<p>FSK ID：' + (t.fsk === call ? '<span class="good-text">' + esc(call) + '，解码正确</span>' : '<span class="bad-text">未能解出</span>') + '</p>' : '') +
               '<p>时长 ' + sstvDur(tot) + (tot > 60 ? ' · <span class="bad-text">超过 60 秒，注意手台发射超时（TOT）</span>' : '') + (cwOk ? ' · 结尾 CW：DE ' + esc(call) : '') + '</p></div></div>' +
             '<label class="switch tx-ack"><input type="checkbox" data-ack' + (store('sstvTxAck') ? ' checked' : '') + '><span class="switch-ui"></span><span>我持有有效的操作证和电台执照，发射频率、功率和图片内容符合上面的提示</span></label>' +
             '<div class="btn-row"><button type="button" class="btn btn-primary" data-play' + (store('sstvTxAck') ? '' : ' disabled') + '>' + icon('i-wave') + '播放（发射）</button>' +
@@ -3823,10 +3862,22 @@
             var cc = $('[data-chk]', out); cc.width = res.width; cc.height = Math.min(res.rows, res.height);
             cc.getContext('2d').putImageData(new ImageData(res.data.slice(0, cc.width * cc.height * 4), cc.width, cc.height), 0, 0);
           }
-          if (Tools.afterTx) Tools.afterTx(built, pv);
         } catch (e) { out.innerHTML = '<p class="tl-warn">' + esc(e.message) + '</p>'; }
         btn.disabled = false;
       }, function (e) { out.innerHTML = '<p class="tl-warn">' + esc(e.message) + '</p>'; btn.disabled = false; });
+    }
+    // 发射完成：把发出的图存进图片库，并提示记一条 SSTV 通联（之后保存的通联会自动关联这幅图）
+    function afterTx(job) {
+      var startTs = new Date(Date.now() - job.enc.seconds * 1000).toISOString().slice(0, 16).replace('T', ' ');
+      var keep = q('keep') && q('keep').checked;
+      var save = keep ? canvasBlob(pv).then(function (blob) {
+        return uploadImage(blob, { kind: 'sstv', title: '发出 · ' + job.mode.name, mode: job.mode.name, ts: startTs, note: '本台发射' + (job.call ? '（' + job.call + '）' : '') });
+      }) : Promise.resolve(null);
+      save.then(function (img) {
+        toast(img ? '发射完成，已存进图片库' : '发射完成', 'ok', { keep: true, label: '记一条 SSTV 通联', fn: function () { logSstvQso(job.mode.name, startTs, img); } });
+      }, function (e) {
+        toast('发射完成，但图片没能存进图片库：' + e.message, 'warn', { keep: true, label: '记一条 SSTV 通联', fn: function () { logSstvQso(job.mode.name, startTs, null); } });
+      });
     }
     function play(samples, rate, label, onEnd) {
       stop();
@@ -3880,7 +3931,8 @@
       if (k === 'mode') { store('sstvTxMode', +t.value); compose(); }
       else if (k === 'pos' || k === 'fit') { store('sstvTx_' + k, t.value); compose(); }
       else if (k === 'vox' || k === 'cd') { store('sstvTx_' + k, t.value); if (k === 'vox') { built = null; out.innerHTML = ''; } }
-      else if (k === 'cw') { built = null; out.innerHTML = ''; }
+      else if (k === 'cw' || k === 'fsk') { if (k === 'fsk') store('sstvTx_fsk', t.checked); built = null; out.innerHTML = ''; }
+      else if (k === 'keep') store('sstvTx_keep', t.checked);
     });
     box.addEventListener('input', function (e) {
       var k = e.target.getAttribute('data-tx');
@@ -3895,7 +3947,8 @@
       if (e.target.closest('[data-play]') && built) {
         if (!$('[data-ack]', box).checked) { toast('请先确认合规提示', 'err'); return; }
         $('[data-play]', box).disabled = true;
-        play(built.enc.samples, built.enc.fs, '发射'); return;
+        var job = built;
+        play(built.enc.samples, built.enc.fs, '发射', function () { afterTx(job); }); return;
       }
       if (e.target.closest('[data-wav]') && built) {
         var b = wavBlob(built.enc.samples, built.enc.fs, +q('level').value / 100), a = document.createElement('a');
@@ -5943,6 +5996,7 @@
 
   function resetLog(first) {
     var form = Log.form, els = form.elements;
+    Log.linkImage = null;   // 清空表单时不再把图片关联到下一条记录
     if (first) {
       var last = store('last') || {};
       DATA_FIELDS.forEach(function (f) { if (els[f.k]) els[f.k].value = ''; });
@@ -6014,6 +6068,11 @@
         toast((q.qso_type === 'SWL' ? '已保存守听 ' : '已保存 ') + q.call, 'ok', {
           label: '撤销', fn: function () { api('DELETE', '/api/qso/' + q.id).then(function () { toast('已撤销'); loadRecent(); }); }
         });
+        if (Log.linkImage) {
+          var imgId = Log.linkImage;
+          Log.linkImage = null;
+          api('PUT', '/api/images/' + imgId, { qso_id: q.id, call: q.call }).catch(function (e) { toast('图片没能关联到这条通联：' + e.message, 'err'); });
+        }
         resetLog();
         loadRecent();
         if (contestState().on) refreshContest();

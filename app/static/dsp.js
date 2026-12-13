@@ -163,6 +163,67 @@
     if (this.state === 'search') this.searchVis();
     if (this.state === 'search' && this.forced) this.searchSync();
     if (this.state === 'image') this.decodeLines(false);
+    if (this.state === 'search' && this.cb.onFskId) this.searchFsk();
+  };
+
+  // ---- FSK ID：图像后面用 1900 / 2100 Hz 发的呼号（格式见 encodeSSTV）。用校验位确认，不会把图像内容误认成呼号。
+  SSTVDecoder.prototype.searchFsk = function () {
+    var ms = this.ms, f = this.f, bit = 22 * ms, o = this.off || 0, hi = 2100 + o, lo = 1900 + o;
+    var t = Math.max(this.fskFrom || 0, f.n - Math.round(60 * this.fs));   // 最多回看 60 秒
+    var step = Math.round(ms);
+    for (; t + 130 * ms < f.n; t += step) {
+      // 2100 Hz 约 100 ms，紧接着 1900 Hz
+      if (Math.abs(f.mean(t, t + 20 * ms) - hi) > 70 || Math.abs(f.mean(t + 20 * ms, t + 80 * ms) - hi) > 70) continue;
+      // 找 2100 → 1900 的跳变（应在 t 之后约 100 ms 处）
+      var best = -1, bv = -1e9;
+      for (var e = t + 85 * ms; e < t + 125 * ms; e += ms / 4) {
+        var d = f.mean(e - 8 * ms, e) - f.mean(e, e + 8 * ms);
+        if (d > bv) { bv = d; best = e; }
+      }
+      if (bv < 100) continue;
+      var r = this.readFsk(best + bit, lo, hi);
+      if (r === null) { this.fskFrom = t; return; }   // 数据还不够，等下一批
+      if (r) {
+        this.fskFrom = Math.round(r.end);
+        this.cb.onFskId(r.call, best / this.fs);
+        return;
+      }
+    }
+    this.fskFrom = t;
+  };
+  // 从第一位开始读字符；返回 null 表示还没收全，false 表示不是有效的 FSK ID
+  SSTVDecoder.prototype.readFsk = function (b0, lo, hi) {
+    var ms = this.ms, f = this.f, bit = 22 * ms, mid = (lo + hi) / 2;
+    function chr(i) {
+      var v = 0;
+      for (var j = 0; j < 6; j++) {
+        var a = b0 + (i * 6 + j) * bit;
+        if (a + bit > f.n) return -1;
+        var m = f.mean(a + 4 * ms, a + bit - 4 * ms);
+        if (Math.abs(m - mid) > 260) return -2;   // 既不是 1900 也不是 2100
+        if (m < mid) v |= 1 << j;
+      }
+      return v;
+    }
+    var first = chr(0);
+    if (first === -1) return null;
+    if (first !== 0x2A) return false;
+    var call = '', ck = 0;
+    for (var i = 1; i <= 18; i++) {
+      var c = chr(i);
+      if (c === -1) return null;
+      if (c < 0) return false;
+      if (c === 0x01) {
+        var sum = chr(i + 1);
+        if (sum === -1) return null;
+        if (sum !== (ck & 0x3F) || !call) return false;
+        return { call: call, end: b0 + (i + 2) * 6 * bit };
+      }
+      var ch = String.fromCharCode(c + 0x20);
+      if (!/[A-Z0-9\/-]/.test(ch)) return false;
+      call += ch; ck ^= c;
+    }
+    return false;
   };
   // 数据结束：把剩下的行解出来，并用全部同步脉冲重新校正斜率
   SSTVDecoder.prototype.finish = function () {
@@ -407,6 +468,7 @@
       slant: this.period / (m.line * this.ms), offset: Math.round(this.off) };
     this.state = 'search';
     this.scanFrom = Math.round(this.lineStart(this.next));
+    this.fskFrom = Math.max(this.fskFrom || 0, this.scanFrom - Math.round(200 * this.ms));
     if (this.cb.onDone) this.cb.onDone(result);
   };
 
@@ -765,6 +827,9 @@
     O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..', '0': '-----', '1': '.----',
     '2': '..---', '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.', '/': '-..-.' };
   function sstvYuv(r, g, b) { var Y = 0.299 * r + 0.587 * g + 0.114 * b; return [Y, (b - Y) * 0.564 + 128, (r - Y) * 0.713 + 128]; }
+  // FSK ID 可用的字符：大写字母、数字、/ 和 -，最多 16 个
+  function fskIdText(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9\/-]/g, '').slice(0, 16); }
+
   function encodeSSTV(img, vis, opts) {
     opts = opts || {};
     var m = MODES[vis];
@@ -816,6 +881,19 @@
           segs.push([val(v), pw]);
         }
       }
+    }
+    // FSK ID（MMSSTV / QSSTV 兼容）：图像结束后用 1900 / 2100 Hz 两个频率、每位 22 ms 发出呼号，
+    // 对方软件会在接收窗口里自动显示呼号。格式：1500 Hz 300 ms、2100 Hz 100 ms、1900 Hz 22 ms，
+    // 然后每个字符 6 位、低位在前（1 = 1900 Hz，0 = 2100 Hz）：0x2A、各字符（ASCII − 0x20）、0x01、校验（各字符异或），最后 1900 Hz 100 ms。
+    var fskCall = fskIdText(opts.fskId);
+    if (fskCall) {
+      var fskChar = function (c) { for (var i = 0; i < 6; i++) { tone(c & 1 ? 1900 : 2100, 22); c >>= 1; } };
+      tone(1500, 300); tone(2100, 100); tone(1900, 22);
+      fskChar(0x2A);
+      var ck = 0;
+      fskCall.split('').forEach(function (ch) { var v = ch.charCodeAt(0) - 0x20; ck ^= v; fskChar(v); });
+      fskChar(0x01); fskChar(ck & 0x3F);
+      tone(1900, 100);
     }
     // 结尾 CW 呼号（表明电台身份）
     if (opts.cwId) {
@@ -904,7 +982,9 @@
       var out = { samples: enc.samples, fs: enc.fs, seconds: enc.seconds, res: null, vis: null };
       if (p.checkRate) {
         var sim = simulateRadio(enc.samples, enc.fs, {}), rs = new Resampler(enc.fs, p.checkRate).process(sim), res = null;
-        var dec = new SSTVDecoder(p.checkRate, { file: true, onStart: function (mm, code) { out.vis = code; }, onDone: function (r) { res = res || r; } });
+        out.fsk = '';
+        var dec = new SSTVDecoder(p.checkRate, { file: true, onStart: function (mm, code) { out.vis = code; }, onDone: function (r) { res = res || r; },
+          onFskId: function (c) { out.fsk = out.fsk || c; } });
         for (var i = 0; i < rs.length; i += 8192) dec.push(rs.subarray(i, i + 8192));
         dec.finish();
         if (res) out.res = { width: res.width, height: res.height, rows: res.rows, data: res.data };
@@ -927,6 +1007,6 @@
     return t;
   }
 
-  root.QSODSP = { tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
+  root.QSODSP = { fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
     FreqDemod: FreqDemod, lowpass: lowpass, Resampler: Resampler, median3: median3 };
 })(typeof window !== 'undefined' ? window : globalThis);

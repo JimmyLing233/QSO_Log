@@ -2318,3 +2318,45 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .cw-out mark.cw-fix.raw { background: var(--warn-soft); color: var(--warn); }
 .cw-fix-sw { align-self: end; min-height: 40px; }
 .cw-fix-sw em { display: block; font-style: normal; font-size: 12px; }
+/* 特殊呼号卡片（信标、BR 中继台） */
+.special-card { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font-size: 13px; }
+.special-card > svg { flex: none; width: 20px; height: 20px; color: var(--accent); margin-top: 1px; }
+.special-card p { margin: 4px 0 8px; color: var(--ink-2); line-height: 1.6; }
+.special-card em { font-style: normal; font-weight: 600; color: var(--ink); }
+.badge-special { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+/* 中继点名 */
+.net-calls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.net-calls:empty { display: none; }
+.net-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border: 1px solid var(--line); border-radius: 999px; font-family: var(--mono, monospace); font-size: 12.5px; background: var(--surface); }
+.net-chip i { font-style: normal; min-width: 18px; height: 18px; border-radius: 999px; background: var(--surface-2); color: var(--ink-3); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
+.net-hint { margin: 10px 0 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.6; }
+.net-strip .cs-foot { margin-top: 10px; }
+/* 国际信标 */
+.bcn-now { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.bcn-clock { padding: 8px 14px; font-family: var(--mono, monospace); font-size: 12.5px; color: var(--ink-3); background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.bcn-row { display: grid; grid-template-columns: 64px 40px 80px 1fr 90px auto; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.bcn-row:last-child { border-bottom: 0; }
+.bcn-f { color: var(--ink-2); } .bcn-b { color: var(--ink-3); } .bcn-c { font-size: 15px; } .bcn-p { color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcn-t { position: relative; font-size: 12px; color: var(--ink-3); padding-top: 6px; }
+.bcn-t i { position: absolute; left: 0; top: 0; height: 3px; width: var(--w); background: var(--accent); border-radius: 2px; transition: width .9s linear; }
+.bcn-pick { margin-top: 14px; padding: 14px; border: 1px solid var(--accent); border-radius: 12px; }
+.bcn-pick-h { display: flex; gap: 8px; align-items: baseline; margin-bottom: 10px; font-size: 14px; }
+.bcn-pick-h .link-btn { margin-left: auto; }
+.bcn-now + .bcn-pick[hidden] + .tl-sec, .bcn-now + .bcn-pick + .tl-sec { margin-top: 18px; }
+.bcn-grid th span { display: block; font-weight: 400; font-size: 11.5px; color: var(--ink-3); }
+.bcn-grid td { text-align: center; padding: 4px; }
+.bcn-cell { width: 100%; min-width: 40px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--accent); font-weight: 700; cursor: pointer; }
+.bcn-cell i { font-style: normal; font-weight: 400; font-size: 10.5px; color: var(--ink-3); margin-left: 2px; }
+.bcn-cell.heard { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.bcn-cell.now { border: 2px solid var(--accent); }
+@media (max-width: 640px) {
+  .bcn-row { grid-template-columns: 58px 1fr auto; grid-template-areas: "f c btn" "p p p"; row-gap: 2px; }
+  .bcn-b, .bcn-t { display: none; }
+  .bcn-f { grid-area: f; } .bcn-c { grid-area: c; } .bcn-row > .btn { grid-area: btn; }
+  .bcn-p { grid-area: p; white-space: normal; }
+}
+@media (max-width: 640px) {
+  .bcn-grid th span { display: none; }
+  .bcn-cell { min-width: 28px; height: 30px; }
+  .bcn-grid td { padding: 3px; }
+}

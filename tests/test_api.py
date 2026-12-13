@@ -396,6 +396,30 @@ def main():
     st, body, _ = api("GET", "/api/qso?q=BAT")
     check("批量删除后查不到", json.loads(body)["total"] == 0)
 
+    # ---- 国际信标守听、中继点名
+    st1, body, _ = api("POST", "/api/qso", {"call": "JA2IGY", "ts": "2026-11-06 10:00", "freq": "14.100", "mode": "CW", "qso_type": "SWL", "rst_sent": "559", "comment": "NCDXF/IARU 信标"})
+    st2, _, _ = api("POST", "/api/qso", {"call": "4X6TU/B", "ts": "2026-11-06 10:01", "freq": "28.200", "mode": "CW", "qso_type": "SWL", "rst_sent": "339"})
+    api("POST", "/api/qso", {"call": "VR2B", "ts": "2026-11-06 10:02", "freq": "21.150", "mode": "CW", "rst_sent": "599", "rst_rcvd": "599"})   # 不是守听：不算
+    st, body, _ = api("GET", "/api/beacons")
+    h = {(x["call"], x["band"]) for x in json.loads(body).get("heard", [])} if st == 200 else set()
+    check("信标：守听记录按信标与波段汇总（带 /B 也认得）", st == 200 and st1 == 201 and st2 == 201 and h == {("JA2IGY", "20m"), ("4X6TU", "10m")}, body[:200])
+    net = "测试周三晚点名"
+    for c, t in (("BA1NET", "2026-11-07 12:00"), ("BG1NET", "2026-11-07 12:03"), ("BD1NET", "2026-11-07 12:05")):
+        api("POST", "/api/qso", {"call": c, "ts": t, "freq": "430.460", "freq_rx": "439.460", "mode": "FM", "via": "RPT", "rpt_name": "BR1XX 测试", "net": net, "rst_sent": "59", "rst_rcvd": "59"})
+    api("POST", "/api/qso", {"call": "BA1NET", "ts": "2026-10-31 12:00", "freq": "430.460", "freq_rx": "439.460", "mode": "FM", "via": "RPT", "rpt_name": "BR1XX 测试", "net": net, "rst_sent": "59", "rst_rcvd": "59"})
+    q = urllib.parse.quote(net)
+    st, body, _ = api("GET", f"/api/net?name={q}&since=2026-11-07+00:00:00&call=BG1NET")
+    d = json.loads(body) if st == 200 else {}
+    check("点名：本场名单按时间排序、只算本场、能查出已报到", st == 200 and [x["call"] for x in d.get("checkins", [])] == ["BA1NET", "BG1NET", "BD1NET"] and d.get("dupe") is True, body[:200])
+    st, body, _ = api("GET", f"/api/net?name={q}&since=2026-11-07+00:00:00&call=BH1NEW")
+    check("点名：没报到过的不算重复；列出参加过的点名", st == 200 and json.loads(body).get("dupe") is False and any(x["name"] == net and x["n"] == 4 for x in json.loads(body)["nets"]), body[:200])
+    st, body, _ = api("GET", f"/api/qso?net={q}")
+    check("点名：日志可按点名名称筛选", st == 200 and json.loads(body).get("total", len(json.loads(body)["items"])) == 4, body[:120])
+    st, body, _ = api("GET", f"/api/export?format=adi&net={q}")
+    check("点名：导出 ADIF 带点名名称", st == 200 and b"APP_QSOLOG_NET" in body and net.encode() in body, body[:200])
+    st, body, _ = api("GET", "/api/net?name=x&since=1%27%20OR%201=1")
+    check("点名：非法的时间参数被忽略，不出错", st == 200, body[:120])
+
     # ---- 中继目录
     st, body, _ = api("GET", "/api/repeaters")
     d = json.loads(body) if st == 200 else {}

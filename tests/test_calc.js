@@ -167,6 +167,26 @@ check('天空噪声：银心方向远高于银极方向', K.skyTemp(266.4, -28.9
 const win = K.moonWindows(new Date(Date.UTC(2026, 11, 13, 0)), 48, { lat: 39.9, lon: 116.4 }, { lat: 35.7, lon: 139.7 }, 5, 10);
 check('月球窗口：北京与东京 48 小时内有两段共同可见', win.length >= 2 && win.every(w => w.bestEl >= 5), win.map(w => w.start.toISOString().slice(5, 16) + '~' + w.end.toISOString().slice(11, 16)).join(' '));
 
+// ---- NCDXF / IARU 国际信标时刻表
+{
+  const t0 = new Date(Date.UTC(2026, 0, 1, 0, 0, 0));
+  let n = K.beaconsNow(t0);
+  check('信标：UTC 整 3 分钟时 14.100 是 4U1UN', n[0].beacon.call === '4U1UN' && n[0].sec === 0);
+  check('信标：同一时刻五个频点依次是 4U1UN、YV5B、OA4B、LU4AA、CS3B（官方时刻表）', n.map(x => x.beacon.call).join(' ') === '4U1UN YV5B OA4B LU4AA CS3B', n.map(x => x.beacon.call).join(' '));
+  n = K.beaconsNow(new Date(t0.getTime() + 10000));
+  check('信标：10 秒后 14.100 是 VE8AT、18.110 是 4U1UN', n[0].beacon.call === 'VE8AT' && n[1].beacon.call === '4U1UN');
+  n = K.beaconsNow(new Date(Date.UTC(2026, 0, 1, 12, 34, 57)));   // 12:34 → 一轮从 12:33 开始，过了 117 秒 → 第 11 个时隙
+  check('信标：12:34:57 时 14.100 是 5Z4B、21.150 是 4S7B', n[0].beacon.call === '5Z4B' && n[2].beacon.call === '4S7B' && n[0].sec === 7, n.map(x => x.beacon.call).join(' '));
+  const nx = K.beaconNext('JA2IGY', 0, t0);
+  check('信标：JA2IGY 下一次在 14.100 是 00:01:00', nx.toISOString() === '2026-01-01T00:01:00.000Z', nx.toISOString());
+  const nx2 = K.beaconNext('JA2IGY', 4, new Date(Date.UTC(2026, 0, 1, 0, 1, 45))), nx3 = K.beaconNext('JA2IGY', 4, new Date(Date.UTC(2026, 0, 1, 0, 1, 55)));
+  check('信标：JA2IGY 在 28.200 比 14.100 晚 40 秒：00:01:45 正在发（返回 00:01:40），00:01:55 已过（下一轮 00:04:40）',
+    nx2.toISOString() === '2026-01-01T00:01:40.000Z' && nx3.toISOString() === '2026-01-01T00:04:40.000Z', nx2.toISOString() + ' ' + nx3.toISOString());
+  check('信标：认得 VR2B 和 4X6TU/B，不认 BG1UX', K.beaconByCall('VR2B') && K.beaconByCall('4x6tu/b') && !K.beaconByCall('BG1UX'));
+  check('信标：频点识别 14.1005 → 20m，14.105 不是', K.beaconBand('14.1005').band === '20m' && !K.beaconBand('14.105'));
+  check('信标：18 个信标、5 个频点', K.BEACONS.length === 18 && K.BEACON_BANDS.length === 5);
+}
+
 const pass = results.filter(Boolean).length;
 console.log('\n' + pass + ' / ' + results.length + ' 通过');
 process.exit(pass === results.length ? 0 : 1);

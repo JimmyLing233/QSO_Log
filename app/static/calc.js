@@ -242,12 +242,56 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- NCDXF / IARU 国际信标
+  // 18 个信标在 14.100、18.110、21.150、24.930、28.200 MHz 轮流发射：每个时隙 10 秒，3 分钟一轮，
+  // 每轮从 UTC 整 3 分钟开始；同一个信标在下一个波段晚 10 秒出现。每次发射：22 WPM 的呼号，
+  // 然后 4 个 1 秒的长划，功率依次 100 W、10 W、1 W、0.1 W。位置为 4 位网格（大致位置）。
+  var BEACONS = [
+    ['4U1UN', '联合国总部（纽约）', 'FN30'], ['VE8AT', '加拿大 努纳武特', 'EQ79'], ['W6WX', '美国 加利福尼亚', 'CM97'],
+    ['KH6RS', '美国 夏威夷', 'BL10'], ['ZL6B', '新西兰', 'RE78'], ['VK6RBP', '澳大利亚 西澳', 'OF87'],
+    ['JA2IGY', '日本 三重', 'PM84'], ['RR9O', '俄罗斯 新西伯利亚', 'NO14'], ['VR2B', '中国香港', 'OL72'],
+    ['4S7B', '斯里兰卡', 'NJ06'], ['ZS6DN', '南非', 'KG44'], ['5Z4B', '肯尼亚', 'KI88'],
+    ['4X6TU', '以色列', 'KM72'], ['OH2B', '芬兰', 'KP20'], ['CS3B', '葡萄牙 马德拉', 'IM12'],
+    ['LU4AA', '阿根廷', 'GF05'], ['OA4B', '秘鲁', 'FH17'], ['YV5B', '委内瑞拉', 'FJ69']
+  ].map(function (b, i) { return { call: b[0], place: b[1], grid: b[2], idx: i }; });
+  var BEACON_BANDS = [[14.100, '20m'], [18.110, '17m'], [21.150, '15m'], [24.930, '12m'], [28.200, '10m']].map(function (b, i) { return { mhz: b[0], band: b[1], idx: i }; });
+  // 某个时刻：一轮里的第几个时隙、时隙里过了几秒
+  function beaconSlot(date) {
+    var s = Math.floor(date.getTime() / 1000) % 180;   // 每 3 分钟（UTC 整除）一轮
+    return { slot: Math.floor(s / 10), sec: s % 10 };
+  }
+  // 某个时刻每个波段正在发的信标
+  function beaconsNow(date) {
+    var sl = beaconSlot(date);
+    return BEACON_BANDS.map(function (b) { return { band: b, beacon: BEACONS[((sl.slot - b.idx) % 18 + 18) % 18], sec: sl.sec }; });
+  }
+  // 某个信标下一次在某个波段发射的开始时刻（正在发就返回本次的开始）
+  function beaconNext(call, bandIdx, date) {
+    var b = beaconByCall(call); if (!b) return null;
+    var t = Math.floor(date.getTime() / 1000), cycle = t - t % 180, start = cycle + ((b.idx + bandIdx) % 18) * 10;
+    if (start + 10 <= t) start += 180;
+    return new Date(start * 1000);
+  }
+  // 按呼号找信标（允许带 /B 之类后缀）
+  function beaconByCall(call) {
+    var c = String(call || '').toUpperCase().replace(/\/B$|\/BCN$/, '');
+    for (var i = 0; i < BEACONS.length; i++) if (BEACONS[i].call === c) return BEACONS[i];
+    return null;
+  }
+  // 频率是不是某个信标频点（±1.5 kHz）
+  function beaconBand(mhz) {
+    var f = parseFloat(mhz);
+    for (var i = 0; i < BEACON_BANDS.length; i++) if (Math.abs(f - BEACON_BANDS[i].mhz) <= 0.0015) return BEACON_BANDS[i];
+    return null;
+  }
+
   root.QSOCalc = {
     latLonToGrid: latLonToGrid, gridBox: gridBox, pathInfo: pathInfo, compass: compass,
     wavelength: wavelength, antenna: antenna,
     swrToGamma: swrToGamma, rlToGamma: rlToGamma, reflToGamma: reflToGamma, fromGamma: fromGamma, swrFromPower: swrFromPower,
     wToDbm: wToDbm, dbmToW: dbmToW, dbiToDbd: dbiToDbd, dbdToDbi: dbdToDbi,
     CABLES: CABLES, cableLoss: cableLoss, sMeter: sMeter, fspl: fspl, linkBudget: linkBudget, horizon: horizon, bandCond: bandCond,
+    BEACONS: BEACONS, BEACON_BANDS: BEACON_BANDS, beaconSlot: beaconSlot, beaconsNow: beaconsNow, beaconNext: beaconNext, beaconByCall: beaconByCall, beaconBand: beaconBand,
     gmst: gmst, moonGeo: moonGeo, moonTopo: moonTopo, sunRaDec: sunRaDec, angSep: angSep, galactic: galactic, skyTemp: skyTemp, emePathLoss: emePathLoss, emeState: emeState, moonWindows: moonWindows
   };
 })(typeof window !== 'undefined' ? window : globalThis);

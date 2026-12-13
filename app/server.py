@@ -130,6 +130,7 @@ FIELDS = [
     ("my_antenna", "text", 120, "MY_ANTENNA"),
     ("time_off", "time", None, None),
     ("contest_id", "upper", 40, "CONTEST_ID"),
+    ("net", "text", 60, "APP:NET"),
     ("stx", "text", 40, "STX_STRING"),
     ("srx", "text", 40, "SRX_STRING"),
     ("sota_ref", "upper", 20, "SOTA_REF"),
@@ -1198,7 +1199,7 @@ def qso_to_adif(row):
 # --------------------------------------------------------------------------- #
 
 SEARCH_COLS = ["call", "name", "qth", "comment", "country", "grid", "province", "city", "district",
-               "landmark", "rpt_name", "sat_name", "heard_with", "sota_ref", "pota_ref", "contest_id", "qsl_ref"]
+               "landmark", "rpt_name", "sat_name", "heard_with", "sota_ref", "pota_ref", "contest_id", "net", "qsl_ref"]
 
 
 def build_filter(params):
@@ -1234,6 +1235,9 @@ def build_filter(params):
         where.append("qso_type <> 'SWL'")
     elif typ == "swl":
         where.append("qso_type = 'SWL'")
+    if params.get("net"):
+        where.append("net = ?")
+        args.append(clean_text(params["net"], 60))
     via = params.get("via")
     if via == "direct":
         where.append("via = ''")
@@ -1497,6 +1501,40 @@ def contest_info(contest_id, call=""):
                 base = R.base_call(call)
                 out["worked"] = [[r["band"], r["mode"]] for r in conn.execute(
                     "SELECT DISTINCT band, mode FROM qso WHERE contest_id=? AND (call=? OR call=?)", (contest_id, call, base))]
+    return out
+
+
+# NCDXF / IARU 国际信标的呼号（与 calc.js 里的时刻表一致）
+BEACON_CALLS = ("4U1UN", "VE8AT", "W6WX", "KH6RS", "ZL6B", "VK6RBP", "JA2IGY", "RR9O", "VR2B", "4S7B", "ZS6DN", "5Z4B",
+                "4X6TU", "OH2B", "CS3B", "LU4AA", "OA4B", "YV5B")
+
+
+def beacon_info():
+    """各信标在各波段收听到的次数和最近一次（守听记录）。"""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT base_call AS call, band, COUNT(*) AS n, MAX(ts) AS last FROM qso WHERE qso_type='SWL' AND base_call IN ("
+            + ",".join("?" * len(BEACON_CALLS)) + ") GROUP BY base_call, band", BEACON_CALLS).fetchall()
+    return {"heard": [dict(r) for r in rows]}
+
+
+def net_info(name, since="", call=""):
+    """中继点名：最近的点名活动；某个点名本场（since 之后）的报到名单；某个呼号本场是否已报到。"""
+    name = clean_text(name, 60)
+    since = since if re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", since or "") else ""
+    with connect() as conn:
+        nets = [dict(r) for r in conn.execute(
+            "SELECT net AS name, COUNT(*) AS n, MAX(ts) AS last FROM qso WHERE net<>'' GROUP BY net ORDER BY last DESC LIMIT 30")]
+        out = {"nets": nets, "name": name}
+        if name:
+            args = [name] + ([since] if since else [])
+            rows = conn.execute("SELECT id, call, ts, rst_sent, rst_rcvd, name, city, district, qth, rpt_name FROM qso WHERE net=?"
+                                + (" AND ts>=?" if since else "") + " ORDER BY ts ASC, id ASC", args).fetchall()
+            out["checkins"] = [dict(r) for r in rows]
+            out["count"] = len(rows)
+            if call:
+                base = R.base_call(call)
+                out["dupe"] = any(r["call"] in (call, base) or R.base_call(r["call"]) == base for r in rows)
     return out
 
 
@@ -3614,6 +3652,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def api_get_awards(self, route, params):
         self.json(200, awards())
+
+    def api_get_beacons(self, route, params):
+        self.json(200, beacon_info())
+
+    def api_get_net(self, route, params):
+        call = clean_text(params.get("call"), 30).upper()
+        self.json(200, net_info(params.get("name", ""), params.get("since", ""), call))
 
     def api_get_contest(self, route, params):
         call = clean_text(params.get("call"), 30).upper()

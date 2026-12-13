@@ -4495,9 +4495,13 @@
       '</ul></div></div>' +
       '<div class="tx-grid">' +
         '<div class="tx-left">' +
-          '<div class="tx-preview"><canvas data-pv></canvas></div>' +
+          '<div class="tx-preview" data-stage tabindex="0" aria-label="图片预览：可以拖动、缩放上面的文字和图片"><canvas data-pv></canvas><div class="tx-sel" data-sel hidden><i class="tx-h" data-handle aria-hidden="true"></i></div></div>' +
+          '<div class="tx-lbar" data-lbar></div>' +
           '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-image') + '选择图片<input type="file" accept="image/*" hidden data-pick></label>' +
-            '<button type="button" class="btn btn-ghost btn-sm" data-testimg>' + icon('i-spark') + '测试图</button></div>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-testimg>' + icon('i-spark') + '测试图</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-addtext>' + icon('i-plus') + '加一行文字</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-relayout>复位布局</button></div>' +
+          '<p class="tl-hint">点选图上的文字或图片可以拖动；拖右下角的小方块改大小；选中后可换颜色、加描边，方向键微调。</p>' +
         '</div>' +
         '<div class="tx-right">' +
           '<label class="field"><span class="field-label">模式</span><select class="input select" data-tx="mode">' + FAMS.map(function (f) {
@@ -4509,6 +4513,7 @@
           '<p class="tl-hint">FM 手台常用 <b>Robot 36</b>（36 秒）、PD 90、Martin M2；短波 SSB 常用 Martin M1、Scottie S1、PD 120。</p>' +
           '<div class="tx-row"><label class="field"><span class="field-label">第一行（呼号）</span><input class="input mono upper" data-tx="t1" maxlength="20" value="' + esc(me.call || '') + '"></label>' +
             '<label class="field"><span class="field-label">第二行</span><input class="input" data-tx="t2" maxlength="32" placeholder="例如 UR 595、OM89、73"></label></div>' +
+          '<div class="tx-extra" data-extra></div>' +
           '<div class="tx-row"><label class="field"><span class="field-label">文字位置</span><select class="input select" data-tx="pos"><option value="top">顶部</option><option value="bottom">底部</option><option value="none">不加文字</option></select></label>' +
             '<label class="field"><span class="field-label">图片适配</span><select class="input select" data-tx="fit"><option value="cover">裁剪铺满</option><option value="contain">完整显示（留黑边）</option></select></label></div>' +
           '<h3 class="sol-h">发射设置</h3>' +
@@ -4542,34 +4547,132 @@
       var g = cx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#000'); g.addColorStop(1, '#fff');
       cx.fillStyle = g; cx.fillRect(0, Math.round(h * 0.62), w, h);
     }
-    // 按模式分辨率准备图像：适配、叠加文字（白字黑描边，噪声里也清楚）
+    // ---- 图层：背景图（位置、缩放）+ 若干行文字（位置、大小、颜色、描边），坐标都按画面比例存，换模式（分辨率）布局不变
+    var lay = { img: { cx: 0.5, cy: 0.5, s: 1 }, texts: [], sel: null, n: 0 };
+    var COLORS = [['#ffffff', '白'], ['#ffd400', '黄'], ['#ff3b30', '红'], ['#34c759', '绿'], ['#3ad1ff', '青'], ['#000000', '黑']];
+    function textOf(t) { return t.id === 't1' ? q('t1').value.trim().toUpperCase() : t.id === 't2' ? q('t2').value.trim() : t.text; }
+    function relayout() {
+      var pos = q('pos').value, pad = 0.04;
+      if (!lay.texts.length) lay.texts = [{ id: 't1', size: 0.13, color: '#ffffff', stroke: true }, { id: 't2', size: 0.075, color: '#ffffff', stroke: true }];
+      var y = pos === 'bottom' ? 1 - pad - lay.texts.reduce(function (a, t) { return a + (textOf(t) ? t.size * 1.15 : 0); }, 0) : pad;
+      lay.texts.forEach(function (t) { t.x = pad; t.y = y; t.hide = pos === 'none'; if (textOf(t)) y += t.size * 1.15; t.fitted = false; });
+      lay.img = { cx: 0.5, cy: 0.5, s: 1 };
+    }
+    function fontOf(t, h) { return '700 ' + Math.max(6, Math.round(t.size * h)) + 'px system-ui, -apple-system, "Segoe UI", sans-serif'; }
     function compose() {
       var m = mode(); pv.width = m.w; pv.height = m.h;
-      var cx = pv.getContext('2d');
-      cx.fillStyle = '#000'; cx.fillRect(0, 0, m.w, m.h);
+      var cx = pv.getContext('2d'), w = m.w, h = m.h;
+      cx.fillStyle = '#000'; cx.fillRect(0, 0, w, h);
+      lay.imgBox = null;
       if (src) {
         var sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height, cover = q('fit').value === 'cover';
-        var sc = cover ? Math.max(m.w / sw, m.h / sh) : Math.min(m.w / sw, m.h / sh), dw = sw * sc, dh = sh * sc;
+        var sc = (cover ? Math.max(w / sw, h / sh) : Math.min(w / sw, h / sh)) * lay.img.s, dw = sw * sc, dh = sh * sc, x0 = lay.img.cx * w - dw / 2, y0 = lay.img.cy * h - dh / 2;
         cx.imageSmoothingQuality = 'high';
-        cx.drawImage(src, (m.w - dw) / 2, (m.h - dh) / 2, dw, dh);
-      } else drawTest(cx, m.w, m.h);
-      var pos = q('pos').value, t1 = q('t1').value.trim().toUpperCase(), t2 = q('t2').value.trim();
-      if (pos !== 'none' && (t1 || t2)) {
-        var big = Math.round(m.h * 0.13), small = Math.round(m.h * 0.075), pad = Math.round(m.h * 0.04);
-        cx.textBaseline = 'top'; cx.lineJoin = 'round';
-        var lines = [[t1, big], [t2, small]].filter(function (l) { return l[0]; });
-        var total = lines.reduce(function (a, l) { return a + l[1] * 1.15; }, 0), y = pos === 'top' ? pad : m.h - pad - total;
-        lines.forEach(function (l) {
-          cx.font = '700 ' + l[1] + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
-          var tw = cx.measureText(l[0]).width, fit = Math.min(1, (m.w - pad * 2) / tw);
-          if (fit < 1) cx.font = '700 ' + Math.floor(l[1] * fit) + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
-          cx.lineWidth = Math.max(2, l[1] * 0.16); cx.strokeStyle = '#000'; cx.strokeText(l[0], pad, y);
-          cx.fillStyle = '#fff'; cx.fillText(l[0], pad, y);
-          y += l[1] * 1.15;
-        });
-      }
+        cx.drawImage(src, x0, y0, dw, dh);
+        lay.imgBox = { x: x0, y: y0, w: dw, h: dh };
+      } else drawTest(cx, w, h);
+      cx.textBaseline = 'top'; cx.lineJoin = 'round';
+      lay.texts.forEach(function (t) {
+        var str = textOf(t); t.box = null;
+        if (!str || t.hide) return;
+        cx.font = fontOf(t, h);
+        var tw = cx.measureText(str).width;
+        if (!t.fitted && tw > w * (1 - 2 * t.x)) { t.size *= w * (1 - 2 * t.x) / tw; cx.font = fontOf(t, h); tw = cx.measureText(str).width; }   // 第一次放不下就缩到一行放得下
+        t.fitted = true;
+        var px = t.x * w, py = t.y * h, fs = t.size * h;
+        if (t.stroke) { cx.lineWidth = Math.max(2, fs * 0.16); cx.strokeStyle = t.color === '#000000' ? '#fff' : '#000'; cx.strokeText(str, px, py); }
+        cx.fillStyle = t.color; cx.fillText(str, px, py);
+        t.box = { x: px, y: py, w: tw, h: fs * 1.05 };
+      });
+      updateSel();
       built = null; stop(); out.innerHTML = '';
     }
+    // ---- 选中框（叠在画布上面的元素，不会画进发射的图像）
+    function selObj() { return lay.sel === 'img' ? (lay.imgBox ? { box: lay.imgBox, img: true } : null) : lay.texts.filter(function (t) { return t.id === lay.sel && t.box; })[0] || null; }
+    function updateSel() {
+      var el = $('[data-sel]', box), o = selObj(), bar = $('[data-lbar]', box);
+      if (!o) { el.hidden = true; bar.innerHTML = ''; return; }
+      var r = pv.clientWidth / pv.width, b = o.box, pad = 4;
+      el.hidden = false;
+      el.style.left = (b.x * r - pad) + 'px'; el.style.top = (b.y * r - pad) + 'px'; el.style.width = (b.w * r + 2 * pad) + 'px'; el.style.height = (b.h * r + 2 * pad) + 'px';
+      if (o.img) bar.innerHTML = '<span class="tx-lname">图片</span><button type="button" class="btn btn-ghost btn-sm" data-l="zout">缩小</button><button type="button" class="btn btn-ghost btn-sm" data-l="zin">放大</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-l="center">居中</button><button type="button" class="btn btn-ghost btn-sm" data-l="fill">铺满</button>';
+      else bar.innerHTML = '<span class="tx-lname">' + esc(o.id === 't1' ? '第一行' : o.id === 't2' ? '第二行' : '文字') + '</span>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-l="smaller" aria-label="字小一点">A−</button><button type="button" class="btn btn-ghost btn-sm" data-l="bigger" aria-label="字大一点">A+</button>' +
+        COLORS.map(function (c) { return '<button type="button" class="tx-color' + (o.color === c[0] ? ' on' : '') + '" data-l="color" data-c="' + c[0] + '" style="--c:' + c[0] + '" aria-label="' + c[1] + '色" title="' + c[1] + '"></button>'; }).join('') +
+        '<button type="button" class="btn btn-ghost btn-sm' + (o.stroke ? ' on' : '') + '" data-l="stroke" aria-pressed="' + String(!!o.stroke) + '">描边</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-l="hcenter">水平居中</button>' +
+        (/^x/.test(o.id) ? '<button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-l="del">删除</button>' : '');
+    }
+    function toCanvas(e) { var r = pv.getBoundingClientRect(); return { x: (e.clientX - r.left) * pv.width / r.width, y: (e.clientY - r.top) * pv.height / r.height }; }
+    function hit(p) {
+      var tol = 6;
+      for (var i = lay.texts.length - 1; i >= 0; i--) { var b = lay.texts[i].box; if (b && p.x >= b.x - tol && p.x <= b.x + b.w + tol && p.y >= b.y - tol && p.y <= b.y + b.h + tol) return lay.texts[i].id; }
+      var ib = lay.imgBox; if (ib && p.x >= ib.x && p.x <= ib.x + ib.w && p.y >= ib.y && p.y <= ib.y + ib.h) return 'img';
+      return null;
+    }
+    var drag = null, raf = 0;
+    function redraw() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; compose(); }); }
+    var stage = $('[data-stage]', box);
+    stage.addEventListener('pointerdown', function (e) {
+      var p = toCanvas(e), onHandle = !!e.target.closest('[data-handle]');
+      if (!onHandle) { lay.sel = hit(p); updateSel(); }
+      var o = selObj(); if (!o) return;
+      e.preventDefault(); stage.setPointerCapture(e.pointerId); stage.focus({ preventScroll: true });
+      drag = { p: p, resize: onHandle, start: lay.sel === 'img' ? { cx: lay.img.cx, cy: lay.img.cy, s: lay.img.s, w: o.box.w } : { x: o.x, y: o.y, size: o.size, w: o.box.w } };
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var p = toCanvas(e), dx = p.x - drag.p.x, dy = p.y - drag.p.y, W = pv.width, H = pv.height, s0 = drag.start;
+      if (lay.sel === 'img') {
+        if (drag.resize) lay.img.s = Math.max(0.2, Math.min(8, s0.s * Math.max(20, s0.w + dx * 2) / s0.w));   // 以中心缩放：右下角拖出去的距离算两倍
+        else { lay.img.cx = s0.cx + dx / W; lay.img.cy = s0.cy + dy / H; }
+      } else {
+        var t = selObj();
+        if (drag.resize) t.size = Math.max(0.03, Math.min(0.6, s0.size * Math.max(10, s0.w + dx) / s0.w));
+        else { t.x = Math.max(-0.5, Math.min(1, s0.x + dx / W)); t.y = Math.max(-0.1, Math.min(1, s0.y + dy / H)); }
+      }
+      redraw();
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) { stage.addEventListener(ev, function () { drag = null; }); });
+    stage.addEventListener('keydown', function (e) {
+      var o = selObj(), d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!o || !d) { if (e.key === 'Escape') { lay.sel = null; updateSel(); } return; }
+      e.preventDefault();
+      var step = e.shiftKey ? 10 : 2;
+      if (lay.sel === 'img') { lay.img.cx += d[0] * step / pv.width; lay.img.cy += d[1] * step / pv.height; }
+      else { o.x += d[0] * step / pv.width; o.y += d[1] * step / pv.height; }
+      compose();
+    });
+    window.addEventListener('resize', updateSel);
+    $('[data-lbar]', box).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-l]'); if (!b) return;
+      var k = b.getAttribute('data-l'), o = selObj(); if (!o) return;
+      if (lay.sel === 'img') {
+        if (k === 'zin') lay.img.s = Math.min(8, lay.img.s * 1.15);
+        if (k === 'zout') lay.img.s = Math.max(0.2, lay.img.s / 1.15);
+        if (k === 'center') { lay.img.cx = 0.5; lay.img.cy = 0.5; }
+        if (k === 'fill') { lay.img = { cx: 0.5, cy: 0.5, s: 1 }; q('fit').value = 'cover'; }
+      } else {
+        if (k === 'bigger') o.size = Math.min(0.6, o.size * 1.12);
+        if (k === 'smaller') o.size = Math.max(0.03, o.size / 1.12);
+        if (k === 'color') o.color = b.getAttribute('data-c');
+        if (k === 'stroke') o.stroke = !o.stroke;
+        if (k === 'hcenter' && o.box) o.x = (1 - o.box.w / pv.width) / 2;
+        if (k === 'del') { lay.texts = lay.texts.filter(function (t) { return t !== o; }); lay.sel = null; renderExtra(); }
+      }
+      compose();
+    });
+    // ---- 附加文字行
+    function renderExtra() {
+      $('[data-extra]', box).innerHTML = lay.texts.filter(function (t) { return /^x/.test(t.id); }).map(function (t) {
+        return '<div class="tx-xrow"><label class="field"><span class="field-label">文字</span><input class="input" data-xt="' + t.id + '" maxlength="40" value="' + esc(t.text || '') + '"></label>' +
+          '<button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-xdel="' + t.id + '">删除</button></div>';
+      }).join('');
+    }
+    $('[data-extra]', box).addEventListener('input', function (e) { var id = e.target.getAttribute('data-xt'); if (!id) return; lay.texts.forEach(function (t) { if (t.id === id) { t.text = e.target.value; t.fitted = false; } }); compose(); });
+    $('[data-extra]', box).addEventListener('click', function (e) { var id = e.target.closest('[data-xdel]'); if (!id) return; id = id.getAttribute('data-xdel'); lay.texts = lay.texts.filter(function (t) { return t.id !== id; }); if (lay.sel === id) lay.sel = null; renderExtra(); compose(); });
+    relayout();
     function stop() {
       if (player) { try { player.src.stop(); } catch (e) { /* 已停止 */ } clearInterval(player.timer); clearInterval(player.cd); player.ctx.close(); player = null; }
       var pb = $('[data-play]', box); if (pb) pb.disabled = false;
@@ -4667,7 +4770,7 @@
         var fr = new FileReader();
         fr.onload = function () {
           var im = new Image();
-          im.onload = function () { src = im; compose(); };
+          im.onload = function () { src = im; lay.img = { cx: 0.5, cy: 0.5, s: 1 }; compose(); };
           im.onerror = function () { toast('图片无法读取（支持 JPG、PNG、WebP 等常见格式）', 'err'); };
           im.src = fr.result;
         };
@@ -4678,18 +4781,27 @@
       if (t.matches('[data-ack]')) { store('sstvTxAck', t.checked); var pb = $('[data-play]', box); if (pb) pb.disabled = !t.checked; return; }
       var k = t.getAttribute('data-tx');
       if (k === 'mode') { store('sstvTxMode', +t.value); compose(); }
-      else if (k === 'pos' || k === 'fit') { store('sstvTx_' + k, t.value); compose(); }
+      else if (k === 'pos') { store('sstvTx_pos', t.value); relayout(); compose(); }
+      else if (k === 'fit') { store('sstvTx_fit', t.value); lay.img = { cx: 0.5, cy: 0.5, s: 1 }; compose(); }
       else if (k === 'vox' || k === 'cd') { store('sstvTx_' + k, t.value); if (k === 'vox') { built = null; out.innerHTML = ''; } }
       else if (k === 'cw' || k === 'fsk') { if (k === 'fsk') store('sstvTx_fsk', t.checked); built = null; out.innerHTML = ''; }
       else if (k === 'keep') store('sstvTx_keep', t.checked);
     });
     box.addEventListener('input', function (e) {
       var k = e.target.getAttribute('data-tx');
-      if (k === 't1' || k === 't2') compose();
+      if (k === 't1' || k === 't2') { lay.texts.forEach(function (x) { if (x.id === k) x.fitted = false; }); compose(); }
       if (k === 'level') { $('[data-lvl-v]', box).textContent = e.target.value + '%'; store('sstvTxLevel', +e.target.value); if (player) player.gain.gain.value = +e.target.value / 100; }
     });
     box.addEventListener('click', function (e) {
-      if (e.target.closest('[data-testimg]')) { src = null; compose(); return; }
+      if (e.target.closest('[data-testimg]')) { src = null; lay.img = { cx: 0.5, cy: 0.5, s: 1 }; compose(); return; }
+      if (e.target.closest('[data-addtext]')) {
+        var id = 'x' + (++lay.n), last = lay.texts[lay.texts.length - 1];
+        lay.texts.push({ id: id, text: '73', size: 0.075, color: '#ffffff', stroke: true, x: 0.04, y: Math.min(0.85, last && last.box ? (last.box.y + last.box.h) / pv.height + 0.01 : 0.5) });
+        lay.sel = id; renderExtra(); compose();
+        var inp = $('[data-xt="' + id + '"]', box); if (inp) { inp.focus(); inp.select(); }
+        return;
+      }
+      if (e.target.closest('[data-relayout]')) { relayout(); lay.sel = null; compose(); return; }
       if (e.target.closest('[data-gen]')) { generate(); return; }
       if (e.target.closest('[data-tone]')) { play(QSODSP.testTone(SSTV_TX_RATE, 6, 0.9), SSTV_TX_RATE, '测试音'); var pr = $('.tx-progress', box); if (!pr) toast('播放测试音：1500 / 1900 / 2300 Hz 各 1 秒，循环 6 秒'); return; }
       if (e.target.closest('[data-stop]')) { stop(); return; }

@@ -2237,7 +2237,7 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 
 /* ================================================================ SSTV 发图 */
 .tx-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; align-items: start; margin-top: 4px; }
-.tx-preview { background: #000; border-radius: 10px; overflow: hidden; display: flex; justify-content: center; }
+.tx-preview { position: relative; background: #000; border-radius: 10px; overflow: hidden; display: flex; justify-content: center; touch-action: none; cursor: move; }
 .tx-preview canvas { width: 100%; height: auto; display: block; image-rendering: auto; }
 .tx-left .btn-row { margin-top: 10px; }
 .tx-right { display: flex; flex-direction: column; gap: 10px; }
@@ -2450,3 +2450,17 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .ks-type { margin-bottom: 12px; }
 .ks-type .seg { width: fit-content; max-width: 100%; }
 .ks-tl-hint { margin: 6px 0 0; font-size: 12px; }
+/* SSTV 发图：图层编辑 */
+.tx-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tx-sel { position: absolute; border: 1.5px dashed #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.6); pointer-events: none; border-radius: 3px; }
+.tx-h { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); border: 2px solid #fff; pointer-events: auto; cursor: nwse-resize; touch-action: none; }
+.tx-lbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 0; margin-top: 8px; }
+.tx-lbar:empty { display: none; }
+.tx-lname { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-right: 4px; }
+.tx-color { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); background: var(--c); cursor: pointer; padding: 0; }
+.tx-color.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.tx-lbar .btn.on { border-color: var(--accent); color: var(--accent); }
+.tx-extra:empty { display: none; }
+.tx-xrow { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.tx-xrow .field { flex: 1; }
+.tx-right .switch, .tl-pane > .switch, .tl-sec > .switch { align-self: stretch; }   /* 竖排时不靠右 */

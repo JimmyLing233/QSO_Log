@@ -3346,7 +3346,7 @@
     }
     function makeDec() {
       var hz = +$('[data-d="hz"]', box).value || 0;
-      return new QSODSP.CWDecoder(CW_DEC_RATE, { hz: hz, onChar: function (c, st) { text += c; if (text.length > 4000) text = text.slice(-3000); render(st); } });
+      return new QSODSP.CWDecoder(CW_DEC_RATE, { hz: hz, onChar: function (c, st) { text += c; if (text.length > 4000) text = text.slice(-3000); render(st); }, onRewrite: function (t, st) { if (text.length <= t.length + 50) { text = t; render(st); } } });   // 摸清速度和间隔规律后重断开头
     }
     function stopLive() {
       if (!live) return;

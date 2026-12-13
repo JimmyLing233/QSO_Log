@@ -277,6 +277,7 @@ function cwScene(o, seed) {
   }
   // 信号出现之前只有一串键击（宽带的咔嗒声，像在别处按电键）：不能把解码锁在信号旁边的“影子”频率上
   if (o.clicks) for (let k = 0, at = 2000; at < (o.lead || 1500) * 8 - 4000; k++, at += 400 + Math.floor(r() * 1200)) for (let j = 0; j < 24; j++) x[at + j] += (j & 1 ? -1 : 1) * o.clicks * Math.exp(-j / 6);
+  if (o.burst) for (let k = 0; k < o.burst; k++) { const at = Math.floor(r() * (x.length - 400)); for (let i = at; i < at + 400; i++) x[i] += (r() * 2 - 1) * 2; }   // 雷电：50 ms 宽带强噪声
   if (o.other) { const e2 = D.encodeCW('TEST DE JA1XYZ JA1XYZ TEST K', { fs: 8000, wpm: 25, hz: o.other[0], level: 1, leadMs: 4000 }); for (let i = 0; i < Math.min(x.length, e2.samples.length); i++) x[i] += o.other[1] * e2.samples[i]; }
   return x;
 }
@@ -290,6 +291,7 @@ for (const [name, o, maxCer] of [
   ['CW 抗干扰：频率漂移 2 Hz/秒', { drift: 2 }, 0.02],
   ['CW 抗干扰：弱信号（约 0 dB / 500 Hz）', { noise: 0.6 }, 0.45],
   ['CW 抗干扰：音调较高（1700 Hz）', { hz: 1700 }, 0.02],
+  ['CW 抗干扰：雷电突发 ×8（噪声消隐）', { burst: 8 }, 0.05],
   ['CW 抗干扰：信号出现前只有键击', { clicks: 1.5, lead: 5000 }, 0.03]
 ]) {
   let out = ''; const dec = new D.CWDecoder(8000, { onChar: c => { out += c; } });
@@ -299,6 +301,15 @@ for (const [name, o, maxCer] of [
   const cer = cwLev(out.trim().replace(/\s+/g, ' '), CWTXT) / CWTXT.length;
   check(name, cer <= maxCer, '错字率 ' + (cer * 100).toFixed(1) + '% ' + JSON.stringify(out.trim()).slice(0, 60));
 }
+// 开头重断：Farnsworth 慢速开头还没摸清间隔规律时会拆字，规律清楚后用 onRewrite 换掉开头
+check('CW 解码：Farnsworth 18/6 开头重断后不拆字', (() => {
+  const txt = 'TEXT IS FROM DECEMBER QST PAGE 50 ANTENNA CAN BE MADE OF COPPER PIPE';
+  const e = D.encodeCW(txt, { fs: 8000, wpm: 18, eff: 6, hz: 700, level: 0.3, leadMs: 1500, tailMs: 1500 });
+  let out = '', rw = 0; const dec = new D.CWDecoder(8000, { onChar: c => { out += c; }, onRewrite: t => { out = t; rw++; } });
+  for (let i = 0; i < e.samples.length; i += 512) dec.push(e.samples.subarray(i, i + 512));
+  dec.finish();
+  return cwLev(out.trim().replace(/\s+/g, ' '), txt) / txt.length <= 0.03;
+})());
 check('CW 解码：只有噪声时不出字', (() => { const x = new Float32Array(8000 * 5).map(() => 0.3 * gauss()); let out = ''; const dec = new D.CWDecoder(8000, { onChar: c => { out += c; } }); dec.push(x); dec.finish(); return out.replace(/ /g, '').length <= 2; })());
 check('SSTV 发图：尺寸不对时报错', (() => { try { D.encodeSSTV({ width: 10, height: 10, data: new Uint8ClampedArray(400) }, 8); return false; } catch (e) { return /尺寸/.test(e.message); } })());
 

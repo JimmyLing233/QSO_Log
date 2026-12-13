@@ -913,6 +913,7 @@
     this.recentMarks = []; this.recentGaps = []; this.ticks = 0; this.lens = []; this.igaps = []; this.allGaps = []; this.cut = null;
     this.bw = 0; this.setBw();
     this.text = '';
+    this.ev = []; this.evAt = 0; this.evTextAt = 0;   // 开头一段的点划 / 间隔长度：速度、间隔规律摸清后重新断一遍字
   }
   // 找音调：把最近 1 秒分成 25 ms 一段，对 300–2000 Hz 每 10 Hz 算各段的功率。
   // CW 信号时有时无，各段功率高低差别大；不间断的载波各段都一样，噪声则差别小——按“高段与低段之差”打分，
@@ -963,6 +964,7 @@
     var ratio = acc[bi] / med;
     best = 300 + bi * 10;
     this.lastScan = { hz: best, ratio: ratio };
+    if (this.hz) { var cq = Math.max(0, Math.min(acc.length - 1, Math.round((this.hz - 300) / 10))); this.lockQ = acc[cq] / med; }
     if (this.fixedHz) return;
     if (!this.hz) {
       // 刚找到音调（连续两次在同一处）：把缓冲里的最近 1 秒补解，开头的字符不丢
@@ -1022,12 +1024,31 @@
     this.i1 += a * (ii - this.i1); this.q1 += a * (qq - this.q1);
     this.i2 += a * (this.i1 - this.i2); this.q2 += a * (this.q1 - this.q2);
     this.i3 += a * (this.i2 - this.i3); this.q3 += a * (this.q2 - this.q3);   // 第三级：对邻近电台抑制更好
-    if (++this.dc >= this.dec) { this.dc = 0; this.tick(Math.sqrt(this.i3 * this.i3 + this.q3 * this.q3)); }
+    // 噪声消隐用的两个参考通道：音调上下各 400 Hz（太低时都放在上面）。CW 信号是窄的，雷电、天电是宽带的——
+    // 两边参考通道和信号通道同时变强，就是宽带脉冲，不是点划
+    var r = this.nb || (this.nb = { p1: 0, p2: 0, s: new Float64Array(8) }), w = 2 * Math.PI / this.fs, f1 = this.hz + 400, f2 = this.hz > 520 ? this.hz - 400 : this.hz + 800, z = r.s;
+    r.p1 += w * f1; if (r.p1 > 6.283185307179586) r.p1 -= 6.283185307179586;
+    r.p2 += w * f2; if (r.p2 > 6.283185307179586) r.p2 -= 6.283185307179586;
+    z[0] += a * (x * Math.cos(r.p1) - z[0]); z[1] += a * (-x * Math.sin(r.p1) - z[1]); z[2] += a * (z[0] - z[2]); z[3] += a * (z[1] - z[3]);
+    z[4] += a * (x * Math.cos(r.p2) - z[4]); z[5] += a * (-x * Math.sin(r.p2) - z[5]); z[6] += a * (z[4] - z[6]); z[7] += a * (z[5] - z[7]);
+    if (++this.dc >= this.dec) { this.dc = 0; this.tick(Math.sqrt(this.i3 * this.i3 + this.q3 * this.q3), Math.min(Math.hypot(z[2], z[3]), Math.hypot(z[6], z[7]))); }
   };
   // 每 1 ms 一次：更新峰值 / 底噪，判断有无信号，量点划与间隔
-  CWDecoder.prototype.tick = function (e) {
+  CWDecoder.prototype.tick = function (e, ref) {
     var ms = 1000 / (this.fs / this.dec);
     if (this.prime) { this.prime.push(e); return; }
+    // 宽带脉冲（雷电等）：参考通道的平时电平慢慢跟随；突然和信号通道一样强时，这一小段保持原来的通 / 断状态
+    if (ref != null) {
+      if (!this.rn) this.rn = ref;
+      var burst = ref > this.rn * 5 && ref > e * 0.5;
+      if (!burst) this.rn += (ref - this.rn) * 0.005;
+      if (burst || this.blankHold > 0) {
+        this.blankHold = burst ? 8 : this.blankHold - 1;   // 脉冲过后再保持几毫秒（滤波器的拖尾）
+        this.run += ms; if (this.pend) this.pend = 0;
+        if (!this.on) this.idle();
+        return;
+      }
+    }
     // 三点中值：去掉单个采样的尖峰（天电脉冲）
     var h = this.hist || (this.hist = [e, e, e]); h.shift(); h.push(e);
     e = h[0] > h[1] ? (h[1] > h[2] ? h[1] : h[0] > h[2] ? h[2] : h[0]) : (h[0] > h[2] ? h[0] : h[1] > h[2] ? h[2] : h[1]);
@@ -1054,6 +1075,7 @@
     var on = want, len = this.run - this.pend + ms;
     if (on) { this.mpk = 0; this.mcnt = 0; this.lone = !this.lens.length && (!this.text || this.text.slice(-1) === ' '); }   // 词首的点划
     this.on = on; this.run = this.pend; this.pend = 0;
+    if (this.ev && this.hz && !(this.lockQ < 2.5)) this.ev.push(on ? -len : len);   // 正数是点划，负数是间隔
     if (!on) this.mark(len);
     else {
       // 字间隔：记下实际长度（Farnsworth 慢速练习时字间隔会拉得很长）
@@ -1166,10 +1188,26 @@
         if (c1 && c2) { this.emit(c1); ch = c2; }
       }
     }
+    // 仍然无效：像 HamFist 那样按概率找最可能的有效字符——每个点划离点 / 划分界越近越不确定，翻过来的代价越小；
+    // 一个很长的“划”也可能是两个点被噪声连在一起（中间的间隔被填上了）
+    if (!ch && this.lens.length) ch = this.softChar();
     // 孤零零一个弱点划（E、T）：暂不输出；后面紧跟着字才补上，接着是词间隔或结束就当噪声丢掉
-    if (ch && this.lens.length === 1 && this.weak) this.tent = ch;
+    if (ch && this.lens.length === 1 && (this.weak || (this.lone && this.lockQ < 4))) this.tent = ch;
     else this.emit(ch || '*');
     this.lens = []; this.igaps = []; this.code = ''; this.weak = false;
+  };
+  CWDecoder.prototype.softChar = function () {
+    var l = this.lens, cut = this.cut || this.dit * 2, d = this.dit, best = null, bc = 2.2;   // 代价上限：太牵强就还是 *
+    var base = l.map(function (v) { return v < cut ? '.' : '-'; });
+    var cost = l.map(function (v) { return Math.abs(Math.log(v / cut)) * 3; });   // 翻转这个点划的代价（对数距离）
+    var tryCode = function (code, c) { var ch = MORSE_REV[code]; if (ch && c < bc) { bc = c; best = ch; } };
+    for (var i = 0; i < l.length; i++) {
+      var f = base.slice(); f[i] = f[i] === '.' ? '-' : '.'; tryCode(f.join(''), cost[i]);
+      for (var j = i + 1; j < l.length; j++) { var f2 = f.slice(); f2[j] = f2[j] === '.' ? '-' : '.'; tryCode(f2.join(''), cost[i] + cost[j] + 0.3); }
+      // 长“划”拆成两个点：长度约等于 点 + 间隔 + 点 = 3 个单位时代价最小
+      if (base[i] === '-') { var m = base.slice(); m.splice(i, 1, '.', '.'); tryCode(m.join(''), 0.8 + Math.abs(Math.log(l[i] / (3 * d)))); }
+    }
+    return best;
   };
   // 间隔：超过 2.5 个点长结束一个字符，超过 6 个点长再加一个空格
   CWDecoder.prototype.idle = function () {
@@ -1178,10 +1216,45 @@
     if (this.gapDone === 1 && gap > (gc ? gc[1] : this.wordGap())) { this.emit(' '); this.gapDone = 2; }
   };
   CWDecoder.prototype.emit = function (ch) {
+    // 静噪：锁定的频率上已经几乎没有键控起落（只剩噪声）时不出字；解码照常进行，信号一回来就接着出字
+    if (!this.inReseg && this.hz && this.lockQ < 2.5 && ch !== ' ') { this.tent = null; return; }
     if (this.tent) { var t = this.tent; this.tent = null; if (ch !== ' ') this.emit(t); }
     if (ch === ' ' && (!this.text || this.text.slice(-1) === ' ')) return;
     this.text += ch;
+    if (this.ev) { this.evAt = this.ev.length; this.evTextAt = this.text.length; }
     if (this.cb.onChar) this.cb.onChar(ch, this.status());
+    if (this.ev && (this.marks >= 40 && this.gapClass || this.ev.length > 600)) this.reseg();
+  };
+  // 开头重断：刚锁定时还不知道此人的速度和间隔习惯（尤其 Farnsworth 慢速：字间隔拉得很长，容易被当成词间隔，
+  // 出现“T E X T”），等规律摸清后，用最终的点长、点划分界和间隔分类把开头记下的长度重新断字，替换开头的文字
+  CWDecoder.prototype.reseg = function () {
+    var ev = this.ev.slice(0, this.evAt), gc = this.gapClass, u = this.unit();
+    var t1 = gc ? gc[0] : u * 2, t2 = gc ? gc[1] : this.wordGap();
+    this.ev = null;
+    if (ev.length < 6) return;
+    var save = { lens: this.lens, igaps: this.igaps, text: this.text, cb: this.cb, tent: this.tent, weak: this.weak };
+    var out = '', self = this;
+    this.cb = {}; this.text = ''; this.tent = null; this.inReseg = true; this.lens = []; this.igaps = []; this.weak = false;
+    var emitChar = function () { if (self.lens.length) { self.endChar(); } };
+    for (var i = 0; i < ev.length; i++) {
+      var v = ev[i];
+      if (v > 0) { if (v >= Math.max(8, this.dit * 0.3)) this.lens.push(v); }
+      else {
+        var g = -v;
+        if (g > t1) { emitChar(); if (g > t2) this.emit(' '); }
+        else if (this.lens.length) this.igaps.push(g);
+      }
+    }
+    emitChar();
+    out = this.text.replace(/\s+$/, '');
+    var head = save.text.slice(0, this.evTextAt).replace(/\s+$/, ''), tail = save.text.slice(this.evTextAt);
+    this.inReseg = false;
+    this.lens = save.lens; this.igaps = save.igaps; this.cb = save.cb; this.tent = save.tent; this.weak = save.weak;
+    this.text = save.text;
+    if (out && out !== head) {
+      this.text = out + (/^\s/.test(tail) || !tail ? '' : ' ') + tail;
+      if (this.cb.onRewrite) this.cb.onRewrite(this.text, this.status());
+    }
   };
   CWDecoder.prototype.status = function () {
     // 门限会让点显得偏短、间隔偏长：速度按“点长 + 点内间隔”的平均算

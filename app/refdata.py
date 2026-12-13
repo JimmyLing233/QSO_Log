@@ -589,6 +589,11 @@ class CountryDB:
                     if hit:
                         break
         if not hit:
+            # 我国 ITU 呼号段 B 开头（台湾地区 BM–BQ、BU–BX 除外）里，Country Files 没有收录 BB、BC、BE、BF、BK、BR（中继台常用）、BS 等；
+            # 按同一分区的 BY 呼号处理，分区、CQ / ITU 分区与 BY 一致
+            t = prefix_target(call)
+            if re.match(r"^B[BCEFKRS][0-9]", t) and t != "BS7H":
+                return self.lookup(call.replace(t, "BY" + t[2:], 1))
             return {}
         out = dict(hit)
         out["country"] = zh_country(out.get("country", ""))

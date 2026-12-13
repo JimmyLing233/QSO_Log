@@ -28,6 +28,36 @@ class CallsignTest(unittest.TestCase):
         self.assertEqual(R.cn_province("BG0ABC"), "新疆维吾尔自治区")
         self.assertEqual(R.cn_province("BG7XXX/1"), "", "异地 /数字 不按原呼号判断省份")
 
+    def test_old_style_calls(self):
+        # 老式两字母后缀呼号（BA1AA、BY1PK 等）与一字母后缀：分区、省份、CQ / ITU 分区
+        cases = [("BA1AA", "北京市", "24", "44"), ("BY1PK", "北京市", "24", "44"), ("BA4DW", "上海市", "24", "44"),
+                 ("BA7IO", "广东省", "24", "44"), ("BA2AA", "黑龙江省", "24", "33"), ("BA3GA", "内蒙古自治区", "23", "33"),
+                 ("BA9SA", "青海省", "23", "42"), ("BA0AA", "新疆维吾尔自治区", "23", "42"), ("BA0GA", "西藏自治区", "23", "42"),
+                 ("BA7YA", "海南省", "24", "44"), ("BD8GA", "重庆市", "24", "43"), ("BZ4AA", "上海市", "24", "44")]
+        for call, prov, cq, itu in cases:
+            info = self.db.lookup(call)
+            self.assertEqual((info.get("country"), R.cn_province(call), info.get("cqz"), info.get("ituz")), ("中国", prov, cq, itu), call)
+
+    def test_china_itu_block_gaps(self):
+        # Country Files 没收录的我国 ITU 呼号段（BR 中继台等），按 BY 同一分区处理
+        for call, prov in (("BR1BJ", "北京市"), ("BK1AA", "北京市"), ("BS4AA", "上海市"), ("BC0AA", "新疆维吾尔自治区"), ("BR1BJ/P", "北京市")):
+            self.assertEqual(self.country(call), "中国", call)
+            self.assertEqual(R.cn_province(call), prov, call)
+        self.assertEqual(self.db.lookup("BC0AA").get("cqz"), "23")
+        self.assertEqual(self.country("BS7H"), "黄岩岛", "BS7H 仍是单独的 DXCC 实体")
+        self.assertEqual(self.country("BV9P"), "东沙群岛")
+        for call in ("BM2AA", "BQ2AA", "BU2AA", "BX2AA"):
+            self.assertEqual(self.country(call), "中国台湾", call)
+
+    def test_portable_and_special(self):
+        self.assertEqual(R.cn_province("BA1AA/P"), "北京市")
+        self.assertEqual(R.cn_province("BA1AA/QRP"), "北京市")
+        self.assertEqual(R.cn_province("BA1AA/4"), "", "在 4 区异地操作")
+        self.assertEqual(R.cn_zone_hint("BA1AA/4")[0], "4")
+        self.assertEqual(R.cn_province("BG4ZZZ"), "", "后缀首字母没有分配省份时不猜")
+        self.assertEqual(R.cn_province("BT2008"), "", "特殊纪念呼号不按分区判断")
+        self.assertEqual(self.db.lookup("BY1PK/MM"), {}, "海上移动不算国家 / 地区")
+
     def test_dx(self):
         self.assertEqual(self.country("JA1ABC"), "日本")
         self.assertEqual(self.country("UA9AA"), "俄罗斯（亚洲）")

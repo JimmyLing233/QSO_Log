@@ -874,9 +874,9 @@ def clean_qso(data):
     return out
 
 
-def recompute_auto(conn, everything=False):
+def recompute_auto(conn, everything=False, only_unknown=False):
     changed = 0
-    sql = "SELECT * FROM qso" if everything else (
+    sql = "SELECT * FROM qso" if everything else "SELECT * FROM qso WHERE country=''" if only_unknown else (
         "SELECT * FROM qso WHERE auto_country='1' OR country='' OR auto_province='1' OR province=''")
     for row in conn.execute(sql).fetchall():
         q = row_to_qso(row)
@@ -3990,6 +3990,17 @@ class Server(http.server.ThreadingHTTPServer):
                 del self._per_ip[ip]
 
 
+def fix_unrecognized_calls():
+    """升级后补识别：以前没能识别国家 / 地区的记录（例如 BR、BK 开头的我国呼号）重新识别一次，手动填写的不动。"""
+    try:
+        with connect() as conn:
+            changed = recompute_auto(conn, only_unknown=True)
+        if changed:
+            log.info("已为 %d 条记录补识别国家 / 地区与省份", changed)
+    except sqlite3.Error as e:
+        log.warning("补识别国家 / 地区失败：%s", e)
+
+
 def main():
     global CDB
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -4007,6 +4018,7 @@ def main():
     seal_existing_keys()
     reload_tls()
     threading.Thread(target=backup_loop, daemon=True, name="backup").start()
+    threading.Thread(target=fix_unrecognized_calls, daemon=True, name="recognize").start()
     start_linkage()
     log.info("QSO Log %s 已启动：http%s://%s:%d  数据目录：%s  国家数据：%s",
              APP_VERSION, "(s)" if TLS["ctx"] else "", HOST, PORT, DATA_DIR, CDB.source)

@@ -313,6 +313,20 @@ def main():
 
     # ---- 登录限流（全局）
     c = http.cookiejar.CookieJar()
+    # ---- 主呼号：首次 / 重复 / 历史按主呼号判断
+    for c in ("BG7BAS/QRP", "B3/BG7BAS"):
+        st, _, _ = api("POST", "/api/qso", {"call": c, "ts": "2025-03-01 01:00" if "QRP" in c else "2025-03-01 02:00", "freq": "14.060", "mode": "CW"})
+    st, body, _ = api("GET", "/api/lookup?call=BG7BAS")
+    d = json.loads(body) if st == 200 else {}
+    check("主呼号：不带附加的呼号也查到两条", d.get("count") == 2 and set(d.get("variants", [])) == {"BG7BAS/QRP", "B3/BG7BAS"}, body[:200])
+    st, body, _ = api("GET", "/api/lookup?call=VR2/BG7BAS/P")
+    d = json.loads(body) if st == 200 else {}
+    check("主呼号：前后都带附加也算同一电台", d.get("count") == 2 and d.get("parts", {}).get("base") == "BG7BAS" and d.get("country") == "中国香港", body[:200])
+    check("主呼号：外地的位置不带到别的写法", not d.get("latest", {}).get("province"))
+    st, body, _ = api("GET", "/api/qso?q=BG7BAS")
+    ids = [x["id"] for x in json.loads(body)["items"]]
+    api("POST", "/api/qsobatch", {"ids": ids, "action": "delete"})
+
     # ---- 太阳与传播：连不上外网时快速返回，并在 5 分钟内不再反复尝试
     st, _, _ = api("PUT", "/api/solar", {"enabled": True})
     t0 = time.time()

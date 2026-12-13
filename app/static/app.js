@@ -5850,18 +5850,37 @@
     R: 'Romeo', S: 'Sierra', T: 'Tango', U: 'Uniform', V: 'Victor', W: 'Whiskey', X: 'X-ray', Y: 'Yankee', Z: 'Zulu' };
   // ICAO / ITU 数字读法
   var DIGIT_READ = ['Zero', 'One', 'Two', 'Tree', 'Fower', 'Fife', 'Six', 'Seven', 'Eight', 'Niner'];
+  // 斜杠的读法没有统一标准：ITU / ICAO 用 Stroke，美国常说 Slash，国内也有人读 Portable。点斜杠切换，并记住选择。
+  // /P、/M、/MM、/AM 有固定的说法，整体读出来，不逐字母读。
+  var SLASH_WORDS = ['Stroke', 'Slash', 'Portable'];
+  var SUFFIX_READ = { P: 'Portable', M: 'Mobile', MM: 'Maritime Mobile', AM: 'Aeronautical Mobile' };
+  function slashWord() { var w = store('slashWord'); return SLASH_WORDS.indexOf(w) >= 0 ? w : 'Stroke'; }
   function phoneticHtml(call) {
-    return String(call || '').toUpperCase().split('').map(function (c) {
-      if (PHONETIC[c]) return '<span class="ph"><b>' + c + '</b>' + esc(PHONETIC[c].slice(1)) + '</span>';
-      if (/[0-9]/.test(c)) return '<span class="ph ph-d"><b>' + c + '</b>' + DIGIT_READ[+c] + '</span>';
-      if (c === '/') return '<span class="ph ph-s"><b>/</b>Stroke</span>';
-      return '';
+    var parts = String(call || '').toUpperCase().split('/');
+    function chars(seg) {
+      return seg.split('').map(function (c) {
+        if (PHONETIC[c]) return '<span class="ph"><b>' + c + '</b>' + esc(PHONETIC[c].slice(1)) + '</span>';
+        if (/[0-9]/.test(c)) return '<span class="ph ph-d"><b>' + c + '</b>' + DIGIT_READ[+c] + '</span>';
+        return '';
+      }).join('');
+    }
+    return parts.map(function (seg, i) {
+      if (i === 0) return chars(seg);
+      if (i === parts.length - 1 && SUFFIX_READ[seg]) return '<span class="ph ph-s"><b>/' + seg + '</b>' + SUFFIX_READ[seg] + '</span>';
+      return '<button type="button" class="ph ph-s ph-slash" data-slash title="斜杠的读法：点按在 Stroke / Slash / Portable 之间切换"><b>/</b>' + slashWord() + '</button>' + chars(seg);
     }).join('');
   }
   function updatePhonetic() {
     var call = Log.form.elements.call.value.trim();
     $('#call-phonetic').innerHTML = call ? phoneticHtml(call) : '';
   }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-slash]')) return;
+    var w = SLASH_WORDS[(SLASH_WORDS.indexOf(slashWord()) + 1) % SLASH_WORDS.length];
+    store('slashWord', w);
+    updatePhonetic();
+    toast('斜杠读作 ' + w);
+  });
 
   function initLog() {
     var form = Log.form = $('#log-form');
@@ -6107,7 +6126,11 @@
     if (r.cont_name) facts.push(r.cont_name);
     if (r.distance != null) facts.push(fmtKm(r.distance));
     var html = '<div class="lookup-top"><p class="lookup-call">' + esc(r.call) + '</p>' + badge + '</div>' +
-      '<div class="lookup-country">' + esc(region || '未知地区') + (facts.length ? '<span class="facts">' + esc(facts.join(' · ')) + '</span>' : '') + '</div>';
+      '<div class="lookup-country">' + esc(region || '未知地区') + (facts.length ? '<span class="facts">' + esc(facts.join(' · ')) + '</span>' : '') + '</div>' +
+      // 带前缀 / 后缀时说明主呼号：首次、重复、历史都按主呼号算
+      (r.parts && r.parts.base && r.parts.base !== r.call ? '<p class="lookup-parts">主呼号 <b class="mono">' + esc(r.parts.base) + '</b>' +
+        (r.parts.notes.length ? ' · ' + esc(r.parts.notes.join(' · ')) : '') + '</p>' : '') +
+      (r.variants && r.variants.length ? '<p class="lookup-parts">也用过：' + r.variants.slice(0, 6).map(function (v) { return '<span class="mono">' + esc(v) + '</span>'; }).join('、') + '</p>' : '');
     if (r.count || r.swl_count) {
       if (r.worked.length) {
         html += '<div class="worked">' + r.worked.map(function (w) {
@@ -6117,7 +6140,7 @@
       }
       html += '<ul class="mini-list">' + r.recent.map(function (q) {
         return '<li><span class="d">' + esc(q.ts.slice(0, 16)) + '</span><span class="m">' +
-          esc([q.qso_type === 'SWL' ? '守听' : '', q.via ? VIA_NAME[q.via] : '', q.band, q.mode].filter(Boolean).join(' ')) + '</span></li>';
+          esc([q.call !== r.call ? q.call : '', q.qso_type === 'SWL' ? '守听' : '', q.via ? VIA_NAME[q.via] : '', q.band, q.mode].filter(Boolean).join(' ')) + '</span></li>';
       }).join('') + '</ul>';
       var filled = [];
       ['name', 'grid', 'province', 'city', 'district', 'rig', 'antenna'].forEach(function (k) {

@@ -73,6 +73,28 @@ class CallsignTest(unittest.TestCase):
         self.assertEqual(self.country("3B8/BG7XXX"), "毛里求斯")
         self.assertEqual(self.db.lookup("K1ABC/6").get("cqz"), "3", "呼号/数字 按新分区取 CQ 分区")
 
+    def test_base_call(self):
+        # 主呼号：斜杠前后的前缀、后缀都是附加的
+        for call, base in (("BG7XXX", "BG7XXX"), ("BG7XXX/P", "BG7XXX"), ("BG7XXX/M", "BG7XXX"), ("BG7XXX/MM", "BG7XXX"),
+                           ("BG7XXX/QRP", "BG7XXX"), ("B3/BG7XXX", "BG7XXX"), ("BG7XXX/B3", "BG7XXX"), ("BG7XXX/3", "BG7XXX"),
+                           ("VR2/BG7XXX/P", "BG7XXX"), ("W1AW/VE4", "W1AW"), ("VE4/W1AW", "W1AW"), ("W1AW/VE4/P", "W1AW"),
+                           ("VK9X/W1AW", "W1AW"), ("W1AW/VK9X", "W1AW"), ("KH6/W1AW", "W1AW"), ("DL/G3ABC", "G3ABC"), ("3B8/BG7XXX", "BG7XXX")):
+            self.assertEqual(R.base_call(call), base, call)
+        p = R.call_parts("VR2/BG7XXX/QRP")
+        self.assertEqual((p["base"], p["prefix"], p["suffixes"]), ("BG7XXX", "VR2", ["QRP"]))
+        self.assertEqual(R.call_parts("B3/BG7XXX")["area"], "3")
+
+    def test_suffix_location(self):
+        # /P、/M、/QRP 不改变国家；/MM、/AM 不属于任何国家；W1AW/VE4 按加拿大
+        self.assertEqual(self.country("BG7XXX/P"), "中国")
+        self.assertEqual(self.country("BG7XXX/QRP"), "中国")
+        self.assertEqual(R.cn_province("BG7XXX/QRP"), "广西壮族自治区")
+        self.assertEqual(self.db.lookup("BG7XXX/MM"), {})
+        self.assertEqual(self.db.lookup("BG7XXX/AM"), {})
+        self.assertEqual(self.country("W1AW/VE4"), "加拿大")
+        self.assertEqual(self.country("W1AW/VE4/P"), "加拿大")
+        self.assertEqual(self.db.lookup("W1AW/VE4").get("cqz"), "4")
+
     def test_dx(self):
         self.assertEqual(self.country("JA1ABC"), "日本")
         self.assertEqual(self.country("UA9AA"), "俄罗斯（亚洲）")

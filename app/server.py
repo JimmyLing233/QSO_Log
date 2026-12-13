@@ -148,7 +148,7 @@ FIELDS = [
     ("eqsl_rcvd", "enum", QSL, "EQSL_QSL_RCVD"),
     ("comment", "text", 1000, "COMMENT"),
 ]
-DERIVED = [("distance", "REAL"), ("auto_country", "TEXT"), ("auto_province", "TEXT")]
+DERIVED = [("distance", "REAL"), ("auto_country", "TEXT"), ("auto_province", "TEXT"), ("base_call", "TEXT")]
 QSO_COLUMNS = [f[0] for f in FIELDS] + [d[0] for d in DERIVED]
 REAL_COLUMNS = {"freq", "freq_rx", "distance"}
 ADIF_OF = {f[0]: f[3] for f in FIELDS if f[3]}
@@ -406,7 +406,12 @@ def init_db():
             if not upgrading:
                 n = recompute_auto(conn)
                 log.info("数据库已升级到 v3，更新了 %d 条记录的国家/地区与省份", n)
-        conn.execute("PRAGMA user_version=3")
+        if version < 4:
+            # v4：每条记录保存主呼号（B3/BG7XXX、BG7XXX/QRP 的主呼号都是 BG7XXX），首次 / 重复按主呼号判断
+            rows = conn.execute("SELECT id, call FROM qso").fetchall()
+            conn.executemany("UPDATE qso SET base_call=? WHERE id=?", [(R.base_call(r["call"]), r["id"]) for r in rows])
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_qso_base_call ON qso(base_call)")
+        conn.execute("PRAGMA user_version=4")
         if upgrading:
             # v1 的国家/地区都是自动估算的：标记为自动，并补算省份与距离
             conn.execute("UPDATE qso SET auto_country='1'")
@@ -881,7 +886,7 @@ def recompute_auto(conn, everything=False, only_unknown=False):
         "SELECT * FROM qso WHERE auto_country='1' OR country='' OR auto_province='1' OR province=''")
     for row in conn.execute(sql).fetchall():
         q = row_to_qso(row)
-        cols = ("country", "province", "dxcc", "cqz", "ituz", "cont", "auto_country", "auto_province", "distance")
+        cols = ("country", "province", "dxcc", "cqz", "ituz", "cont", "auto_country", "auto_province", "distance", "base_call")
         before = tuple(q[c] for c in cols)
         if q["auto_country"] == "1" or not q["country"]:
             q["country"] = ""
@@ -897,7 +902,8 @@ def recompute_auto(conn, everything=False, only_unknown=False):
 
 
 def fill_auto(q, force=False):
-    """国家/地区、DXCC 信息与中国省份：留空即自动识别（并记录为自动值）。"""
+    """国家/地区、DXCC 信息与中国省份：留空即自动识别（并记录为自动值）。主呼号也在这里算。"""
+    q["base_call"] = R.base_call(q.get("call", ""))
     info = CDB.lookup(q["call"]) if CDB else {}
     if force or not q.get("country"):
         q["country"] = info.get("country", "")
@@ -1256,7 +1262,7 @@ def stats():
         res = {
             "total": one(f"SELECT COUNT(*) FROM qso WHERE {Q}"),
             "swl": one("SELECT COUNT(*) FROM qso WHERE qso_type='SWL'"),
-            "calls": one(f"SELECT COUNT(DISTINCT call) FROM qso WHERE {Q}"),
+            "calls": one(f"SELECT COUNT(DISTINCT base_call) FROM qso WHERE {Q}"),
             "countries": one(f"SELECT COUNT(DISTINCT country) FROM qso WHERE {Q} AND country <> ''"),
             "dxcc": one(f"SELECT COUNT(DISTINCT dxcc) FROM qso WHERE {Q} AND dxcc <> ''"),
             "this_year": one(f"SELECT COUNT(*) FROM qso WHERE {Q} AND substr(ts,1,4)=?", year),
@@ -2911,7 +2917,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         with connect() as conn:
             q = lambda sql, *a: conn.execute(sql, a).fetchone()[0]  # noqa: E731
             counts = {"qsos": q("SELECT COUNT(*) FROM qso WHERE qso_type<>'SWL'"), "swl": q("SELECT COUNT(*) FROM qso WHERE qso_type='SWL'"),
-                      "calls": q("SELECT COUNT(DISTINCT call) FROM qso"), "images": q("SELECT COUNT(*) FROM images"),
+                      "calls": q("SELECT COUNT(DISTINCT base_call) FROM qso"), "images": q("SELECT COUNT(*) FROM images"),
                       "image_bytes": q("SELECT COALESCE(SUM(size),0) FROM images"),
                       "sessions": q("SELECT COUNT(*) FROM sessions WHERE expires>?", time.time())}
             schema = q("PRAGMA user_version")
@@ -3314,15 +3320,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             raise ApiError(400, "缺少呼号")
         base = R.base_call(call)
         with connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM qso WHERE call=? OR call=? OR call LIKE ? OR call LIKE ? "
-                "ORDER BY ts DESC LIMIT 300",
-                (call, base, base + "/%", "%/" + base)).fetchall()
+            # 首次 / 重复 / 历史都按主呼号：BG7XXX、BG7XXX/P、B3/BG7XXX、BG7XXX/QRP 是同一个电台
+            rows = conn.execute("SELECT * FROM qso WHERE base_call=? ORDER BY ts DESC LIMIT 300", (base,)).fetchall()
         items = [row_to_qso(r) for r in rows]
         qsos = [r for r in items if r["qso_type"] != "SWL"]
         latest = {}
-        for key in ("name", "grid", "province", "city", "district", "rig", "antenna"):
+        for key in ("name", "rig", "antenna"):
             latest[key] = next((r[key] for r in items if r[key]), "")
+        # 位置只沿用同一写法的记录：BG7XXX/3 在外地时的网格、省市，不能带到他在家时的记录里
+        for key in ("grid", "province", "city", "district"):
+            latest[key] = next((r[key] for r in items if r[key] and r["call"] == call), "")
         info = CDB.lookup(call)
         country = info.get("country", "")
         province = R.REGION_PROVINCE.get(country) or (R.cn_province(call) if country == "中国" else "")
@@ -3330,7 +3337,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         mygrid = clean_text(params.get("mygrid"), 10)
         target_grid = latest["grid"]
         self.json(200, {
-            "call": call, "country": country, "province": province,
+            "call": call, "country": country, "province": province, "parts": R.call_parts(call),
+            "variants": sorted({r["call"] for r in items} - {call}),
             "zone_hint": {"area": hint[0], "provinces": [R.PROV_SHORT.get(p, p) for p in hint[1]]} if hint else None,
             "mobile": "MM" if call.endswith("/MM") else "AM" if call.endswith("/AM") else "",
             "dxcc": info.get("dxcc", ""), "cont": info.get("cont", ""),
@@ -3604,7 +3612,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             buf = io.StringIO()
             buf.write("﻿")
             w = csv.writer(buf)
-            cols = ["id"] + [c for c in QSO_COLUMNS if not c.startswith("auto_")]
+            cols = ["id"] + [c for c in QSO_COLUMNS if not c.startswith("auto_") and c != "base_call"]
             w.writerow(cols)
             for r in rows:
                 w.writerow([self.csv_safe(r[c]) for c in cols])

@@ -171,7 +171,7 @@ def portable_area(call):
     parts = [p for p in (call or "").upper().split("/") if p]
     if len(parts) < 2:
         return ""
-    main = max(parts, key=len)
+    main = base_call(call)
     for p in parts:
         if p == main:
             continue
@@ -448,16 +448,58 @@ CONTINENTS = {"AF": "非洲", "AN": "南极洲", "AS": "亚洲", "EU": "欧洲",
 PORTABLE_SUFFIXES = {"P", "M", "MM", "AM", "QRP", "A", "LH", "R", "B"}
 
 
+# 斜杠后附加部分的含义
+SUFFIX_NOTES = {"P": "便携", "M": "车载移动", "MM": "海上移动", "AM": "航空移动", "QRP": "小功率", "A": "在第二地址",
+                "LH": "灯塔活动", "R": "中继 / 漫游", "B": "信标"}
+_FULL_CALL = re.compile(r"[A-Z0-9]*[A-Z][A-Z0-9]*[0-9][A-Z0-9]*[A-Z]|[0-9][A-Z0-9]*[0-9][A-Z0-9]*[A-Z]")
+
+
 def base_call(call):
-    parts = [p for p in (call or "").upper().split("/") if p]
-    return max(parts, key=len) if parts else (call or "").upper()
+    """主呼号：斜杠前后的前缀（VE4、B3、VR2）和后缀（P、QRP、MM、数字）都是附加的。
+    取“像完整呼号”的那一段（含数字、以字母结尾）；有几段时取数字后字母多的，再取长的。"""
+    parts = [p for p in (call or "").upper().strip().split("/") if p]
+    if len(parts) <= 1:
+        return parts[0] if parts else ""
+    cands = [p for p in parts if p not in PORTABLE_SUFFIXES and len(p) >= 3 and _FULL_CALL.fullmatch(p)]
+    if not cands:
+        return max(parts, key=len)
+    return max(cands, key=lambda p: (len(re.split(r"[0-9]", p)[-1]), len(p)))
+
+
+def call_parts(call):
+    """拆开呼号：主呼号、操作地前缀、所在分区、后缀及其含义。"""
+    call = (call or "").upper().strip()
+    parts = [p for p in call.split("/") if p]
+    base = base_call(call)
+    out = {"base": base, "prefix": "", "area": "", "suffixes": [], "notes": []}
+    for p in parts:
+        if p == base:
+            continue
+        if p in SUFFIX_NOTES:
+            out["suffixes"].append(p)
+            out["notes"].append("/" + p + " " + SUFFIX_NOTES[p])
+        elif len(p) == 1 and p.isdigit():
+            out["area"] = p
+            out["notes"].append("/" + p + " 在 " + p + " 区操作")
+        elif not out["prefix"]:
+            out["prefix"] = p
+            m = CN_AREA_RE.match(p)
+            if m:
+                out["area"] = m.group(1)
+                out["notes"].append(p + " 在 " + m.group(1) + " 区操作")
+            else:
+                out["notes"].append(p + " 在当地操作")
+        else:
+            out["suffixes"].append(p)
+            out["notes"].append("/" + p)
+    return out
 
 
 def prefix_target(call):
     call = (call or "").upper().strip()
     parts = [p for p in call.split("/") if p]
     if len(parts) > 1:
-        main = max(parts, key=len)
+        main = base_call(call)
         others = [p for p in parts if p != main and p not in PORTABLE_SUFFIXES and not p.isdigit()]
         if others:
             return others[0]

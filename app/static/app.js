@@ -1202,6 +1202,7 @@
       (bar.getAttribute('data-bar') === 'log'
         ? '<button type="button" class="contest-btn" data-contest-toggle aria-pressed="false">' + icon('i-flag') + '<span>比赛</span></button>' +
           '<button type="button" class="contest-btn" data-net-toggle aria-pressed="false" title="中继点名：连续登记报到的台">' + icon('i-tower') + '<span>点名</span></button>' +
+          '<button type="button" class="contest-btn" data-beacon-toggle aria-pressed="false" title="NCDXF/IARU 国际信标：现在谁在发，听到了记为守听">' + icon('i-wave') + '<span>信标</span></button>' +
           '<button type="button" class="rig-chip" data-rig-chip hidden></button>' +
           '<label class="profile-pick" title="当前台站配置">' + icon('i-pin') + '<select class="select-bare" data-profile aria-label="台站配置"></select></label>'
         : '');
@@ -1675,6 +1676,7 @@
     $('#jsonbox').hidden = true;
     if (openCombo) openCombo.close();
     var v = (location.hash || '').replace('#', '');
+    if (v === 'tools/beacons') { var bs = beaconState(); bs.on = true; saveBeacon(bs); location.replace('#log'); return; }   // 旧地址：信标已并入记录页
     if (v.indexOf('tools/') === 0) {   // 工具的独立地址：#tools/sstv
       var tid = v.slice(6);
       if (TOOL_FN[tid]) store('tool', tid);
@@ -2494,7 +2496,6 @@
     { id: 'bands', g: 'ref', icon: 'i-wave', name: '波段速查', desc: '频率范围、各类证书可用功率、FT8 频率', kw: 'band plan 频段 ft4 ft8 频率 功率 操作证' },
     { id: 'tones', g: 'ref', icon: 'i-tone', name: '亚音速查', desc: 'CTCSS 亚音频率与 DCS 数字码', kw: 'ctcss dcs 哑音 亚音频 中继' },
     { id: 'q', g: 'ref', icon: 'i-book', name: 'Q 简语与缩语', desc: '常用 Q 简语、缩语与数字代码', kw: 'qso qth qsl qrz 73 88 cw 缩写' },
-    { id: 'beacons', g: 'prop', icon: 'i-tower', name: '国际信标', desc: 'NCDXF/IARU 18 个短波信标：现在谁在发、听到了就记一笔', kw: 'ncdxf iaru beacon 信标 4u1un 14.100 18.110 21.150 24.930 28.200 传播' },
     { id: 'gray', g: 'prop', icon: 'i-sun', name: '日月与灰线', desc: '昼夜分界线、日出日落；月亮方位仰角、EME 共同可见时段与多普勒', kw: 'greyline grayline 日出 日落 晨昏 月亮 eme 月面反射 moon 多普勒' },
     { id: 'solar', g: 'prop', icon: 'i-spark', name: '太阳与传播', desc: '太阳通量、K 指数与短波传播估算', kw: 'sfi flux k a 指数 黑子 muf 电离层 传播' },
     { id: 'cw', g: 'cw', icon: 'i-key', name: '电码与发报', desc: '电码表、文字转电码播放、速度换算', kw: 'cw morse 摩尔斯 莫尔斯 电码 wpm farnsworth 发报 勤务符号' },
@@ -2948,81 +2949,6 @@
     box.addEventListener('input', debounce(draw, 200));
     draw();
     Tools.timer = setInterval(draw, 60000);
-  }
-
-  // ---------------------------------------------------------------- NCDXF / IARU 国际信标
-  // 时刻表在 calc.js（QSOCalc.beaconsNow），有测试；听到的记录来自日志里的守听（/api/beacons）
-  function toolBeacons(box) {
-    var heard = {}, pick = null, me = gridBox(myGrid());
-    box.innerHTML = '<div class="bcn-now" data-r="now"></div>' +
-      '<div class="bcn-pick" data-r="pick" hidden></div>' +
-      '<section class="tl-sec"><h3 class="sol-h">收听记录<em>点格子可以补记；当前正在发的格子有边框</em></h3><div class="tl-table-wrap"><table class="tl-table bcn-grid" data-r="grid"></table></div></section>' +
-      '<p class="tl-note">18 个信标在 5 个频点上轮流发射：每个台 10 秒（22 WPM 的呼号，然后 100 W、10 W、1 W、0.1 W 四个 1 秒长划），3 分钟轮一遍，' +
-      '从 UTC 整 3 分钟开始；同一个台在下一个频点晚 10 秒出现。能听到哪个方向、最低哪一档，就是当时传播的直观参考。时刻按本机时钟计算，误差超过 1–2 秒会对不上（系统时间要准）。' +
-      '部分信标可能停播或不稳定，以实际收听为准；位置为大致网格。</p>';
-    function key(call, band) { return call + '|' + band; }
-    function drawNow() {
-      var now = new Date(), list = QSOCalc.beaconsNow(now), el = $('[data-r="now"]', box);
-      if (!el) return;
-      el.innerHTML = '<div class="bcn-clock">UTC ' + hm(now) + ':' + ('0' + now.getUTCSeconds()).slice(-2) + '</div>' + list.map(function (x) {
-        var b = x.beacon, p = me ? QSOCalc.pathInfo(me, gridBox(b.grid)) : null, left = 10 - x.sec;
-        return '<div class="bcn-row"><span class="bcn-f mono">' + x.band.mhz.toFixed(3) + '</span><span class="bcn-b">' + x.band.band + '</span>' +
-          '<b class="bcn-c mono">' + b.call + '</b><span class="bcn-p">' + esc(b.place) + (p ? ' · ' + fmtKm(p.km) + ' · ' + Math.round(p.bearing) + '°' : '') + '</span>' +
-          '<span class="bcn-t"><i style="--w:' + (x.sec * 10) + '%"></i>' + left + ' 秒</span>' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-heard="' + b.call + '" data-band="' + x.band.idx + '">听到了</button></div>';
-      }).join('');
-      $$('[data-cell]', box).forEach(function (c) { c.classList.remove('now'); });
-      list.forEach(function (x) { var c = $('[data-cell="' + key(x.beacon.call, x.band.band) + '"]', box); if (c) c.classList.add('now'); });
-    }
-    function drawGrid() {
-      var bands = QSOCalc.BEACON_BANDS;
-      $('[data-r="grid"]', box).innerHTML = '<thead><tr><th>信标</th>' + bands.map(function (b) { return '<th>' + b.band + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        QSOCalc.BEACONS.map(function (b) {
-          return '<tr><th><b class="mono">' + b.call + '</b><span>' + esc(b.place) + '</span></th>' + bands.map(function (bd) {
-            var h = heard[key(b.call, bd.band)];
-            return '<td><button type="button" class="bcn-cell' + (h ? ' heard' : '') + '" data-cell="' + key(b.call, bd.band) + '" data-heard="' + b.call + '" data-band="' + bd.idx + '" title="' +
-              (h ? '听到 ' + h.n + ' 次，最近 ' + h.last.slice(0, 16) + ' UTC' : '还没听到') + '">' + (h ? '✓' + (h.n > 1 ? '<i>' + h.n + '</i>' : '') : '') + '</button></td>';
-          }).join('') + '</tr>';
-        }).join('') + '</tbody>';
-      drawNow();
-    }
-    function drawPick() {
-      var el = $('[data-r="pick"]', box);
-      if (!pick) { el.hidden = true; return; }
-      var b = QSOCalc.beaconByCall(pick.call), bd = QSOCalc.BEACON_BANDS[pick.band];
-      el.hidden = false;
-      el.innerHTML = '<div class="bcn-pick-h"><b class="mono">' + b.call + '</b> · ' + bd.mhz.toFixed(3) + ' MHz · ' + esc(b.place) + '<button type="button" class="link-btn" data-pick-x>取消</button></div>' +
-        '<div class="tl-grid">' + toolText('brst', '收听报告', { v: '559', max: 6 }) + '</div>' +
-        '<p class="hint-text">最低听到哪一档？点一下就带着这些信息去记录页，核对后保存。</p>' +
-        '<div class="btn-row">' + [['call', '只听到呼号'], ['100', '100 W'], ['10', '10 W'], ['1', '1 W'], ['0.1', '0.1 W']].map(function (x) {
-          return '<button type="button" class="btn btn-ghost btn-sm" data-step="' + x[0] + '">' + x[1] + '</button>';
-        }).join('') + '</div>';
-    }
-    function logIt(step) {
-      var b = QSOCalc.beaconByCall(pick.call), bd = QSOCalc.BEACON_BANDS[pick.band], rst = ($('[name=brst]', box).value || '').trim();
-      var note = 'NCDXF/IARU 信标 · ' + (step === 'call' ? '只听到呼号' : '最低听到 ' + step + ' W 档');
-      go('log');
-      setTimeout(function () {
-        var form = Log.form, L = form.elements;
-        var sw = $('[data-seg="qso_type"] [data-v="SWL"]', form); if (sw) sw.click();
-        L.call.value = b.call; L.call.dispatchEvent(new Event('input', { bubbles: true }));
-        L.freq.value = fmtFreq(bd.mhz); L.freq.dispatchEvent(new Event('input', { bubbles: true })); L.band.value = bd.band;
-        ensureOption(L.mode, 'CW'); L.mode.value = 'CW'; L.mode.dispatchEvent(new Event('change'));
-        if (rst) L.rst_sent.value = rst;
-        L.grid.value = b.grid; L.comment.value = note;
-        applyState(form);
-        toast('已填好 ' + b.call + ' 的守听记录，核对后保存');
-      }, 80);
-    }
-    box.addEventListener('click', function (e) {
-      var t;
-      if ((t = e.target.closest('[data-heard]'))) { pick = { call: t.getAttribute('data-heard'), band: +t.getAttribute('data-band') }; drawPick(); $('[data-r="pick"]', box).scrollIntoView({ block: 'nearest' }); return; }
-      if (e.target.closest('[data-pick-x]')) { pick = null; drawPick(); return; }
-      if ((t = e.target.closest('[data-step]')) && pick) logIt(t.getAttribute('data-step'));
-    });
-    drawGrid();
-    api('GET', '/api/beacons').then(function (r) { (r.heard || []).forEach(function (h) { heard[key(h.call, h.band)] = h; }); drawGrid(); }).catch(function () {});
-    Tools.timer = setInterval(drawNow, 1000);
   }
 
   // ---------------------------------------------------------------- 太阳与传播
@@ -3878,7 +3804,7 @@
     aprsSpriteLoad().then(function (ok) { if (ok) rerenderAll(); });
   }
 
-  var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, beacons: toolBeacons, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, sstvtx: toolSstvTx, cw: toolCw, cwpractice: toolCwPractice, cwdec: toolCwDec, fax: toolFax, apt: toolApt, aprs: toolAprs, gallery: toolGallery };
+  var TOOL_FN = { grid: toolGrid, antenna: toolAntenna, swr: toolSwr, link: toolLink, bands: toolBands, gray: toolGray, solar: toolSolar, tones: toolTones, q: toolQ, sstv: toolSstv, sstvtx: toolSstvTx, cw: toolCw, cwpractice: toolCwPractice, cwdec: toolCwDec, fax: toolFax, apt: toolApt, aprs: toolAprs, gallery: toolGallery };
   function toolMatch(t, q) {
     if (!q) return true;
     var hay = (t.name + ' ' + t.desc + ' ' + t.kw + ' ' + t.id).toLowerCase();
@@ -5033,6 +4959,7 @@
       if (e.target.closest('[data-contest-toggle]')) {
         c.on = !c.on; saveContest(c);
         if (c.on && netState().on) { var nn = netState(); nn.on = false; saveNet(nn); form.elements.net.value = ''; renderNet(); }   // 比赛和点名不同时开
+        if (c.on && beaconState().on) beaconOff();
         if (!c.on) { form.elements.contest_id.value = ''; form.elements.stx.value = ''; form.elements.srx.value = ''; }
         refreshContest();
         if (c.on && !c.id) setTimeout(function () { var i = $('[data-cs="id"]'); if (i) i.focus(); }, 30);
@@ -5147,6 +5074,7 @@
       if (e.target.closest('[data-net-toggle]')) {
         n.on = !n.on; saveNet(n);
         if (n.on && contestState().on) { var c = contestState(); c.on = false; saveContest(c); form.elements.contest_id.value = ''; form.elements.stx.value = ''; form.elements.srx.value = ''; renderContest(); }
+        if (n.on && beaconState().on) beaconOff();
         if (!n.on) form.elements.net.value = '';
         refreshNet();
         if (n.on && !n.name) setTimeout(function () { var i = $('[data-net="name"]'); if (i) i.focus(); }, 30);
@@ -5174,6 +5102,104 @@
     refreshNet();
   }
 
+  // ================================================================== 信标模式：NCDXF/IARU 国际信标（时刻表在 calc.js，有测试）
+  // 记录页顶部的“信标”：实时显示 5 个频点正在发的信标；点一个就把呼号、频率、模式、网格填进表单（守听），
+  // 再点最低听到的功率档写进备注；下面可展开各信标各波段的收听记录
+  var Bcn = { heard: null, timer: null, step: '' };
+  function beaconState() { return Object.assign({ on: false, grid: false }, store('beacon') || {}); }
+  function saveBeacon(b) { store('beacon', b); }
+  function beaconOff() { var b = beaconState(); b.on = false; saveBeacon(b); renderBeacon(); }
+  function bcnKey(call, band) { return call + '|' + band; }
+  function loadBeaconHeard() {
+    return api('GET', '/api/beacons').then(function (r) { Bcn.heard = {}; (r.heard || []).forEach(function (h) { Bcn.heard[bcnKey(h.call, h.band)] = h; }); drawBeaconGrid(); }).catch(function () {});
+  }
+  function renderBeacon() {
+    var b = beaconState(), strip = $('#beacon-strip'), btn = $('[data-beacon-toggle]', Log.form);
+    if (!strip || !btn) return;
+    btn.setAttribute('aria-pressed', String(b.on)); btn.classList.toggle('on', b.on);
+    strip.hidden = !b.on;
+    clearInterval(Bcn.timer);
+    if (!b.on) return;
+    strip.innerHTML = '<div class="bcn-now" data-bcn-now></div>' +
+      '<div class="bcn-steps"><span class="field-label">最低听到</span><div class="seg seg-sm" role="radiogroup" aria-label="最低听到的功率档">' +
+        [['call', '只听到呼号'], ['100', '100 W'], ['10', '10 W'], ['1', '1 W'], ['0.1', '0.1 W']].map(function (x) {
+          return '<button type="button" role="radio" data-bcn-step="' + x[0] + '" aria-checked="' + String(Bcn.step === x[0]) + '">' + x[1] + '</button>';
+        }).join('') + '</div></div>' +
+      '<details class="bcn-more"' + (b.grid ? ' open' : '') + '><summary>收听记录（各信标 × 波段）</summary><div class="tl-table-wrap"><table class="tl-table bcn-grid" data-bcn-grid></table></div></details>' +
+      '<p class="net-hint">点正在发的信标，把它填进下面的表单（记为守听，CW），再选最低听到的功率档、填收听报告后保存。每个台 10 秒：22 WPM 的呼号，然后 100 W、10 W、1 W、0.1 W 四个 1 秒长划；' +
+        '3 分钟轮一遍，从 UTC 整 3 分钟开始。按本机时钟计算，系统时间要准；部分信标可能停播。</p>';
+    drawBeaconNow(); drawBeaconGrid();
+    if (!Bcn.heard) loadBeaconHeard();
+    Bcn.timer = setInterval(function () { if (!document.body.contains(strip) || strip.hidden || $('#view-log').hidden) return; drawBeaconNow(); }, 1000);
+  }
+  function drawBeaconNow() {
+    var el = $('[data-bcn-now]'); if (!el) return;
+    var now = new Date(), list = QSOCalc.beaconsNow(now), me = gridBox(Log.form.elements.my_grid.value || myGrid()), cur = Log.form.elements.call.value.trim().toUpperCase();
+    el.innerHTML = '<div class="bcn-clock">UTC ' + hm(now) + ':' + ('0' + now.getUTCSeconds()).slice(-2) + '</div>' + list.map(function (x) {
+      var b = x.beacon, p = me ? QSOCalc.pathInfo(me, gridBox(b.grid)) : null;
+      return '<button type="button" class="bcn-row' + (cur === b.call ? ' sel' : '') + '" data-bcn-pick="' + b.call + '" data-band="' + x.band.idx + '">' +
+        '<span class="bcn-f mono">' + x.band.mhz.toFixed(3) + '</span><span class="bcn-b">' + x.band.band + '</span>' +
+        '<b class="bcn-c mono">' + b.call + '</b><span class="bcn-p">' + esc(b.place) + (p ? ' · ' + fmtKm(p.km) + ' · ' + Math.round(p.bearing) + '°' : '') + '</span>' +
+        '<span class="bcn-t"><i style="--w:' + (x.sec * 10) + '%"></i>' + (10 - x.sec) + ' 秒</span></button>';
+    }).join('');
+    $$('[data-bcn-cell]').forEach(function (c) { c.classList.remove('now'); });
+    list.forEach(function (x) { var c = $('[data-bcn-cell="' + bcnKey(x.beacon.call, x.band.band) + '"]'); if (c) c.classList.add('now'); });
+  }
+  function drawBeaconGrid() {
+    var t = $('[data-bcn-grid]'); if (!t) return;
+    var bands = QSOCalc.BEACON_BANDS, heard = Bcn.heard || {};
+    t.innerHTML = '<thead><tr><th>信标</th>' + bands.map(function (b) { return '<th>' + b.band + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      QSOCalc.BEACONS.map(function (b) {
+        return '<tr><th><b class="mono">' + b.call + '</b><span>' + esc(b.place) + '</span></th>' + bands.map(function (bd) {
+          var h = heard[bcnKey(b.call, bd.band)];
+          return '<td><button type="button" class="bcn-cell' + (h ? ' heard' : '') + '" data-bcn-cell="' + bcnKey(b.call, bd.band) + '" data-bcn-pick="' + b.call + '" data-band="' + bd.idx + '" title="' +
+            (h ? '听到 ' + h.n + ' 次，最近 ' + h.last.slice(0, 16) + ' UTC' : '还没听到') + '">' + (h ? '✓' + (h.n > 1 ? '<i>' + h.n + '</i>' : '') : '') + '</button></td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody>';
+  }
+  function beaconNote() {
+    return 'NCDXF/IARU 信标' + (Bcn.step ? ' · ' + (Bcn.step === 'call' ? '只听到呼号' : '最低听到 ' + Bcn.step + ' W 档') : '');
+  }
+  // 把信标填进表单（守听、CW、频率、网格、备注）
+  function fillBeacon(call, bandIdx) {
+    var form = Log.form, L = form.elements, b = QSOCalc.beaconByCall(call), bd = QSOCalc.BEACON_BANDS[bandIdx];
+    if (!b) return;
+    if (L.qso_type.value !== 'SWL') { var sw = $('[data-seg="qso_type"] [data-v="SWL"]', form); if (sw) sw.click(); }
+    if (L.via.value) { var dv = $('[data-seg="via"] [data-v=""]', form); if (dv) dv.click(); }
+    L.call.value = b.call; L.call.dispatchEvent(new Event('input', { bubbles: true }));
+    if (bd) { L.freq.value = fmtFreq(bd.mhz); L.freq.dispatchEvent(new Event('input', { bubbles: true })); L.band.value = bd.band; }
+    ensureOption(L.mode, 'CW'); L.mode.value = 'CW'; L.mode.dispatchEvent(new Event('change'));
+    L.grid.value = b.grid;
+    L.comment.value = beaconNote();
+    applyState(form); drawBeaconNow();
+  }
+  function initBeacon() {
+    var form = Log.form;
+    form.addEventListener('click', function (e) {
+      var t, b = beaconState();
+      if (e.target.closest('[data-beacon-toggle]')) {
+        b.on = !b.on; saveBeacon(b);
+        if (b.on) {
+          if (contestState().on) { var c = contestState(); c.on = false; saveContest(c); form.elements.contest_id.value = ''; form.elements.stx.value = ''; form.elements.srx.value = ''; renderContest(); }
+          if (netState().on) { var n = netState(); n.on = false; saveNet(n); form.elements.net.value = ''; renderNet(); }
+          var sw = $('[data-seg="qso_type"] [data-v="SWL"]', form); if (sw && form.elements.qso_type.value !== 'SWL') sw.click();
+          ensureOption(form.elements.mode, 'CW'); form.elements.mode.value = 'CW'; form.elements.mode.dispatchEvent(new Event('change'));
+        }
+        renderBeacon();
+        return;
+      }
+      if ((t = e.target.closest('[data-bcn-pick]'))) { fillBeacon(t.getAttribute('data-bcn-pick'), +t.getAttribute('data-band')); return; }
+      if ((t = e.target.closest('[data-bcn-step]'))) {
+        Bcn.step = Bcn.step === t.getAttribute('data-bcn-step') ? '' : t.getAttribute('data-bcn-step');
+        $$('[data-bcn-step]', form).forEach(function (x) { x.setAttribute('aria-checked', String(x.getAttribute('data-bcn-step') === Bcn.step)); });
+        if (QSOCalc.beaconByCall(form.elements.call.value.trim())) form.elements.comment.value = beaconNote();
+        return;
+      }
+    });
+    form.addEventListener('toggle', function (e) { if (e.target.classList && e.target.classList.contains('bcn-more')) { var b = beaconState(); b.grid = e.target.open; saveBeacon(b); } }, true);
+    renderBeacon();
+  }
+
   // ================================================================== 特殊呼号：NCDXF/IARU 国际信标、BR 中继台
   function specialCallCard(r) {
     var els = Log.form.elements, call = r.call || '', st = formState(Log.form);
@@ -5184,7 +5210,7 @@
         '<p>信标只发不收，不能通联。听到了请记为“守听”：14.100 / 18.110 / 21.150 / 24.930 / 28.200 MHz 每 3 分钟轮一遍，每个台 10 秒——呼号后面是 100 W、10 W、1 W、0.1 W 四个长划，' +
         '能听到最低哪一档就是很好的传播参考。</p>' +
         (swl ? '' : '<button type="button" class="btn btn-ghost btn-sm" data-beacon-swl>记为信标守听</button>') +
-        ' <a class="link-btn" href="#tools/beacons">查看信标时刻</a></div></div>';
+        ' <button type="button" class="link-btn" data-beacon-open>打开信标模式</button></div></div>';
     }
     // BR + 区号 + 后缀：国内绝大多数是中继台
     if (/^BR\d[A-Z]{1,4}$/.test(call)) {
@@ -5199,6 +5225,7 @@
     var form = Log.form;
     $('#lookup').addEventListener('click', function (e) {
       var t;
+      if (e.target.closest('[data-beacon-open]')) { if (!beaconState().on) { var tg = $('[data-beacon-toggle]', form); if (tg) tg.click(); } return; }
       if (e.target.closest('[data-beacon-swl]')) {
         var els = form.elements, bc = QSOCalc.beaconByCall(els.call.value.trim());
         if (!bc) return;
@@ -6642,6 +6669,7 @@
     $('#log-reset').addEventListener('click', function () { resetLog(); applyContestToForm(); });
     initContest();
     initNet();
+    initBeacon();
     initSpecialCalls();
   }
 
@@ -6753,6 +6781,7 @@
         loadRecent();
         if (contestState().on) refreshContest();
         if (netState().on) refreshNet(true);
+        if (beaconState().on) { Bcn.step = ''; renderBeacon(); loadBeaconHeard(); }
       }, function (err) {
         if (!err.offline) { $('#log-error').textContent = err.message; return; }
         // 连不上服务器：先存在这台设备上，恢复连接后自动补传

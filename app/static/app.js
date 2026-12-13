@@ -1456,7 +1456,7 @@
     if (where) parts.push(where);
     box.innerHTML = (isSWL(s) ? '<i class="mini-tag swl">守听</i>' : '') +
       '<b>' + esc(call || '未填呼号') + '</b>' + (parts.length ? '<span>' + esc(parts.join(' · ')) + '</span>' : '');
-    box.classList.toggle('empty', !call);
+    box.classList.toggle('no-call', !call);   // 不用 empty：那是列表空状态的通用样式（带 56px 内边距）
   }
 
   function updatePowerHint(form) {
@@ -2673,71 +2673,170 @@
   }
 
   // ---------------------------------------------------------------- 天线
+  // 天线计算：先选波段和天线类型，再看尺寸（示意图标注）；修剪计算；进阶参数收起
+  var ANT_BANDS = [['160m', 1.85], ['80m', 3.6], ['40m', 7.1], ['30m', 10.12], ['20m', 14.2], ['17m', 18.12], ['15m', 21.2], ['12m', 24.94], ['10m', 28.5], ['6m', 50.2], ['2m', 145], ['70cm', 435]];
+  var ANT_TYPES = [
+    ['dipole', '偶极子', '水平半波，中心馈电，最基础'], ['invv', '倒 V', '一根杆子就能架，两臂下垂'], ['gp', '1/4λ 垂直', '地网天线，全向'],
+    ['58', '5/8λ 垂直', '低仰角增益更高，需匹配'], ['efhw', '端馈半波', '一端馈电，便携常用'], ['loop', '全波环', '方框 / 三角，安静、较低噪声'], ['yagi', '3 单元八木', '定向，前向增益约 7 dBi']
+  ];
+  var ANT_MAT = [['bare', '裸导线', 0.95], ['ins', '带皮导线', 0.93], ['tube', '铝管', 0.94]];
+  function antLen(v) { return v >= 1 ? fixed(v, 2) + ' m' : fixed(v * 100, 1) + ' cm'; }
+  // 示意图（简化，不按比例）
+  function antSvg(t, L) {
+    var g = function (x) { return '<text x="' + x[0] + '" y="' + x[1] + '" text-anchor="' + (x[3] || 'middle') + '">' + esc(x[2]) + '</text>'; };
+    var feed = function (x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="4" class="feed"/>'; };
+    var body = {
+      dipole: '<line x1="20" y1="50" x2="150" y2="50"/><line x1="170" y1="50" x2="300" y2="50"/>' + feed(160, 50) + '<line x1="160" y1="54" x2="160" y2="110" class="coax"/>' +
+        g([85, 38, '每臂 ' + antLen(L.arm)]) + g([235, 38, '每臂 ' + antLen(L.arm)]) + g([160, 128, '中心馈电（可加 1:1 巴伦）']),
+      invv: '<line x1="160" y1="22" x2="40" y2="100"/><line x1="160" y1="22" x2="280" y2="100"/><line x1="160" y1="22" x2="160" y2="125" class="mast"/>' + feed(160, 22) +
+        g([75, 52, '每臂 ' + antLen(L.arm), 'middle']) + g([245, 52, '每臂 ' + antLen(L.arm)]) + g([160, 140, '顶角约 90°–120°，两端离地 ≥ 2 m']),
+      gp: '<line x1="160" y1="10" x2="160" y2="90"/><line x1="160" y1="92" x2="70" y2="130"/><line x1="160" y1="92" x2="250" y2="130"/>' + feed(160, 92) +
+        g([172, 50, '辐射体 ' + antLen(L.main), 'start']) + g([160, 148, '地网每根 ' + antLen(L.rad) + '，2–4 根，下斜约 45°（阻抗接近 50 Ω）']),
+      '58': '<line x1="160" y1="6" x2="160" y2="96"/><rect x="152" y="98" width="16" height="16" rx="3" class="coil"/><line x1="160" y1="116" x2="70" y2="132"/><line x1="160" y1="116" x2="250" y2="132"/>' +
+        g([172, 50, '辐射体 ' + antLen(L.main), 'start']) + g([176, 110, '底部匹配线圈', 'start']) + g([160, 148, '地网 4 根，每根约 1/4λ']),
+      efhw: '<rect x="26" y="40" width="22" height="22" rx="3" class="coil"/><line x1="48" y1="51" x2="300" y2="30"/><line x1="37" y1="62" x2="37" y2="110" class="coax"/><line x1="26" y1="62" x2="10" y2="96" class="coax"/>' +
+        g([175, 28, '辐射体 ' + antLen(L.main)]) + g([56, 82, '49:1 变压器', 'start']) + g([160, 128, '平衡线 / 地线约 ' + antLen(L.cp) + '，馈线外皮加扼流']),
+      loop: '<rect x="100" y="14" width="120" height="100"/>' + feed(160, 114) + '<line x1="160" y1="118" x2="160" y2="140" class="coax"/>' +
+        g([160, 8, '方框每边 ' + antLen(L.main / 4)]) + g([232, 68, '周长 ' + antLen(L.main), 'start']) + g([160, 152, '三角形每边 ' + antLen(L.main / 3) + '；阻抗约 100–120 Ω，用 1/4λ 75 Ω 线匹配']),
+      yagi: '<line x1="40" y1="70" x2="280" y2="70" class="mast"/><line x1="70" y1="16" x2="70" y2="124"/><line x1="150" y1="20" x2="150" y2="120"/><line x1="240" y1="26" x2="240" y2="114"/>' + feed(150, 70) +
+        g([70, 10, '反射器 ' + antLen(L.yr)]) + g([150, 14, '振子 ' + antLen(L.yd)]) + g([240, 20, '引向器 ' + antLen(L.yi)]) +
+        g([110, 86, antLen(L.s1)]) + g([195, 86, antLen(L.s2)]) + g([160, 146, '→ 主瓣方向（引向器一侧）'])
+    }[t];
+    return '<svg class="ant-svg" viewBox="0 0 320 156" role="img" aria-label="天线示意图（不按比例）">' + body + '</svg>';
+  }
   function toolAntenna(box) {
-    var f0 = Log.form && toolFloat(Log.form.elements.freq.value);
-    box.innerHTML = '<section class="tl-sec"><div class="tl-grid">' +
-      toolNum('f', '频率', 'MHz', { v: f0 || 14.2 }) + toolNum('k', '缩短系数', '导线约 0.95', { v: 0.95 }) + toolNum('vf', '同轴线速度因子', '实心 PE 0.66，发泡 0.82', { v: 0.66 }) +
-      '</div></section><div class="tl-cards" data-r="ant"></div>' +
-      '<p class="tl-note">按经典公式计算的起始尺寸。实际长度受线径、架设高度、周围物体影响，请先留余量，再用驻波表或天线分析仪修剪调试。</p>';
-    function calc() {
-      var f = toolFloat($('[name=f]', box).value), k = toolFloat($('[name=k]', box).value), vf = toolFloat($('[name=vf]', box).value);
-      var out = $('[data-r="ant"]', box);
-      if (!f || f <= 0 || !k || k <= 0 || k > 1.2 || !vf || vf <= 0 || vf > 1) { out.innerHTML = '<p class="tl-warn">请输入有效的频率（MHz）、缩短系数（0–1.2）和速度因子（0–1）。</p>'; return; }
-      var A = QSOCalc.antenna(f, k, vf), lam = A.lambda, m = function (v) { return v >= 1 ? fixed(v, 2) + ' m' : fixed(v * 100, 1) + ' cm'; };
-      var card = function (title, rows, note) { return '<div class="tl-card"><h3 class="tl-card-h">' + title + '</h3>' + rows.join('') + (note ? '<p class="tl-hint">' + note + '</p>' : '') + '</div>'; };
-      out.innerHTML =
-        card('波长', [outRow('全波长 λ', m(lam)), outRow('3/4 λ', m(A.l34)), outRow('5/8 λ', m(A.l58)), outRow('1/2 λ', m(A.l12)),
-          outRow('3/8 λ', m(A.l38)), outRow('1/4 λ', m(A.l14))], '自由空间波长 λ = 299.79 / f（MHz），未乘缩短系数。') +
-        card('半波偶极子', [outRow('总长', m(A.dipole)), outRow('每臂', m(A.dipoleArm))], '倒 V 架设时通常要再加长约 2–5%。') +
-        card('1/4 λ 垂直天线', [outRow('辐射体', m(A.quarterVertical)), outRow('地网 / 地线', m(A.radial), '每根，至少 2–4 根')]) +
-        card('5/8 λ 垂直天线', [outRow('辐射体', m(A.fiveEighths))], '需要在底部加匹配线圈。') +
-        card('3 单元八木（起始值）', [outRow('反射器', m(A.yagi.reflector)), outRow('有源振子', m(A.yagi.driven)), outRow('引向器', m(A.yagi.director)),
-          outRow('反射器—振子', m(A.yagi.spacingRD)), outRow('振子—引向器', m(A.yagi.spacingDD))], '单元长度未计入支撑杆影响，金属横梁穿过单元时需要修正。') +
-        card('同轴线电长度', [outRow('λ/4 段', m(A.coaxQuarter)), outRow('λ/2 段', m(A.coaxHalf))], '用于 1/4 波长阻抗变换、短截线和巴伦。速度因子见电缆规格。');
+    var st = Object.assign({ t: 'dipole', m: 'bare' }, store('antTool') || {}), f0 = Log.form && toolFloat(Log.form.elements.freq.value);
+    box.innerHTML =
+      '<div class="ant-bands" role="group" aria-label="波段">' + ANT_BANDS.map(function (b) { return '<button type="button" class="chip" data-ab="' + b[1] + '">' + b[0] + '</button>'; }).join('') + '</div>' +
+      '<div class="tl-grid ant-top">' + toolNum('f', '频率', 'MHz', { v: f0 || 14.2 }) +
+        '<div class="field tl-field"><span class="field-label">材料</span><div class="seg seg-sm" data-am>' + ANT_MAT.map(function (x) { return '<button type="button" role="radio" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div></div>' +
+      '<div class="ant-types" role="radiogroup" aria-label="天线类型">' + ANT_TYPES.map(function (x) {
+        return '<button type="button" role="radio" class="ant-type" data-at="' + x[0] + '"><b>' + x[1] + '</b><span>' + x[2] + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="ant-out" data-r="ant"></div>' +
+      '<section class="tl-sec ant-trim"><h3 class="sol-h">修剪<em>天线架好后用驻波表 / 分析仪找到驻波最低的频率</em></h3><div class="tl-grid">' + toolNum('fm', '实测谐振在', 'MHz', { ph: '例如 13.95' }) + '</div><div data-r="trim"></div></section>' +
+      '<details class="tl-more"><summary>波长表、同轴线电长度、缩短系数</summary><div class="tl-grid">' +
+        toolNum('k', '缩短系数', '按材料自动', {}) + toolNum('vf', '同轴线速度因子', '实心 0.66，发泡 0.82', { v: 0.66 }) + '</div><div class="tl-cards" data-r="more"></div></details>' +
+      '<p class="tl-note">按经典公式算出的起始尺寸，实际长度受线径、架设高度和周围物体影响：先留几厘米余量，再按“修剪”结果逐步剪短。</p>';
+    var q = function (n) { return $('[name="' + n + '"]', box); };
+    function kVal() { var v = toolFloat(q('k').value); return v > 0 && v <= 1.2 ? v : ANT_MAT.filter(function (x) { return x[0] === st.m; })[0][2]; }
+    function dims(f) {
+      var A = QSOCalc.antenna(f, kVal(), toolFloat(q('vf').value) || 0.66);
+      return { A: A, L: {
+        dipole: { main: A.dipole, arm: A.dipoleArm }, invv: { main: A.invV, arm: A.invV / 2 }, gp: { main: A.quarterVertical, rad: A.radial },
+        '58': { main: A.fiveEighths }, efhw: { main: A.efhw, cp: A.efhwCounter }, loop: { main: A.loop },
+        yagi: { main: A.yagi.driven, yr: A.yagi.reflector, yd: A.yagi.driven, yi: A.yagi.director, s1: A.yagi.spacingRD, s2: A.yagi.spacingDD } }[st.t] };
     }
-    box.addEventListener('input', debounce(calc, 120));
+    function calc() {
+      $$('[data-at]', box).forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-at') === st.t)); });
+      $$('[data-am] [data-v]', box).forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === st.m)); });
+      var f = toolFloat(q('f').value), out = $('[data-r="ant"]', box);
+      $$('[data-ab]', box).forEach(function (b) { b.classList.toggle('on', f != null && Math.abs(+b.getAttribute('data-ab') - f) < 1e-6); });
+      q('k').placeholder = String(ANT_MAT.filter(function (x) { return x[0] === st.m; })[0][2]);
+      if (!f || f <= 0 || f > 3000) { out.innerHTML = '<p class="tl-warn">请输入有效的频率（MHz）。</p>'; $('[data-r="trim"]', box).innerHTML = ''; return; }
+      var d = dims(f), L = d.L, A = d.A, name = ANT_TYPES.filter(function (x) { return x[0] === st.t; })[0][1];
+      var key = { dipole: ['总长', L.main], invv: ['总长', L.main], gp: ['辐射体', L.main], '58': ['辐射体', L.main], efhw: ['辐射体', L.main], loop: ['周长', L.main], yagi: ['振子', L.main] }[st.t];
+      out.innerHTML = '<div class="ant-main"><div class="ant-big"><span>' + name + ' · ' + fixed(f, f < 100 ? 3 : 1) + ' MHz</span><b>' + antLen(key[1]) + '</b><em>' + key[0] + '</em></div>' + antSvg(st.t, L) + '</div>';
+      trim();
+      $('[data-r="more"]', box).innerHTML =
+        '<div class="tl-card"><h3 class="tl-card-h">波长</h3>' + [['全波长 λ', A.lambda], ['3/4 λ', A.l34], ['5/8 λ', A.l58], ['1/2 λ', A.l12], ['1/4 λ', A.l14]].map(function (x) { return outRow(x[0], antLen(x[1])); }).join('') + '<p class="tl-hint">自由空间波长，未乘缩短系数。</p></div>' +
+        '<div class="tl-card"><h3 class="tl-card-h">同轴线电长度</h3>' + outRow('λ/4 段', antLen(A.coaxQuarter)) + outRow('λ/2 段', antLen(A.coaxHalf)) + '<p class="tl-hint">用于 1/4 波长阻抗变换、短截线和巴伦，已乘速度因子。</p></div>';
+    }
+    function trim() {
+      var f = toolFloat(q('f').value), fm = toolFloat(q('fm').value), r = $('[data-r="trim"]', box);
+      if (!f || !fm || fm <= 0) { r.innerHTML = '<p class="tl-hint">填上实测谐振频率，就能算出要剪短还是加长多少。</p>'; return; }
+      var L = dims(f).L.main, nl = QSOCalc.trim(L, fm, f), dl = nl - L, per = st.t === 'dipole' || st.t === 'invv';
+      var cm = function (v) { return fixed(Math.abs(v) * 100, 1) + ' cm'; };
+      r.innerHTML = '<p class="ant-trim-res">' + (Math.abs(dl) < 0.001 ? '已经在目标频率上，不用调。' :
+        (dl < 0 ? '谐振偏低（天线偏长），' : '谐振偏高（天线偏短），') + (per ? '每臂' : '') + '<b>' + (dl < 0 ? '剪短 ' : '加长 ') + cm(per ? dl / 2 : dl) + '</b>' +
+        (per ? '（总共 ' + cm(dl) + '）' : '') + '，改到约 ' + antLen(nl) + '。') + (st.t === 'yagi' ? '八木的三个单元按同样比例调整。' : '') + '</p>' +
+        '<p class="tl-hint">一次剪掉算出来的七八成，再测一次，避免剪过头。</p>';
+    }
+    box.addEventListener('click', function (e) {
+      var t;
+      if ((t = e.target.closest('[data-ab]'))) { q('f').value = t.getAttribute('data-ab'); calc(); return; }
+      if ((t = e.target.closest('[data-at]'))) { st.t = t.getAttribute('data-at'); store('antTool', st); calc(); return; }
+      if ((t = e.target.closest('[data-am] [data-v]'))) { st.m = t.getAttribute('data-v'); store('antTool', st); calc(); }
+    });
+    box.addEventListener('input', debounce(function (e) { if (e.target.name === 'fm') trim(); else calc(); }, 120));
     calc();
   }
 
   // ---------------------------------------------------------------- 驻波与功率
   var CABLES = QSOCalc.CABLES;   // 典型衰减（dB/100m），以厂家数据为准
+  // 驻波与功率：三个标签页（驻波 / 馈线 / 功率与 S 表），每页只有几个输入，结果配一句白话结论
+  function swrVerdict(swr) {
+    if (!isFinite(swr)) return ['bad', '全反射：天线断路或短路，不要发射'];
+    if (swr <= 1.5) return ['good', '很好，可以放心发射'];
+    if (swr <= 2) return ['ok', '可以用；多数电台满功率无压力，有条件再调一调'];
+    if (swr <= 3) return ['warn', '偏高：电台可能自动降功率，建议调天线或用天调'];
+    return ['bad', '太高：先检查天线、馈线和接头，别大功率发射'];
+  }
+  function swrScale(swr) {
+    var pos = !isFinite(swr) ? 100 : Math.min(100, Math.max(0, (swr - 1) / 2 * 100));
+    return '<div class="swr-scale" aria-hidden="true"><i style="left:' + pos + '%"></i><span style="left:0">1.0</span><span style="left:25%">1.5</span><span style="left:50%">2.0</span><span style="left:100%">3.0+</span></div>';
+  }
   function toolSwr(box) {
+    var st = Object.assign({ tab: 'swr', inp: 'swr', cable: 2 }, store('swrTool') || {}), f0 = Log.form && toolFloat(Log.form.elements.freq.value);
+    var groups = [];
+    CABLES.forEach(function (c, i) { var g = groups.filter(function (x) { return x.name === c.g; })[0]; if (!g) groups.push(g = { name: c.g, items: [] }); g.items.push(i); });
     box.innerHTML =
-      '<section class="tl-sec"><h3>驻波比换算</h3><p class="tl-hint">任填一项，其余自动换算。</p><div class="tl-grid tl-4">' +
-        toolNum('swr', '驻波比 SWR', ':1', { v: '1.5' }) + toolNum('rl', '回波损耗', 'dB') + toolNum('gamma', '反射系数 |Γ|', '') + toolNum('refl', '反射功率', '%') +
-      '</div><div class="tl-result" data-r="s1"></div></section>' +
-      '<section class="tl-sec"><h3>正向 / 反向功率 → 驻波</h3><div class="tl-grid">' + toolNum('pf', '正向功率', 'W', { v: 100 }) + toolNum('pr', '反向功率', 'W', { v: 4 }) + '</div><div class="tl-result" data-r="s2"></div></section>' +
-      '<section class="tl-sec"><h3>功率单位</h3><div class="tl-grid tl-4">' + toolNum('w', '功率', 'W', { v: 100 }) + toolNum('mw', '功率', 'mW') + toolNum('dbm', '功率', 'dBm') + toolNum('dbw', '功率', 'dBW') + '</div></section>' +
-      '<section class="tl-sec"><h3>馈线损耗</h3><div class="tl-grid tl-4"><label class="field tl-field"><span class="field-label">电缆</span><select class="input select" name="cable">' +
-        CABLES.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + '</option>'; }).join('') + '</select></label>' +
-        toolNum('len', '长度', 'm', { v: 20 }) + toolNum('cf', '频率', 'MHz', { v: 145 }) + toolNum('pin', '输入功率', 'W', { v: 50 }) +
-      '</div><div class="tl-result" data-r="s4"></div><p class="tl-note">电缆衰减为典型值，国产型号对应关系大致如此，实际以厂家参数为准；未计入接头和驻波带来的附加损耗。</p></section>' +
-      '<section class="tl-sec"><h3>S 表与 dBm</h3><div class="tl-grid tl-3">' + toolNum('sdbm', '信号电平', 'dBm', { v: -73 }) +
-        '<div class="field tl-field"><span class="field-label">频段</span><div class="seg seg-sm" data-sband><button type="button" role="radio" data-v="hf" aria-checked="true">短波</button><button type="button" role="radio" data-v="vhf" aria-checked="false">超短波</button></div></div>' +
-      '</div><div class="tl-result" data-r="s5"></div></section>';
+      '<div class="seg tl-tabs" role="tablist" data-tabs>' + [['swr', '驻波'], ['feed', '馈线损耗'], ['pwr', '功率与 S 表']].map(function (t) {
+        return '<button type="button" role="tab" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      // ---- 驻波
+      '<div class="tl-pane" data-pane="swr">' +
+        '<div class="field tl-field"><span class="field-label">我知道的是</span><div class="seg seg-sm" data-inp>' + [['swr', '驻波比'], ['pwr', '正向 / 反向功率'], ['rl', '回波损耗']].map(function (x) {
+          return '<button type="button" role="radio" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="tl-grid" data-inp-f="swr">' + toolNum('swr', '驻波比 SWR', ': 1', { v: '1.5' }) + toolNum('pw', '发射功率（可选）', 'W', { v: 100 }) + '</div>' +
+        '<div class="tl-grid" data-inp-f="pwr">' + toolNum('pf', '正向功率', 'W', { v: 100 }) + toolNum('pr', '反向功率', 'W', { v: 4 }) + '</div>' +
+        '<div class="tl-grid" data-inp-f="rl">' + toolNum('rl', '回波损耗', 'dB', { v: 14 }) + toolNum('pw2', '发射功率（可选）', 'W', { v: 100 }) + '</div>' +
+        '<div data-r="swr"></div></div>' +
+      // ---- 馈线
+      '<div class="tl-pane" data-pane="feed">' +
+        '<div class="tl-grid"><label class="field tl-field span-2"><span class="field-label">电缆</span><select class="input select" name="cable">' +
+          groups.map(function (g) { return '<optgroup label="' + esc(g.name) + '">' + g.items.map(function (i) { return '<option value="' + i + '">' + esc(CABLES[i].n) + '</option>'; }).join('') + '</optgroup>'; }).join('') +
+        '</select></label>' + toolNum('len', '长度', 'm', { v: 20 }) + toolNum('cf', '频率', 'MHz', { v: f0 || 145 }) + toolNum('pin', '发射功率', 'W', { v: 50 }) + toolNum('cswr', '天线端驻波（可选）', ': 1', { ph: '例如 1.8' }) + '</div>' +
+        '<div data-r="feed"></div>' +
+        '<details class="tl-more" data-cmp><summary>同样长度、频率下各种电缆对比</summary><div class="tl-table-wrap"><table class="tl-table" data-r="cmp"></table></div></details>' +
+        '<p class="tl-note">衰减按厂家典型数据估算，未计入接头；国产型号对应关系大致如此，以实际规格书为准。驻波会让馈线额外损耗一些，而且馈线越长越“美化”驻波：电台那头看到的比天线端低。</p></div>' +
+      // ---- 功率与 S 表
+      '<div class="tl-pane" data-pane="pwr">' +
+        '<h3 class="sol-h">功率单位<em>任填一项，其余自动换算</em></h3><div class="tl-grid tl-4">' + toolNum('w', '功率', 'W', { v: 100 }) + toolNum('mw', '功率', 'mW') + toolNum('dbm', '功率', 'dBm') + toolNum('dbw', '功率', 'dBW') + '</div>' +
+        '<h3 class="sol-h">S 表</h3><div class="tl-grid">' + toolNum('sdbm', '信号电平', 'dBm', { v: -73 }) +
+          '<div class="field tl-field"><span class="field-label">频段</span><div class="seg seg-sm" data-sband><button type="button" role="radio" data-v="hf" aria-checked="true">短波</button><button type="button" role="radio" data-v="vhf" aria-checked="false">超短波</button></div></div>' +
+        '</div><div data-r="s5"></div></div>';
     var q = function (n) { return $('[name="' + n + '"]', box); };
-    function fromGamma(g, except) {
-      var R = QSOCalc.fromGamma(g), inf = function (v, d) { return isFinite(v) ? fixed(v, d) : '∞'; };
-      var vals = { swr: inf(R.swr, 2), rl: inf(R.rl, 2), gamma: fixed(g, 3), refl: fixed(R.refl, 2) };
-      ['swr', 'rl', 'gamma', 'refl'].forEach(function (k) { if (k !== except) q(k).value = vals[k]; });
-      var ml = isFinite(R.mismatch) ? R.mismatch : null;
-      $('[data-r="s1"]', box).innerHTML = outRow('失配损耗', ml == null ? '—' : fixed(ml, 3) + ' dB', ml == null ? '' : '约 ' + fixed(R.delivered, 1) + '% 功率到达负载') +
-        '<div class="swr-scale" aria-hidden="true"><i data-pos="' + Math.min(100, Math.max(0, (g >= 1 ? 1 : ((1 + g) / (1 - g) - 1) / 2) * 100)) + '"></i><span data-pos="0">1.0</span><span data-pos="25">1.5</span><span data-pos="50">2.0</span><span data-pos="100">≥3.0</span></div>';
-      $$('[data-pos]', box).forEach(function (el) { el.style.left = el.getAttribute('data-pos') + '%'; });
+    function show() {
+      $$('[data-tab]', box).forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === st.tab)); });
+      $$('[data-pane]', box).forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== st.tab; });
+      $$('[data-inp] [data-v]', box).forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === st.inp)); });
+      $$('[data-inp-f]', box).forEach(function (g) { g.hidden = g.getAttribute('data-inp-f') !== st.inp; });
+      store('swrTool', st);
     }
-    function swrFrom(src) {
-      var v = toolFloat(q(src).value), g = null;
-      if (v == null) return;
-      if (src === 'swr') g = QSOCalc.swrToGamma(v);
-      if (src === 'rl') g = QSOCalc.rlToGamma(v);
-      if (src === 'gamma' && v >= 0 && v <= 1) g = v;
-      if (src === 'refl') g = QSOCalc.reflToGamma(v);
-      if (g != null) fromGamma(g, src);
+    function swr() {
+      var r = $('[data-r="swr"]', box), g = null, pw = null;
+      if (st.inp === 'swr') { var v = toolFloat(q('swr').value); if (v >= 1) g = QSOCalc.swrToGamma(v); pw = toolFloat(q('pw').value); }
+      if (st.inp === 'rl') { var l = toolFloat(q('rl').value); if (l >= 0) g = QSOCalc.rlToGamma(l); pw = toolFloat(q('pw2').value); }
+      if (st.inp === 'pwr') { var pf = toolFloat(q('pf').value), pr = toolFloat(q('pr').value); if (pf > 0 && pr >= 0 && pr < pf) { g = Math.sqrt(pr / pf); pw = pf; } else if (pf > 0 && pr >= pf) g = 1; }
+      if (g == null) { r.innerHTML = '<p class="tl-hint">' + (st.inp === 'pwr' ? '反向功率应小于正向功率。' : '请输入有效数值（驻波比 ≥ 1）。') + '</p>'; return; }
+      var R = QSOCalc.fromGamma(g), v2 = swrVerdict(R.swr), inf = function (v, d) { return isFinite(v) ? fixed(v, d) : '∞'; };
+      r.innerHTML = '<div class="swr-big ' + v2[0] + '"><b>' + (isFinite(R.swr) ? fixed(R.swr, 2) : '∞') + ' : 1</b><span>' + v2[1] + '</span></div>' + swrScale(R.swr) +
+        '<div class="tl-result">' + outRow('回波损耗', inf(R.rl, 1) + ' dB') + outRow('反射系数 |Γ|', fixed(g, 3)) + outRow('反射功率', fixed(R.refl, 1) + '%', pw > 0 ? '约 ' + fixed(pw * R.refl / 100, 1) + ' W' : '') +
+        outRow('失配损耗', isFinite(R.mismatch) ? fixed(R.mismatch, 2) + ' dB' : '—', pw > 0 && isFinite(R.mismatch) ? '约 ' + fixed(pw * R.delivered / 100, 1) + ' W 进入天线（不计馈线损耗）' : '') + '</div>';
     }
-    function power() {
-      var pf = toolFloat(q('pf').value), pr = toolFloat(q('pr').value), r = $('[data-r="s2"]', box), R = QSOCalc.swrFromPower(pf, pr);
-      if (!R) { r.innerHTML = '<p class="tl-hint">反向功率应小于正向功率。</p>'; return; }
-      r.innerHTML = outRow('驻波比', fixed(R.swr, 2) + ' : 1') + outRow('回波损耗', isFinite(R.rl) ? fixed(R.rl, 2) + ' dB' : '∞') + outRow('到达天线', fixed(R.net, 1) + ' W');
+    function feed() {
+      var c = CABLES[+q('cable').value] || CABLES[0], len = toolFloat(q('len').value), f = toolFloat(q('cf').value), pin = toolFloat(q('pin').value), sw = toolFloat(q('cswr').value), r = $('[data-r="feed"]', box);
+      if (!len || len <= 0 || !f || f <= 0) { r.innerHTML = '<p class="tl-hint">输入长度与频率。</p>'; return; }
+      var R = QSOCalc.cableLoss(c, len, f, pin, sw > 1 ? sw : null);
+      r.innerHTML = '<div class="swr-big ' + (R.total < 1 ? 'good' : R.total < 3 ? 'ok' : 'warn') + '"><b>' + fixed(R.total, 2) + ' dB</b><span>' +
+        (R.out != null ? '发 ' + fixed(pin, 0) + ' W，到天线约 ' + fixed(R.out, 1) + ' W（损失 ' + fixed(R.lostPct, 0) + '%）' : '损失 ' + fixed(R.lostPct, 0) + '% 功率') + '</span></div>' +
+        '<div class="tl-result">' + outRow('每 100 m', fixed(R.per100, 2) + ' dB', c.z + ' Ω · 速度因子 ' + c.vf) +
+        (R.swrRig ? outRow('驻波额外损耗', fixed(R.extra, 2) + ' dB') + outRow('电台端看到的驻波', fixed(R.swrRig, 2) + ' : 1', '天线端是 ' + fixed(sw, 2) + ' : 1') : '') +
+        (c.z !== 50 ? '<p class="tl-warn">这是 ' + c.z + ' Ω 线，接 50 Ω 电台和天线需要匹配（或用作阻抗变换段）。</p>' : '') + '</div>';
+      var rows = CABLES.map(function (x, i) { return { i: i, x: x, R: QSOCalc.cableLoss(x, len, f, pin) }; }).filter(function (o) { return o.x.z === 50; }).sort(function (a, b) { return a.R.loss - b.R.loss; });
+      $('[data-r="cmp"]', box).innerHTML = '<thead><tr><th>电缆</th><th>损耗</th><th>到天线</th></tr></thead><tbody>' + rows.map(function (o) {
+        return '<tr' + (o.i === +q('cable').value ? ' class="hit"' : '') + '><td>' + esc(o.x.n) + '</td><td class="num">' + fixed(o.R.loss, 2) + ' dB</td><td class="num">' + (o.R.out != null ? fixed(o.R.out, 1) + ' W' : fixed(100 - o.R.lostPct, 0) + '%') + '</td></tr>';
+      }).join('') + '</tbody>';
     }
     function units(src) {
       var v = toolFloat(q(src).value), w = null;
@@ -2752,36 +2851,29 @@
       if (src !== 'dbm') q('dbm').value = fixed(QSOCalc.wToDbm(w), 2);
       if (src !== 'dbw') q('dbw').value = fixed(QSOCalc.wToDbm(w) - 30, 2);
     }
-    function cable() {
-      var c = CABLES[+q('cable').value] || CABLES[0], len = toolFloat(q('len').value), f = toolFloat(q('cf').value), pin = toolFloat(q('pin').value), r = $('[data-r="s4"]', box);
-      if (!len || len <= 0 || !f || f <= 0) { r.innerHTML = '<p class="tl-hint">输入长度与频率。</p>'; return; }
-      var R = QSOCalc.cableLoss(c, len, f, pin);
-      r.innerHTML = outRow('每 100 m', fixed(R.per100, 2) + ' dB') + outRow('总损耗', fixed(R.loss, 2) + ' dB', fixed(R.lostPct, 1) + '% 功率损失') +
-        (R.out != null ? outRow('到达天线', fixed(R.out, 1) + ' W') : '');
-    }
     function smeter() {
       var v = toolFloat(q('sdbm').value), hf = $('[data-sband] [aria-checked="true"]', box).getAttribute('data-v') === 'hf', r = $('[data-r="s5"]', box);
       if (v == null) { r.innerHTML = ''; return; }
       var R = QSOCalc.sMeter(v, hf), uv = R.microvolts;
-      r.innerHTML = outRow('S 表读数', R.text, (hf ? '短波' : '超短波') + ' S9 = ' + R.s9 + ' dBm，每级 6 dB') + outRow('50 Ω 电压', uv >= 1 ? fixed(uv, 2) + ' µV' : fixed(uv * 1000, 1) + ' nV');
+      r.innerHTML = '<div class="tl-result">' + outRow('S 表读数', R.text, (hf ? '短波' : '超短波') + ' S9 = ' + R.s9 + ' dBm，每级 6 dB') + outRow('50 Ω 电压', uv >= 1 ? fixed(uv, 2) + ' µV' : fixed(uv * 1000, 1) + ' nV') + '</div>';
     }
+    box.addEventListener('click', function (e) {
+      var t;
+      if ((t = e.target.closest('[data-tab]'))) { st.tab = t.getAttribute('data-tab'); show(); return; }
+      if ((t = e.target.closest('[data-inp] [data-v]'))) { st.inp = t.getAttribute('data-v'); show(); swr(); return; }
+      if ((t = e.target.closest('[data-sband] [data-v]'))) { $$('[data-sband] [data-v]', box).forEach(function (x) { x.setAttribute('aria-checked', String(x === t)); }); smeter(); }
+    });
     box.addEventListener('input', debounce(function (e) {
       var n = e.target.name;
-      if (['swr', 'rl', 'gamma', 'refl'].indexOf(n) >= 0) swrFrom(n);
-      if (n === 'pf' || n === 'pr') power();
+      if (['swr', 'pw', 'pf', 'pr', 'rl', 'pw2'].indexOf(n) >= 0) swr();
+      if (['len', 'cf', 'pin', 'cswr'].indexOf(n) >= 0) feed();
       if (['w', 'mw', 'dbm', 'dbw'].indexOf(n) >= 0) units(n);
-      if (['len', 'cf', 'pin'].indexOf(n) >= 0) cable();
       if (n === 'sdbm') smeter();
     }, 150));
-    q('cable').addEventListener('change', cable);
-    $('[data-sband]', box).addEventListener('click', function (e) {
-      var b = e.target.closest('[data-v]');
-      if (!b) return;
-      $$('[data-v]', this).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
-      smeter();
-    });
+    q('cable').value = String(Math.min(CABLES.length - 1, st.cable || 0));
+    q('cable').addEventListener('change', function () { st.cable = +q('cable').value; store('swrTool', st); feed(); });
     initControls(box);
-    swrFrom('swr'); power(); units('w'); cable(); smeter();
+    show(); swr(); feed(); units('w'); smeter();
   }
 
   // ---------------------------------------------------------------- 波段速查
@@ -6568,31 +6660,76 @@
   var SLASH_WORDS = ['Stroke', 'Slash', 'Portable'];
   var SUFFIX_READ = { P: 'Portable', M: 'Mobile', MM: 'Maritime Mobile', AM: 'Aeronautical Mobile' };
   function slashWord() { var w = store('slashWord'); return SLASH_WORDS.indexOf(w) >= 0 ? w : 'Stroke'; }
+  // 呼号的读法（一串词），用于整串朗读
+  function phoneticWords(call) {
+    var parts = String(call || '').toUpperCase().split('/'), out = [];
+    parts.forEach(function (seg, i) {
+      if (i && i === parts.length - 1 && SUFFIX_READ[seg]) { out.push(SUFFIX_READ[seg]); return; }
+      if (i) out.push(slashWord());
+      seg.split('').forEach(function (c) { if (PHONETIC[c]) out.push(PHONETIC[c]); else if (/[0-9]/.test(c)) out.push(DIGIT_READ[+c]); });
+    });
+    return out;
+  }
   function phoneticHtml(call) {
     var parts = String(call || '').toUpperCase().split('/');
+    function chip(cls, label, word) {
+      return '<button type="button" class="ph' + cls + '" data-say="' + esc(word) + '" aria-label="念 ' + esc(word) + '"><b>' + label + '</b>' + esc(word.slice(label.length)) + '</button>';
+    }
     function chars(seg) {
       return seg.split('').map(function (c) {
-        if (PHONETIC[c]) return '<span class="ph"><b>' + c + '</b>' + esc(PHONETIC[c].slice(1)) + '</span>';
-        if (/[0-9]/.test(c)) return '<span class="ph ph-d"><b>' + c + '</b>' + DIGIT_READ[+c] + '</span>';
+        if (PHONETIC[c]) return chip('', c, PHONETIC[c]);
+        if (/[0-9]/.test(c)) return '<button type="button" class="ph ph-d" data-say="' + DIGIT_READ[+c] + '" aria-label="念 ' + DIGIT_READ[+c] + '"><b>' + c + '</b>' + DIGIT_READ[+c] + '</button>';
         return '';
       }).join('');
     }
-    return parts.map(function (seg, i) {
+    var speak = Speech.ok() ? '<button type="button" class="ph ph-say" data-say-all title="完整念一遍" aria-label="完整念一遍呼号的读法">' + icon('i-speaker') + '</button>' : '';
+    return speak + parts.map(function (seg, i) {
       if (i === 0) return chars(seg);
-      if (i === parts.length - 1 && SUFFIX_READ[seg]) return '<span class="ph ph-s"><b>/' + seg + '</b>' + SUFFIX_READ[seg] + '</span>';
+      if (i === parts.length - 1 && SUFFIX_READ[seg]) return '<button type="button" class="ph ph-s" data-say="' + SUFFIX_READ[seg] + '"><b>/' + seg + '</b>' + SUFFIX_READ[seg] + '</button>';
       return '<button type="button" class="ph ph-s ph-slash" data-slash title="斜杠的读法：点按在 Stroke / Slash / Portable 之间切换"><b>/</b>' + slashWord() + '</button>' + chars(seg);
     }).join('');
   }
+  // 朗读：用浏览器自带的语音（离线也能用，取决于系统装了哪些英语语音）
+  var Speech = {
+    ok: function () { return typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined'; },
+    voice: function () {
+      var vs = window.speechSynthesis.getVoices() || [];
+      return vs.filter(function (v) { return /^en[-_](US|GB)/i.test(v.lang); })[0] || vs.filter(function (v) { return /^en/i.test(v.lang); })[0] || null;
+    },
+    // 字母解释法里几个词按标准读音拼写给语音引擎（Tree、Fower、Fife、Niner 照字面读会怪）
+    fix: { Tree: 'tree', Fower: 'fow er', Fife: 'fife', Niner: 'niner', Juliett: 'Juliet', Alfa: 'Alpha', 'X-ray': 'X ray' },
+    say: function (words, btns) {
+      if (!Speech.ok()) { toast('这个浏览器不支持朗读', 'warn'); return; }
+      var synth = window.speechSynthesis, v = Speech.voice();
+      synth.cancel();
+      $$('.ph.speaking').forEach(function (b) { b.classList.remove('speaking'); });
+      words.forEach(function (w, i) {
+        var u = new SpeechSynthesisUtterance(Speech.fix[w] || w);
+        u.lang = v ? v.lang : 'en-US'; if (v) u.voice = v; u.rate = 0.9;
+        var b = btns && btns[i];
+        if (b) { u.onstart = function () { b.classList.add('speaking'); }; u.onend = u.onerror = function () { b.classList.remove('speaking'); }; }
+        synth.speak(u);
+      });
+    }
+  };
   function updatePhonetic() {
     var call = Log.form.elements.call.value.trim();
     $('#call-phonetic').innerHTML = call ? phoneticHtml(call) : '';
   }
   document.addEventListener('click', function (e) {
+    var t;
+    if ((t = e.target.closest('[data-say-all]'))) {
+      var box = t.closest('.phonetic') || $('#call-phonetic'), call = Log.form.elements.call.value.trim();
+      Speech.say(phoneticWords(call), $$('.ph:not(.ph-say)', box));
+      return;
+    }
+    if ((t = e.target.closest('[data-say]'))) { Speech.say([t.getAttribute('data-say')], [t]); return; }
     if (!e.target.closest('[data-slash]')) return;
     var w = SLASH_WORDS[(SLASH_WORDS.indexOf(slashWord()) + 1) % SLASH_WORDS.length];
     store('slashWord', w);
     updatePhonetic();
     toast('斜杠读作 ' + w);
+    Speech.say([w]);
   });
 
   function initLog() {

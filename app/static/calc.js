@@ -53,9 +53,14 @@
       quarterVertical: lam / 4 * k, radial: lam / 4 * 1.03,
       fiveEighths: lam * 0.625 * k,
       yagi: { reflector: lam * 0.495 * k, driven: lam * 0.473 * k, director: lam * 0.440 * k, spacingRD: lam * 0.2, spacingDD: lam * 0.15 },
-      coaxQuarter: lam / 4 * vf, coaxHalf: lam / 2 * vf
+      coaxQuarter: lam / 4 * vf, coaxHalf: lam / 2 * vf,
+      invV: lam / 2 * k * 1.03,                    // 倒 V：两臂下垂，谐振频率升高，约加长 3%
+      efhw: lam / 2 * k, efhwCounter: lam * 0.05,   // 端馈半波：辐射体约半波长，配 49:1（或 64:1）变压器；平衡线 / 地线约 0.05 λ
+      loop: lam * 1.02                             // 全波环（方框、三角）：周长约 1.02 λ
     };
   }
+  // 修剪：实测谐振在 fm，想要在 ft——长度与频率成反比
+  function trim(len, fm, ft) { return len * fm / ft; }
 
   // ---- 驻波比、反射系数、回波损耗
   function swrToGamma(swr) { return swr >= 1 ? (swr - 1) / (swr + 1) : null; }
@@ -87,13 +92,41 @@
   function dbdToDbi(dbd) { return dbd + 2.15; }
 
   // ---- 馈线损耗：典型衰减（dB/100m）按 a·√f + b·f 拟合，以厂家数据为准
+  // 匹配损耗（dB/100 m）≈ a·√f + b·f（f 为 MHz）：a 主要是导体损耗、b 是介质损耗。系数按各厂家典型数据拟合，
+  // 只作估算，以实际电缆规格书为准。z：特性阻抗，vf：速度因子，g：分组
   var CABLES = [
-    { n: 'RG-58 / SYV-50-3', a: 1.25, b: 0.0083 }, { n: 'RG-8X / SYV-50-5', a: 0.85, b: 0.0060 },
-    { n: 'RG-213 / SYV-50-7', a: 0.58, b: 0.0042 }, { n: 'LMR-400 / 50-7 发泡', a: 0.39, b: 0.0012 }, { n: '1/2 英寸馈管', a: 0.22, b: 0.0010 }
+    { n: 'RG-58 / SYV-50-3', a: 1.25, b: 0.0083, z: 50, vf: 0.66, g: '常用 50 Ω' },
+    { n: 'RG-8X / SYWV-50-5', a: 0.85, b: 0.0060, z: 50, vf: 0.78, g: '常用 50 Ω' },
+    { n: 'RG-213 / SYV-50-7', a: 0.58, b: 0.0042, z: 50, vf: 0.66, g: '常用 50 Ω' },
+    { n: 'RG-174（细线）', a: 2.75, b: 0.0200, z: 50, vf: 0.66, g: '常用 50 Ω' },
+    { n: 'RG-316（细线、耐温）', a: 2.60, b: 0.0200, z: 50, vf: 0.69, g: '常用 50 Ω' },
+    { n: 'LMR-195', a: 1.08, b: 0.0050, z: 50, vf: 0.80, g: '低损耗 50 Ω' },
+    { n: 'LMR-240', a: 0.87, b: 0.0033, z: 50, vf: 0.84, g: '低损耗 50 Ω' },
+    { n: 'LMR-400 / SYWV-50-7 发泡', a: 0.373, b: 0.0022, z: 50, vf: 0.85, g: '低损耗 50 Ω' },
+    { n: 'LMR-600', a: 0.238, b: 0.0012, z: 50, vf: 0.87, g: '低损耗 50 Ω' },
+    { n: 'LMR-900', a: 0.165, b: 0.0010, z: 50, vf: 0.87, g: '低损耗 50 Ω' },
+    { n: '1/2" Heliax（LDF4-50A）', a: 0.199, b: 0.0004, z: 50, vf: 0.88, g: '硬馈管 50 Ω' },
+    { n: '7/8" Heliax（LDF5-50A）', a: 0.103, b: 0.0009, z: 50, vf: 0.89, g: '硬馈管 50 Ω' },
+    { n: '1-5/8" Heliax（LDF7-50A）', a: 0.060, b: 0.0006, z: 50, vf: 0.88, g: '硬馈管 50 Ω' },
+    { n: 'RG-6（有线电视线）', a: 0.70, b: 0.0, z: 75, vf: 0.85, g: '75 Ω' },
+    { n: 'RG-59', a: 1.05, b: 0.0040, z: 75, vf: 0.66, g: '75 Ω' },
+    { n: 'RG-11', a: 0.45, b: 0.0010, z: 75, vf: 0.82, g: '75 Ω' },
+    { n: '300 Ω 扁馈线', a: 0.25, b: 0.0020, z: 300, vf: 0.82, g: '平衡馈线' },
+    { n: '450 Ω 梯形线（窗口线）', a: 0.08, b: 0.0010, z: 450, vf: 0.91, g: '平衡馈线' }
   ];
-  function cableLoss(c, len, f, pin) {
-    var per = c.a * Math.sqrt(f) + c.b * f, loss = per * len / 100;
-    return { per100: per, loss: loss, lostPct: (1 - Math.pow(10, -loss / 10)) * 100, out: pin ? pin * Math.pow(10, -loss / 10) : null };
+  // 馈线损耗。swr：天线端的驻波（可省略）——驻波带来额外损耗，电台端看到的驻波也比天线端小（ARRL 公式）
+  function cableLoss(c, len, f, pin, swr) {
+    var per = c.a * Math.sqrt(f) + c.b * f, loss = per * len / 100, out = { per100: per, loss: loss };
+    var total = loss, swrRig = null;
+    if (swr > 1) {
+      var g = (swr - 1) / (swr + 1), A = Math.pow(10, loss / 10);
+      total = 10 * Math.log10((A * A - g * g) / (A * (1 - g * g)));
+      var gr = g / A; swrRig = (1 + gr) / (1 - gr);
+    }
+    out.total = total; out.extra = total - loss; out.swrRig = swrRig;
+    out.lostPct = (1 - Math.pow(10, -total / 10)) * 100;
+    out.out = pin ? pin * Math.pow(10, -total / 10) : null;
+    return out;
   }
 
   // ---- S 表：短波 S9 = −73 dBm（50 µV / 50 Ω），超短波 S9 = −93 dBm，每级 6 dB
@@ -290,7 +323,7 @@
     wavelength: wavelength, antenna: antenna,
     swrToGamma: swrToGamma, rlToGamma: rlToGamma, reflToGamma: reflToGamma, fromGamma: fromGamma, swrFromPower: swrFromPower,
     wToDbm: wToDbm, dbmToW: dbmToW, dbiToDbd: dbiToDbd, dbdToDbi: dbdToDbi,
-    CABLES: CABLES, cableLoss: cableLoss, sMeter: sMeter, fspl: fspl, linkBudget: linkBudget, horizon: horizon, bandCond: bandCond,
+    CABLES: CABLES, cableLoss: cableLoss, trim: trim, sMeter: sMeter, fspl: fspl, linkBudget: linkBudget, horizon: horizon, bandCond: bandCond,
     BEACONS: BEACONS, BEACON_BANDS: BEACON_BANDS, beaconSlot: beaconSlot, beaconsNow: beaconsNow, beaconNext: beaconNext, beaconByCall: beaconByCall, beaconBand: beaconBand,
     gmst: gmst, moonGeo: moonGeo, moonTopo: moonTopo, sunRaDec: sunRaDec, angSep: angSep, galactic: galactic, skyTemp: skyTemp, emePathLoss: emePathLoss, emeState: emeState, moonWindows: moonWindows
   };

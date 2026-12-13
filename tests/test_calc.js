@@ -55,6 +55,12 @@ approx('偶极子：14.2 MHz 缩短 0.95 总长约 10.03 m（经验公式 142.5/
 approx('偶极子：每臂为总长一半', a20.dipoleArm, a20.dipole / 2, 1e-12);
 approx('1/4 λ 垂直：14.2 MHz 约 5.01 m', a20.quarterVertical, 5.014, 0.005);
 const a2 = K.antenna(145, 0.95, 0.66);
+{
+  const A = K.antenna(7.1, 0.95, 0.66);
+  check('天线：40 m 端馈半波约 20.07 m、全波环周长约 43.1 m、倒 V 比偶极子长约 3%', near(A.efhw, 20.06, 0.05) && near(A.loop, 43.07, 0.05) && near(A.invV / A.dipole, 1.03, 1e-9),
+    A.efhw.toFixed(2) + ' ' + A.loop.toFixed(2));
+  approx('天线修剪：在 13.9 MHz 谐振、想要 14.2 MHz → 按比例剪短', K.trim(10, 13.9, 14.2), 10 * 13.9 / 14.2, 1e-12);
+}
 approx('同轴 λ/4（VF 0.66）：145 MHz 约 34.1 cm', a2.coaxQuarter, 0.3412, 0.0005);
 approx('同轴 λ/2（VF 0.66）：145 MHz 约 68.2 cm', a2.coaxHalf, 0.6824, 0.001);
 approx('5/8 λ：145 MHz 约 1.228 m', a2.fiveEighths, 1.2276, 0.001);
@@ -102,6 +108,19 @@ const cl = K.cableLoss(cab('RG-213'), 20, 145, 50);
 approx('馈线：总损耗 = 每百米 × 长度', cl.loss, cl.per100 * 0.2, 1e-12);
 approx('馈线：到达天线功率', cl.out, 50 * Math.pow(10, -cl.loss / 10), 1e-9);
 check('馈线：3 dB 约损失一半功率', near(K.cableLoss({ a: 0, b: 0.03 }, 100, 100, 100).out, 50.12, 0.01));
+for (const [n, f, spec] of [['LMR-240', 150, 11.2], ['LMR-240', 450, 20], ['LMR-600', 150, 3.1], ['LMR-600', 450, 5.6], ['7/8"', 150, 1.4], ['7/8"', 450, 2.6],
+  ['1/2"', 450, 4.4], ['RG-6', 55, 5.2], ['RG-6', 450, 14.8]]) {
+  const c = cab(n), v = c && K.cableLoss(c, 100, f).per100;
+  check('馈线：' + n + ' ' + f + ' MHz 约 ' + spec + ' dB/100m', c && Math.abs(v - spec) / spec <= 0.15, v && v.toFixed(2));
+}
+check('馈线：每种电缆都有阻抗、速度因子和分组', K.CABLES.length >= 18 && K.CABLES.every(c => c.z > 0 && c.vf > 0.5 && c.vf < 1 && c.g));
+{
+  const r = K.cableLoss({ a: 0, b: 0.03 }, 100, 100, 100, 3);   // 匹配损耗 3 dB、天线端驻波 3
+  approx('馈线 + 驻波：总损耗（ARRL 公式）3 dB、SWR 3 → 约 3.98 dB', r.total, 10 * Math.log10((Math.pow(10, 0.6) - 0.25) / (Math.pow(10, 0.3) * 0.75)), 1e-9);
+  check('馈线 + 驻波：额外损耗约 1 dB，电台端驻波约 1.67（被馈线“美化”）', near(r.extra, 0.98, 0.02) && near(r.swrRig, 1.67, 0.02), r.extra.toFixed(3) + ' ' + r.swrRig.toFixed(3));
+  const m = K.cableLoss({ a: 0, b: 0.03 }, 100, 100, 100);
+  check('馈线：不填驻波时总损耗 = 匹配损耗', m.total === m.loss && m.swrRig === null);
+}
 
 // ---- S 表
 const s9 = K.sMeter(-73, true);

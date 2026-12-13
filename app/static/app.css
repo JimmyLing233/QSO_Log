@@ -1344,8 +1344,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 body.pad-open .tabbar, body.pad-open .log-form .form-actions { visibility: hidden; }
 body.pad-open .main { padding-bottom: 300px; }
 @media (max-width: 720px) {
-  .form-bar .contest-btn { height: 42px; flex: none; order: 4; }
-  .form-bar .profile-pick { flex: 1 1 0; min-width: 0; order: 5; }
+  .form-bar .contest-btn { height: 42px; flex: 1 1 calc(33.333% - 6px); min-width: 0; justify-content: center; order: 4; }   /* 比赛 / 点名 / 信标 平分一行 */
+  .form-bar .profile-pick { flex: 1 1 100%; min-width: 0; order: 5; }
+  .form-bar .profile-pick .xsel-btn { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .form-bar .rig-chip { order: 6; flex: 1 1 100%; justify-content: center; height: 36px; }
 }
 

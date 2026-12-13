@@ -164,6 +164,7 @@
             <h1 class="view-title">日志 <span class="count" id="book-count"></span></h1>
           </div>
           <div class="head-actions">
+            <button class="btn btn-ghost btn-sm" id="book-select" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg>多选</button>
             <button class="btn btn-ghost btn-sm" id="print-open"><svg viewBox="0 0 24 24"><use href="#i-print"/></svg>打印</button>
             <button class="btn btn-ghost btn-sm" data-export="adi"><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>ADIF</button>
             <button class="btn btn-ghost btn-sm" data-export="csv"><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>CSV</button>
@@ -211,6 +212,33 @@
               <input id="flt-from" class="mono" type="date" aria-label="起始日期" placeholder="开始日期">
               <span class="daterange-sep" aria-hidden="true">至</span>
               <input id="flt-to" class="mono" type="date" aria-label="结束日期" placeholder="结束日期">
+            </div>
+          </div>
+        </div>
+
+        <div class="batch-bar card" id="batch-bar" role="region" aria-label="批量操作" hidden>
+          <div class="batch-top">
+            <label class="check batch-all"><input type="checkbox" id="batch-page"><span>本页全选</span></label>
+            <span class="batch-count" id="batch-count" aria-live="polite">未选择</span>
+            <button type="button" class="linklike" id="batch-all">选择全部筛选结果</button>
+            <button type="button" class="btn btn-ghost btn-sm batch-done" id="batch-done">完成</button>
+          </div>
+          <div class="batch-actions">
+            <div class="batch-set">
+              <select id="batch-field" class="input select" aria-label="要修改的项目">
+                <option value="qsl_sent">QSL 卡发</option><option value="qsl_rcvd">QSL 卡收</option>
+                <option value="qsl_sent_via">QSL 寄送方式</option>
+                <option value="lotw_sent">LoTW 上传</option><option value="lotw_rcvd">LoTW 确认</option>
+                <option value="eqsl_sent">eQSL 上传</option><option value="eqsl_rcvd">eQSL 确认</option>
+              </select>
+              <span class="batch-to">设为</span>
+              <select id="batch-value" class="input select" aria-label="新的值"></select>
+              <button type="button" class="btn btn-primary btn-sm" id="batch-apply" disabled>应用</button>
+            </div>
+            <div class="batch-more">
+              <button type="button" class="btn btn-ghost btn-sm" id="batch-export" disabled><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>导出所选 ADIF</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="batch-fillmy" disabled>补我方网格</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="batch-delete" disabled>删除</button>
             </div>
           </div>
         </div>
@@ -473,6 +501,7 @@
               <input type="file" id="import-file" accept=".adi,.adif,.ADI,.ADIF,text/plain" hidden>
             </div>
             <label class="check"><input type="checkbox" id="import-skip" checked><span>跳过重复记录（同呼号、同分钟、同波段与模式）</span></label>
+            <label class="check"><input type="checkbox" id="import-fillmy" checked><span>记录里没有我方网格时，用本台常用地址的网格补上（用于计算距离）</span></label>
             <div class="import-result" id="import-result" hidden></div>
             <div class="btn-row">
               <button class="btn btn-ghost" data-export="adi"><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>导出全部 ADIF</button>

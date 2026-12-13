@@ -313,6 +313,51 @@ def main():
 
     # ---- 登录限流（全局）
     c = http.cookiejar.CookieJar()
+    # ---- 批量操作与补我方网格
+    adi = ("<EOH>\n<CALL:6>DL1BAT<QSO_DATE:8>20240601<TIME_ON:4>1205<BAND:3>20m<FREQ:6>14.074<MODE:3>FT8<GRIDSQUARE:4>JO62<EOR>\n"
+           "<CALL:6>VK2BAT<QSO_DATE:8>20240715<TIME_ON:4>0930<BAND:3>15m<FREQ:6>21.025<MODE:2>CW<GRIDSQUARE:4>QF56<EOR>\n").encode()
+    st, body, _ = api("POST", "/api/import?skip_dupes=1&fill_my=1", rawbody=adi, headers={"Content-Type": "application/octet-stream"})
+    d = json.loads(body) if st == 200 else {}
+    check("导入：没有本台网格时不补", st == 200 and d.get("added") == 2 and d.get("filled_my") == 0, body[:160])
+    st, body, _ = api("POST", "/api/fillmy", {})
+    check("补我方网格：没设本台网格时提示", st == 400 and "网格" in json.loads(body)["error"], body[:120])
+    st, body, _ = api("GET", "/api/settings")
+    cur = json.loads(body)
+    st, _, _ = api("PUT", "/api/settings", {"addresses": [{"id": "h1", "name": "家", "home": True, "province": "北京市", "district": "海淀区", "grid": "OM89ev"}],
+                                           "profiles": [dict((cur.get("profiles") or [{}])[0], id=((cur.get("profiles") or [{}])[0].get("id") or "p1"), type="fixed", address="h1")]})
+    check("设置本台网格", st == 200)
+    st, body, _ = api("GET", "/api/stats")
+    check("统计：缺少我方网格的数量", st == 200 and json.loads(body).get("no_my_grid", 0) >= 2, body[:80])
+    st, body, _ = api("POST", "/api/fillmy", {})
+    d = json.loads(body) if st == 200 else {}
+    check("补我方网格：补上并算出距离", st == 200 and d.get("changed", 0) >= 2 and d.get("grid") == "OM89ev", body[:120])
+    st, body, _ = api("GET", "/api/qso?q=DL1BAT")
+    q = json.loads(body)["items"][0]
+    check("补我方网格：网格、台址与距离", q["my_grid"] == "OM89ev" and q["my_province"] == "北京市" and q["distance"] and 7000 < q["distance"] < 8000, q)
+    st, body, _ = api("POST", "/api/import?skip_dupes=0&fill_my=1", rawbody=adi.replace(b"DL1BAT", b"DL2BAT").replace(b"VK2BAT", b"VK3BAT"),
+                      headers={"Content-Type": "application/octet-stream"})
+    check("导入：用本台网格补上", st == 200 and json.loads(body).get("filled_my") == 2, body[:160])
+    st, body, _ = api("GET", "/api/qso?q=BAT&ids_only=1")
+    ids = json.loads(body).get("ids", []) if st == 200 else []
+    check("按筛选取出全部编号", len(ids) == 4, body[:120])
+    st, body, _ = api("POST", "/api/qsobatch", {"ids": ids, "action": "set", "set": {"qsl_sent": "Y", "lotw_sent": "Y"}})
+    check("批量修改 QSL 与 LoTW 状态", st == 200 and json.loads(body)["changed"] == 4, body[:80])
+    st, body, _ = api("GET", "/api/qso?q=BAT")
+    check("批量修改已生效", all(x["qsl_sent"] == "Y" and x["lotw_sent"] == "Y" for x in json.loads(body)["items"]))
+    for bad, why in (({"ids": ids, "action": "set", "set": {"call": "X"}}, "不能改呼号"),
+                     ({"ids": ids, "action": "set", "set": {"qsl_sent": "Z"}}, "非法值"),
+                     ({"ids": ["1"], "action": "set", "set": {"qsl_sent": "Y"}}, "编号不是整数"),
+                     ({"ids": [], "action": "delete"}, "没选记录"),
+                     ({"ids": ids, "action": "drop"}, "未知操作")):
+        st, _, _ = api("POST", "/api/qsobatch", bad)
+        check("批量操作拒绝：" + why, st == 400, st)
+    st, body, hd = api("POST", "/api/qsobatch", {"ids": ids[:2], "action": "export"})
+    check("导出所选为 ADIF", st == 200 and body.count(b"<EOR>") == 2 and "selected" in hd.get("Content-Disposition", ""), body[:80])
+    st, body, _ = api("POST", "/api/qsobatch", {"ids": ids, "action": "delete"})
+    check("批量删除", st == 200 and json.loads(body)["changed"] == 4, body[:80])
+    st, body, _ = api("GET", "/api/qso?q=BAT")
+    check("批量删除后查不到", json.loads(body)["total"] == 0)
+
     # ---- 中继目录
     st, body, _ = api("GET", "/api/repeaters")
     d = json.loads(body) if st == 200 else {}

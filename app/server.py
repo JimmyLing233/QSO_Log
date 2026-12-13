@@ -1301,6 +1301,7 @@ def stats():
                            "ORDER BY distance DESC LIMIT 1").fetchone()
         if far:
             res["farthest"] = dict(far)
+        res["no_my_grid"] = conn.execute(f"SELECT COUNT(*) FROM qso WHERE {Q} AND grid <> '' AND (my_grid = '' OR my_grid IS NULL)").fetchone()[0]
         res["license_set"] = bool(lic.base["class"] or lic.base["hf_max"] or lic.base["vhf_max"] or lic.by_key)
         res["power_issues"] = 0
         if res["license_set"]:
@@ -1938,6 +1939,29 @@ def profile_defaults(profile_id, mode="", freq=None):
         col = "vhf" if freq and freq >= 30 else "hf"
         out["power"] = ((rig.get("power") or {}).get(group) or {}).get(col, "")
     return out
+
+
+MY_PLACE_KEYS = ("my_grid", "my_province", "my_city", "my_district", "my_landmark")
+
+
+def home_place():
+    """默认台站配置的我方位置（网格与台址），没有则返回空字典。"""
+    d = profile_defaults(None)
+    return {k: d.get(k, "") for k in MY_PLACE_KEYS} if d.get("my_grid") else {}
+
+
+def fill_my_place(q, home):
+    """记录没有我方网格时，用本台位置补上（已有的我方位置字段不动），返回是否改动。"""
+    if not home or q.get("my_grid"):
+        return False
+    had_place = any(q.get(k) for k in MY_PLACE_KEYS[1:])
+    q["my_grid"] = home["my_grid"]
+    if not had_place:
+        for k in MY_PLACE_KEYS[1:]:
+            q[k] = home.get(k, "")
+        q["my_qth"] = join_place(q["my_province"], q["my_city"], q["my_district"], q["my_landmark"])
+    q["distance"] = R.distance_km(q["my_grid"], q.get("grid", ""))
+    return True
 
 
 def wsjtx_log_adif(text, source):
@@ -3129,6 +3153,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 offset = min(max(int(params.get("offset", "0") or 0), 0), 10_000_000)
             except ValueError:
                 raise ApiError(400, "分页参数不正确") from None
+            if params.get("ids_only") == "1":   # 批量操作“选择全部筛选结果”用
+                rows = conn.execute(f"SELECT * FROM qso {where} ORDER BY ts DESC, id DESC LIMIT 5001", args).fetchall()
+                if params.get("issue") == "power":
+                    rows = [r for r in rows if power_issue(r, lic)]
+                return self.json(200, {"ids": [r["id"] for r in rows[:5000]], "more": len(rows) > 5000})
             if params.get("issue") == "power":
                 rows = [r for r in conn.execute(f"SELECT * FROM qso {where} ORDER BY ts DESC, id DESC", args)
                         if power_issue(r, lic)]
@@ -3203,6 +3232,79 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if cur.rowcount == 0:
             raise ApiError(404, "记录不存在")
         self.json(200, {"ok": True})
+
+    BATCH_FIELDS = {"qsl_sent": QSL, "qsl_rcvd": QSL, "lotw_sent": QSL, "lotw_rcvd": QSL,
+                    "eqsl_sent": QSL, "eqsl_rcvd": QSL, "qsl_sent_via": {"", "B", "D", "E", "M"}}
+
+    def api_post_qsobatch(self, route, params):
+        """批量操作：ids 为记录编号列表；action 为 set（改 QSL 状态）、fill_my（补我方网格）或 delete。"""
+        data = self.read_json()
+        if not isinstance(data, dict):
+            raise ApiError(400, "请求格式不正确")
+        ids = data.get("ids")
+        if not isinstance(ids, list) or not ids or len(ids) > 5000 or \
+                not all(isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in ids):
+            raise ApiError(400, "请选择要操作的记录（一次最多 5000 条）")
+        ids = sorted(set(ids))
+        action = data.get("action")
+        marks = ",".join("?" * len(ids))
+        with connect() as conn:
+            if action == "set":
+                vals = data.get("set")
+                if not isinstance(vals, dict) or not vals:
+                    raise ApiError(400, "没有要修改的内容")
+                for k, v in vals.items():
+                    if k not in self.BATCH_FIELDS or not isinstance(v, str) or v not in self.BATCH_FIELDS[k]:
+                        raise ApiError(400, f"不能批量修改 {k}")
+                keys = sorted(vals)
+                cur = conn.execute(f"UPDATE qso SET {','.join(f'{k}=?' for k in keys)}, updated_at=? WHERE id IN ({marks})",
+                                   [vals[k] for k in keys] + [now_iso()] + ids)
+                changed = cur.rowcount
+            elif action == "fill_my":
+                home = home_place()
+                if not home:
+                    raise ApiError(400, "请先在“设置 → 台站配置”的常用地址里填写本台网格")
+                changed = 0
+                for row in conn.execute(f"SELECT * FROM qso WHERE id IN ({marks})", ids).fetchall():
+                    q = row_to_qso(row)
+                    if fill_my_place(q, home):
+                        cols = MY_PLACE_KEYS + ("my_qth", "distance")
+                        conn.execute(f"UPDATE qso SET {','.join(f'{c}=?' for c in cols)}, updated_at=? WHERE id=?",
+                                     [q[c] for c in cols] + [now_iso(), q["id"]])
+                        changed += 1
+            elif action == "export":   # 导出所选记录为 ADIF（例如只把这一批交给 TQSL 上传 LoTW）
+                rows = conn.execute(f"SELECT * FROM qso WHERE id IN ({marks}) ORDER BY ts ASC, id ASC", ids).fetchall()
+                stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+                created = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d %H%M%S")
+                head = (f"QSO Log ADIF export\n{adif_field('ADIF_VER', '3.1.4')}\n"
+                        f"{adif_field('PROGRAMID', 'QSOLog')}\n{adif_field('PROGRAMVERSION', APP_VERSION)}\n"
+                        f"{adif_field('CREATED_TIMESTAMP', created)}\n<EOH>\n\n")
+                body = (head + "".join(qso_to_adif(r) for r in rows)).encode("utf-8")
+                return self.send(200, body, "application/octet-stream", {
+                    "Content-Disposition": f'attachment; filename="qsolog-selected-{stamp}.adi"', "Cache-Control": "no-store"})
+            elif action == "delete":
+                cur = conn.execute(f"DELETE FROM qso WHERE id IN ({marks})", ids)
+                conn.execute(f"UPDATE images SET qso_id=NULL WHERE qso_id IN ({marks})", ids)
+                changed = cur.rowcount
+            else:
+                raise ApiError(400, "未知的批量操作")
+        self.json(200, {"ok": True, "changed": changed})
+
+    def api_post_fillmy(self, route, params):
+        """为所有缺少我方网格的记录补上本台位置（导入的旧日志常见），用于计算距离。"""
+        home = home_place()
+        if not home:
+            raise ApiError(400, "请先在“设置 → 台站配置”的常用地址里填写本台网格")
+        changed = 0
+        with connect() as conn:
+            for row in conn.execute("SELECT * FROM qso WHERE my_grid='' OR my_grid IS NULL").fetchall():
+                q = row_to_qso(row)
+                if fill_my_place(q, home):
+                    cols = MY_PLACE_KEYS + ("my_qth", "distance")
+                    conn.execute(f"UPDATE qso SET {','.join(f'{c}=?' for c in cols)}, updated_at=? WHERE id=?",
+                                 [q[c] for c in cols] + [now_iso(), q["id"]])
+                    changed += 1
+        self.json(200, {"ok": True, "changed": changed, "grid": home["my_grid"]})
 
     def api_get_lookup(self, route, params):
         call = clean_text(params.get("call"), 30).upper()
@@ -3529,7 +3631,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not records:
             raise ApiError(400, "没有找到 ADIF 记录，请确认文件格式（.adi / .adif）")
         skip_dupes = params.get("skip_dupes", "1") == "1"
-        added = dupes = 0
+        home = home_place() if params.get("fill_my", "0") == "1" else {}
+        added = dupes = filled = 0
         errors = []
         now = now_iso()
         cols = QSO_COLUMNS + ["extra", "created_at", "updated_at"]
@@ -3547,10 +3650,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         (qso["call"], qso["ts"][:16], qso["band"], qso["mode"])).fetchone():
                     dupes += 1
                     continue
+                if fill_my_place(qso, home):
+                    filled += 1
                 conn.execute(sql, [qso[c] for c in QSO_COLUMNS] +
                              [json.dumps(extra, ensure_ascii=False), now, now])
                 added += 1
-        self.json(200, {"total": len(records), "added": added, "duplicates": dupes,
+        self.json(200, {"total": len(records), "added": added, "duplicates": dupes, "filled_my": filled,
                         "failed": len(records) - added - dupes, "errors": errors})
 
     def send_file(self, path, ctype, headers):

@@ -2548,18 +2548,22 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* 色盲友好：语义色换成蓝 / 琥珀 / 品红（按 Machado 2009 模拟红色盲、绿色盲、蓝黄色盲，CIEDE2000 色差两两不低于 19），
    文字对比度仍不低于 4.5:1；只靠颜色区分的地方另加花纹或符号 */
 :root[data-cvd="on"] {
+  /* 主色往古铜色挪：红褐会撞上品红的“错误”，古铜在三种模拟下和注意 / 错误都拉得开 */
+  --accent: #8b6110; --accent-soft: #f3ecdd; --accent-line: #dcc9a0; --bar: #8b6110;
   --good: #0964c4; --good-soft: #dde9f6;
   --warn: #5c3d15; --warn-soft: #efe5d6;
   --bad: #c00c5c; --bad-soft: #fae6ee;
 }
 :root[data-cvd="on"][data-theme="dark"] {
+  --accent: #bb9346; --accent-soft: #272113; --accent-line: #5a4a28; --bar: #bb9346;
   --good: #2fc6ff; --good-soft: #0f2633;
   --warn: #f9d37b; --warn-soft: #2d2715;
   --bad: #ff4fa8; --bad-soft: #2e1124;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-cvd="on"][data-theme="auto"] {
-    --good: #2fc6ff; --good-soft: #0f2633;
+    --accent: #bb9346; --accent-soft: #272113; --accent-line: #5a4a28; --bar: #bb9346;
+  --good: #2fc6ff; --good-soft: #0f2633;
     --warn: #f9d37b; --warn-soft: #2d2715;
     --bad: #ff4fa8; --bad-soft: #2e1124;
   }
@@ -2577,3 +2581,12 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 :root[data-cvd="on"] .ap-line .ap-dti, :root[data-cvd="on"] .aprs-card b.ap-dti { color: var(--bad); }
 :root[data-cvd="on"] .ap-legend i.ap-q::before { background: var(--good); }
 :root[data-cvd="on"] .ap-legend i.ap-dti::before { background: var(--bad); }
+
+/* 色盲友好：“注意”类文字前加三角警告图标，不只靠颜色 */
+:root[data-cvd="on"] :is(.tl-warn, .tl-out .warnc, .pv-hint, .rig-chip em, .auto-events .duplicate .s, .tl-table .lv1 .lvb, .swr-big.warn b)::before {
+  content: ""; display: inline-block; width: .95em; height: .95em; margin-right: .3em; vertical-align: -.1em; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.2 1.2 21.3h21.6zM10.9 9h2.2v6.2h-2.2zm0 7.8h2.2V19h-2.2z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2.2 1.2 21.3h21.6zM10.9 9h2.2v6.2h-2.2zm0 7.8h2.2V19h-2.2z'/%3E%3C/svg%3E") center / contain no-repeat; }
+:root[data-cvd="on"] .tl-warn { font-weight: 600; }
+:root[data-cvd="on"] .swr-big.warn b::before { width: .6em; height: .6em; vertical-align: .15em; }
+:root[data-cvd="on"] .input.warn { border-width: 2px; }

@@ -2639,7 +2639,8 @@
         : (f('lat') || f('lon') ? '<p class="tl-warn">纬度应在 −90 到 90 之间，经度在 −180 到 180 之间。</p>' : '<p class="tl-hint">输入经纬度，或在手机上用当前位置。</p>');
       var b = gridBox(f('grid')), r2 = $('[data-r="g2"]', box);
       r2.innerHTML = b ? outRow('中心', '<span class="mono">' + fixed(b.lat, 4) + ', ' + fixed(b.lon, 4) + '</span>', (b.lat >= 0 ? '北纬 ' : '南纬 ') + fixed(Math.abs(b.lat), 4) + '° · ' + (b.lon >= 0 ? '东经 ' : '西经 ') + fixed(Math.abs(b.lon), 4) + '°') +
-        outRow('范围', '<span class="mono">' + fixed(b.s, 3) + '…' + fixed(b.n, 3) + ', ' + fixed(b.w, 3) + '…' + fixed(b.e, 3) + '</span>', '约 ' + Math.round((b.n - b.s) * 111) + ' × ' + Math.round((b.e - b.w) * 111 * Math.cos(rad(b.lat))) + ' km')
+        outRow('范围', '<span class="mono">' + fixed(b.s, 3) + '…' + fixed(b.n, 3) + ', ' + fixed(b.w, 3) + '…' + fixed(b.e, 3) + '</span>', '约 ' + Math.round((b.n - b.s) * 111) + ' × ' + Math.round((b.e - b.w) * 111 * Math.cos(rad(b.lat))) + ' km') +
+        outRow('地图', '<a href="https://www.openstreetmap.org/?mlat=' + fixed(b.lat, 4) + '&amp;mlon=' + fixed(b.lon, 4) + '#map=' + ((b.n - b.s) >= 1 ? 7 : 11) + '/' + fixed(b.lat, 4) + '/' + fixed(b.lon, 4) + '" target="_blank" rel="noopener noreferrer">在 OpenStreetMap 上看 ' + icon('i-ext') + '</a>', '新窗口打开，点了才会联网')
         : (f('grid') ? '<p class="tl-warn">网格格式应为 2、4、6 或 8 位，例如 OM89、OM89aw。</p>' : '');
       pathCalc();
     }
@@ -3372,13 +3373,15 @@
     return out.join(' ');
   }
   // 对照：逐字符对齐（编辑距离），标出抄对、抄错、漏抄、多抄
-  function cwCompare(want, got) {
+  // prefix：只发了前面一部分时，按“已发到哪里”对齐，后面还没发的标成 todo（跟着发用）
+  function cwCompare(want, got, prefix) {
     var A = QSODSP.cwUnits(want).map(function (u) { return u.ch; }), B = QSODSP.cwUnits(got).map(function (u) { return u.ch; });
     var m = A.length, n = B.length, d = [], i, j;
     for (i = 0; i <= m; i++) { d.push(new Array(n + 1)); d[i][0] = i; }
     for (j = 0; j <= n; j++) d[0][j] = j;
     for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (A[i - 1] === B[j - 1] ? 0 : 1));
     var ops = []; i = m; j = n;
+    if (prefix) { var bi = 0; for (var k = 0; k <= m; k++) if (d[k][n] <= d[bi][n]) bi = k; for (k = m; k > bi; k--) ops.push(['todo', A[k - 1], '']); i = bi; }
     while (i > 0 || j > 0) {
       if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + (A[i - 1] === B[j - 1] ? 0 : 1)) { ops.push([A[i - 1] === B[j - 1] ? 'ok' : 'bad', A[i - 1], B[j - 1]]); i--; j--; }
       else if (i > 0 && d[i][j] === d[i - 1][j] + 1) { ops.push(['miss', A[i - 1], '']); i--; }
@@ -3411,14 +3414,16 @@
   var KEY_NAMES = { Space: '空格', ControlLeft: '左 Ctrl', ControlRight: '右 Ctrl', BracketLeft: '[', BracketRight: ']', ShiftLeft: '左 Shift', ShiftRight: '右 Shift', AltLeft: '左 Alt', AltRight: '右 Alt', Enter: '回车' };
   function keyName(c) { return KEY_NAMES[c] || c.replace(/^Key/, '').replace(/^Digit/, ''); }
   function cwSendPractice(box) {
-    var st = Object.assign({ type: 'straight', wpm: 18, hz: 650, vol: 0.5, what: 'free', keys: null }, store('cwSend') || {});
+    var st = Object.assign({ type: 'straight', wpm: 18, hz: 650, vol: 0.5, what: 'free', keys: null, hint: true, auto: true }, store('cwSend') || {});
+    var errs = store('cwSendErr') || {}, sess = { n: 0, right: 0, total: 0 };   // 每个字符：[发过几次, 错几次]；本次练习的累计
     var keys = st.keys || JSON.parse(JSON.stringify(KEY_DEFAULTS));
     box.innerHTML =
       '<div class="field tl-field ks-type"><span class="field-label">电键</span><div class="seg seg-sm" data-ks="type">' +
         [['straight', '手键'], ['B', '双桨 Iambic B'], ['A', '双桨 Iambic A']].map(function (x) { return '<button type="button" role="radio" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div class="tl-grid ks-opts">' +
+      '<div class="tl-grid tl-3 ks-opts">' +
         '<label class="field tl-field"><span class="field-label" data-ks-wl>速度<em>WPM</em></span><input class="input mono" data-ks="wpm" inputmode="numeric" maxlength="2" value="' + st.wpm + '"></label>' +
         '<label class="field tl-field"><span class="field-label">侧音<em>Hz</em></span><input class="input mono" data-ks="hz" inputmode="numeric" maxlength="4" value="' + st.hz + '"></label>' +
+        '<label class="field tl-field"><span class="field-label">音量<em data-ks-volv>' + Math.round(st.vol * 100) + '%</em></span><input type="range" data-ks="vol" min="0" max="100" value="' + Math.round(st.vol * 100) + '"></label>' +
       '</div>' +
       '<div class="ks-inputs" data-ks-inputs></div>' +
       '<div class="ks-stage">' +
@@ -3427,9 +3432,12 @@
       '</div>' +
       '<canvas class="ks-tl" data-ks-tl height="60" aria-label="最近几秒的点划时间条"></canvas><p class="hint-text ks-tl-hint">最近 6 秒：下面的细灰条是标准长度，长短偏差超过 30% 的点划标成橙色</p>' +
       '<div class="tl-grid ks-what"><label class="field tl-field"><span class="field-label">练习内容</span><select class="input select" data-ks="what">' +
-        [['free', '自由发报'], ['koch', '跟着发：Koch 字符组'], ['letters', '跟着发：字母组'], ['digits', '跟着发：数字组'], ['calls', '跟着发：呼号'], ['q', '跟着发：Q 简语与缩语'], ['qso', '跟着发：一段通联']]
-          .map(function (x) { return '<option value="' + x[0] + '"' + (st.what === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label></div>' +
-      '<div class="ks-target mono" data-ks-target hidden></div>' +
+        [['free', '自由发报'], ['koch', '跟着发：Koch 字符组'], ['letters', '跟着发：字母组'], ['digits', '跟着发：数字组'], ['calls', '跟着发：呼号'], ['q', '跟着发：Q 简语与缩语'], ['qso', '跟着发：一段通联'], ['weak', '跟着发：我的易错字']]
+          .map(function (x) { return '<option value="' + x[0] + '"' + (st.what === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="switch" data-ks-follow><input type="checkbox" data-ks="hint"' + (st.hint ? ' checked' : '') + '><span class="switch-ui"></span><span>显示电码提示<em>当前要发的字符的点划</em></span></label>' +
+        '<label class="switch" data-ks-follow><input type="checkbox" data-ks="auto"' + (st.auto ? ' checked' : '') + '><span class="switch-ui"></span><span>发完自动换题<em>停顿 1.5 秒后出下一题</em></span></label></div>' +
+      '<div class="ks-follow" data-ks-follow-box hidden><div class="ks-target mono" data-ks-target></div><div class="ks-hint" data-ks-hint aria-live="polite"></div></div>' +
+      '<div class="ks-weak" data-ks-weak></div>' +
       '<div class="cw-out mono ks-out" data-ks-out aria-live="polite" aria-label="译出的文字"></div>' +
       '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-ks-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-ks-next hidden>换一题</button><span class="hint-text" data-ks-score></span></div>' +
       '<div class="ks-stats" data-ks-stats></div>' +
@@ -3479,23 +3487,66 @@
       if (target) check();
       if (c === ' ' || /\S$/.test(sent)) stats();
     }
+    // 易错字：发过至少 3 次、错的比例最高的几个
+    function weakChars() {
+      return Object.keys(errs).filter(function (c) { return errs[c][0] >= 3 && errs[c][1] > 0; })
+        .sort(function (a, b) { return errs[b][1] / errs[b][0] - errs[a][1] / errs[a][0] || errs[b][1] - errs[a][1]; }).slice(0, 8);
+    }
+    function weakGroups() {
+      var w = weakChars(), base = w.length >= 2 ? w : (KOCH.slice(0, Math.max(2, (store('cwPractice') || {}).koch || 6))).split(''), out = [];
+      for (var i = 0; i < 4; i++) { var g = ''; for (var j = 0; j < 5; j++) g += base[cwRandom(base.length)]; out.push(g); }
+      return out.join(' ');
+    }
+    function showWeak() {
+      var w = weakChars(), el = $('[data-ks-weak]', box);
+      el.innerHTML = w.length ? '<span class="muted">容易发错：</span>' + w.map(function (c) { return '<span class="ks-wc mono" title="发过 ' + errs[c][0] + ' 次，错 ' + errs[c][1] + ' 次"><b>' + esc(c) + '</b><i>' + Math.round(errs[c][1] / errs[c][0] * 100) + '%</i></span>'; }).join('') +
+        ' <button type="button" class="link-btn" data-ks-weak-go>专练这些</button> <button type="button" class="link-btn" data-ks-weak-reset>清空记录</button>' : '';
+    }
+    var tallied = false, autoT = null;
+    function tally() {   // 一题结束（发完或换题）时，把已发到的字符计入易错统计
+      if (tallied || !target || !sent.trim()) return; tallied = true;
+      var r = cwCompare(target, sent.trim(), true), right = 0, total = 0;
+      r.ops.forEach(function (o) {
+        if (!o[1] || o[0] === 'todo' || o[1] === ' ') return;
+        var e = errs[o[1]] || (errs[o[1]] = [0, 0]); e[0]++; total++; if (o[0] === 'ok') right++; else e[1]++;
+      });
+      sess.n++; sess.right += right; sess.total += total; store('cwSendErr', errs); showWeak();
+    }
     function newTarget() {
-      if (st.what === 'free') { target = ''; $('[data-ks-target]', box).hidden = true; $('[data-ks-next]', box).hidden = true; $('[data-ks-score]', box).textContent = ''; return; }
-      target = cwPractice(st.what, st.what === 'qso' ? 3 : 4, (store('cwPractice') || {}).koch || 6);
-      sent = ''; $('[data-ks-out]', box).textContent = ''; $('[data-ks-next]', box).hidden = false; $('[data-ks-target]', box).hidden = false;
+      clearTimeout(autoT); tally(); tallied = false;
+      var follow = st.what !== 'free';
+      $$('[data-ks-follow]', box).forEach(function (x) { x.hidden = !follow; });
+      if (!follow) { target = ''; $('[data-ks-follow-box]', box).hidden = true; $('[data-ks-next]', box).hidden = true; $('[data-ks-score]', box).textContent = ''; return; }
+      target = st.what === 'weak' ? weakGroups() : cwPractice(st.what, st.what === 'qso' ? 3 : 4, (store('cwPractice') || {}).koch || 6);
+      sent = ''; $('[data-ks-out]', box).textContent = ''; $('[data-ks-next]', box).hidden = false; $('[data-ks-follow-box]', box).hidden = false;
       check();
     }
+    function codeHtml(ch) {
+      var u = QSODSP.cwUnits(ch)[0]; if (!u || !u.code) return '';
+      return '<span class="ks-code" aria-label="' + esc(u.code.replace(/\./g, '点').replace(/-/g, '划')) + '">' + u.code.split('').map(function (x) { return '<i class="' + (x === '.' ? 'dt' : 'dh') + '"></i>'; }).join('') + '</span>';
+    }
     function check() {
-      var r = cwCompare(target, sent.trim()), html = '', done = r.ops.filter(function (o) { return o[2]; }).length;
-      // 已经发到的部分按对错上色，没发到的灰色
-      var gi = 0, gotLen = QSODSP.cwUnits(sent.trim()).length;
+      var r = cwCompare(target, sent.trim(), true), html = '', done = r.ops.filter(function (o) { return o[2] && o[2] !== ' '; }).length;
+      // 已经发到的部分按对错上色，没发到的灰色；下一个要发的字符高亮
+      var cur = null;
       r.ops.forEach(function (o) {
         if (!o[1]) return;
-        var cls = gi < gotLen ? (o[0] === 'ok' ? 'ok' : 'bad') : 'todo'; if (o[2] || o[0] === 'miss') gi++;
+        var cls = o[0] === 'todo' ? 'todo' : o[0] === 'ok' ? 'ok' : 'bad';
+        if (cls === 'todo' && cur == null && o[1] !== ' ') { cur = o[1]; cls = 'todo cur'; }
         html += o[1] === ' ' ? ' ' : '<span class="' + cls + '">' + esc(o[1]) + '</span>';
       });
       $('[data-ks-target]', box).innerHTML = html;
-      $('[data-ks-score]', box).textContent = sent.trim() ? '已发 ' + done + ' 字，对 ' + r.right + ' / ' + r.total : '';
+      var hint = $('[data-ks-hint]', box);
+      hint.hidden = !st.hint || !cur;
+      if (st.hint && cur) hint.innerHTML = '<b class="mono">' + esc(cur) + '</b>' + codeHtml(cur);
+      var sc = sent.trim() ? '已发 ' + done + ' 字，对 ' + r.right + ' / ' + r.total : '';
+      if (sess.total) sc += (sc ? ' · ' : '') + '本次 ' + sess.n + ' 题，正确率 ' + Math.round(sess.right / sess.total * 100) + '%';
+      $('[data-ks-score]', box).textContent = sc;
+      if (!cur && sent.trim()) {   // 这一题发完了
+        tally(); var r2 = sess.total ? Math.round(sess.right / sess.total * 100) : 0;
+        $('[data-ks-score]', box).textContent = '这题对 ' + r.right + ' / ' + r.total + ' · 本次 ' + sess.n + ' 题，正确率 ' + r2 + '%';
+        clearTimeout(autoT); if (st.auto) autoT = setTimeout(function () { if (document.body.contains(box)) newTarget(); }, 1500);
+      }
     }
     function stats() {
       var r = dec.stats(), el = $('[data-ks-stats]', box);
@@ -3612,20 +3663,28 @@
       if (e.target.closest('[data-midi-reset]')) { midi.notes = {}; inputs(); toast('下一次按下的键当点，再下一个当划'); return; }
       if (e.target.closest('[data-mic]')) { startMic(); return; }
       if (e.target.closest('[data-mic-off]')) { stopMic(); inputs(); return; }
-      if (e.target.closest('[data-ks-clear]')) { sent = ''; $('[data-ks-out]', box).textContent = ''; dec.reset(st.wpm, paddle()); marks = []; stats(); if (target) check(); return; }
+      if (e.target.closest('[data-ks-clear]')) { clearTimeout(autoT); tallied = false; sent = ''; $('[data-ks-out]', box).textContent = ''; dec.reset(st.wpm, paddle()); marks = []; stats(); if (target) check(); return; }
       if (e.target.closest('[data-ks-next]')) { newTarget(); return; }
+      if (e.target.closest('[data-ks-weak-go]')) { st.what = 'weak'; q('what').value = 'weak'; store('cwSend', st); newTarget(); return; }
+      if (e.target.closest('[data-ks-weak-reset]')) { errs = {}; store('cwSendErr', errs); showWeak(); toast('已清空易错字记录'); return; }
+    });
+    box.addEventListener('change', function (e) {
+      var k = e.target.getAttribute('data-ks');
+      if (k === 'hint' || k === 'auto') { st[k] = e.target.checked; store('cwSend', st); if (k === 'hint' && target) check(); if (k === 'auto' && !st.auto) clearTimeout(autoT); }
     });
     box.addEventListener('input', debounce(function (e) {
       var k = e.target.getAttribute('data-ks');
       if (k === 'wpm') { var w = +e.target.value; if (w >= 5 && w <= 50) { st.wpm = w; store('cwSend', st); if (keyer) keyer.setWpm(w); else dec.reset(w, false); } }
       if (k === 'hz') { var f = +e.target.value; if (f >= 300 && f <= 1200) { st.hz = f; store('cwSend', st); } }
+      if (k === 'vol') { st.vol = +e.target.value / 100; store('cwSend', st); }
     }, 300));
+    q('vol').addEventListener('input', function () { $('[data-ks-volv]', box).textContent = q('vol').value + '%'; });
     q('what').addEventListener('change', function () { st.what = q('what').value; store('cwSend', st); newTarget(); });
     initControls(box);
-    build(); newTarget(); stats();
+    build(); newTarget(); stats(); showWeak();
     timer = setInterval(loop, 4);
     Tools.cleanup = function () {
-      clearInterval(timer); document.removeEventListener('keydown', onKey, true); document.removeEventListener('keyup', onKey, true);
+      clearInterval(timer); clearTimeout(autoT); tally(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('keyup', onKey, true);
       stopMic(); if (midi.acc) midi.acc.inputs.forEach(function (inp) { inp.onmidimessage = null; });
       if (audio) { try { audio.ctx.close(); } catch (e) { /* ignore */ } audio = null; }
     };
@@ -3723,7 +3782,7 @@
           [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + '">固定 ' + v + ' Hz</option>'; }).join('') + '</select></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + '><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>' +
       '</div>' +
-      '<div class="cw-meter"><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span><span class="cw-led" data-d-led aria-hidden="true"></span></div>' +
+      '<div class="cw-meter"><span class="lsn" data-d-led data-st="idle">未开始</span><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span></div>' +
       '<div class="cw-out mono" data-d-out tabindex="0" role="log" aria-live="polite" aria-label="解码结果"></div>' +
       '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span data-d-calls></span></div>' +
       '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。' +
@@ -3785,7 +3844,7 @@
       live.dec.finish();
       live = null;
       var b = $('[data-live]', box); if (b) { b.innerHTML = icon('i-wave') + '开始收听'; b.classList.remove('btn-danger'); }
-      $('[data-d-led]', box).classList.remove('on');
+      stSet($('[data-d-led]', box), 'idle', '已停止', true);
       Tools.cleanup = null;
     }
     $$('[data-src]', box).forEach(function (b) {
@@ -3803,11 +3862,12 @@
         var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1), rs = new QSODSP.Resampler(actx.sampleRate, CW_DEC_RATE), d = makeDec();
         live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d };
         proc.onaudioprocess = function (ev) { if (live) live.dec.push(rs.process(ev.inputBuffer.getChannelData(0))); };
-        live.timer = setInterval(function () { if (!live) return; var st = live.dec.status(); $('[data-d-led]', box).classList.toggle('on', st.on); render(st); }, 150);
+        live.timer = setInterval(function () { if (!live) return; var st = live.dec.status(), led = $('[data-d-led]', box), want = st.on ? 'live' : 'wait'; if (led.getAttribute('data-st') !== want) stSet(led, want, st.on ? '收到信号' : '等待信号', true); render(st); }, 150);
         src.connect(proc); proc.connect(actx.destination);
         lb.innerHTML = icon('i-x') + '停止收听'; lb.classList.add('btn-danger');
+        stSet($('[data-d-led]', box), 'wait', '等待信号', true);
         Tools.cleanup = stopLive;
-      }, function (e) { toast('无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), 'err'); });
+      }, function (e) { stSet($('[data-d-led]', box), 'bad', '无法使用麦克风', true); toast('无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), 'err'); });
     });
     var fileIn = $('[data-file]', box);
     $('[data-pick]', box).addEventListener('click', function () { fileIn.click(); });
@@ -3817,6 +3877,7 @@
       if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
       text = ''; fx.words = []; fx.base = ''; fx.at = 0; render();
       out.textContent = '正在读取 ' + f.name + ' …';
+      var led = $('[data-d-led]', box); stSet(led, 'wait', '正在解码', true);
       f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
         var d = makeDec(), pos = 0;
         (function step() {
@@ -3825,9 +3886,10 @@
           do { var end = Math.min(a.samples.length, pos + CW_DEC_RATE); d.push(a.samples.subarray(pos, end)); pos = end; } while (pos < a.samples.length && Date.now() - t0 < 25);
           if (pos < a.samples.length) { setTimeout(step, 0); return; }
           d.finish(); render(d.status());
+          stSet(led, text.trim() ? 'ok' : 'bad', text.trim() ? '解码完成' : '没有解出电码', true);
           if (!text.trim()) out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。';
         })();
-      }).catch(function (e) { out.textContent = e.message; });
+      }).catch(function (e) { stSet(led, 'bad', '读取失败', true); out.textContent = e.message; });
     });
     box.addEventListener('click', function (e) {
       if (e.target.closest('[data-d-clear]')) { text = ''; fx.words = []; fx.base = ''; fx.at = 0; render(); return; }
@@ -4231,6 +4293,11 @@
     });
   }
 
+  // ================================================================== 统一的“监听 / 等待信号”状态
+  // 状态：idle 未开始（灰）、wait 等待信号 / 处理中（橙色、缓慢呼吸）、live 收到信号正在接收（绿色、呼吸）、ok 完成（绿）、bad 出错（红）
+  function stSet(el, st, html, isText) { if (!el) return; el.setAttribute('data-st', st); if (isText) el.textContent = html; else el.innerHTML = html; }
+  function lsn(st, html) { return '<span class="lsn" data-st="' + st + '">' + html + '</span>'; }
+
   // ================================================================== 图像解码与图片库
   var Img = { session: [] };
   function nowUtcInput() { var u = utcParts(); return u.date + ' ' + u.time.slice(0, 5); }
@@ -4328,7 +4395,7 @@
       '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以；一个文件里有多幅图会依次解出</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
         '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status>等待信号</div><canvas class="dec-canvas" data-canvas width="320" height="256"></canvas></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div><canvas class="dec-canvas" data-canvas width="320" height="256"></canvas></div>' +
       '<div class="dec-list" data-list></div>' +
       '<div data-save></div>' +
       '<p class="tl-note">支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p>';
@@ -4350,7 +4417,7 @@
         file: file, mode: +mode.value || 0,
         onStart: function (m) {
           canvas.width = m.w; canvas.height = m.h; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, m.w, m.h);
-          status.innerHTML = '<b>' + esc(m.name) + '</b> · 正在接收…';
+          stSet(status, 'live', '<b>' + esc(m.name) + '</b> · 正在接收…');
           canvas.classList.add('active');
         },
         onLine: function (d, n) {
@@ -4361,7 +4428,7 @@
         },
         onDone: function (r) {
           canvas.classList.remove('active');
-          if (r.rows < 16) { status.textContent = '信号中断，图像太短，已丢弃'; return; }
+          if (r.rows < 16) { stSet(status, 'bad', '信号中断，图像太短，已丢弃', true); return; }
           Img.session.unshift({ r: r, time: nowUtcInput(), freq: curFreq });
           showResult(0);
           renderList();
@@ -4380,7 +4447,7 @@
           renderList();
           toast('收到 FSK ID：' + call);
         },
-        onError: function (msg) { status.textContent = msg; }
+        onError: function (msg) { stSet(status, 'bad', msg, true); }
       });
     }
     function showResult(i) {
@@ -4389,7 +4456,7 @@
       Img.cur = i;
       var r = it.r;
       drawRGBA(canvas, r.width, r.height, r.data, dn.checked);
-      status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + r.rows + ' 行 · ' + esc(it.time) + ' UTC' +
+      status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + r.rows + ' 行 · ' + esc(it.time) + ' UTC' +
         (r.offset ? ' · 频偏 ' + (r.offset > 0 ? '+' : '') + r.offset + ' Hz' : '') + ' · 时钟校正 ' + ((r.slant - 1) * 1e6).toFixed(0) + ' ppm' +
         (it.fsk ? ' · FSK ID <b>' + esc(it.fsk) + '</b>' : '');
       var sv = $('[data-save]', box);
@@ -4430,9 +4497,9 @@
       if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '0%';
-      status.textContent = '正在读取 ' + f.name + ' …';
+      stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
       f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, SSTV_RATE); }).then(function (a) {
-        status.textContent = '正在解码（' + Math.round(a.duration) + ' 秒录音）…';
+        stSet(status, 'wait', '正在解码（' + Math.round(a.duration) + ' 秒录音）…', true);
         var d = makeDecoder(true), pos = 0, chunk = SSTV_RATE * 2, before = Img.session.length;
         (function step() {
           if (!document.body.contains(box)) return;
@@ -4441,9 +4508,9 @@
           bar.style.width = (pos / a.samples.length * 100).toFixed(1) + '%';
           if (pos < a.samples.length) { setTimeout(step, 0); return; }
           d.finish(); prog.hidden = true;
-          if (Img.session.length === before) status.textContent = '没有找到 SSTV 图像。如果录音里没有 VIS 码（开头的“嘀嘟”声），请手动选择模式后重试。';
+          if (Img.session.length === before) stSet(status, 'bad', '没有找到 SSTV 图像。如果录音里没有 VIS 码（开头的“嘀嘟”声），请手动选择模式后重试。', true);
         })();
-      }).catch(function (e) { prog.hidden = true; status.textContent = e.message; });
+      }).catch(function (e) { prog.hidden = true; stSet(status, 'bad', e.message, true); });
     });
 
     // ---- 实时收听
@@ -4455,7 +4522,7 @@
       live = null;
       var b = $('[data-live-start]', box);
       if (b) { b.innerHTML = icon('i-wave') + '开始收听'; b.classList.remove('btn-danger'); }
-      if (status.textContent.indexOf('正在收听') === 0) status.textContent = '已停止';
+      if (status.textContent.indexOf('正在收听') === 0) stSet(status, 'idle', '已停止', true);
       Tools.cleanup = null;
     }
     var startBtn = $('[data-live-start]', box);
@@ -4487,9 +4554,9 @@
         };
         src.connect(proc); proc.connect(actx.destination);
         startBtn.innerHTML = icon('i-x') + '停止收听'; startBtn.classList.add('btn-danger');
-        status.textContent = '正在收听，等待 VIS 码…';
+        stSet(status, 'wait', '正在收听，等待 VIS 码…', true);
         Tools.cleanup = stopLive;
-      }, function (e) { status.textContent = '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message); });
+      }, function (e) { stSet(status, 'bad', '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), true); });
     });
   }
 
@@ -4887,7 +4954,7 @@
       '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">一幅图约 10–20 分钟；录音没有从开始信号录起时，打开“不等开始信号”</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
         '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status>等待开始信号</div><canvas class="dec-canvas fax idle" data-canvas width="1810" height="60"></canvas></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div><canvas class="dec-canvas fax idle" data-canvas width="1810" height="60"></canvas></div>' +
       '<div class="fax-adjust" hidden>' +
         '<label class="field tl-field"><span class="field-label">倾斜校正<em data-ppm-v></em></span><input type="range" name="ppm" min="-3000" max="3000" step="5"></label>' +
         '<label class="field tl-field"><span class="field-label">左右平移<em data-shift-v></em></span><input type="range" name="shift" min="0" max="999" step="1" value="0"></label>' +
@@ -4922,12 +4989,12 @@
     function makeDecoder(file) {
       return new QSODSP.WefaxDecoder(FAX_RATE, {
         file: file, lpm: +q('lpm').value || 0, ioc: +q('ioc').value || 0, pulseMs: +q('pulse').value || 0, manual: q('manual').checked,
-        onTone: function (ioc) { status.innerHTML = '收到开始信号（IOC ' + ioc + '）…'; },
+        onTone: function (ioc) { stSet(status, 'live', '收到开始信号（IOC ' + ioc + '）…'); },
         onStart: function (i) {
           // 新的一幅开始：清空画布和上一幅的调整项
           adj.hidden = true; $('[data-save]', box).innerHTML = ''; res = null; clearTimeout(pend.t); pend.t = 0; pend.rows = [];
           info = i; canvas.classList.remove('idle'); canvas.width = i.width; canvas.height = 60; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-          status.innerHTML = '<b>WEFAX</b> · IOC ' + i.ioc + (i.manual ? ' · 手动开始' : ' · 正在定相…');
+          stSet(status, 'live', '<b>WEFAX</b> · IOC ' + i.ioc + (i.manual ? ' · 手动开始' : ' · 正在定相…'));
         },
         onPhase: function (p) { status.innerHTML = '<b>WEFAX</b> · ' + faxParams(p.lpm, info.ioc, p.pulseMs) + ' · 时钟偏差 ' + Math.round(p.ppm) + ' ppm · 正在接收…'; },
         onLine: function (d, n, row) {
@@ -4940,11 +5007,11 @@
         },
         onDone: function (r) {
           flushLines();
-          if (r.height < 20) { status.textContent = '图像太短，已丢弃'; return; }
+          if (r.height < 20) { stSet(status, 'bad', '图像太短，已丢弃', true); return; }
           res = r;
           q('ppm').value = r.ppm; q('shift').value = 0; q('invert').checked = false; q('rot').checked = false;
           adj.hidden = false; redraw(); saveForm();
-          status.innerHTML = '<b>WEFAX</b> · ' + faxParams(r.lpm, r.ioc, r.pulseMs) + ' · ' + r.height + ' 行 · 时钟偏差 ' + r.ppm + ' ppm' + (r.phased ? '' : ' · 未找到定相信号，请用“左右平移”拉正，或换一个“同步信号长度”重新解码');
+          status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>WEFAX</b> · ' + faxParams(r.lpm, r.ioc, r.pulseMs) + ' · ' + r.height + ' 行 · 时钟偏差 ' + r.ppm + ' ppm' + (r.phased ? '' : ' · 未找到定相信号，请用“左右平移”拉正，或换一个“同步信号长度”重新解码');
           toast('收到一幅气象传真图');
         }
       });
@@ -5003,9 +5070,9 @@
       if (f.size > 400 * 1024 * 1024) { toast('文件过大（上限 400 MB）', 'err'); return; }
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '0%';
-      status.textContent = '正在读取 ' + f.name + ' …';
+      stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
       f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, FAX_RATE); }).then(function (a) {
-        status.textContent = '正在解码（' + Math.round(a.duration / 60) + ' 分钟录音）…';
+        stSet(status, 'wait', '正在解码（' + Math.round(a.duration / 60) + ' 分钟录音）…', true);
         var d = makeDecoder(true), pos = 0, chunk = FAX_RATE;
         (function step() {
           if (!document.body.contains(box)) return;
@@ -5017,9 +5084,9 @@
           bar.style.width = (pos / a.samples.length * 100).toFixed(1) + '%';
           if (pos < a.samples.length) { setTimeout(step, 0); return; }
           d.finish(); prog.hidden = true;
-          if (!res) status.textContent = d.state === 'search' ? '没有找到开始信号。如果录音是从中途开始的，打开“不等开始信号”后重试。' : '解码结束';
+          if (!res) stSet(status, d.state === 'search' ? 'bad' : 'ok', d.state === 'search' ? '没有找到开始信号。如果录音是从中途开始的，打开“不等开始信号”后重试。' : '解码结束', true);
         })();
-      }).catch(function (e) { prog.hidden = true; status.textContent = e.message; });
+      }).catch(function (e) { prog.hidden = true; stSet(status, 'bad', e.message, true); });
     });
 
     function stop() {
@@ -5044,16 +5111,16 @@
           var cur = live && live.dec;
           if (!cur) return;
           cur.push(rs.process(x));
-          if (cur.state === 'done') { live.dec = makeDecoder(false); status.innerHTML += ' · <em class="wait">等待下一幅…</em>'; }
+          if (cur.state === 'done') { live.dec = makeDecoder(false); status.setAttribute('data-st', 'wait'); status.innerHTML += ' · 等待下一幅…'; }
           var pk = 0; for (var i = 0; i < x.length; i += 4) { var a2 = Math.abs(x[i]); if (a2 > pk) pk = a2; }
           level.style.width = Math.min(100, pk * 100).toFixed(0) + '%';
           level.className = pk > 0.95 ? 'clip' : pk < 0.05 ? 'low' : '';
         };
         src.connect(proc); proc.connect(actx.destination);
         startBtn.innerHTML = icon('i-x') + '停止收听'; startBtn.classList.add('btn-danger');
-        status.textContent = q('manual').checked ? '正在接收…' : '正在收听，等待开始信号…';
+        stSet(status, q('manual').checked ? 'live' : 'wait', q('manual').checked ? '正在接收…' : '正在收听，等待开始信号…', true);
         Tools.cleanup = stop;
-      }, function (e) { status.textContent = '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message); });
+      }, function (e) { stSet(status, 'bad', '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), true); });
     });
   }
 
@@ -5068,7 +5135,7 @@
           '<button type="button" role="radio" data-v="all" aria-checked="true">完整</button><button type="button" role="radio" data-v="a" aria-checked="false">通道 A</button><button type="button" role="radio" data-v="b" aria-checked="false">通道 B（红外）</button></div>' +
         '<label class="switch"><input type="checkbox" name="flip"><span class="switch-ui"></span><span>旋转 180°（北向过境）</span></label>' +
       '</div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status>选择录音文件开始</div><canvas class="dec-canvas apt" data-canvas width="1040" height="200"></canvas></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">选择录音文件开始</div><canvas class="dec-canvas apt" data-canvas width="1040" height="200"></canvas></div>' +
       '<div data-save></div>' +
       '<p class="tl-note">APT 每秒 2 行、每行 2080 像素，左半为通道 A（通常是可见光或近红外），右半为通道 B（热红外）。程序按同步 A 信号逐行对齐，可自动跟踪多普勒和声卡时钟偏差。</p>';
     var canvas = $('[data-canvas]', box), status = $('[data-status]', box), res = null;
@@ -5099,16 +5166,16 @@
       if (!f) return;
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '5%';
-      status.textContent = '正在读取 ' + f.name + ' …';
+      stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
       f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, QSODSP.APT_RATE); }).then(function (a) {
-        status.textContent = '正在解码 ' + Math.round(a.duration) + ' 秒录音，请稍候…';
+        stSet(status, 'wait', '正在解码 ' + Math.round(a.duration) + ' 秒录音，请稍候…', true);
         bar.style.width = '30%';
         return dspTask('apt', { samples: a.samples }, [a.samples.buffer]);
       }).then(function (r) {
         prog.hidden = true;
-        if (r.height < 10) { status.textContent = '没有解出图像：录音太短或不是 APT 信号'; return; }
+        if (r.height < 10) { stSet(status, 'bad', '没有解出图像：录音太短或不是 APT 信号', true); return; }
         res = r; opts.hidden = false; render();
-        status.innerHTML = '<b>NOAA APT</b> · ' + r.height + ' 行（约 ' + Math.round(r.height / 2 / 60) + ' 分钟）';
+        status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>NOAA APT</b> · ' + r.height + ' 行（约 ' + Math.round(r.height / 2 / 60) + ' 分钟）';
         var sv = $('[data-save]', box);
         sv.innerHTML = '<h3 class="sol-h">保存云图</h3>' + saveFormHtml({ title: 'NOAA APT', freq: '137.1', extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + '下载 PNG</button>' });
         var form = $('form', sv);
@@ -5117,7 +5184,7 @@
           return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) { toast('已保存到图片库'); sv.innerHTML = '<p class="tl-hint">已保存为图片库 #' + img.id + '。</p>'; });
         });
         $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(canvas, 'apt-' + f.name.replace(/\.[^.]+$/, '') + '.png'); });
-      }).catch(function (e) { prog.hidden = true; status.textContent = e.message; });
+      }).catch(function (e) { prog.hidden = true; stSet(status, 'bad', e.message, true); });
     });
   }
 
@@ -5877,10 +5944,10 @@
     }).join('');
     sel.value = w.profile || '';
     var stat;
-    if (!w.enabled) stat = '<span class="st off"></span>未启用';
-    else if (st.error) stat = '<span class="st bad"></span>' + esc(st.error);
-    else if (st.client && st.client.ago < 90) stat = '<span class="st ok"></span>已连接 ' + esc(st.client.id) + (st.client.version ? ' ' + esc(st.client.version) : '') + '（' + esc(st.client.addr) + '，' + agoText(st.client.ago) + '）';
-    else stat = '<span class="st wait"></span>正在监听 UDP ' + st.port + '，等待 WSJT-X / JTDX 发来数据';
+    if (!w.enabled) stat = lsn('idle', '未启用');
+    else if (st.error) stat = lsn('bad', esc(st.error));
+    else if (st.client && st.client.ago < 90) stat = lsn('live', '已连接 ' + esc(st.client.id) + (st.client.version ? ' ' + esc(st.client.version) : '') + '（' + esc(st.client.addr) + '，' + agoText(st.client.ago) + '）');
+    else stat = lsn('wait', '正在监听 UDP ' + st.port + '，等待 WSJT-X / JTDX 发来数据');
     $('#wsjtx-status').innerHTML = stat;
     $('#wsjtx-port').textContent = st.port;
     $('#wsjtx-events').innerHTML = st.events.length ? st.events.slice(0, 8).map(function (e) {
@@ -5893,9 +5960,9 @@
     cf.elements.host.value = c.host || '';
     cf.elements.port.value = c.port || '';
     var cs = L.cat_status, rs;
-    if (!c.enabled) rs = '<span class="st off"></span>未启用';
-    else if (cs.state) rs = '<span class="st ok"></span>' + esc(Number(cs.state.freq).toFixed(6)) + ' MHz · ' + esc(cs.state.mode || '—');
-    else rs = '<span class="st bad"></span>' + esc(cs.error || '正在连接…');
+    if (!c.enabled) rs = lsn('idle', '未启用');
+    else if (cs.state) rs = lsn('live', esc(Number(cs.state.freq).toFixed(6)) + ' MHz · ' + esc(cs.state.mode || '—'));
+    else rs = cs.error ? lsn('bad', esc(cs.error)) : lsn('wait', '正在连接…');
     $('#cat-status').innerHTML = rs;
   }
 
@@ -8193,7 +8260,75 @@
   }
 
   // ================================================================== 启动
+  // ================================================================== 返回顶部（可拖动，松手吸附到左右边，记住位置）
+  function initToTop() {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'to-top'; b.id = 'to-top'; b.hidden = true;
+    b.setAttribute('aria-label', '回到顶部'); b.title = '回到顶部（可拖动）';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-top"/></svg>';
+    document.body.appendChild(b);
+    var pos = Object.assign({ side: 'r', y: 1 }, store('toTop') || {}), S = 44, M = 14, drag = null;
+    // 能放的范围：避开顶栏、手机底部标签栏、记录页吸底的保存栏、侧栏
+    function bounds() {
+      var top = M, bottom = innerHeight - M, left = M, right = innerWidth - M;
+      var tb = $('.topbar'); if (tb && tb.offsetHeight) top = Math.max(top, tb.getBoundingClientRect().bottom + 8);
+      [$('.tabbar')].concat($$('.form-actions')).forEach(function (el) {
+        if (!el || !el.offsetHeight || !/sticky|fixed/.test(getComputedStyle(el).position)) return; var r = el.getBoundingClientRect();
+        if (r.top < innerHeight && r.bottom > innerHeight - 160 && r.top > innerHeight * 0.5) bottom = Math.min(bottom, r.top - 10);
+      });
+      var mn = $('.main'); if (mn) left = Math.max(left, mn.getBoundingClientRect().left + M);
+      return { top: top, bottom: bottom, left: left, right: right };
+    }
+    function place(x, y, anim) {
+      var bd = bounds();
+      if (x == null) x = pos.side === 'l' ? bd.left : bd.right - S;
+      if (y == null) y = bd.top + (bd.bottom - S - bd.top) * pos.y;
+      x = Math.max(bd.left, Math.min(bd.right - S, x)); y = Math.max(bd.top, Math.min(bd.bottom - S, y));
+      b.classList.toggle('snap', !!anim);
+      b.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+    }
+    function update() {
+      var show = window.scrollY > Math.max(400, innerHeight * 0.9) && !document.body.classList.contains('pad-open');
+      if (show !== !b.hidden) { b.hidden = !show; }
+      if (show && !drag) place(null, null, false);
+    }
+    b.addEventListener('pointerdown', function (e) {
+      if (e.button) return;
+      var r = b.getBoundingClientRect();
+      drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+      b.setPointerCapture(e.pointerId);
+    });
+    b.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+      drag.moved = true; b.classList.add('dragging');
+      place(e.clientX - drag.dx, e.clientY - drag.dy, false);
+    });
+    function end(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var d = drag; drag = null; b.classList.remove('dragging');
+      if (!d.moved) return;
+      var bd = bounds(), x = e.clientX - d.dx, y = Math.max(bd.top, Math.min(bd.bottom - S, e.clientY - d.dy));
+      pos.side = x + S / 2 < (bd.left + bd.right) / 2 ? 'l' : 'r';
+      pos.y = bd.bottom - S - bd.top > 0 ? (y - bd.top) / (bd.bottom - S - bd.top) : 1;
+      store('toTop', pos); place(null, null, true);
+      b._noClick = true; setTimeout(function () { b._noClick = false; }, 0);
+    }
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+    b.addEventListener('click', function () {
+      if (b._noClick) return;
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      var h = $('.view:not([hidden]) h1, .view:not([hidden]) .view-title'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+    });
+    var raf = 0, kick = function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; update(); }); };
+    window.addEventListener('scroll', kick, { passive: true });
+    window.addEventListener('resize', kick);
+    window.addEventListener('hashchange', function () { setTimeout(update, 60); });
+  }
+
   function boot() {
+    initToTop();
     loadGeo();
     initJsonBox();
     applyTheme();

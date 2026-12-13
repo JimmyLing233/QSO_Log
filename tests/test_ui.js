@@ -150,6 +150,18 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
     check('日志表格：桌面各宽度下页面不横向滚动、表格不被截断', !bad.length, bad.join(' '));
     await p.setViewportSize({ width: 1366, height: 900 });
 
+    // ---- 色盲友好模式：切换后语义色改变、刷新后保持，外观里的胶囊不被拉长
+    await p.goto(U + '/#settings');
+    await p.click('[data-tab="system"]');
+    const capsule = await p.evaluate(() => { const e = document.getElementById('theme-switch'); return e.getBoundingClientRect().width - [...e.children].reduce((s, c) => s + c.getBoundingClientRect().width, 0); });
+    const good0 = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--good').trim());
+    await p.click('[data-cvd-opt="on"]');
+    await p.reload(); await p.waitForSelector('#shell:not([hidden])');
+    const cv = await p.evaluate(() => ({ attr: document.documentElement.getAttribute('data-cvd'), good: getComputedStyle(document.documentElement).getPropertyValue('--good').trim(), bad: getComputedStyle(document.documentElement).getPropertyValue('--bad').trim() }));
+    await p.click('[data-tab="system"]'); await p.click('[data-cvd-opt="off"]');
+    const off = await p.evaluate(() => document.documentElement.getAttribute('data-cvd'));
+    check('外观胶囊按内容自适应，色盲友好模式切换生效并保存', capsule < 20 && cv.attr === 'on' && cv.good === '#0964c4' && cv.good !== good0 && cv.bad === '#c00c5c' && off === null, JSON.stringify({ capsule, good0, cv, off }));
+
     // ---- 手机
     const m = await browser.newContext(Object.assign({}, devices['iPhone 13'], { locale: 'zh-CN', storageState: await ctx.storageState() }));
     const mp = await m.newPage();

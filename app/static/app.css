@@ -515,7 +515,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 /* ---------------------------------------------------------------- settings */
 .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .setting-card { padding: 22px; }
-.segmented { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line); }
+.segmented { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line); align-self: flex-start; max-width: 100%; }
+@media (max-width: 640px) { .setting-card > .segmented { display: flex; width: 100%; } .setting-card > .segmented button { flex: 1 1 0; min-width: 0; padding: 0 8px; } }
 .segmented button { height: 32px; padding: 0 14px; border-radius: 8px; font-size: 13px; color: var(--ink-3); font-weight: 500; }
 .segmented button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
 .drop {
@@ -2539,3 +2540,40 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .to-top.dragging { cursor: grabbing; box-shadow: 0 4px 10px rgba(0,0,0,.12), 0 14px 32px rgba(0,0,0,.2); }
 @media (prefers-reduced-motion: reduce) { .to-top, .to-top.snap { animation: none; transition: none; } }
 @media print { .to-top { display: none !important; } }
+
+/* 放在表单字段里的分段按钮：和旁边输入框一样宽，按钮平分，不留一截空胶囊 */
+.tl-field > .seg { display: flex; }
+.tl-field > .seg > button { flex: 1 1 0; }
+
+/* 色盲友好：语义色换成蓝 / 琥珀 / 品红（按 Machado 2009 模拟红色盲、绿色盲、蓝黄色盲，CIEDE2000 色差两两不低于 19），
+   文字对比度仍不低于 4.5:1；只靠颜色区分的地方另加花纹或符号 */
+:root[data-cvd="on"] {
+  --good: #0964c4; --good-soft: #dde9f6;
+  --warn: #5c3d15; --warn-soft: #efe5d6;
+  --bad: #c00c5c; --bad-soft: #fae6ee;
+}
+:root[data-cvd="on"][data-theme="dark"] {
+  --good: #2fc6ff; --good-soft: #0f2633;
+  --warn: #f9d37b; --warn-soft: #2d2715;
+  --bad: #ff4fa8; --bad-soft: #2e1124;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-cvd="on"][data-theme="auto"] {
+    --good: #2fc6ff; --good-soft: #0f2633;
+    --warn: #f9d37b; --warn-soft: #2d2715;
+    --bad: #ff4fa8; --bad-soft: #2e1124;
+  }
+}
+/* 不分模式都加的非颜色提示 */
+.cw-c.extra { text-decoration: line-through; }
+.ks-stat.off b::after { content: "!"; display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 5px; border-radius: 50%; font: 700 10px/1 var(--font); color: var(--surface); background: var(--warn); vertical-align: 2px; }
+/* 色盲友好模式下的花纹与线型 */
+:root[data-cvd="on"] .kp-chart .kb.act { background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--surface) 55%, transparent) 3px 5px); }
+:root[data-cvd="on"] .kp-chart .kb.storm { background-image: repeating-linear-gradient(45deg, transparent 0 2px, color-mix(in srgb, var(--surface) 65%, transparent) 2px 4px), repeating-linear-gradient(135deg, transparent 0 2px, color-mix(in srgb, var(--surface) 65%, transparent) 2px 4px); opacity: 1; }
+:root[data-cvd="on"] .dec-meter i.clip { background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--surface) 60%, transparent) 4px 7px); }
+:root[data-cvd="on"] .cw-c.bad, :root[data-cvd="on"] .ks-target .bad { text-decoration: underline wavy; text-underline-offset: 3px; }
+:root[data-cvd="on"] .input.invalid { border-width: 2px; border-style: dashed; }
+:root[data-cvd="on"] .ap-line .ap-q, :root[data-cvd="on"] .aprs-card b.ap-q { color: var(--good); }
+:root[data-cvd="on"] .ap-line .ap-dti, :root[data-cvd="on"] .aprs-card b.ap-dti { color: var(--bad); }
+:root[data-cvd="on"] .ap-legend i.ap-q::before { background: var(--good); }
+:root[data-cvd="on"] .ap-legend i.ap-dti::before { background: var(--bad); }

@@ -579,10 +579,12 @@
   // ================================================================== 主题与时钟
   function applyTheme(t) {
     t = t || store('theme') || 'auto';
-    var root = document.documentElement, size = store('size') || 'm', motion = store('motion') || 'auto';
+    var root = document.documentElement, size = store('size') || 'm', motion = store('motion') || 'auto', cvd = store('cvd') || 'off';
     root.setAttribute('data-theme', t);
     root.setAttribute('data-size', size);
     root.setAttribute('data-motion', motion);
+    if (cvd === 'on') root.setAttribute('data-cvd', 'on'); else root.removeAttribute('data-cvd');
+    $$('[data-cvd-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-cvd-opt') === cvd)); });
     $$('[data-theme-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-theme-opt') === t)); });
     $$('[data-size-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-size-opt') === size)); });
     $$('[data-motion-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-motion-opt') === motion)); });
@@ -2324,6 +2326,9 @@
     });
     $$('[data-motion-opt]').forEach(function (b) {
       b.addEventListener('click', function () { store('motion', b.getAttribute('data-motion-opt')); applyTheme(); });
+    });
+    $$('[data-cvd-opt]').forEach(function (b) {
+      b.addEventListener('click', function () { store('cvd', b.getAttribute('data-cvd-opt')); applyTheme(); });
     });
     $('#password-form').addEventListener('submit', function (e) {
       e.preventDefault();

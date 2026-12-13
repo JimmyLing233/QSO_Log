@@ -2499,7 +2499,7 @@
     { id: 'gray', g: 'prop', icon: 'i-sun', name: '日月与灰线', desc: '昼夜分界线、日出日落；月亮方位仰角、EME 共同可见时段与多普勒', kw: 'greyline grayline 日出 日落 晨昏 月亮 eme 月面反射 moon 多普勒' },
     { id: 'solar', g: 'prop', icon: 'i-spark', name: '太阳与传播', desc: '太阳通量、K 指数与短波传播估算', kw: 'sfi flux k a 指数 黑子 muf 电离层 传播' },
     { id: 'cw', g: 'cw', icon: 'i-key', name: '电码与发报', desc: '电码表、文字转电码播放、速度换算', kw: 'cw morse 摩尔斯 莫尔斯 电码 wpm farnsworth 发报 勤务符号' },
-    { id: 'cwpractice', g: 'cw', icon: 'i-ear', name: '抄收练习', desc: 'Koch 法、随机组、呼号、报文，自动核对', kw: 'cw morse koch 练习 抄收 听力 考试' },
+    { id: 'cwpractice', g: 'cw', icon: 'i-key', name: '发报与抄收练习', desc: '发报：手键 / 双桨、外接电键、节奏评估；抄收：Koch 法、呼号、报文', kw: 'cw morse koch 练习 抄收 发报 电键 手键 双桨 iambic 听力 考试 vail midi' },
     { id: 'cwdec', g: 'cw', icon: 'i-wave', name: 'CW 解码', desc: '实时收听或录音文件转成文字', kw: 'cw morse decode 解码 抄报 自动' },
     { id: 'sstv', g: 'data', icon: 'i-image', name: 'SSTV 解码', desc: '实时收听或录音文件解码慢扫描电视', kw: '慢扫描 接收 图像 robot martin scottie pd' },
     { id: 'sstvtx', g: 'data', icon: 'i-send', name: 'SSTV 发图', desc: '生成 SSTV 图像音频，用电台发出', kw: '慢扫描 发射 发送 编码 图像' },
@@ -3376,7 +3376,250 @@
     var total = A.filter(function (c) { return c !== ' '; }).length, right = ops.filter(function (o) { return o[0] === 'ok' && o[1] !== ' '; }).length;
     return { ops: ops, total: total, right: right, pct: total ? Math.round(right / total * 100) : 0 };
   }
+  // 发报与抄收练习：两个标签页
   function toolCwPractice(box) {
+    var tab = store('cwPracticeTab') || 'send';
+    box.innerHTML = '<div class="seg tl-tabs" role="tablist">' + [['send', '发报'], ['copy', '抄收']].map(function (t) {
+      return '<button type="button" role="tab" data-ptab="' + t[0] + '" aria-selected="' + String(tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div data-ppane></div>';
+    function show() {
+      if (Tools.cleanup) { var c = Tools.cleanup; Tools.cleanup = null; c(); }
+      $$('[data-ptab]', box).forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-ptab') === tab)); });
+      var pane = $('[data-ppane]', box); pane.innerHTML = '';
+      (tab === 'send' ? cwSendPractice : cwCopyPractice)(pane);
+    }
+    $('[role="tablist"]', box).addEventListener('click', function (e) {
+      var t = e.target.closest('[data-ptab]'); if (!t || t.getAttribute('data-ptab') === tab) return;
+      tab = t.getAttribute('data-ptab'); store('cwPracticeTab', tab); show();
+    });
+    show();
+  }
+
+  // ---- 发报练习：手键 / 双桨（Iambic A、B），鼠标触屏、键盘或 USB 电键、MIDI、声音输入；灯泡 + 侧音、时间条、译码、节奏评估
+  var KEY_DEFAULTS = { straight: ['Space'], dit: ['ControlLeft', 'BracketLeft'], dah: ['ControlRight', 'BracketRight'] };
+  var KEY_NAMES = { Space: '空格', ControlLeft: '左 Ctrl', ControlRight: '右 Ctrl', BracketLeft: '[', BracketRight: ']', ShiftLeft: '左 Shift', ShiftRight: '右 Shift', AltLeft: '左 Alt', AltRight: '右 Alt', Enter: '回车' };
+  function keyName(c) { return KEY_NAMES[c] || c.replace(/^Key/, '').replace(/^Digit/, ''); }
+  function cwSendPractice(box) {
+    var st = Object.assign({ type: 'straight', wpm: 18, hz: 650, vol: 0.5, what: 'free', keys: null }, store('cwSend') || {});
+    var keys = st.keys || JSON.parse(JSON.stringify(KEY_DEFAULTS));
+    box.innerHTML =
+      '<div class="field tl-field ks-type"><span class="field-label">电键</span><div class="seg seg-sm" data-ks="type">' +
+        [['straight', '手键'], ['B', '双桨 Iambic B'], ['A', '双桨 Iambic A']].map(function (x) { return '<button type="button" role="radio" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="tl-grid ks-opts">' +
+        '<label class="field tl-field"><span class="field-label" data-ks-wl>速度<em>WPM</em></span><input class="input mono" data-ks="wpm" inputmode="numeric" maxlength="2" value="' + st.wpm + '"></label>' +
+        '<label class="field tl-field"><span class="field-label">侧音<em>Hz</em></span><input class="input mono" data-ks="hz" inputmode="numeric" maxlength="4" value="' + st.hz + '"></label>' +
+      '</div>' +
+      '<div class="ks-inputs" data-ks-inputs></div>' +
+      '<div class="ks-stage">' +
+        '<div class="ks-pads" data-ks-pads></div>' +
+        '<div class="ks-bulb-wrap"><div class="ks-bulb" data-ks-bulb aria-hidden="true"></div><span class="ks-state" data-ks-state>断开</span></div>' +
+      '</div>' +
+      '<canvas class="ks-tl" data-ks-tl height="60" aria-label="最近几秒的点划时间条"></canvas><p class="hint-text ks-tl-hint">最近 6 秒：下面的细灰条是标准长度，长短偏差超过 30% 的点划标成橙色</p>' +
+      '<div class="tl-grid ks-what"><label class="field tl-field"><span class="field-label">练习内容</span><select class="input select" data-ks="what">' +
+        [['free', '自由发报'], ['koch', '跟着发：Koch 字符组'], ['letters', '跟着发：字母组'], ['digits', '跟着发：数字组'], ['calls', '跟着发：呼号'], ['q', '跟着发：Q 简语与缩语'], ['qso', '跟着发：一段通联']]
+          .map(function (x) { return '<option value="' + x[0] + '"' + (st.what === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label></div>' +
+      '<div class="ks-target mono" data-ks-target hidden></div>' +
+      '<div class="cw-out mono ks-out" data-ks-out aria-live="polite" aria-label="译出的文字"></div>' +
+      '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-ks-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-ks-next hidden>换一题</button><span class="hint-text" data-ks-score></span></div>' +
+      '<div class="ks-stats" data-ks-stats></div>' +
+      '<p class="tl-note">手键：按住就是发，松开就停，点约 1 个单位、划约 3 个，点划之间停 1 个，字与字之间停 3 个，词之间停 7 个。双桨：左桨（点）、右桨（划）由程序按设定速度自动出点划，两桨同时按会点划交替；Iambic B 在挤压后松开时还会补一个相反的点划，A 不补。' +
+        '外接电键：USB 电键转接器多数模拟键盘（例如 Vail 转接器默认左 Ctrl 发点、右 Ctrl 发划），点“改键”按一下电键就记住；也支持 MIDI 方式。3.5 mm 插头的电键不能直接插电脑：可以用 USB 转接器，或者把练习振荡器 / 电台侧音的声音接进麦克风，用“声音输入”检测。</p>';
+    var q = function (k) { return $('[data-ks="' + k + '"]', box); };
+    var paddle = function () { return st.type !== 'straight'; };
+    // ---- 侧音
+    var audio = null;
+    function sidetone(on) {
+      try {
+        if (!audio) {
+          var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+          var ctx = new AC(), osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.value = st.hz; g.gain.value = 0; osc.connect(g); g.connect(ctx.destination); osc.start();
+          audio = { ctx: ctx, osc: osc, g: g };
+        }
+        if (audio.ctx.state === 'suspended') audio.ctx.resume();
+        audio.osc.frequency.value = st.hz;
+        audio.g.gain.setTargetAtTime(on ? st.vol * 0.5 : 0, audio.ctx.currentTime, 0.004);   // 4 ms 起落，没有咔嗒声
+      } catch (e) { /* 没有声音也能练 */ }
+    }
+    // ---- 键的状态 → 灯泡、侧音、译码
+    var dec, keyer, timer = null, keyDown = false, marks = [], target = '', sent = '';
+    function setKey(down, t) {
+      keyDown = down;
+      $('[data-ks-bulb]', box).classList.toggle('on', down);
+      $('[data-ks-state]', box).textContent = down ? '闭合' : '断开';
+      sidetone(down);
+      if (down) { dec.down(t); marks.push([t, null]); } else { dec.up(t); if (marks.length && marks[marks.length - 1][1] == null) marks[marks.length - 1][1] = t; }
+      if (marks.length > 80) marks.splice(0, marks.length - 80);
+    }
+    function build() {
+      dec = new QSOCWKey.KeyDecoder({ wpm: st.wpm, fixed: paddle(), onChar: onChar });
+      keyer = paddle() ? new QSOCWKey.Iambic({ mode: st.type, wpm: st.wpm, onKey: setKey }) : null;
+      $('[data-ks-wl]', box).innerHTML = (paddle() ? '自动键速度' : '目标速度') + '<em>WPM</em>';
+      $('[data-ks-pads]', box).innerHTML = paddle()
+        ? '<button type="button" class="ks-pad" data-pad="dit">点<em>左桨</em></button><button type="button" class="ks-pad" data-pad="dah">划<em>右桨</em></button>'
+        : '<button type="button" class="ks-pad ks-straight" data-pad="straight">按住发报<em>鼠标、触屏，或键盘 / USB 电键</em></button>';
+      $$('[data-ks="type"] [data-v]', box).forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === st.type)); });
+      inputs();
+    }
+    // ---- 译码输出、跟着发的核对
+    function onChar(c) {
+      sent += c;
+      var out = $('[data-ks-out]', box); out.textContent = sent; out.scrollTop = out.scrollHeight;
+      if (target) check();
+      if (c === ' ' || /\S$/.test(sent)) stats();
+    }
+    function newTarget() {
+      if (st.what === 'free') { target = ''; $('[data-ks-target]', box).hidden = true; $('[data-ks-next]', box).hidden = true; $('[data-ks-score]', box).textContent = ''; return; }
+      target = cwPractice(st.what, st.what === 'qso' ? 3 : 4, (store('cwPractice') || {}).koch || 6);
+      sent = ''; $('[data-ks-out]', box).textContent = ''; $('[data-ks-next]', box).hidden = false; $('[data-ks-target]', box).hidden = false;
+      check();
+    }
+    function check() {
+      var r = cwCompare(target, sent.trim()), html = '', done = r.ops.filter(function (o) { return o[2]; }).length;
+      // 已经发到的部分按对错上色，没发到的灰色
+      var gi = 0, gotLen = QSODSP.cwUnits(sent.trim()).length;
+      r.ops.forEach(function (o) {
+        if (!o[1]) return;
+        var cls = gi < gotLen ? (o[0] === 'ok' ? 'ok' : 'bad') : 'todo'; if (o[2] || o[0] === 'miss') gi++;
+        html += o[1] === ' ' ? ' ' : '<span class="' + cls + '">' + esc(o[1]) + '</span>';
+      });
+      $('[data-ks-target]', box).innerHTML = html;
+      $('[data-ks-score]', box).textContent = sent.trim() ? '已发 ' + done + ' 字，对 ' + r.right + ' / ' + r.total : '';
+    }
+    function stats() {
+      var r = dec.stats(), el = $('[data-ks-stats]', box);
+      if (!r.ready) { el.innerHTML = '<p class="tl-hint">' + r.advice + '</p>'; return; }
+      var cell = function (k, v, good) { return '<div class="ks-stat' + (good === false ? ' off' : '') + '"><span>' + k + '</span><b>' + v + '</b></div>'; };
+      el.innerHTML = '<div class="ks-stat-row">' + cell('实测速度', fixed(r.wpm, 0) + ' WPM') + cell('点划比', '1 : ' + fixed(r.ratio, 1), r.ratio >= 2.5 && r.ratio <= 3.6) +
+        (r.intra != null ? cell('点划之间', fixed(r.intra, 1) + ' 点长', r.intra >= 0.65 && r.intra <= 1.6) : '') +
+        (r.charGap != null ? cell('字间隔', fixed(r.charGap, 1) + ' 单位', r.charGap >= 2.4 && r.charGap <= 4.5) : '') +
+        cell('稳定度', Math.round(r.steady * 100) + '%', r.steady >= 0.75) + '</div><p class="ks-advice">' + esc(r.advice) + '</p>';
+    }
+    // ---- 时间条：最近约 6 秒，标准长度画成刻度
+    function draw() {
+      var cv = $('[data-ks-tl]', box); if (!cv) return;
+      var w = cv.clientWidth, h = 60, dpr = window.devicePixelRatio || 1;
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = h * dpr; }
+      var g = cv.getContext('2d'), now = performance.now(), span = 6000, x = function (t) { return w - (now - t) / span * w; };
+      var css = getComputedStyle(box), ink = css.getPropertyValue('--ink').trim() || '#222', acc = css.getPropertyValue('--accent').trim() || '#c50', mut = css.getPropertyValue('--line').trim() || '#ddd';
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      g.fillStyle = mut; g.fillRect(0, 44, w, 1);
+      var u = dec.unit();
+      dec.elems.forEach(function (e) {
+        var x0 = x(e.t0), x1 = x(e.t0 + e.len); if (x1 < 0) return;
+        var ideal = e.sym === '.' ? u : 3 * u, ok = Math.abs(e.len / ideal - 1) <= 0.3;
+        g.fillStyle = ok ? ink : acc; g.fillRect(x0, e.sym === '.' ? 26 : 14, Math.max(1, x1 - x0), e.sym === '.' ? 18 : 30);
+        g.fillStyle = mut; g.fillRect(x0, 50, Math.max(1, x(e.t0 + ideal) - x0), 4);   // 标准长度
+      });
+      if (keyDown && marks.length) { var m = marks[marks.length - 1]; g.fillStyle = acc; g.fillRect(x(m[0]), 14, Math.max(1, w - x(m[0])), 30); }
+    }
+    function loop() { var t = performance.now(); if (keyer) keyer.update(t); if (!keyDown) dec.tick(t); draw(); }
+    // ---- 输入：鼠标 / 触屏
+    var padState = {};
+    function press(which, down) {
+      if (padState[which] === down) return; padState[which] = down;
+      var t = performance.now(), b = $('[data-pad="' + which + '"]', box); if (b) b.classList.toggle('down', down);
+      if (which === 'straight') { if (!paddle()) setKey(down, t); }
+      else if (keyer) keyer.paddle(which, down, t);
+    }
+    box.addEventListener('pointerdown', function (e) {
+      var p = e.target.closest('[data-pad]'); if (!p) return;
+      e.preventDefault(); p.setPointerCapture(e.pointerId);
+      // USB 转鼠标的电键：左键当点 / 手键，右键当划
+      var which = p.getAttribute('data-pad'); if (paddle() && e.button === 2) which = 'dah';
+      p._which = which; press(which, true);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { box.addEventListener(ev, function (e) { var p = e.target.closest && e.target.closest('[data-pad]'); if (p && p._which) { press(p._which, false); p._which = null; } }); });
+    box.addEventListener('contextmenu', function (e) { if (e.target.closest('[data-pad]')) e.preventDefault(); });
+    // ---- 输入：键盘 / USB 电键（模拟键盘）
+    var learning = null;
+    function roleOf(code) { var r = null; ['straight', 'dit', 'dah'].forEach(function (k) { if (keys[k].indexOf(code) >= 0 && !r) r = k; }); return r; }
+    function onKey(e) {
+      if (!document.body.contains(box)) return;
+      if (learning) { e.preventDefault(); keys[learning] = [e.code]; st.keys = keys; store('cwSend', st); learning = null; inputs(); toast('已记住：' + keyName(e.code)); return; }
+      var tag = (e.target.tagName || '').toLowerCase(); if ((tag === 'input' || tag === 'textarea' || tag === 'select') && e.code === 'Space') return;
+      var role = roleOf(e.code); if (!role) return;
+      if (role === 'straight' && paddle()) role = 'dit';
+      if (role !== 'straight' && !paddle()) role = 'straight';
+      e.preventDefault(); if (e.repeat) return;
+      press(role, e.type === 'keydown');
+    }
+    document.addEventListener('keydown', onKey, true); document.addEventListener('keyup', onKey, true);
+    // ---- 输入：MIDI（Vail 等转接器的 MIDI 方式）
+    var midi = { on: false, notes: {} };
+    function startMidi() {
+      if (!navigator.requestMIDIAccess) { toast('这个浏览器不支持 MIDI（可以用 Chrome 或 Edge）', 'warn'); return; }
+      navigator.requestMIDIAccess().then(function (acc) {
+        midi.on = true; midi.acc = acc;
+        var hook = function () { acc.inputs.forEach(function (inp) { inp.onmidimessage = onMidi; }); midi.names = []; acc.inputs.forEach(function (inp) { midi.names.push(inp.name); }); inputs(); };
+        acc.onstatechange = hook; hook();
+      }, function () { toast('没有得到 MIDI 权限', 'err'); });
+    }
+    function onMidi(m) {
+      var d = m.data, cmd = d[0] & 0xf0, note = d[1], on = cmd === 0x90 && d[2] > 0, off = cmd === 0x80 || (cmd === 0x90 && d[2] === 0);
+      if (!on && !off) return;
+      // 第一个出现的音符当点（或手键），第二个当划；“重新识别”可以清掉
+      if (!(note in midi.notes)) { var n = Object.keys(midi.notes).length; midi.notes[note] = n === 0 ? 'dit' : 'dah'; inputs(); }
+      var role = midi.notes[note]; if (!paddle()) role = 'straight';
+      press(role, on);
+    }
+    // ---- 输入：声音（3.5 mm 电键接练习器 / 电台侧音 → 麦克风或声卡）
+    var mic = null;
+    function startMic() {
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { toast('需要用 HTTPS 打开本页才能使用麦克风', 'warn'); return; }
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
+        var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(256, 1, 1);
+        var noise = 0.002, peak = 0.02, on = false;
+        proc.onaudioprocess = function (ev) {
+          var x = ev.inputBuffer.getChannelData(0), s2 = 0; for (var i = 0; i < x.length; i++) s2 += x[i] * x[i];
+          var r = Math.sqrt(s2 / x.length);
+          if (!on) noise += (r - noise) * 0.01; if (r > peak) peak = r; else peak += (r - peak) * 0.0005;
+          var th = noise + (peak - noise) * (on ? 0.3 : 0.5), want = r > th && peak > noise * 4;
+          if (want !== on) { on = want; press(paddle() ? 'dit' : 'straight', on); }
+        };
+        src.connect(proc); proc.connect(ctx.destination);
+        mic = { ctx: ctx, stream: stream, proc: proc }; inputs();
+      }, function (e) { toast('无法使用麦克风：' + e.message, 'err'); });
+    }
+    function stopMic() { if (!mic) return; try { mic.proc.disconnect(); mic.stream.getTracks().forEach(function (t) { t.stop(); }); mic.ctx.close(); } catch (e) { /* ignore */ } mic = null; }
+    function inputs() {
+      var kd = paddle() ? '点 ' + keys.dit.map(keyName).join(' / ') + ' · 划 ' + keys.dah.map(keyName).join(' / ') : keys.straight.map(keyName).join(' / ');
+      $('[data-ks-inputs]', box).innerHTML =
+        '<span class="ks-in">' + icon('i-key') + '键盘 / USB 电键：<b>' + esc(kd) + '</b> ' + (paddle()
+          ? '<button type="button" class="link-btn" data-learn="dit">改点</button><button type="button" class="link-btn" data-learn="dah">改划</button>'
+          : '<button type="button" class="link-btn" data-learn="straight">改键</button>') + '</span>' +
+        '<span class="ks-in">MIDI：' + (midi.on ? '<b>' + esc((midi.names || []).join('、') || '已开启，未发现设备') + '</b>' + (Object.keys(midi.notes).length ? ' <button type="button" class="link-btn" data-midi-reset>重新识别</button>' : '') : '<button type="button" class="link-btn" data-midi>连接</button>') + '</span>' +
+        '<span class="ks-in">声音输入：' + (mic ? '<b>检测中</b> <button type="button" class="link-btn" data-mic-off>关闭</button>' : '<button type="button" class="link-btn" data-mic>开启</button>') + '</span>' +
+        (learning ? '<span class="ks-in ks-learn">请按一下要用的键（或电键）…</span>' : '');
+    }
+    // ---- 设置与按钮
+    box.addEventListener('click', function (e) {
+      var t;
+      if ((t = e.target.closest('[data-ks="type"] [data-v]'))) { st.type = t.getAttribute('data-v'); store('cwSend', st); build(); return; }
+      if ((t = e.target.closest('[data-learn]'))) { learning = t.getAttribute('data-learn'); inputs(); return; }
+      if (e.target.closest('[data-midi]')) { startMidi(); return; }
+      if (e.target.closest('[data-midi-reset]')) { midi.notes = {}; inputs(); toast('下一次按下的键当点，再下一个当划'); return; }
+      if (e.target.closest('[data-mic]')) { startMic(); return; }
+      if (e.target.closest('[data-mic-off]')) { stopMic(); inputs(); return; }
+      if (e.target.closest('[data-ks-clear]')) { sent = ''; $('[data-ks-out]', box).textContent = ''; dec.reset(st.wpm, paddle()); marks = []; stats(); if (target) check(); return; }
+      if (e.target.closest('[data-ks-next]')) { newTarget(); return; }
+    });
+    box.addEventListener('input', debounce(function (e) {
+      var k = e.target.getAttribute('data-ks');
+      if (k === 'wpm') { var w = +e.target.value; if (w >= 5 && w <= 50) { st.wpm = w; store('cwSend', st); if (keyer) keyer.setWpm(w); else dec.reset(w, false); } }
+      if (k === 'hz') { var f = +e.target.value; if (f >= 300 && f <= 1200) { st.hz = f; store('cwSend', st); } }
+    }, 300));
+    q('what').addEventListener('change', function () { st.what = q('what').value; store('cwSend', st); newTarget(); });
+    initControls(box);
+    build(); newTarget(); stats();
+    timer = setInterval(loop, 4);
+    Tools.cleanup = function () {
+      clearInterval(timer); document.removeEventListener('keydown', onKey, true); document.removeEventListener('keyup', onKey, true);
+      stopMic(); if (midi.acc) midi.acc.inputs.forEach(function (inp) { inp.onmidimessage = null; });
+      if (audio) { try { audio.ctx.close(); } catch (e) { /* ignore */ } audio = null; }
+    };
+  }
+
+  function cwCopyPractice(box) {
     var o = cwOpts(), st = store('cwPractice') || {};
     box.innerHTML =
       '<section class="tl-sec"><div class="tl-grid tl-3">' +

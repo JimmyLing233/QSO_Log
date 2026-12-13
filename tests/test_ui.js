@@ -162,6 +162,18 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
     const off = await p.evaluate(() => document.documentElement.getAttribute('data-cvd'));
     check('外观胶囊按内容自适应，色盲友好模式切换生效并保存', capsule < 20 && cv.attr === 'on' && cv.good === '#0964c4' && cv.good !== good0 && cv.bad === '#c00c5c' && cv.accent === '#8b6110' && off === null, JSON.stringify({ capsule, good0, cv, off }));
 
+    // ---- 读屏与键盘：换页更新标题并把焦点放到页标题；单选组可用方向键
+    await p.goto(U + '/#log'); await p.waitForTimeout(300);
+    await p.evaluate(() => { location.hash = 'stats'; }); await p.waitForTimeout(500);
+    const nav = await p.evaluate(() => ({ title: document.title, focus: document.activeElement.tagName + ' ' + document.activeElement.textContent.trim() }));
+    await p.goto(U + '/#log'); await p.waitForTimeout(400);
+    await p.focus('[role=radiogroup][aria-label="记录类型"] [role=radio][aria-checked="true"]');
+    const r0 = await p.evaluate(() => document.activeElement.textContent.trim());
+    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150);
+    const r1 = await p.evaluate(() => document.activeElement.textContent.trim() + ':' + document.activeElement.getAttribute('aria-checked'));
+    await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(150);
+    check('读屏：换页念出标题、焦点到页标题；单选组方向键切换', nav.title === '统计 · QSO Log' && nav.focus === 'H1 统计' && r1 !== r0 + ':true' && /:true$/.test(r1), JSON.stringify({ nav, r0, r1 }));
+
     // ---- 手机
     const m = await browser.newContext(Object.assign({}, devices['iPhone 13'], { locale: 'zh-CN', storageState: await ctx.storageState() }));
     const mp = await m.newPage();

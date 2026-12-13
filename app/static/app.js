@@ -873,8 +873,8 @@
     btn.className = (bare ? 'xsel-btn bare' : 'input xsel-btn') + (sel.classList.contains('mono') ? ' mono' : '');
     btn.setAttribute('aria-haspopup', 'listbox');
     btn.setAttribute('aria-expanded', 'false');
-    if (sel.getAttribute('aria-label')) btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
-    btn.innerHTML = '<span class="xsel-val"></span>' + CHEVRON;
+    var selLabel = sel.getAttribute('aria-label') || '';
+    btn.innerHTML = (selLabel ? '<span class="sr-only">' + esc(selLabel) + '：</span>' : '') + '<span class="xsel-val"></span>' + CHEVRON;
     wrap.appendChild(btn);
     var panel = document.createElement('div');
     panel.className = 'combo-panel xsel-panel';
@@ -1705,7 +1705,17 @@
     $('#topbar-title').textContent = $('#view-' + v).getAttribute('data-title');
     // 换页面时回到顶部；但在工具页里换工具不跳（否则手机上会先跳到顶、再滑下来）
     if (!(v === 'tools' && App.prevView === 'tools')) window.scrollTo(0, 0);
+    var changed = App.prevView !== v;
     App.prevView = v;
+    if (changed) {
+      document.title = $('#view-' + v).getAttribute('data-title') + ' · QSO Log';
+      // 键盘 / 读屏用户换页后从页首开始；首次打开不抢焦点
+      if (App.routed && !(v === 'log' && window.matchMedia('(min-width: 761px)').matches)) {
+        var h1 = $('#view-' + v + ' h1');
+        if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
+      }
+    }
+    App.routed = true;
     if (v === 'log') { loadRecent(); if (window.matchMedia('(min-width: 761px)').matches) Log.form.elements.call.focus(); }
     if (v === 'book') loadBook(true);
     if (v === 'stats') loadStats();
@@ -2815,7 +2825,7 @@
           groups.map(function (g) { return '<optgroup label="' + esc(g.name) + '">' + g.items.map(function (i) { return '<option value="' + i + '">' + esc(CABLES[i].n) + '</option>'; }).join('') + '</optgroup>'; }).join('') +
         '</select></label>' + toolNum('len', '长度', 'm', { v: 20 }) + toolNum('cf', '频率', 'MHz', { v: f0 || 145 }) + toolNum('pin', '发射功率', 'W', { v: 50 }) + toolNum('cswr', '天线端驻波（可选）', ': 1', { ph: '例如 1.8' }) + '</div>' +
         '<div data-r="feed"></div>' +
-        '<details class="tl-more" data-cmp><summary>同样长度、频率下各种电缆对比</summary><div class="tl-table-wrap"><table class="tl-table" data-r="cmp"></table></div></details>' +
+        '<details class="tl-more" data-cmp><summary>同样长度、频率下各种电缆对比</summary><div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table" data-r="cmp"></table></div></details>' +
         '<p class="tl-note">衰减按厂家典型数据估算，未计入接头；国产型号对应关系大致如此，以实际规格书为准。驻波会让馈线额外损耗一些，而且馈线越长越“美化”驻波：电台那头看到的比天线端低。</p></div>' +
       // ---- 功率与 S 表
       '<div class="tl-pane" data-pane="pwr">' +
@@ -2918,7 +2928,7 @@
     var mine = my.minor ? 'MINOR' : my['class'] || '';
     var cols = [['A', 'A 类'], ['B', 'B 类'], ['B_OLD', 'B 类（旧）'], ['C', 'C 类']];
     box.innerHTML = '<section class="tl-sec"><div class="tl-grid">' + toolNum('qf', '按频率查询', 'MHz', { ph: '例如 14.074、439.46' }) + '</div><div class="tl-result" data-r="bq"></div></section>' +
-      '<div class="tl-table-wrap"><table class="tl-table bandplan"><thead><tr><th>波段</th><th>频率范围 MHz</th>' +
+      '<div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table bandplan"><thead><tr><th>波段</th><th>频率范围 MHz</th>' +
       cols.map(function (c) { return '<th class="lim' + (c[0] === mine ? ' mine' : '') + '">' + c[1] + (c[0] === mine ? '<em>你</em>' : '') + '</th>'; }).join('') +
       '<th>FT8 / FT4</th><th>说明</th></tr></thead><tbody>' + BANDPLAN.map(function (b) {
         return '<tr data-band="' + b[0] + '"><th scope="row" class="mono">' + b[0] + '</th><td class="mono">' + b[1] + ' – ' + b[2] + '</td>' +
@@ -3049,7 +3059,7 @@
         '<div class="tl-card"><h3 class="tl-card-h">EME 路径</h3>' + path.join('') + '</div>';
       var win = QSOCalc.moonWindows(now, 24, a, b || null, minEl, 5);
       wc.innerHTML = '<h3 class="sol-h">未来 24 小时' + (b ? '双方都能看到月亮' : '月亮在仰角 ' + minEl + '° 以上') + '的时段</h3>' +
-        (win.length ? '<div class="tl-table-wrap"><table class="tl-table"><thead><tr><th>开始（UTC）</th><th>结束（UTC）</th><th>时长</th><th>最佳时刻</th><th>' + (b ? '较低一方仰角' : '最高仰角') + '</th></tr></thead><tbody>' +
+        (win.length ? '<div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table"><thead><tr><th>开始（UTC）</th><th>结束（UTC）</th><th>时长</th><th>最佳时刻</th><th>' + (b ? '较低一方仰角' : '最高仰角') + '</th></tr></thead><tbody>' +
           win.map(function (x) {
             var mins = Math.round((x.end - x.start) / 60000);
             return '<tr><td class="mono">' + hm(x.start) + '</td><td class="mono">' + hm(x.end) + '</td><td>' + (mins >= 60 ? Math.floor(mins / 60) + ' 小时 ' : '') + (mins % 60) + ' 分</td><td class="mono">' + hm(x.best) + '</td><td>' + fixed(x.bestEl, 0) + '°</td></tr>';
@@ -3091,7 +3101,7 @@
           '<div class="sol-kpi"><span>太阳黑子数</span><b>' + (d.ssn == null ? '—' : d.ssn) + '</b><em>' + esc(d.ssn_month || '') + ' 月均</em></div>' +
           '<div class="sol-kpi"><span>X 射线</span><b>' + esc(d.xray || '—') + '</b><em>' + (d.xray && /^[MX]/.test(d.xray) ? '有耀斑，日侧可能短波中断' : '') + '</em></div></div>' +
           (kbars ? '<div class="kp-chart" aria-label="最近 Kp 变化">' + kbars + '</div><p class="tl-hint">最近约 2 天的 Kp（每 3 小时）。≥4 活跃，≥5 为地磁暴。</p>' : '') +
-          '<h3 class="sol-h">短波传播估算</h3><div class="tl-table-wrap"><table class="tl-table cond"><thead><tr><th>波段</th><th>白天</th><th>夜间</th></tr></thead><tbody>' +
+          '<h3 class="sol-h">短波传播估算</h3><div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table cond"><thead><tr><th>波段</th><th>白天</th><th>夜间</th></tr></thead><tbody>' +
           bands.map(function (b) {
             var dd = bandCond(sfi, k, b[0], false), nn = bandCond(sfi, k, b[0], true);
             var cell = function (v) { return '<td class="lv' + v + '">' + (v == null ? '—' : '<span class="lvb">' + lvTxt[v] + '</span>') + '</td>'; };
@@ -3435,7 +3445,7 @@
         '<div class="ks-pads" data-ks-pads></div>' +
         '<div class="ks-bulb-wrap"><div class="ks-bulb" data-ks-bulb aria-hidden="true"></div><span class="ks-state" data-ks-state>断开</span></div>' +
       '</div>' +
-      '<canvas class="ks-tl" data-ks-tl height="60" aria-label="最近几秒的点划时间条"></canvas><p class="hint-text ks-tl-hint">最近 6 秒：下面的细灰条是标准长度，长短偏差超过 30% 的点划标成橙色</p>' +
+      '<canvas class="ks-tl" data-ks-tl height="60" role="img" aria-label="最近几秒的点划时间条（节奏评价见下方统计）"></canvas><p class="hint-text ks-tl-hint">最近 6 秒：下面的细灰条是标准长度，长短偏差超过 30% 的点划标成橙色</p>' +
       '<div class="tl-grid ks-what"><label class="field tl-field"><span class="field-label">练习内容</span><select class="input select" data-ks="what">' +
         [['free', '自由发报'], ['koch', '跟着发：Koch 字符组'], ['letters', '跟着发：字母组'], ['digits', '跟着发：数字组'], ['calls', '跟着发：呼号'], ['q', '跟着发：Q 简语与缩语'], ['qso', '跟着发：一段通联'], ['weak', '跟着发：我的易错字']]
           .map(function (x) { return '<option value="' + x[0] + '"' + (st.what === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' +
@@ -3443,7 +3453,7 @@
         '<label class="switch" data-ks-follow><input type="checkbox" data-ks="auto"' + (st.auto ? ' checked' : '') + '><span class="switch-ui"></span><span>发完自动换题<em>停顿 1.5 秒后出下一题</em></span></label></div>' +
       '<div class="ks-follow" data-ks-follow-box hidden><div class="ks-target mono" data-ks-target></div><div class="ks-hint" data-ks-hint aria-live="polite"></div></div>' +
       '<div class="ks-weak" data-ks-weak></div>' +
-      '<div class="cw-out mono ks-out" data-ks-out aria-live="polite" aria-label="译出的文字"></div>' +
+      '<div class="cw-out mono ks-out" data-ks-out role="log" aria-live="polite" aria-label="译出的文字"></div>' +
       '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-ks-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-ks-next hidden>换一题</button><span class="hint-text" data-ks-score></span></div>' +
       '<div class="ks-stats" data-ks-stats></div>' +
       '<p class="tl-note">手键：按住就是发，松开就停，点约 1 个单位、划约 3 个，点划之间停 1 个，字与字之间停 3 个，词之间停 7 个。双桨：左桨（点）、右桨（划）由程序按设定速度自动出点划，两桨同时按会点划交替；Iambic B 在挤压后松开时还会补一个相反的点划，A 不补。' +
@@ -3600,11 +3610,19 @@
     box.addEventListener('contextmenu', function (e) { if (e.target.closest('[data-pad]')) e.preventDefault(); });
     // ---- 输入：键盘 / USB 电键（模拟键盘）
     var learning = null;
+    // 用鼠标点过按钮后焦点还留在按钮上，这时空格仍当电键；只有用 Tab 走到按钮上时才把空格留给按钮
+    // （:focus-visible 在按下任意键时也会变成真，所以自己记：最近一次是用 Tab 还是用鼠标 / 触屏换的焦点）
+    var tabNav = false;
+    function focusVisible() { return tabNav; }
+    function onNav(e) { if (e.type === 'pointerdown') tabNav = false; else if (e.key === 'Tab') tabNav = true; }
+    document.addEventListener('pointerdown', onNav, true); document.addEventListener('keydown', onNav, true);
     function roleOf(code) { var r = null; ['straight', 'dit', 'dah'].forEach(function (k) { if (keys[k].indexOf(code) >= 0 && !r) r = k; }); return r; }
     function onKey(e) {
       if (!document.body.contains(box)) return;
       if (learning) { e.preventDefault(); keys[learning] = [e.code]; st.keys = keys; store('cwSend', st); learning = null; inputs(); toast('已记住：' + keyName(e.code)); return; }
       var tag = (e.target.tagName || '').toLowerCase(); if ((tag === 'input' || tag === 'textarea' || tag === 'select') && e.code === 'Space') return;
+      // 焦点在按钮、链接、开关等控件上时，空格 / 回车留给控件本身（键盘和读屏用户要能按按钮），只有按键区本身例外
+      if ((e.code === 'Space' || e.code === 'Enter') && e.target.closest && e.target.closest('button, a[href], summary, [role=radio], [role=tab], [role=button], label') && !e.target.closest('[data-pad]') && focusVisible(e.target)) return;
       var role = roleOf(e.code); if (!role) return;
       if (role === 'straight' && paddle()) role = 'dit';
       if (role !== 'straight' && !paddle()) role = 'straight';
@@ -3689,7 +3707,7 @@
     build(); newTarget(); stats(); showWeak();
     timer = setInterval(loop, 4);
     Tools.cleanup = function () {
-      clearInterval(timer); clearTimeout(autoT); tally(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('keyup', onKey, true);
+      clearInterval(timer); clearTimeout(autoT); tally(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('keyup', onKey, true); document.removeEventListener('pointerdown', onNav, true); document.removeEventListener('keydown', onNav, true);
       stopMic(); if (midi.acc) midi.acc.inputs.forEach(function (inp) { inp.onmidimessage = null; });
       if (audio) { try { audio.ctx.close(); } catch (e) { /* ignore */ } audio = null; }
     };
@@ -4112,7 +4130,7 @@
     }
     function detail(r, nested) {
       var h = '';
-      if (!nested) h += '<section class="aprs-card aprs-raw"><h4>' + icon('i-wave') + '数据包</h4><div class="mono ap-line">' + colored(r) + '</div>' +
+      if (!nested) h += '<section class="aprs-card aprs-raw"><h4 role="heading" aria-level="3">' + icon('i-wave') + '数据包</h4><div class="mono ap-line">' + colored(r) + '</div>' +
         '<div class="ap-legend"><i class="ap-src">源呼号</i><i class="ap-dst">目的地址（tocall）</i><i class="ap-path">路径</i><i class="ap-q">q 标记 / iGate</i><i class="ap-dti">数据类型与内容</i></div></section>';
       if (r.error) h += '<div class="cert-warn">' + icon('i-alert') + '<span>' + esc(r.error) + '</span></div>';
       if (r.from == null) return h;
@@ -4394,13 +4412,13 @@
       '</div>' +
       '<div class="dec-src" data-pane="live">' +
         (secure ? '<div class="dec-live"><button type="button" class="btn btn-primary" data-live-start>' + icon('i-wave') + '开始收听</button>' +
-          '<div class="dec-meter" aria-hidden="true"><i data-level></i></div><canvas class="dec-wf" width="300" height="56" data-wf aria-label="音频频谱"></canvas></div>' +
+          '<div class="dec-meter" aria-hidden="true"><i data-level></i></div><canvas class="dec-wf" width="300" height="56" data-wf role="img" aria-label="音频频谱（瀑布图）"></canvas></div>' +
           '<p class="tl-hint">把电台的音频接到电脑或手机的麦克风 / 声卡输入，音量调到电平条在中间偏右。收到 VIS 码后自动开始，一幅图结束后继续等下一幅。</p>'
           : '<div class="tl-empty slim">' + icon('i-alert') + '<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风，你现在是用 http 地址打开的。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ' + esc(location.port || '80') + '</code>），再用 https 地址打开本页，详见 README。录音文件解码不受影响。</p></div>') +
       '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以；一个文件里有多幅图会依次解出</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
         '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div><canvas class="dec-canvas" data-canvas width="320" height="256"></canvas></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div><canvas class="dec-canvas" data-canvas width="320" height="256" role="img" aria-label="正在解码的 SSTV 图像（进度见上方状态）"></canvas></div>' +
       '<div class="dec-list" data-list></div>' +
       '<div data-save></div>' +
       '<p class="tl-note">支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p>';
@@ -4593,8 +4611,8 @@
       '</ul></div></div>' +
       '<div class="tx-grid">' +
         '<div class="tx-left">' +
-          '<div class="tx-preview" data-stage tabindex="0" aria-label="图片预览：可以拖动、缩放上面的文字和图片"><canvas data-pv></canvas><div class="tx-sel" data-sel hidden><i class="tx-h" data-handle aria-hidden="true"></i></div></div>' +
-          '<div class="tx-lbar" data-lbar></div>' +
+          '<div class="tx-preview" data-stage tabindex="0" role="group" aria-roledescription="图片编辑区" aria-label="图片预览。键盘：回车或空格依次选中文字和图片，方向键移动（加 Shift 移动更快），加号、减号调大小，Delete 删除附加文字，Esc 取消选中" aria-describedby="tx-sel-say"><canvas data-pv aria-hidden="true"></canvas><div class="tx-sel" data-sel hidden><i class="tx-h" data-handle aria-hidden="true"></i></div></div>' +
+          '<div class="tx-lbar" data-lbar></div>' + '<p class="sr-only" id="tx-sel-say" aria-live="polite"></p>' +
           '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-image') + '选择图片<input type="file" accept="image/*" hidden data-pick></label>' +
             '<button type="button" class="btn btn-ghost btn-sm" data-testimg>' + icon('i-spark') + '测试图</button>' +
             '<button type="button" class="btn btn-ghost btn-sm" data-addtext>' + icon('i-plus') + '加一行文字</button>' +
@@ -4689,6 +4707,8 @@
     function selObj() { return lay.sel === 'img' ? (lay.imgBox ? { box: lay.imgBox, img: true } : null) : lay.texts.filter(function (t) { return t.id === lay.sel && t.box; })[0] || null; }
     function updateSel() {
       var el = $('[data-sel]', box), o = selObj(), bar = $('[data-lbar]', box);
+      var say = $('#tx-sel-say', box);
+      if (say) { var nm = !o ? '' : o.img ? '已选中：图片' : '已选中文字：' + textOf(lay.texts.filter(function (t) { return t.id === lay.sel; })[0] || {}); if (say.textContent !== nm) say.textContent = nm; }
       if (!o) { el.hidden = true; bar.innerHTML = ''; return; }
       var r = pv.clientWidth / pv.width, b = o.box, pad = 4;
       el.hidden = false;
@@ -4734,6 +4754,22 @@
     });
     ['pointerup', 'pointercancel'].forEach(function (ev) { stage.addEventListener(ev, function () { drag = null; }); });
     stage.addEventListener('keydown', function (e) {
+      if (e.target !== stage) return;
+      // 回车 / 空格：在图片和各行文字之间轮流选中
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        var ids = (lay.imgBox ? ['img'] : []).concat(lay.texts.filter(function (t) { return t.box && textOf(t); }).map(function (t) { return t.id; }));
+        if (!ids.length) return;
+        var i = ids.indexOf(lay.sel); lay.sel = ids[(i + 1) % ids.length]; updateSel(); return;
+      }
+      var o0 = selObj();
+      if (o0 && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_')) {
+        e.preventDefault(); var up = e.key === '+' || e.key === '=';
+        var bt = $('[data-lbar] [data-l="' + (lay.sel === 'img' ? (up ? 'zin' : 'zout') : (up ? 'bigger' : 'smaller')) + '"]', box); if (bt) bt.click(); return;
+      }
+      if (o0 && lay.sel !== 'img' && (e.key === 'Delete' || e.key === 'Backspace') && /^x/.test(lay.sel)) {
+        e.preventDefault(); var db = $('[data-lbar] [data-l="del"]', box); if (db) db.click(); return;
+      }
       var o = selObj(), d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (!o || !d) { if (e.key === 'Escape') { lay.sel = null; updateSel(); } return; }
       e.preventDefault();
@@ -4959,7 +4995,7 @@
       '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">一幅图约 10–20 分钟；录音没有从开始信号录起时，打开“不等开始信号”</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
         '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div><canvas class="dec-canvas fax idle" data-canvas width="1810" height="60"></canvas></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div><canvas class="dec-canvas fax idle" data-canvas width="1810" height="60" role="img" aria-label="正在解码的气象传真图像（进度见上方状态）"></canvas></div>' +
       '<div class="fax-adjust" hidden>' +
         '<label class="field tl-field"><span class="field-label">倾斜校正<em data-ppm-v></em></span><input type="range" name="ppm" min="-3000" max="3000" step="5"></label>' +
         '<label class="field tl-field"><span class="field-label">左右平移<em data-shift-v></em></span><input type="range" name="shift" min="0" max="999" step="1" value="0"></label>' +
@@ -5140,7 +5176,7 @@
           '<button type="button" role="radio" data-v="all" aria-checked="true">完整</button><button type="button" role="radio" data-v="a" aria-checked="false">通道 A</button><button type="button" role="radio" data-v="b" aria-checked="false">通道 B（红外）</button></div>' +
         '<label class="switch"><input type="checkbox" name="flip"><span class="switch-ui"></span><span>旋转 180°（北向过境）</span></label>' +
       '</div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">选择录音文件开始</div><canvas class="dec-canvas apt" data-canvas width="1040" height="200"></canvas></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">选择录音文件开始</div><canvas class="dec-canvas apt" data-canvas width="1040" height="200" role="img" aria-label="解码出的 NOAA 卫星云图（结果见上方状态）"></canvas></div>' +
       '<div data-save></div>' +
       '<p class="tl-note">APT 每秒 2 行、每行 2080 像素，左半为通道 A（通常是可见光或近红外），右半为通道 B（热红外）。程序按同步 A 信号逐行对齐，可自动跟踪多普勒和声卡时钟偏差。</p>';
     var canvas = $('[data-canvas]', box), status = $('[data-status]', box), res = null;
@@ -5204,7 +5240,40 @@
         '<button type="button" class="btn btn-ghost btn-sm" data-import>' + icon('i-up') + '导入图片</button><input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-file></div>' +
       '<div class="gal-grid" data-grid><p class="tl-hint">读取中…</p></div><div data-detail></div>' +
       '<p class="tl-note">可以导入 SatDump 等软件解出的气象卫星云图，或其他软件收到的 SSTV 图片（PNG / JPEG / WebP，每张不超过 20 MB）。图片保存在服务器数据目录的 images 文件夹里。</p>';
-    var grid = $('[data-grid]', box), detail = $('[data-detail]', box), items = [], openId = null, seq = 0;
+    var grid = $('[data-grid]', box), detail = $('[data-detail]', box), home = detail.parentNode, items = [], openId = null, seq = 0;
+    // 手机：详情放进从底部弹出的面板，页面不滚动、不跳；关闭后回到原来点的那张
+    var narrow = window.matchMedia('(max-width: 720px)'), sheet = null, lastCard = null;
+    function sheetOpen() { return sheet && !sheet.hidden; }
+    function openSheet(title) {
+      if (!sheet) {
+        sheet = document.createElement('div'); sheet.className = 'modal gal-sheet'; sheet.hidden = true;
+        sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', 'gal-sheet-title');
+        sheet.innerHTML = '<div class="modal-backdrop" data-gal-close></div><div class="modal-panel"><div class="modal-head"><h2 class="modal-title" id="gal-sheet-title"></h2>' +
+          '<button type="button" class="icon-btn" data-gal-close aria-label="关闭">' + icon('i-x') + '</button></div><div class="modal-body" data-gal-body></div></div>';
+        document.body.appendChild(sheet);
+        sheet.addEventListener('click', function (e) { if (e.target.closest('[data-gal-close]')) closeSheet(); });
+        sheet.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && $('#dialog').hidden) { e.preventDefault(); e.stopPropagation(); closeSheet(); return; }
+          if (e.key !== 'Tab') return;
+          var f = $$('a[href], input, select, textarea, button', sheet).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+          if (!f.length) return;
+          if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+          else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+        });
+      }
+      $('#gal-sheet-title', sheet).textContent = title;
+      if (detail.parentNode !== $('[data-gal-body]', sheet)) $('[data-gal-body]', sheet).appendChild(detail);
+      if (sheet.hidden) { sheet.hidden = false; document.body.style.overflow = 'hidden'; $('[data-gal-close].icon-btn', sheet).focus({ preventScroll: true }); }
+    }
+    function closeSheet() {
+      if (!sheetOpen()) return;
+      sheet.hidden = true; document.body.style.overflow = '';
+      home.insertBefore(detail, grid.nextSibling); detail.innerHTML = ''; openId = null;
+      $$('.gal-card', grid).forEach(function (c) { c.classList.remove('on'); });
+      if (lastCard && document.body.contains(lastCard)) lastCard.focus({ preventScroll: true });
+    }
+    var oldCleanup = Tools.cleanup;
+    Tools.cleanup = function () { if (sheet) { sheet.remove(); document.body.style.overflow = ''; } if (oldCleanup) oldCleanup(); };
     // 图片载入后淡入，载入前是浅色底而不是黑块
     function markLoaded(img) { if (img.complete && img.naturalWidth) img.classList.add('ld'); }
     box.addEventListener('load', function (e) { if (e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
@@ -5256,6 +5325,7 @@
       ready.then(function () { if (openId === id && document.body.contains(detail)) render(it, oldBig, keepScroll); });
     }
     function render(it, oldBig, keepScroll) {
+      if (narrow.matches) openSheet(it.title || it.kind_name);
       detail.innerHTML = '<div class="gal-detail"><a class="gal-big" href="' + esc(it.url) + '" target="_blank" rel="noopener"><img' + imgAttrs(it) + ' alt=""></a>' +
         '<div><p class="gal-info">' + esc(it.kind_name + (it.mode ? ' · ' + it.mode : '') + (it.width ? ' · ' + it.width + '×' + it.height : '') + ' · ' + Math.round(it.size / 1024) + ' KB') + '</p>' +
         '<label class="field tl-field"><span class="field-label">类型</span><select class="input select" name="kind_sel">' + Object.keys({ sstv: 1, fax: 1, apt: 1, weather: 1, other: 1 }).map(function (k) {
@@ -5273,16 +5343,17 @@
       }, it.qso_id);
       $('[data-del]', detail).addEventListener('click', function () {
         ask('删除这张图片？', '图片文件会从服务器上删除，无法恢复。', '删除', true).then(function (ok) {
-          if (ok) api('DELETE', '/api/images/' + it.id).then(function () { openId = null; detail.innerHTML = ''; toast('已删除'); load(); });
+          if (ok) api('DELETE', '/api/images/' + it.id).then(function () { closeSheet(); openId = null; detail.innerHTML = ''; toast('已删除'); load(); });
         });
       });
+      if (keepScroll) { var sb = $('button[type=submit]', detail); if (sb) sb.focus({ preventScroll: true }); }   // 保存后焦点留在保存按钮上，读屏不会跳到页首
       // 只有详情不在屏幕上时才滚过去；保存后原地刷新，不滚动
-      if (!keepScroll) {
+      if (!keepScroll && !sheetOpen()) {
         var r = detail.getBoundingClientRect();
         if (r.top > innerHeight - 120 || r.bottom < 80) detail.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
       }
     }
-    grid.addEventListener('click', function (e) { var c = e.target.closest('[data-id]'); if (c) open(+c.getAttribute('data-id')); });
+    grid.addEventListener('click', function (e) { var c = e.target.closest('[data-id]'); if (c) { lastCard = c; open(+c.getAttribute('data-id')); } });
     $('[data-kind]', box).addEventListener('click', function (e) {
       var b = e.target.closest('[data-v]'); if (!b) return;
       kind = b.getAttribute('data-v'); store('galKind', kind);
@@ -5365,7 +5436,7 @@
         r.split('').map(function (c) { return '<button type="button" class="cp-k" data-cp="' + c + '">' + c + '</button>'; }).join('') +
         (i === 3 ? '<button type="button" class="cp-k cp-fn" data-cp="del" aria-label="退格">' + icon('i-back') + '</button>' : '') + '</div>';
     }).join('') + '</div><div class="cp-bar"><button type="button" class="cp-k cp-wide" data-cp="hide">收起</button>' +
-      '<button type="button" class="cp-k cp-wide cp-go" data-cp="next">下一项 →</button></div>';
+      '<button type="button" class="cp-k cp-wide cp-go" data-cp="next">下一项 →</button></div><p class="sr-only cp-say" aria-live="polite"></p>';
     document.body.appendChild(el);
     Pad.el = el; Pad.input = input; Pad.next = next;
     // 按键时不让呼号框失去焦点
@@ -5384,6 +5455,7 @@
         input.setSelectionRange(s + 1, s + 1);
       }
       input.dispatchEvent(new Event('input', { bubbles: true }));
+      var say = $('.cp-say', el); if (say) say.textContent = input.value ? input.value.split('').join(' ') : '空';
     }
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-cp]');
@@ -5714,7 +5786,7 @@
         [['call', '只听到呼号'], ['100', '100 W'], ['10', '10 W'], ['1', '1 W'], ['0.1', '0.1 W']].map(function (x) {
           return '<button type="button" role="radio" data-bcn-step="' + x[0] + '" aria-checked="' + String(Bcn.step === x[0]) + '">' + x[1] + '</button>';
         }).join('') + '</div></div>' +
-      '<details class="bcn-more"' + (b.grid ? ' open' : '') + '><summary>收听记录（各信标 × 波段）</summary><div class="tl-table-wrap"><table class="tl-table bcn-grid" data-bcn-grid></table></div></details>' +
+      '<details class="bcn-more"' + (b.grid ? ' open' : '') + '><summary>收听记录（各信标 × 波段）</summary><div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table bcn-grid" data-bcn-grid></table></div></details>' +
       '<p class="net-hint">点正在发的信标，把它填进下面的表单（记为守听，CW），再选最低听到的功率档、填收听报告后保存。每个台 10 秒：22 WPM 的呼号，然后 100 W、10 W、1 W、0.1 W 四个 1 秒长划；' +
         '3 分钟轮一遍，从 UTC 整 3 分钟开始。按本机时钟计算，系统时间要准；部分信标可能停播。</p>';
     drawBeaconNow(); drawBeaconGrid();
@@ -8375,8 +8447,39 @@
     window.addEventListener('hashchange', function () { setTimeout(update, 60); });
   }
 
+  // ================================================================== 键盘：单选组与标签页用方向键
+  function initArrowKeys() {
+    function items(el, role) {
+      var g = el.closest(role === 'radio' ? '[role=radiogroup]' : '[role=tablist]');
+      return g ? $$('[role=' + role + ']', g).filter(function (x) { return !x.disabled && x.offsetParent !== null && x.closest(role === 'radio' ? '[role=radiogroup]' : '[role=tablist]') === g; }) : [];
+    }
+    function current(x, role) { return x.getAttribute(role === 'radio' ? 'aria-checked' : 'aria-selected') === 'true'; }
+    function rove(el, role) {   // 组里只有选中的那个能用 Tab 进入
+      var list = items(el, role); if (!list.length) return;
+      var on = list.filter(function (x) { return current(x, role); })[0] || list[0];
+      list.forEach(function (x) { x.tabIndex = x === on ? 0 : -1; });
+    }
+    document.addEventListener('focusin', function (e) {
+      var t = e.target; if (!t.getAttribute) return;
+      var r = t.getAttribute('role'); if (r === 'radio' || r === 'tab') rove(t, r);
+    });
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('[role=radio], [role=tab]'); if (t) setTimeout(function () { rove(t, t.getAttribute('role')); }, 0);
+    });
+    document.addEventListener('keydown', function (e) {
+      var t = e.target; if (!t.getAttribute) return;
+      var r = t.getAttribute('role'); if (r !== 'radio' && r !== 'tab') return;
+      var d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: 'first', End: 'last' }[e.key]; if (!d) return;
+      var list = items(t, r); if (list.length < 2) return;
+      e.preventDefault();
+      var i = list.indexOf(t), n = d === 'first' ? 0 : d === 'last' ? list.length - 1 : (i + d + list.length) % list.length;
+      list[n].focus(); list[n].click();
+    });
+  }
+
   function boot() {
     initToTop();
+    initArrowKeys();
     loadGeo();
     initJsonBox();
     applyTheme();

@@ -1149,7 +1149,7 @@ button.ph:hover { border-color: var(--accent); color: var(--ink-2); }
 .svc-head .switch { min-height: 0; align-self: flex-start; }
 .svc-body { display: grid; gap: 10px; }
 .svc-body .switch { min-height: 30px; align-self: start; }
-.svc:not(.on) .svc-body { opacity: .62; }
+.svc:not(.on) .svc-body { background: color-mix(in srgb, var(--surface-2) 60%, transparent); border-radius: 10px; }
 .saved-chip { margin-left: 6px; font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); vertical-align: 1px; }
 .svc-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--line); }
 .svc-last { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -2590,3 +2590,11 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 :root[data-cvd="on"] .tl-warn { font-weight: 600; }
 :root[data-cvd="on"] .swr-big.warn b::before { width: .6em; height: .6em; vertical-align: .15em; }
 :root[data-cvd="on"] .input.warn { border-width: 2px; }
+
+/* 图片库：手机上的详情面板 */
+.gal-sheet .modal-panel { width: 100%; }
+.gal-sheet .gal-detail { padding: 0; border: 0; background: none; }
+.gal-sheet .modal-title { font-size: 17px; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* 换页时焦点落在页标题上，不画焦点框 */
+.view h1[tabindex="-1"]:focus { outline: none; }

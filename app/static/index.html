@@ -505,10 +505,10 @@
 
           <div class="card setting-card">
             <div class="card-head"><h2 class="card-title">导入 / 导出</h2><span class="card-note">ADIF 可与 LoTW、QRZ、ClubLog 等互通</span></div>
-            <div class="drop" id="import-drop" tabindex="0" role="button" aria-label="导入 ADIF 文件">
+            <div class="drop" id="import-drop" tabindex="0" role="button">
               <svg viewBox="0 0 24 24"><use href="#i-up"/></svg>
-              <p class="drop-title">导入 ADIF 文件</p>
-              <p class="drop-desc">点击选择或拖放 .adi / .adif 文件</p>
+              <p class="drop-title" id="import-drop-title">导入 ADIF 文件</p>
+              <p class="drop-desc" id="import-drop-desc">点击选择或拖放 .adi / .adif 文件</p>
               <input type="file" id="import-file" accept=".adi,.adif,.ADI,.ADIF,text/plain" hidden>
             </div>
             <label class="check"><input type="checkbox" id="import-skip" checked><span>跳过重复记录（同呼号、同分钟、同波段与模式）</span></label>

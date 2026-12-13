@@ -192,7 +192,13 @@ def cn_zone_hint(call):
     return area, [name for _, _, name in CN_ZONES.get(area, [])]
 
 
+# 国家授时中心的授时台：呼号落在 BM–BQ（台湾地区）前缀段里，但台在大陆
+NTSC_CALLS = {"BPM": "陕西省", "BPL": "陕西省", "BPC": "河南省"}
+
+
 def cn_province(call):
+    if base_call(call) in NTSC_CALLS:
+        return NTSC_CALLS[base_call(call)]
     m = CN_CALL_RE.match(base_call(call))
     if not m:
         return ""
@@ -641,6 +647,9 @@ class CountryDB:
         call = (call or "").upper().strip()
         if not call or re.search(r"/(MM|AM)$", call):
             return {}
+        if base_call(call) in NTSC_CALLS:   # 国家授时中心 BPM / BPL / BPC：按大陆（BY）处理
+            out = self.lookup("BY1AA")
+            return out
         with self.lock:
             hit = self.exact.get(call) or self.exact.get(base_call(call))
             if not hit:

@@ -110,6 +110,18 @@ class CallsignTest(unittest.TestCase):
         self.assertGreater(self.db.entities, 300)
 
 
+class NtscTest(unittest.TestCase):
+    """国家授时中心的授时台呼号落在台湾地区前缀段（BM–BQ），但台在大陆。"""
+    def test_ntsc_calls(self):
+        import tempfile
+        db = R.CountryDB(tempfile.mkdtemp())
+        for call, prov in (("BPM", "陕西省"), ("BPL", "陕西省"), ("BPC", "河南省")):
+            self.assertEqual(db.lookup(call).get("country"), "中国", call)
+            self.assertEqual(R.cn_province(call), prov, call)
+        self.assertEqual(db.lookup("BP2AA").get("country"), "中国台湾")   # 其他 BP 呼号仍是台湾地区
+        self.assertEqual(db.lookup("BV2XYZ").get("country"), "中国台湾")
+
+
 class BandGridTest(unittest.TestCase):
     def test_band(self):
         self.assertEqual(R.band_from_freq(14.074), "20m")

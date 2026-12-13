@@ -3070,10 +3070,10 @@
   }
   function cwSettingsHtml(o) {
     return '<div class="tl-grid tl-4">' +
-      '<label class="field tl-field"><span class="field-label">速度<em>WPM</em></span><input class="input mono" data-cw="wpm" type="number" min="5" max="50" step="1" value="' + o.wpm + '"></label>' +
-      '<label class="field tl-field"><span class="field-label">Farnsworth<em>整体速度</em></span><select class="input select" data-cw="eff"><option value="0">不用</option>' +
-        [5, 8, 10, 12, 15, 18].map(function (v) { return '<option value="' + v + '"' + (o.eff === v ? ' selected' : '') + '>' + v + ' WPM</option>'; }).join('') + '</select></label>' +
-      '<label class="field tl-field"><span class="field-label">音调<em>Hz</em></span><input class="input mono" data-cw="hz" type="number" min="300" max="1200" step="10" value="' + o.hz + '"></label>' +
+      '<label class="field tl-field"><span class="field-label">速度<em>WPM</em></span><input class="input mono" data-cw="wpm" inputmode="numeric" maxlength="2" value="' + o.wpm + '"></label>' +
+      '<label class="field tl-field" title="Farnsworth：字符按设定的速度发，字符和词之间按较慢的整体速度拉长"><span class="field-label">间隔放慢（Farnsworth）</span><select class="input select" data-cw="eff"><option value="0">不放慢</option>' +
+        [5, 8, 10, 12, 15, 18].map(function (v) { return '<option value="' + v + '"' + (o.eff === v ? ' selected' : '') + '>整体 ' + v + ' WPM</option>'; }).join('') + '</select></label>' +
+      '<label class="field tl-field"><span class="field-label">音调<em>Hz</em></span><input class="input mono" data-cw="hz" inputmode="numeric" maxlength="4" value="' + o.hz + '"></label>' +
       '<label class="field tl-field"><span class="field-label">音量<em data-cw-lv>' + o.level + '%</em></span><input type="range" data-cw="level" min="5" max="100" value="' + o.level + '"></label>' +
     '</div>';
   }
@@ -3322,7 +3322,7 @@
         : '<p class="tl-warn">实时收听需要用 HTTPS 打开本页（浏览器只在安全连接下允许使用麦克风）。可以先用“录音文件”。</p>') + '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div></div>' +
       '<div class="tl-grid tl-3 cw-dec-opts">' +
-        '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–1200 Hz）</option>' +
+        '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2000 Hz）</option>' +
           [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + '">固定 ' + v + ' Hz</option>'; }).join('') + '</select></label>' +
       '</div>' +
       '<div class="cw-meter"><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span><span class="cw-led" data-d-led aria-hidden="true"></span></div>' +

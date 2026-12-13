@@ -128,11 +128,126 @@
     return lv;
   }
 
+
+  // ================================================================== 月亮与 EME（月面反射）
+  // 月历：低精度解析公式（平均轨道根数 + 主要摄动项），方位误差约 0.2°、距离误差约数百公里，足够指天线和估算 EME 条件。
+  var ER = 6378.14;              // 地球赤道半径 km
+  var MOON_R = 1737.4;           // 月球半径 km
+  var C_KMS = 299792.458;
+  function norm360(x) { x %= 360; return x < 0 ? x + 360 : x; }
+  function jd(date) { return date.getTime() / 864e5 + 2440587.5; }
+  function gmst(date) { return norm360(280.46061837 + 360.98564736629 * (jd(date) - 2451545)); }
+  // 太阳的地心赤道坐标（度）
+  function sunRaDec(date) {
+    var n = jd(date) - 2451545, L = norm360(280.460 + 0.9856474 * n), g = rad(norm360(357.528 + 0.9856003 * n));
+    var lam = rad(L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)), eps = rad(23.439 - 0.0000004 * n);
+    return { ra: norm360(deg(Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)))), dec: deg(Math.asin(Math.sin(eps) * Math.sin(lam))) };
+  }
+  // 月亮的地心位置：黄经、黄纬（度）、距离（km）、赤道直角坐标（地球半径为单位）
+  function moonGeo(date) {
+    var d = jd(date) - 2451543.5, r2 = Math.PI / 180;
+    var N = norm360(125.1228 - 0.0529538083 * d), i = 5.1454, w = norm360(318.0634 + 0.1643573223 * d);
+    var a = 60.2666, e = 0.0549, M = norm360(115.3654 + 13.0649929509 * d);
+    var ws = norm360(282.9404 + 4.70935e-5 * d), Ms = norm360(356.0470 + 0.9856002585 * d);
+    var E = M + deg(e * Math.sin(M * r2) * (1 + e * Math.cos(M * r2)));
+    for (var k = 0; k < 8; k++) E = E - (E - deg(e * Math.sin(E * r2)) - M) / (1 - e * Math.cos(E * r2));
+    var xv = a * (Math.cos(E * r2) - e), yv = a * Math.sqrt(1 - e * e) * Math.sin(E * r2);
+    var v = deg(Math.atan2(yv, xv)), r = Math.sqrt(xv * xv + yv * yv);
+    var vw = (v + w) * r2, Nr = N * r2, ir = i * r2;
+    var xh = r * (Math.cos(Nr) * Math.cos(vw) - Math.sin(Nr) * Math.sin(vw) * Math.cos(ir));
+    var yh = r * (Math.sin(Nr) * Math.cos(vw) + Math.cos(Nr) * Math.sin(vw) * Math.cos(ir));
+    var zh = r * Math.sin(vw) * Math.sin(ir);
+    var lon = deg(Math.atan2(yh, xh)), lat = deg(Math.atan2(zh, Math.sqrt(xh * xh + yh * yh)));
+    // 主要摄动项
+    var Ls = norm360(ws + Ms), Lm = norm360(N + w + M), D = norm360(Lm - Ls), F = norm360(Lm - N);
+    var s = function (x) { return Math.sin(x * r2); }, c = function (x) { return Math.cos(x * r2); };
+    lon += -1.274 * s(M - 2 * D) + 0.658 * s(2 * D) - 0.186 * s(Ms) - 0.059 * s(2 * M - 2 * D) - 0.057 * s(M - 2 * D + Ms) +
+      0.053 * s(M + 2 * D) + 0.046 * s(2 * D - Ms) + 0.041 * s(M - Ms) - 0.035 * s(D) - 0.031 * s(M + Ms) - 0.015 * s(2 * F - 2 * D) + 0.011 * s(M - 4 * D);
+    lat += -0.173 * s(F - 2 * D) - 0.055 * s(M - F - 2 * D) - 0.046 * s(M + F - 2 * D) + 0.033 * s(F + 2 * D) + 0.017 * s(2 * M + F);
+    r += -0.58 * c(M - 2 * D) - 0.46 * c(2 * D);
+    var eps = (23.4393 - 3.563e-7 * d) * r2, lo = lon * r2, la = lat * r2;
+    var x = r * Math.cos(lo) * Math.cos(la), y = r * Math.sin(lo) * Math.cos(la), z = r * Math.sin(la);
+    var ye = y * Math.cos(eps) - z * Math.sin(eps), ze = y * Math.sin(eps) + z * Math.cos(eps);
+    return { lon: norm360(lon), lat: lat, km: r * ER, x: x, y: ye, z: ze,
+      ra: norm360(deg(Math.atan2(ye, x))), dec: deg(Math.atan2(ze, Math.sqrt(x * x + ye * ye))) };
+  }
+  // 某地看月亮：方位（正北为 0，顺时针）、仰角（度）、站心距离（km），已含视差修正
+  function moonTopo(date, lat, lon) {
+    var g = moonGeo(date), lst = rad(gmst(date) + lon), ph = rad(lat);
+    var ox = Math.cos(ph) * Math.cos(lst), oy = Math.cos(ph) * Math.sin(lst), oz = Math.sin(ph);   // 测站（地球半径为单位）
+    var x = g.x - ox, y = g.y - oy, z = g.z - oz, rr = Math.sqrt(x * x + y * y + z * z);
+    var ra = Math.atan2(y, x), dec = Math.asin(z / rr), H = lst - ra;
+    var el = Math.asin(Math.sin(ph) * Math.sin(dec) + Math.cos(ph) * Math.cos(dec) * Math.cos(H));
+    var az = Math.atan2(-Math.sin(H) * Math.cos(dec), Math.cos(ph) * Math.sin(dec) - Math.sin(ph) * Math.cos(dec) * Math.cos(H));
+    return { az: norm360(deg(az)), el: deg(el), km: rr * ER, ra: norm360(deg(ra)), dec: deg(dec), geo: g };
+  }
+  // 两个方向的夹角（度）
+  function angSep(ra1, dec1, ra2, dec2) {
+    var a = rad(ra1), b = rad(dec1), c2 = rad(ra2), d = rad(dec2);
+    return deg(Math.acos(Math.max(-1, Math.min(1, Math.sin(b) * Math.sin(d) + Math.cos(b) * Math.cos(d) * Math.cos(a - c2)))));
+  }
+  // 赤道坐标 → 银道坐标（J2000），用于估计月亮背后的银河噪声
+  function galactic(ra, dec) {
+    var a = rad(ra), d = rad(dec), aG = rad(192.85948), dG = rad(27.12825), lN = rad(122.93192);
+    var sb = Math.sin(d) * Math.sin(dG) + Math.cos(d) * Math.cos(dG) * Math.cos(a - aG);
+    var y = Math.cos(d) * Math.sin(a - aG), x = Math.sin(d) * Math.cos(dG) - Math.cos(d) * Math.sin(dG) * Math.cos(a - aG);
+    return { l: norm360(deg(lN - Math.atan2(y, x))), b: deg(Math.asin(sb)) };
+  }
+  // 月亮背后的天空噪声温度粗估（K）：在 144 MHz 按银河纬度和离银心的远近估算，其他频率按 f^-2.55 缩放
+  function skyTemp(ra, dec, mhz) {
+    var g = galactic(ra, dec), l = g.l > 180 ? g.l - 360 : g.l;
+    var gc = deg(Math.acos(Math.cos(rad(g.b)) * Math.cos(rad(l))));   // 离银心的角距
+    var t144 = 180 + 1200 * Math.exp(-Math.pow(g.b / 10, 2)) * (0.4 + 2.6 * Math.exp(-Math.pow(gc / 35, 2)));
+    return { k: t144 * Math.pow((mhz || 144) / 144, -2.55), b: g.b, l: g.l, center: gc };
+  }
+  // EME 往返路径损耗（dB），雷达方程：L = 10·lg[(4π)³·R1²·R2² / (λ²·σ)]，σ = 0.065·π·r²（月面平均反射率）
+  function emePathLoss(mhz, km1, km2) {
+    var lam = C_KMS * 1000 / (mhz * 1e6), R1 = km1 * 1000, R2 = (km2 || km1) * 1000, sig = 0.065 * Math.PI * Math.pow(MOON_R * 1000, 2);
+    return 10 * Math.log10(Math.pow(4 * Math.PI, 3) * R1 * R1 * R2 * R2 / (lam * lam * sig));
+  }
+  // 某一时刻的 EME 条件。a、b 为双方 {lat, lon}；b 可省略（只看自己的回波）
+  function emeState(date, mhz, a, b) {
+    var dt = 30, t2 = new Date(date.getTime() + dt * 1000);
+    var ma = moonTopo(date, a.lat, a.lon), ma2 = moonTopo(t2, a.lat, a.lon);
+    var rdA = (ma2.km - ma.km) / dt;                       // 距离变化率 km/s（正为远离）
+    var out = { a: ma, rateA: rdA, dist: ma.geo.km };
+    out.echoDoppler = -2 * mhz * 1e6 * rdA / C_KMS;      // 自己的回波多普勒（Hz）
+    if (b) {
+      var mb = moonTopo(date, b.lat, b.lon), mb2 = moonTopo(t2, b.lat, b.lon), rdB = (mb2.km - mb.km) / dt;
+      out.b = mb; out.rateB = rdB;
+      out.doppler = -mhz * 1e6 * (rdA + rdB) / C_KMS;    // 对方发、本台收（或反之）的多普勒（Hz）
+      out.loss = emePathLoss(mhz, ma.km, mb.km);
+    } else out.loss = emePathLoss(mhz, ma.km, ma.km);
+    var sun = sunRaDec(date);
+    out.sunSep = angSep(ma.geo.ra, ma.geo.dec, sun.ra, sun.dec);   // 日月角距：小于约 15° 时太阳噪声大
+    out.sky = skyTemp(ma.geo.ra, ma.geo.dec, mhz);
+    out.perigeeDb = 40 * Math.log10(ma.geo.km / 356400);          // 比最好的近地点多出的损耗（dB）
+    // 劣化：路径损耗相对近地点的增加 + 天空噪声相对最冷天区（144 MHz 约 200 K）的增加（以 100 K 系统温度粗算）
+    var tCold = 200 * Math.pow(mhz / 144, -2.55), tSys = 100;
+    out.degrade = out.perigeeDb + 10 * Math.log10((tSys + out.sky.k) / (tSys + tCold));
+    return out;
+  }
+  // 未来若干小时里，双方都能看到月亮（仰角不低于 minEl）的时段
+  function moonWindows(start, hours, a, b, minEl, stepMin) {
+    var step = (stepMin || 5) * 60000, out = [], cur = null;
+    for (var t = start.getTime(); t <= start.getTime() + hours * 3600000; t += step) {
+      var d = new Date(t), ea = moonTopo(d, a.lat, a.lon).el, eb = b ? moonTopo(d, b.lat, b.lon).el : ea, ok = ea >= minEl && eb >= minEl;
+      if (ok) {
+        if (!cur) cur = { start: d, end: d, best: d, bestEl: Math.min(ea, eb) };
+        cur.end = d;
+        if (Math.min(ea, eb) > cur.bestEl) { cur.bestEl = Math.min(ea, eb); cur.best = d; }
+      } else if (cur) { out.push(cur); cur = null; }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
   root.QSOCalc = {
     latLonToGrid: latLonToGrid, gridBox: gridBox, pathInfo: pathInfo, compass: compass,
     wavelength: wavelength, antenna: antenna,
     swrToGamma: swrToGamma, rlToGamma: rlToGamma, reflToGamma: reflToGamma, fromGamma: fromGamma, swrFromPower: swrFromPower,
     wToDbm: wToDbm, dbmToW: dbmToW, dbiToDbd: dbiToDbd, dbdToDbi: dbdToDbi,
-    CABLES: CABLES, cableLoss: cableLoss, sMeter: sMeter, fspl: fspl, linkBudget: linkBudget, horizon: horizon, bandCond: bandCond
+    CABLES: CABLES, cableLoss: cableLoss, sMeter: sMeter, fspl: fspl, linkBudget: linkBudget, horizon: horizon, bandCond: bandCond,
+    moonGeo: moonGeo, moonTopo: moonTopo, sunRaDec: sunRaDec, angSep: angSep, galactic: galactic, skyTemp: skyTemp, emePathLoss: emePathLoss, emeState: emeState, moonWindows: moonWindows
   };
 })(typeof window !== 'undefined' ? window : globalThis);

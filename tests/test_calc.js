@@ -138,6 +138,35 @@ check('传播：夜间 40 m 好', K.bandCond(100, 1, 'low', true) === 2);
 check('传播：地磁暴（K ≥ 5）降两级', K.bandCond(160, 6, 'top', false) === 0);
 check('传播：K = 4 降一级', K.bandCond(160, 4, 'top', false) === 1);
 
+// ---- 月亮与 EME
+const mg = K.moonGeo(new Date(Date.UTC(1992, 3, 12, 0, 0, 0) - 59000));   // Meeus《天文算法》例 47.a（1992-04-12 0h TD）
+approx('月历：Meeus 47.a 黄经 133.163°', mg.lon, 133.163, 0.1);
+approx('月历：Meeus 47.a 黄纬 -3.229°', mg.lat, -3.229, 0.05);
+approx('月历：Meeus 47.a 距离 368410 km', mg.km, 368410, 600);
+approx('月历：Meeus 47.a 赤经 134.688°', mg.ra, 134.688, 0.1);
+approx('月历：Meeus 47.a 赤纬 13.768°', mg.dec, 13.768, 0.05);
+// 2020 年近地点 / 远地点（Astropixels 表）：距离与出现时刻
+for (const [t, km, kind] of [[Date.UTC(2020, 3, 7, 18, 8), 356909, -1], [Date.UTC(2020, 2, 24, 15, 23), 406690, 1], [Date.UTC(2020, 11, 12, 20, 42), 361777, -1], [Date.UTC(2020, 11, 24, 16, 32), 405010, 1]]) {
+  let best = null;
+  for (let h = -48; h <= 48; h++) { const k = K.moonGeo(new Date(t + h * 3600e3)).km; if (!best || (kind < 0 ? k < best.k : k > best.k)) best = { h, k }; }
+  check('月历：' + new Date(t).toISOString().slice(0, 10) + (kind < 0 ? ' 近地点 ' : ' 远地点 ') + km + ' km', Math.abs(best.k - km) < 600 && Math.abs(best.h) <= 4, best.k.toFixed(0) + ' km，时刻差 ' + best.h + ' h');
+}
+// 月亮正下方的地点：经度 = 赤经 − 格林尼治恒星时，纬度 ≈ 赤纬。那里月亮接近天顶，站心距离约少一个地球半径
+const t0 = new Date(Date.UTC(1992, 3, 12, 0, 0, 0)), gm = (280.46061837 + 360.98564736629 * (t0.getTime() / 864e5 + 2440587.5 - 2451545)) % 360;
+const top = K.moonTopo(t0, mg.dec, ((mg.ra - gm) % 360 + 540) % 360 - 180);
+check('月历：天顶附近站心距离约少 6378 km', Math.abs(mg.km - top.km - 6378) < 400 && top.el > 75, (mg.km - top.km).toFixed(0) + ' km，仰角 ' + top.el.toFixed(1));
+approx('EME 路径损耗：144 MHz 约 252.1 dB', K.emePathLoss(144, 384400), 252.1, 0.2);
+approx('EME 路径损耗：432 MHz 约 261.6 dB', K.emePathLoss(432, 384400), 261.6, 0.2);
+approx('EME 路径损耗：1296 MHz 约 271.1 dB', K.emePathLoss(1296, 384400), 271.1, 0.2);
+approx('EME 路径损耗：近地点比远地点少约 2.3 dB', K.emePathLoss(144, 406700) - K.emePathLoss(144, 356400), 2.29, 0.05);
+const st = K.emeState(new Date(Date.UTC(2026, 11, 13, 12)), 1296, { lat: 39.9, lon: 116.4 });
+check('EME：1296 MHz 回波多普勒在 ±4 kHz 以内', Math.abs(st.echoDoppler) < 4000, st.echoDoppler.toFixed(0) + ' Hz');
+check('EME：多普勒与频率成正比', Math.abs(K.emeState(new Date(Date.UTC(2026, 11, 13, 12)), 144, { lat: 39.9, lon: 116.4 }).echoDoppler * 9 - st.echoDoppler) < 5);
+check('银河：银心方向银纬约 0°', Math.abs(K.galactic(266.405, -28.936).b) < 0.2 && (K.galactic(266.405, -28.936).l < 0.3 || K.galactic(266.405, -28.936).l > 359.7));
+check('天空噪声：银心方向远高于银极方向', K.skyTemp(266.4, -28.9, 144).k > 5 * K.skyTemp(192.86, 27.13, 144).k);
+const win = K.moonWindows(new Date(Date.UTC(2026, 11, 13, 0)), 48, { lat: 39.9, lon: 116.4 }, { lat: 35.7, lon: 139.7 }, 5, 10);
+check('月球窗口：北京与东京 48 小时内有两段共同可见', win.length >= 2 && win.every(w => w.bestEl >= 5), win.map(w => w.start.toISOString().slice(5, 16) + '~' + w.end.toISOString().slice(11, 16)).join(' '));
+
 const pass = results.filter(Boolean).length;
 console.log('\n' + pass + ' / ' + results.length + ' 通过');
 process.exit(pass === results.length ? 0 : 1);

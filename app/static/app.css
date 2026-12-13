@@ -2302,3 +2302,9 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 
 /* APRS 信标：按钮行和生成结果之间留出间距 */
 .btn-row + [data-r="gen"] { margin-top: 14px; }
+
+/* 工具里的字段标签不折行，同一行的输入框保持对齐；滑块和输入框垂直居中对齐 */
+.tl-field .field-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 18px; }
+.tl-field input[type="range"] { height: 40px; margin: 0; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }

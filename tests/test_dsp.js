@@ -262,6 +262,43 @@ for (const [name, o, maxCer, wpmTol] of [
   const cer = cwLev(out.trim(), CWTXT) / CWTXT.length, st = dec.status();
   check(name, cer <= maxCer && Math.abs(st.wpm - o.wpm) <= wpmTol && Math.abs(st.hz - o.hz) <= 15, JSON.stringify(out.trim()) + ' ' + st.wpm + ' WPM ' + st.hz + ' Hz');
 }
+// 干扰场景：附近的强载波、邻近电台、衰落、天电、漂移
+function cwScene(o, seed) {
+  let sd = seed; const r = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return (sd + 0.5) / 4294967296; };
+  const g = () => Math.sqrt(-2 * Math.log(r())) * Math.cos(2 * Math.PI * r());
+  const e = D.encodeCW(CWTXT, { fs: 8000, wpm: 20, hz: o.hz || 700, level: 1, leadMs: o.lead || 1500, tailMs: 1500, drift: o.drift || 0 });
+  const x = new Float32Array(e.samples.length);
+  for (let i = 0; i < x.length; i++) {
+    const t = i / 8000;
+    let a = 0.3; if (o.qsb) a *= Math.pow(10, -o.qsb / 20 * (0.5 - 0.5 * Math.cos(2 * Math.PI * 0.25 * t)));
+    x[i] = e.samples[i] * a + (o.noise || 0.05) * g();
+    if (o.carrier) x[i] += o.carrier[1] * Math.sin(2 * Math.PI * o.carrier[0] * t);
+    if (o.qrn && r() < o.qrn) x[i] += (r() * 2 - 1) * 3;
+  }
+  // 信号出现之前只有一串键击（宽带的咔嗒声，像在别处按电键）：不能把解码锁在信号旁边的“影子”频率上
+  if (o.clicks) for (let k = 0, at = 2000; at < (o.lead || 1500) * 8 - 4000; k++, at += 400 + Math.floor(r() * 1200)) for (let j = 0; j < 24; j++) x[at + j] += (j & 1 ? -1 : 1) * o.clicks * Math.exp(-j / 6);
+  if (o.other) { const e2 = D.encodeCW('TEST DE JA1XYZ JA1XYZ TEST K', { fs: 8000, wpm: 25, hz: o.other[0], level: 1, leadMs: 4000 }); for (let i = 0; i < Math.min(x.length, e2.samples.length); i++) x[i] += o.other[1] * e2.samples[i]; }
+  return x;
+}
+for (const [name, o, maxCer] of [
+  ['CW 抗干扰：+150 Hz 处有比信号强 10 dB 的载波', { carrier: [850, 0.95] }, 0.02],
+  ['CW 抗干扰：+300 Hz 处有比信号强 20 dB 的载波', { carrier: [1000, 3] }, 0.02],
+  ['CW 抗干扰：旁边 +250 Hz 出现另一个电台，不被拉走', { other: [950, 0.3] }, 0.02],
+  ['CW 抗干扰：旁边 +120 Hz 出现比我们强 6 dB 的电台', { other: [820, 0.6] }, 0.12],
+  ['CW 抗干扰：QSB 衰落 15 dB', { qsb: 15, noise: 0.1 }, 0.15],
+  ['CW 抗干扰：天电脉冲', { qrn: 0.002 }, 0.03],
+  ['CW 抗干扰：频率漂移 2 Hz/秒', { drift: 2 }, 0.02],
+  ['CW 抗干扰：弱信号（约 0 dB / 500 Hz）', { noise: 0.6 }, 0.45],
+  ['CW 抗干扰：音调较高（1700 Hz）', { hz: 1700 }, 0.02],
+  ['CW 抗干扰：信号出现前只有键击', { clicks: 1.5, lead: 5000 }, 0.03]
+]) {
+  let out = ''; const dec = new D.CWDecoder(8000, { onChar: c => { out += c; } });
+  const x = cwScene(o, 7);
+  for (let i = 0; i < x.length; i += 512) dec.push(x.subarray(i, i + 512));
+  dec.finish();
+  const cer = cwLev(out.trim().replace(/\s+/g, ' '), CWTXT) / CWTXT.length;
+  check(name, cer <= maxCer, '错字率 ' + (cer * 100).toFixed(1) + '% ' + JSON.stringify(out.trim()).slice(0, 60));
+}
 check('CW 解码：只有噪声时不出字', (() => { const x = new Float32Array(8000 * 5).map(() => 0.3 * gauss()); let out = ''; const dec = new D.CWDecoder(8000, { onChar: c => { out += c; } }); dec.push(x); dec.finish(); return out.replace(/ /g, '').length <= 2; })());
 check('SSTV 发图：尺寸不对时报错', (() => { try { D.encodeSSTV({ width: 10, height: 10, data: new Uint8ClampedArray(400) }, 8); return false; } catch (e) { return /尺寸/.test(e.message); } })());
 

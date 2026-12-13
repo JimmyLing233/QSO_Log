@@ -58,6 +58,21 @@ class CallsignTest(unittest.TestCase):
         self.assertEqual(R.cn_province("BT2008"), "", "特殊纪念呼号不按分区判断")
         self.assertEqual(self.db.lookup("BY1PK/MM"), {}, "海上移动不算国家 / 地区")
 
+    def test_area_prefix_forms(self):
+        # 异地操作的几种写法都按所在分区处理，不再按原呼号后缀判断省份
+        for call in ("B3/BG7XXX", "BY3/BG7XXX", "BG7XXX/B3", "BG7XXX/3", "BG7XXX/3/P"):
+            self.assertEqual(R.portable_area(call), "3", call)
+            self.assertEqual(R.cn_province(call), "", call)
+            self.assertEqual(R.cn_zone_hint(call), ("3", ["天津市", "内蒙古自治区", "河北省", "山西省"]), call)
+            self.assertEqual(self.country(call), "中国", call)
+        self.assertEqual(R.cn_province("B7/BG7XXX"), "广西壮族自治区", "本区内操作仍按后缀")
+        self.assertEqual(R.cn_province("BG7XXX/P"), "广西壮族自治区")
+        self.assertEqual(self.db.lookup("B0/BG7XXX").get("cqz"), "23", "按所在的 0 区取 CQ 分区")
+        self.assertEqual(self.db.lookup("BG7XXX/0").get("cqz"), "23")
+        self.assertEqual(self.country("VR2/BG7XXX"), "中国香港")
+        self.assertEqual(self.country("3B8/BG7XXX"), "毛里求斯")
+        self.assertEqual(self.db.lookup("K1ABC/6").get("cqz"), "3", "呼号/数字 按新分区取 CQ 分区")
+
     def test_dx(self):
         self.assertEqual(self.country("JA1ABC"), "日本")
         self.assertEqual(self.country("UA9AA"), "俄罗斯（亚洲）")

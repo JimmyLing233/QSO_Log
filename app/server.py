@@ -876,7 +876,8 @@ def clean_qso(data):
 
 def recompute_auto(conn, everything=False, only_unknown=False):
     changed = 0
-    sql = "SELECT * FROM qso" if everything else "SELECT * FROM qso WHERE country=''" if only_unknown else (
+    sql = "SELECT * FROM qso" if everything else (
+        "SELECT * FROM qso WHERE country='' OR (call LIKE '%/%' AND (auto_country='1' OR auto_province='1'))") if only_unknown else (
         "SELECT * FROM qso WHERE auto_country='1' OR country='' OR auto_province='1' OR province=''")
     for row in conn.execute(sql).fetchall():
         q = row_to_qso(row)
@@ -3991,7 +3992,8 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 def fix_unrecognized_calls():
-    """升级后补识别：以前没能识别国家 / 地区的记录（例如 BR、BK 开头的我国呼号）重新识别一次，手动填写的不动。"""
+    """升级后补识别：以前没能识别国家 / 地区的记录（例如 BR、BK 开头的我国呼号），以及带分区前缀的异地呼号
+    （B3/BG7XXX 等）重新识别一次；手动填写的不动。"""
     try:
         with connect() as conn:
             changed = recompute_auto(conn, only_unknown=True)

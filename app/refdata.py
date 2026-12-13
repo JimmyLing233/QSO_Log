@@ -163,12 +163,23 @@ CN_ZONES = {
 CN_CALL_RE = re.compile(r"^B[A-LRSTYZ]?([0-9])([A-Z])[A-Z]*$")
 
 
+CN_AREA_RE = re.compile(r"^B[A-Z]?([0-9])$")   # 我国的分区前缀写法：B3、BY3、BG3
+
+
 def portable_area(call):
-    """呼号里的 /数字（异地操作所在分区），没有返回空。"""
+    """异地操作所在的分区：BG7XXX/3、B3/BG7XXX、BY3/BG7XXX、BG7XXX/B3 都返回 "3"；没有返回空。"""
     parts = [p for p in (call or "").upper().split("/") if p]
-    for p in parts[1:] if len(parts) > 1 else []:
+    if len(parts) < 2:
+        return ""
+    main = max(parts, key=len)
+    for p in parts:
+        if p == main:
+            continue
         if len(p) == 1 and p.isdigit():
             return p
+        m = CN_AREA_RE.match(p)
+        if m:
+            return m.group(1)
     return ""
 
 
@@ -448,7 +459,15 @@ def prefix_target(call):
     if len(parts) > 1:
         main = max(parts, key=len)
         others = [p for p in parts if p != main and p not in PORTABLE_SUFFIXES and not p.isdigit()]
-        return others[0] if others else main
+        if others:
+            return others[0]
+        # 呼号/数字：按惯例把呼号里的分区数字换成斜杠后的数字（BG7XXX/3 按 BG3 识别 CQ / ITU 分区）
+        digit = next((p for p in parts if p != main and len(p) == 1 and p.isdigit()), "")
+        if digit:
+            m = re.match(r"^([A-Z0-9]*?[A-Z])([0-9])", main)
+            if m:
+                return m.group(1) + digit + main[m.end():]
+        return main
     return call
 
 

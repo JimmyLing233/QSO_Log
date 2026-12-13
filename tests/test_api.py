@@ -313,6 +313,18 @@ def main():
 
     # ---- 登录限流（全局）
     c = http.cookiejar.CookieJar()
+    # ---- 太阳与传播：连不上外网时快速返回，并在 5 分钟内不再反复尝试
+    st, _, _ = api("PUT", "/api/solar", {"enabled": True})
+    t0 = time.time()
+    st, body, _ = api("GET", "/api/solar")
+    d = json.loads(body) if st == 200 else {}
+    check("太阳数据：取不到时返回原因", st == 200 and d.get("enabled") and d.get("error") and d.get("offline"), body[:160])
+    t1 = time.time()
+    st, body, _ = api("GET", "/api/solar")
+    d = json.loads(body) if st == 200 else {}
+    check("太阳数据：失败后短时间内不再重试", st == 200 and d.get("offline") and time.time() - t1 < 1.0, f"{time.time() - t1:.2f}s")
+    api("PUT", "/api/solar", {"enabled": False})
+
     # ---- 批量操作与补我方网格
     adi = ("<EOH>\n<CALL:6>DL1BAT<QSO_DATE:8>20240601<TIME_ON:4>1205<BAND:3>20m<FREQ:6>14.074<MODE:3>FT8<GRIDSQUARE:4>JO62<EOR>\n"
            "<CALL:6>VK2BAT<QSO_DATE:8>20240715<TIME_ON:4>0930<BAND:3>15m<FREQ:6>21.025<MODE:2>CW<GRIDSQUARE:4>QF56<EOR>\n").encode()

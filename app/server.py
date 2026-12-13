@@ -1765,6 +1765,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' 
 ONLINE_CLIENT = O.Client(APP_VERSION)
 HAMQTH = O.HamQTH(ONLINE_CLIENT)
 SYNC_LOCK = threading.Lock()
+SOLAR_FAIL = {"at": 0, "error": ""}   # 最近一次获取失败的时间与原因
 SOLAR_LOCK = threading.Lock()
 
 
@@ -3418,13 +3419,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not cfg.get("enabled"):
             return self.json(200, {"enabled": False, "data": cache})
         fresh = cache and time.time() - cache.get("fetched_at", 0) < O.SOLAR_TTL
-        if not fresh or params.get("refresh") == "1" and time.time() - (cache or {}).get("fetched_at", 0) > 60:
+        refresh = params.get("refresh") == "1"
+        # 断网时：失败后 5 分钟内不再自动重试，直接给上次的数据，免得每次打开都要等超时
+        if not fresh and not refresh and time.time() - SOLAR_FAIL["at"] < 300:
+            return self.json(200, {"enabled": True, "data": cache, "error": SOLAR_FAIL["error"], "offline": True})
+        if not fresh or refresh and time.time() - (cache or {}).get("fetched_at", 0) > 60:
             with SOLAR_LOCK:
                 try:
                     cache = O.fetch_solar(ONLINE_CLIENT)
                     set_setting("solar_cache", json.dumps(cache, ensure_ascii=False))
+                    SOLAR_FAIL.update(at=0, error="")
                 except O.OnlineError as e:
-                    return self.json(200, {"enabled": True, "data": cache, "error": str(e)})
+                    SOLAR_FAIL.update(at=time.time(), error=str(e))
+                    return self.json(200, {"enabled": True, "data": cache, "error": str(e), "offline": True})
         self.json(200, {"enabled": True, "data": cache})
 
     def api_put_solar(self, route, params):

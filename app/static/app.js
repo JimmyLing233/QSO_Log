@@ -2579,40 +2579,13 @@
   }
 
   // ---------------------------------------------------------------- 网格
-  function latLonToGrid(lat, lon, len) {
-    if (lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180) return '';
-    var x = Math.min(lon + 180, 359.999999), y = Math.min(lat + 90, 179.999999), g = '';
-    g += String.fromCharCode(65 + Math.floor(x / 20)) + String.fromCharCode(65 + Math.floor(y / 10));
-    x %= 20; y %= 10;
-    g += Math.floor(x / 2) + '' + Math.floor(y);
-    x %= 2; y %= 1;
-    g += String.fromCharCode(97 + Math.floor(x * 12)) + String.fromCharCode(97 + Math.floor(y * 24));
-    x = (x * 12) % 1; y = (y * 24) % 1;
-    g += Math.floor(x * 10) + '' + Math.floor(y * 10);
-    return g.slice(0, len || 6);
-  }
-  function gridBox(g) {
-    g = String(g || '').trim();
-    if (!/^[A-Ra-r]{2}(\d{2}([A-Xa-x]{2}(\d{2})?)?)?$/.test(g)) return null;
-    var G = g.toUpperCase(), lon = (G.charCodeAt(0) - 65) * 20 - 180, lat = (G.charCodeAt(1) - 65) * 10 - 90, w = 20, h = 10;
-    if (G.length >= 4) { lon += +G[2] * 2; lat += +G[3]; w = 2; h = 1; }
-    if (G.length >= 6) { lon += (G.charCodeAt(4) - 65) * 2 / 24; lat += (G.charCodeAt(5) - 65) / 24; w = 2 / 24; h = 1 / 24; }
-    if (G.length >= 8) { lon += +G[6] * w / 10; lat += +G[7] * h / 10; w /= 10; h /= 10; }
-    return { lat: lat + h / 2, lon: lon + w / 2, s: lat, n: lat + h, w: lon, e: lon + w };
-  }
+  // 公式在 calc.js（QSOCalc），有数值测试 tests/test_calc.js
+  function latLonToGrid(lat, lon, len) { return QSOCalc.latLonToGrid(lat, lon, len); }
+  function gridBox(g) { return QSOCalc.gridBox(g); }
   function rad(d) { return d * Math.PI / 180; }
   function deg(r) { return r * 180 / Math.PI; }
-  function pathInfo(a, b) {
-    var p1 = rad(a.lat), p2 = rad(b.lat), dl = rad(b.lon - a.lon);
-    var c = Math.acos(Math.max(-1, Math.min(1, Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl))));
-    var km = 6371 * c;
-    var br = (deg(Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl))) + 360) % 360;
-    return { km: km, bearing: br, long_km: 40030 - km, long_bearing: (br + 180) % 360 };
-  }
-  function compass(br) {
-    var dirs = ['北', '北偏东', '东北', '东偏北', '东', '东偏南', '东南', '南偏东', '南', '南偏西', '西南', '西偏南', '西', '西偏北', '西北', '北偏西'];
-    return dirs[Math.round(br / 22.5) % 16];
-  }
+  function pathInfo(a, b) { return QSOCalc.pathInfo(a, b); }
+  function compass(br) { return QSOCalc.compass(br); }
   function compassSvg(br, lbr) {
     var ticks = '';
     for (var i = 0; i < 360; i += 30) ticks += '<line x1="0" y1="-44" x2="0" y2="' + (i % 90 ? -40 : -37) + '" transform="rotate(' + i + ')"/>';
@@ -2699,27 +2672,24 @@
       var f = toolFloat($('[name=f]', box).value), k = toolFloat($('[name=k]', box).value), vf = toolFloat($('[name=vf]', box).value);
       var out = $('[data-r="ant"]', box);
       if (!f || f <= 0 || !k || k <= 0 || k > 1.2 || !vf || vf <= 0 || vf > 1) { out.innerHTML = '<p class="tl-warn">请输入有效的频率（MHz）、缩短系数（0–1.2）和速度因子（0–1）。</p>'; return; }
-      var lam = 299.792458 / f, m = function (v) { return v >= 1 ? fixed(v, 2) + ' m' : fixed(v * 100, 1) + ' cm'; };
+      var A = QSOCalc.antenna(f, k, vf), lam = A.lambda, m = function (v) { return v >= 1 ? fixed(v, 2) + ' m' : fixed(v * 100, 1) + ' cm'; };
       var card = function (title, rows, note) { return '<div class="tl-card"><h3 class="tl-card-h">' + title + '</h3>' + rows.join('') + (note ? '<p class="tl-hint">' + note + '</p>' : '') + '</div>'; };
       out.innerHTML =
-        card('波长', [outRow('全波长 λ', m(lam)), outRow('3/4 λ', m(lam * 0.75)), outRow('5/8 λ', m(lam * 0.625)), outRow('1/2 λ', m(lam / 2)),
-          outRow('3/8 λ', m(lam * 0.375)), outRow('1/4 λ', m(lam / 4))], '自由空间波长 λ = 299.79 / f（MHz），未乘缩短系数。') +
-        card('半波偶极子', [outRow('总长', m(lam / 2 * k)), outRow('每臂', m(lam / 4 * k))], '倒 V 架设时通常要再加长约 2–5%。') +
-        card('1/4 λ 垂直天线', [outRow('辐射体', m(lam / 4 * k)), outRow('地网 / 地线', m(lam / 4 * 1.03), '每根，至少 2–4 根')]) +
-        card('5/8 λ 垂直天线', [outRow('辐射体', m(lam * 0.625 * k))], '需要在底部加匹配线圈。') +
-        card('3 单元八木（起始值）', [outRow('反射器', m(lam * 0.495 * k)), outRow('有源振子', m(lam * 0.473 * k)), outRow('引向器', m(lam * 0.440 * k)),
-          outRow('反射器—振子', m(lam * 0.2)), outRow('振子—引向器', m(lam * 0.15))], '单元长度未计入支撑杆影响，金属横梁穿过单元时需要修正。') +
-        card('同轴线电长度', [outRow('λ/4 段', m(lam / 4 * vf)), outRow('λ/2 段', m(lam / 2 * vf))], '用于 1/4 波长阻抗变换、短截线和巴伦。速度因子见电缆规格。');
+        card('波长', [outRow('全波长 λ', m(lam)), outRow('3/4 λ', m(A.l34)), outRow('5/8 λ', m(A.l58)), outRow('1/2 λ', m(A.l12)),
+          outRow('3/8 λ', m(A.l38)), outRow('1/4 λ', m(A.l14))], '自由空间波长 λ = 299.79 / f（MHz），未乘缩短系数。') +
+        card('半波偶极子', [outRow('总长', m(A.dipole)), outRow('每臂', m(A.dipoleArm))], '倒 V 架设时通常要再加长约 2–5%。') +
+        card('1/4 λ 垂直天线', [outRow('辐射体', m(A.quarterVertical)), outRow('地网 / 地线', m(A.radial), '每根，至少 2–4 根')]) +
+        card('5/8 λ 垂直天线', [outRow('辐射体', m(A.fiveEighths))], '需要在底部加匹配线圈。') +
+        card('3 单元八木（起始值）', [outRow('反射器', m(A.yagi.reflector)), outRow('有源振子', m(A.yagi.driven)), outRow('引向器', m(A.yagi.director)),
+          outRow('反射器—振子', m(A.yagi.spacingRD)), outRow('振子—引向器', m(A.yagi.spacingDD))], '单元长度未计入支撑杆影响，金属横梁穿过单元时需要修正。') +
+        card('同轴线电长度', [outRow('λ/4 段', m(A.coaxQuarter)), outRow('λ/2 段', m(A.coaxHalf))], '用于 1/4 波长阻抗变换、短截线和巴伦。速度因子见电缆规格。');
     }
     box.addEventListener('input', debounce(calc, 120));
     calc();
   }
 
   // ---------------------------------------------------------------- 驻波与功率
-  var CABLES = [  // 典型衰减（dB/100m），按 a·√f + b·f 拟合，以厂家数据为准
-    { n: 'RG-58 / SYV-50-3', a: 1.25, b: 0.0083 }, { n: 'RG-8X / SYV-50-5', a: 0.85, b: 0.0060 },
-    { n: 'RG-213 / SYV-50-7', a: 0.58, b: 0.0042 }, { n: 'LMR-400 / 50-7 发泡', a: 0.39, b: 0.0012 }, { n: '1/2 英寸馈管', a: 0.22, b: 0.0010 }
-  ];
+  var CABLES = QSOCalc.CABLES;   // 典型衰减（dB/100m），以厂家数据为准
   function toolSwr(box) {
     box.innerHTML =
       '<section class="tl-sec"><h3>驻波比换算</h3><p class="tl-hint">任填一项，其余自动换算。</p><div class="tl-grid tl-4">' +
@@ -2736,54 +2706,53 @@
       '</div><div class="tl-result" data-r="s5"></div></section>';
     var q = function (n) { return $('[name="' + n + '"]', box); };
     function fromGamma(g, except) {
-      var vals = { swr: g >= 1 ? '∞' : fixed((1 + g) / (1 - g), 2), rl: g <= 0 ? '∞' : fixed(-20 * Math.log10(g), 2), gamma: fixed(g, 3), refl: fixed(g * g * 100, 2) };
+      var R = QSOCalc.fromGamma(g), inf = function (v, d) { return isFinite(v) ? fixed(v, d) : '∞'; };
+      var vals = { swr: inf(R.swr, 2), rl: inf(R.rl, 2), gamma: fixed(g, 3), refl: fixed(R.refl, 2) };
       ['swr', 'rl', 'gamma', 'refl'].forEach(function (k) { if (k !== except) q(k).value = vals[k]; });
-      var ml = g >= 1 ? null : -10 * Math.log10(1 - g * g);
-      $('[data-r="s1"]', box).innerHTML = outRow('失配损耗', ml == null ? '—' : fixed(ml, 3) + ' dB', ml == null ? '' : '约 ' + fixed((1 - g * g) * 100, 1) + '% 功率到达负载') +
+      var ml = isFinite(R.mismatch) ? R.mismatch : null;
+      $('[data-r="s1"]', box).innerHTML = outRow('失配损耗', ml == null ? '—' : fixed(ml, 3) + ' dB', ml == null ? '' : '约 ' + fixed(R.delivered, 1) + '% 功率到达负载') +
         '<div class="swr-scale" aria-hidden="true"><i data-pos="' + Math.min(100, Math.max(0, (g >= 1 ? 1 : ((1 + g) / (1 - g) - 1) / 2) * 100)) + '"></i><span data-pos="0">1.0</span><span data-pos="25">1.5</span><span data-pos="50">2.0</span><span data-pos="100">≥3.0</span></div>';
       $$('[data-pos]', box).forEach(function (el) { el.style.left = el.getAttribute('data-pos') + '%'; });
     }
     function swrFrom(src) {
       var v = toolFloat(q(src).value), g = null;
       if (v == null) return;
-      if (src === 'swr' && v >= 1) g = (v - 1) / (v + 1);
-      if (src === 'rl' && v >= 0) g = Math.pow(10, -v / 20);
+      if (src === 'swr') g = QSOCalc.swrToGamma(v);
+      if (src === 'rl') g = QSOCalc.rlToGamma(v);
       if (src === 'gamma' && v >= 0 && v <= 1) g = v;
-      if (src === 'refl' && v >= 0 && v <= 100) g = Math.sqrt(v / 100);
+      if (src === 'refl') g = QSOCalc.reflToGamma(v);
       if (g != null) fromGamma(g, src);
     }
     function power() {
-      var pf = toolFloat(q('pf').value), pr = toolFloat(q('pr').value), r = $('[data-r="s2"]', box);
-      if (!pf || pf <= 0 || pr == null || pr < 0 || pr >= pf) { r.innerHTML = '<p class="tl-hint">反向功率应小于正向功率。</p>'; return; }
-      var g = Math.sqrt(pr / pf);
-      r.innerHTML = outRow('驻波比', fixed((1 + g) / (1 - g), 2) + ' : 1') + outRow('回波损耗', fixed(-20 * Math.log10(g), 2) + ' dB') + outRow('到达天线', fixed(pf - pr, 1) + ' W');
+      var pf = toolFloat(q('pf').value), pr = toolFloat(q('pr').value), r = $('[data-r="s2"]', box), R = QSOCalc.swrFromPower(pf, pr);
+      if (!R) { r.innerHTML = '<p class="tl-hint">反向功率应小于正向功率。</p>'; return; }
+      r.innerHTML = outRow('驻波比', fixed(R.swr, 2) + ' : 1') + outRow('回波损耗', isFinite(R.rl) ? fixed(R.rl, 2) + ' dB' : '∞') + outRow('到达天线', fixed(R.net, 1) + ' W');
     }
     function units(src) {
       var v = toolFloat(q(src).value), w = null;
       if (v == null) return;
       if (src === 'w' && v > 0) w = v;
       if (src === 'mw' && v > 0) w = v / 1000;
-      if (src === 'dbm') w = Math.pow(10, v / 10) / 1000;
-      if (src === 'dbw') w = Math.pow(10, v / 10);
+      if (src === 'dbm') w = QSOCalc.dbmToW(v);
+      if (src === 'dbw') w = QSOCalc.dbmToW(v + 30);
       if (w == null) return;
       if (src !== 'w') q('w').value = w >= 1 ? fixed(w, 3).replace(/\.?0+$/, '') : w.toPrecision(3);
       if (src !== 'mw') q('mw').value = w * 1000 >= 1 ? fixed(w * 1000, 3).replace(/\.?0+$/, '') : (w * 1000).toPrecision(3);
-      if (src !== 'dbm') q('dbm').value = fixed(10 * Math.log10(w * 1000), 2);
-      if (src !== 'dbw') q('dbw').value = fixed(10 * Math.log10(w), 2);
+      if (src !== 'dbm') q('dbm').value = fixed(QSOCalc.wToDbm(w), 2);
+      if (src !== 'dbw') q('dbw').value = fixed(QSOCalc.wToDbm(w) - 30, 2);
     }
     function cable() {
       var c = CABLES[+q('cable').value] || CABLES[0], len = toolFloat(q('len').value), f = toolFloat(q('cf').value), pin = toolFloat(q('pin').value), r = $('[data-r="s4"]', box);
       if (!len || len <= 0 || !f || f <= 0) { r.innerHTML = '<p class="tl-hint">输入长度与频率。</p>'; return; }
-      var per = c.a * Math.sqrt(f) + c.b * f, loss = per * len / 100, out = pin ? pin * Math.pow(10, -loss / 10) : null;
-      r.innerHTML = outRow('每 100 m', fixed(per, 2) + ' dB') + outRow('总损耗', fixed(loss, 2) + ' dB', fixed((1 - Math.pow(10, -loss / 10)) * 100, 1) + '% 功率损失') +
-        (out != null ? outRow('到达天线', fixed(out, 1) + ' W') : '');
+      var R = QSOCalc.cableLoss(c, len, f, pin);
+      r.innerHTML = outRow('每 100 m', fixed(R.per100, 2) + ' dB') + outRow('总损耗', fixed(R.loss, 2) + ' dB', fixed(R.lostPct, 1) + '% 功率损失') +
+        (R.out != null ? outRow('到达天线', fixed(R.out, 1) + ' W') : '');
     }
     function smeter() {
       var v = toolFloat(q('sdbm').value), hf = $('[data-sband] [aria-checked="true"]', box).getAttribute('data-v') === 'hf', r = $('[data-r="s5"]', box);
       if (v == null) { r.innerHTML = ''; return; }
-      var s9 = hf ? -73 : -93, s = 9 + (v - s9) / 6, txt = s > 9 ? 'S9 + ' + fixed(v - s9, 0) + ' dB' : s < 0 ? '低于 S0' : 'S' + fixed(Math.max(0, s), 1);
-      var uv = Math.sqrt(Math.pow(10, v / 10) / 1000 * 50) * 1e6;
-      r.innerHTML = outRow('S 表读数', txt, (hf ? '短波' : '超短波') + ' S9 = ' + s9 + ' dBm，每级 6 dB') + outRow('50 Ω 电压', uv >= 1 ? fixed(uv, 2) + ' µV' : fixed(uv * 1000, 1) + ' nV');
+      var R = QSOCalc.sMeter(v, hf), uv = R.microvolts;
+      r.innerHTML = outRow('S 表读数', R.text, (hf ? '短波' : '超短波') + ' S9 = ' + R.s9 + ' dBm，每级 6 dB') + outRow('50 Ω 电压', uv >= 1 ? fixed(uv, 2) + ' µV' : fixed(uv * 1000, 1) + ' nV');
     }
     box.addEventListener('input', debounce(function (e) {
       var n = e.target.name;
@@ -2930,22 +2899,13 @@
   }
 
   // ---------------------------------------------------------------- 太阳与传播
-  function bandCond(sfi, k, band, night) {
-    if (sfi == null) return null;
-    var lv;
-    if (band === 'low') lv = night ? 2 : 1;
-    else if (band === 'mid') lv = night ? (sfi >= 120 ? 1 : 0) : (sfi >= 80 ? 2 : 1);
-    else if (band === 'high') lv = night ? (sfi >= 180 ? 1 : 0) : (sfi >= 120 ? 2 : sfi >= 90 ? 1 : 0);
-    else lv = night ? 0 : (sfi >= 150 ? 2 : sfi >= 110 ? 1 : 0);
-    if (k != null && k >= 5) lv = Math.max(0, lv - 2); else if (k != null && k >= 4) lv = Math.max(0, lv - 1);
-    return lv;
-  }
+  function bandCond(sfi, k, band, night) { return QSOCalc.bandCond(sfi, k, band, night); }
   function toolSolar(box) {
     box.innerHTML = '<div data-r="sol"><p class="tl-hint">读取中…</p></div>';
-    function render(r) {
+    function render(r, local) {
       var el = $('[data-r="sol"]', box);
       if (!el) return;
-      if (!r.enabled) {
+      if (!r.enabled && !local) {
         el.innerHTML = '<div class="tl-empty">' + icon('i-spark') + '<h3>需要联网获取</h3><p>开启后由服务器从 NOAA 空间天气预报中心（SWPC）获取太阳通量、K 指数等公开数据，每 30 分钟最多更新一次。服务器需要能访问外网。</p>' +
           '<button type="button" class="btn btn-primary" data-solar-on>开启</button></div>';
         return;
@@ -2957,7 +2917,10 @@
       var kbars = (d.kp_recent || []).map(function (x) {
         return '<i class="kb ' + (x.kp >= 5 ? 'storm' : x.kp >= 4 ? 'act' : '') + '" data-h="' + Math.max(4, x.kp / 9 * 100) + '" title="' + esc(x.t + ' UTC · Kp ' + x.kp) + '"></i>';
       }).join('');
-      el.innerHTML = (r.error ? '<p class="tl-warn">更新失败：' + esc(r.error) + (d.fetched_at ? '。下面是上次获取的数据。' : '') + '</p>' : '') +
+      var ageH = d.fetched_at ? (Date.now() / 1000 - d.fetched_at) / 3600 : 0;
+      var age = ageH < 1 ? Math.max(1, Math.round(ageH * 60)) + ' 分钟前' : ageH < 48 ? Math.round(ageH) + ' 小时前' : Math.round(ageH / 24) + ' 天前';
+      el.innerHTML = (local ? '<p class="tl-warn">连不上服务器，下面是这台设备上次看到的数据（' + age + '获取）。</p>' :
+          r.error ? '<p class="tl-warn">' + (r.offline ? '暂时无法联网更新' : '更新失败') + '：' + esc(r.error) + (d.fetched_at ? '。下面是 ' + age + '获取的数据' + (ageH > 6 ? '，已经比较旧，只作参考' : '') + '。' : '') + '</p>' : '') +
         (d.fetched_at ? '<div class="sol-kpis">' +
           '<div class="sol-kpi"><span>太阳通量 SFI</span><b>' + (sfi == null ? '—' : sfi) + '</b><em>' + (sfi == null ? '' : sfi >= 150 ? '很高' : sfi >= 120 ? '较高' : sfi >= 90 ? '中等' : '偏低') + '</em></div>' +
           '<div class="sol-kpi"><span>K 指数（Kp）</span><b>' + (k == null ? '—' : fixed(k, 1)) + '</b><em>' + kTxt + '</em></div>' +
@@ -2977,7 +2940,14 @@
       $$('[data-h]', el).forEach(function (b) { b.style.height = b.getAttribute('data-h') + '%'; });
     }
     function load(refresh) {
-      return api('GET', '/api/solar' + (refresh ? '?refresh=1' : '')).then(render, function (e) { var el = $('[data-r="sol"]', box); if (el) el.innerHTML = '<p class="tl-warn">' + esc(e.message) + '</p>'; });
+      return api('GET', '/api/solar' + (refresh ? '?refresh=1' : '')).then(function (r) {
+        if (r.data && r.data.fetched_at) store('solarCache', r.data);   // 浏览器里也留一份，连不上服务器时还能看
+        render(r);
+      }, function (e) {
+        var el = $('[data-r="sol"]', box), c = store('solarCache');
+        if (c && c.fetched_at) { render({ enabled: true, data: c }, true); return; }
+        if (el) el.innerHTML = '<p class="tl-warn">' + esc(e.message) + '</p>';
+      });
     }
     box.addEventListener('click', function (e) {
       if (e.target.closest('[data-solar-on]')) { api('PUT', '/api/solar', { enabled: true }).then(function () { box.querySelector('[data-r="sol"]').innerHTML = '<p class="tl-hint">正在获取…</p>'; load(true); }); }
@@ -3058,10 +3028,9 @@
       var f = q('f'), d = q('d'), p = q('p'), lt = q('lt') || 0, gt = q('gt') || 0, gr = q('gr') || 0, lr = q('lr') || 0, sens = q('sens');
       var out = $('[data-r="lk"]', box);
       if (!f || f <= 0 || !d || d <= 0 || !p || p <= 0) { out.innerHTML = '<p class="tl-hint">输入频率、距离和发射功率。</p>'; return; }
-      var pdbm = 10 * Math.log10(p * 1000), eirp = pdbm - lt + gt, erp = eirp - 2.15;
-      var fspl = 20 * Math.log10(d) + 20 * Math.log10(f) + 32.45, rx = eirp - fspl + gr - lr;
-      var s9 = f >= 30 ? -93 : -73, s = 9 + (rx - s9) / 6;
-      var stxt = s > 9 ? 'S9 + ' + fixed(rx - s9, 0) + ' dB' : s < 1 ? '低于 S1' : 'S' + Math.round(s);
+      var L = QSOCalc.linkBudget({ f: f, d: d, p: p, lt: lt, gt: gt, gr: gr, lr: lr, sens: sens });
+      var pdbm = L.pdbm, eirp = L.eirp, erp = L.erp, fspl = L.fspl, rx = L.rx, s = L.s.s;
+      var stxt = s > 9 ? L.s.text : s < 1 ? '低于 S1' : 'S' + Math.round(s);
       var wFmt = function (dbm) { var w = Math.pow(10, dbm / 10) / 1000; return w >= 1 ? fixed(w, 1) + ' W' : fixed(w * 1000, 1) + ' mW'; };
       out.innerHTML =
         '<div class="tl-card"><h3 class="tl-card-h">发射</h3>' + outRow('发射功率', fixed(pdbm, 1) + ' dBm') + outRow('EIRP', fixed(eirp, 1) + ' dBm', wFmt(eirp)) + outRow('ERP', fixed(erp, 1) + ' dBm', wFmt(erp)) + '</div>' +
@@ -3071,12 +3040,12 @@
     function gain(src) {
       var v = q(src);
       if (v == null) return;
-      $('[name="' + (src === 'dbi' ? 'dbd' : 'dbi') + '"]', box).value = fixed(src === 'dbi' ? v - 2.15 : v + 2.15, 2);
+      $('[name="' + (src === 'dbi' ? 'dbd' : 'dbi') + '"]', box).value = fixed(src === 'dbi' ? QSOCalc.dbiToDbd(v) : QSOCalc.dbdToDbi(v), 2);
     }
     function los() {
       var h1 = q('h1'), h2 = q('h2'), r = $('[data-r="los"]', box), d = q('d');
       if (h1 == null || h2 == null || h1 < 0 || h2 < 0) { r.innerHTML = ''; return; }
-      var opt = 3.57 * (Math.sqrt(h1) + Math.sqrt(h2)), radio = 4.12 * (Math.sqrt(h1) + Math.sqrt(h2));
+      var H = QSOCalc.horizon(h1, h2), opt = H.optical, radio = H.radio;
       r.innerHTML = outRow('光学视距', fixed(opt, 1) + ' km') + outRow('无线电视距', fixed(radio, 1) + ' km', '等效地球半径 4/3') +
         (d ? outRow('上面的距离', fixed(d, 1) + ' km', d <= radio ? '在视距内' : '超出视距，需要中继、反射或其他传播方式') : '');
     }

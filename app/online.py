@@ -393,9 +393,17 @@ def xray_class(flux):
 
 def fetch_solar(client):
     out, errors = {"source": "NOAA SWPC", "fetched_at": time.time()}, []
+    down = []   # 连不上时其余几项不再逐个等待超时
 
     def get(path):
-        body, _ = client.get(SWPC + path, limit=8 * 1024 * 1024)
+        if down:
+            raise OnlineError(down[0])
+        try:
+            body, _ = client.get(SWPC + path, limit=8 * 1024 * 1024)
+        except OnlineError as e:
+            if "无法连接" in str(e):
+                down.append(str(e))
+            raise
         return json.loads(body)
 
     try:

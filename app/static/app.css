@@ -1595,14 +1595,17 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible, .tool-item:focu
 .gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .gal-grid > .tl-empty { grid-column: 1 / -1; }
 .gal-card { display: flex; flex-direction: column; text-align: left; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
-.gal-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; display: block; }
+.gal-card img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-2); display: block; opacity: 0; transition: opacity .2s ease; }
+.gal-card img.ld, .gal-big img.ld { opacity: 1; }
+.gal-card { transition: border-color .15s, box-shadow .15s; -webkit-tap-highlight-color: transparent; }
 .gal-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .gal-meta { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; min-width: 0; }
 .gal-meta b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gal-meta em { font-style: normal; font-size: 11.5px; color: var(--ink-3); font-family: var(--mono); }
 .gal-meta .mini-tag { align-self: flex-start; margin-top: 2px; }
 .gal-detail { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
-.gal-big img { width: 100%; border-radius: 10px; background: #000; display: block; }
+.gal-big img { width: 100%; height: auto; border-radius: 10px; background: var(--surface-2); display: block; opacity: 0; transition: opacity .15s ease; }
+@media (prefers-reduced-motion: reduce) { .gal-card img, .gal-big img { transition: none; } }
 .gal-info { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-3); }
 .gal-detail .img-save .tl-grid.tl-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gal-detail .img-save .tl-grid { grid-template-columns: minmax(0, 1fr); }

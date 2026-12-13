@@ -1376,8 +1376,9 @@ def clean_image_meta(data, partial=False):
 
 def image_row(r):
     d = dict(r)
-    d.pop("file", None)
-    d["url"] = f"/api/images/{d['id']}/file"
+    f = d.pop("file", None) or ""
+    # 文件名每张图唯一、上传后不再变：带在地址里，浏览器就可以放心长期缓存（删除后同一 id 被复用也不会串图）
+    d["url"] = f"/api/images/{d['id']}/file?v={f.rsplit('.', 1)[0]}"
     d["kind_name"] = IMAGE_KINDS.get(d["kind"], d["kind"])
     return d
 
@@ -3546,7 +3547,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     name = f"qsolog-{row['kind']}-{row['id']}.{row['file'].rsplit('.', 1)[-1]}"
                     if row["mime"] not in ("image/png", "image/jpeg", "image/webp"):
                         raise ApiError(415, "不支持的图片类型")
-                    return self.send(200, body, row["mime"], {"Cache-Control": "private, no-store",
+                    same = params.get("v") == row["file"].rsplit(".", 1)[0]
+                    cache = "private, max-age=31536000, immutable" if same and disp == "inline" else "private, no-cache"
+                    return self.send(200, body, row["mime"], {"Cache-Control": cache,
                                                               "Content-Disposition": f'{disp}; filename="{name}"',
                                                               "Content-Security-Policy": "default-src 'none'; sandbox"})
                 return self.json(200, image_row(row))

@@ -5199,47 +5199,90 @@
         '<button type="button" class="btn btn-ghost btn-sm" data-import>' + icon('i-up') + '导入图片</button><input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-file></div>' +
       '<div class="gal-grid" data-grid><p class="tl-hint">读取中…</p></div><div data-detail></div>' +
       '<p class="tl-note">可以导入 SatDump 等软件解出的气象卫星云图，或其他软件收到的 SSTV 图片（PNG / JPEG / WebP，每张不超过 20 MB）。图片保存在服务器数据目录的 images 文件夹里。</p>';
-    var grid = $('[data-grid]', box), detail = $('[data-detail]', box), items = [];
+    var grid = $('[data-grid]', box), detail = $('[data-detail]', box), items = [], openId = null, seq = 0;
+    // 图片载入后淡入，载入前是浅色底而不是黑块
+    function markLoaded(img) { if (img.complete && img.naturalWidth) img.classList.add('ld'); }
+    box.addEventListener('load', function (e) { if (e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
+    function metaHtml(it) {
+      return '<b>' + esc(it.title || it.kind_name) + '</b><em>' + esc([it.ts ? it.ts.slice(0, 16) : it.created_at.slice(0, 10), it.call].filter(Boolean).join(' · ')) + '</em>' +
+        (it.qso ? '<i class="mini-tag">已关联</i>' : '');
+    }
+    function imgAttrs(it) { return ' src="' + esc(it.url) + '"' + (it.width && it.height ? ' width="' + it.width + '" height="' + it.height + '"' : ''); }
+    // 重新读取列表时只改动变了的卡片：已有的缩略图节点原样保留，不会整片重载、闪一下
     function load() {
+      var my = ++seq;
       return api('GET', '/api/images' + (kind ? '?kind=' + kind : '')).then(function (r) {
+        if (my !== seq) return;
         items = r.items;
-        grid.innerHTML = items.length ? items.map(function (it) {
-          return '<button type="button" class="gal-card" data-id="' + it.id + '"><img src="' + it.url + '" alt="' + esc(it.title || it.kind_name) + '" loading="lazy">' +
-            '<span class="gal-meta"><b>' + esc(it.title || it.kind_name) + '</b><em>' + esc([it.ts ? it.ts.slice(0, 16) : it.created_at.slice(0, 10), it.call].filter(Boolean).join(' · ')) + '</em>' +
-            (it.qso ? '<i class="mini-tag">已关联</i>' : '') + '</span></button>';
-        }).join('') : '<div class="tl-empty slim">' + icon('i-image') + '<h3>还没有图片</h3><p>在“SSTV 解码”或“气象卫星 APT”里解码后保存，或者点“导入图片”。</p></div>';
+        if (!items.length) { grid.innerHTML = '<div class="tl-empty slim">' + icon('i-image') + '<h3>还没有图片</h3><p>在“SSTV 解码”或“气象卫星 APT”里解码后保存，或者点“导入图片”。</p></div>'; return; }
+        var old = {}; $$('.gal-card', grid).forEach(function (c) { old[c.getAttribute('data-id')] = c; });
+        var frag = document.createDocumentFragment();
+        items.forEach(function (it) {
+          var c = old[it.id];
+          if (!c || c.getAttribute('data-src') !== it.url) {
+            c = document.createElement('button'); c.type = 'button'; c.className = 'gal-card'; c.setAttribute('data-id', it.id); c.setAttribute('data-src', it.url);
+            c.innerHTML = '<img' + imgAttrs(it) + ' alt="" loading="lazy" decoding="async"><span class="gal-meta"></span>';
+          }
+          var m = metaHtml(it), meta = $('.gal-meta', c); if (meta.innerHTML !== m) meta.innerHTML = m;
+          $('img', c).alt = it.title || it.kind_name;
+          c.classList.toggle('on', it.id === openId);
+          frag.appendChild(c);
+        });
+        grid.textContent = ''; grid.appendChild(frag);
+        $$('.gal-card img', grid).forEach(markLoaded);
       }).catch(function (e) { grid.innerHTML = '<p class="tl-warn">' + esc(e.message) + '</p>'; });
     }
-    function open(id) {
+    // 先在后台把大图解码好再换上，换图时不会先变空白
+    function preload(url) {
+      return new Promise(function (res) {
+        var im = new Image(), done = false, fin = function () { if (!done) { done = true; res(); } };
+        im.onload = im.onerror = fin; im.src = url;
+        if (im.decode) im.decode().then(fin, fin);
+        setTimeout(fin, 600);
+      });
+    }
+    function open(id, keepScroll) {
       var it = items.filter(function (x) { return x.id === id; })[0];
       if (!it) return;
+      openId = id;
       $$('.gal-card', grid).forEach(function (c) { c.classList.toggle('on', +c.getAttribute('data-id') === id); });
-      detail.innerHTML = '<div class="gal-detail"><a class="gal-big" href="' + it.url + '" target="_blank" rel="noopener"><img src="' + it.url + '" alt=""></a>' +
+      var oldBig = $('.gal-big img', detail);
+      var ready = oldBig && oldBig.getAttribute('src') === it.url ? Promise.resolve() : preload(it.url);
+      ready.then(function () { if (openId === id && document.body.contains(detail)) render(it, oldBig, keepScroll); });
+    }
+    function render(it, oldBig, keepScroll) {
+      detail.innerHTML = '<div class="gal-detail"><a class="gal-big" href="' + esc(it.url) + '" target="_blank" rel="noopener"><img' + imgAttrs(it) + ' alt=""></a>' +
         '<div><p class="gal-info">' + esc(it.kind_name + (it.mode ? ' · ' + it.mode : '') + (it.width ? ' · ' + it.width + '×' + it.height : '') + ' · ' + Math.round(it.size / 1024) + ' KB') + '</p>' +
         '<label class="field tl-field"><span class="field-label">类型</span><select class="input select" name="kind_sel">' + Object.keys({ sstv: 1, fax: 1, apt: 1, weather: 1, other: 1 }).map(function (k) {
           return '<option value="' + k + '"' + (k === it.kind ? ' selected' : '') + '>' + ({ sstv: 'SSTV', fax: '气象传真', apt: 'NOAA APT', weather: '气象卫星', other: '其他' })[k] + '</option>';
         }).join('') + '</select></label>' +
         saveFormHtml({ id: it.id, title: it.title, call: it.call, freq: it.freq || '', ts: it.ts ? it.ts.slice(0, 16) : '', note: it.note,
-          extra: '<a class="btn btn-ghost btn-sm" href="' + it.url + '?download=1" download>' + icon('i-down') + '下载</a><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-del>删除</button>' }) + '</div></div>';
+          extra: '<a class="btn btn-ghost btn-sm" href="' + esc(it.url + (it.url.indexOf('?') < 0 ? '?' : '&') + 'download=1') + '" download>' + icon('i-down') + '下载</a><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-del>删除</button>' }) + '</div></div>';
+      var newBig = $('.gal-big img', detail);
+      if (oldBig && oldBig.getAttribute('src') === it.url) newBig.parentNode.replaceChild(oldBig, newBig); else markLoaded(newBig);
       var form = $('form', detail), kindSel = $('[name=kind_sel]', detail);
       initControls(detail);
       wireSaveForm(form, function (data) {
         data.kind = kindSel.value;
-        return api('PUT', '/api/images/' + it.id, data).then(function () { toast('已保存'); return load().then(function () { open(it.id); }); });
+        return api('PUT', '/api/images/' + it.id, data).then(function () { toast('已保存'); return load().then(function () { open(it.id, true); }); });
       }, it.qso_id);
       $('[data-del]', detail).addEventListener('click', function () {
         ask('删除这张图片？', '图片文件会从服务器上删除，无法恢复。', '删除', true).then(function (ok) {
-          if (ok) api('DELETE', '/api/images/' + it.id).then(function () { detail.innerHTML = ''; toast('已删除'); load(); });
+          if (ok) api('DELETE', '/api/images/' + it.id).then(function () { openId = null; detail.innerHTML = ''; toast('已删除'); load(); });
         });
       });
-      detail.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      // 只有详情不在屏幕上时才滚过去；保存后原地刷新，不滚动
+      if (!keepScroll) {
+        var r = detail.getBoundingClientRect();
+        if (r.top > innerHeight - 120 || r.bottom < 80) detail.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      }
     }
     grid.addEventListener('click', function (e) { var c = e.target.closest('[data-id]'); if (c) open(+c.getAttribute('data-id')); });
     $('[data-kind]', box).addEventListener('click', function (e) {
       var b = e.target.closest('[data-v]'); if (!b) return;
       kind = b.getAttribute('data-v'); store('galKind', kind);
       $$('[data-kind] [data-v]', box).forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
-      detail.innerHTML = ''; load();
+      openId = null; detail.innerHTML = ''; load();
     });
     var fileIn = $('[data-file]', box);
     $('[data-import]', box).addEventListener('click', function () { fileIn.click(); });

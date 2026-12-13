@@ -205,6 +205,12 @@ def main():
         iid = json.loads(body)["id"]
         st, body, hd = api("GET", f"/api/images/{iid}/file")
         check("图片返回严格 CSP + nosniff", "sandbox" in hd.get("Content-Security-Policy", "") and hd.get("X-Content-Type-Options") == "nosniff", hd)
+        url = json.loads(api("GET", f"/api/images/{iid}")[1])["url"]
+        check("没带版本号的图片地址不长期缓存", "no-cache" in hd.get("Cache-Control", "") and "immutable" not in hd.get("Cache-Control", ""), hd.get("Cache-Control"))
+        st, body2, hd2 = api("GET", url)
+        check("带版本号的图片地址可长期缓存（私有）", st == 200 and "?v=" in url and "immutable" in hd2.get("Cache-Control", "") and "private" in hd2.get("Cache-Control", ""), (url, hd2.get("Cache-Control")))
+        st, _, hd3 = api("GET", url + "&download=1")
+        check("下载不走长期缓存", st == 200 and "attachment" in hd3.get("Content-Disposition", "") and "immutable" not in hd3.get("Cache-Control", ""), hd3)
         api("DELETE", f"/api/images/{iid}")
     st, body, _ = api("GET", "/api/images/../../settings/file")
     check("图片路径穿越", st in (404,), st)

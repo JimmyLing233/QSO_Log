@@ -2488,7 +2488,7 @@
     { id: 'bands', g: 'ref', icon: 'i-wave', name: '波段速查', desc: '频率范围、各类证书可用功率、FT8 频率', kw: 'band plan 频段 ft4 ft8 频率 功率 操作证' },
     { id: 'tones', g: 'ref', icon: 'i-tone', name: '亚音速查', desc: 'CTCSS 亚音频率与 DCS 数字码', kw: 'ctcss dcs 哑音 亚音频 中继' },
     { id: 'q', g: 'ref', icon: 'i-book', name: 'Q 简语与缩语', desc: '常用 Q 简语、缩语与数字代码', kw: 'qso qth qsl qrz 73 88 cw 缩写' },
-    { id: 'gray', g: 'prop', icon: 'i-sun', name: '灰线与昼夜', desc: '实时昼夜分界线、日出日落时间', kw: 'greyline grayline 日出 日落 晨昏' },
+    { id: 'gray', g: 'prop', icon: 'i-sun', name: '日月与灰线', desc: '昼夜分界线、日出日落；月亮方位仰角、EME 共同可见时段与多普勒', kw: 'greyline grayline 日出 日落 晨昏 月亮 eme 月面反射 moon 多普勒' },
     { id: 'solar', g: 'prop', icon: 'i-spark', name: '太阳与传播', desc: '太阳通量、K 指数与短波传播估算', kw: 'sfi flux k a 指数 黑子 muf 电离层 传播' },
     { id: 'cw', g: 'cw', icon: 'i-key', name: '电码与发报', desc: '电码表、文字转电码播放、速度换算', kw: 'cw morse 摩尔斯 莫尔斯 电码 wpm farnsworth 发报 勤务符号' },
     { id: 'cwpractice', g: 'cw', icon: 'i-ear', name: '抄收练习', desc: 'Koch 法、随机组、呼号、报文，自动核对', kw: 'cw morse koch 练习 抄收 听力 考试' },
@@ -2820,7 +2820,7 @@
     }, 150));
   }
 
-  // ---------------------------------------------------------------- 灰线与昼夜
+  // ---------------------------------------------------------------- 日月与灰线（昼夜、日出日落、月亮与 EME）
   function sunPos(date) {
     var n = date.getTime() / 864e5 - 10957.5;  // 距 J2000.0 的日数
     var L = (280.460 + 0.9856474 * n) % 360, g = rad((357.528 + 0.9856003 * n) % 360);
@@ -2862,12 +2862,21 @@
   function toolGray(box) {
     var mine = myGrid();
     box.innerHTML = '<div class="map-wrap gray-map" data-r="gmap"></div>' +
-      '<div class="gray-legend"><span><i class="lg day"></i>白天</span><span><i class="lg tw"></i>晨昏（灰线）</span><span><i class="lg nt"></i>夜间</span><span><i class="lg sun"></i>太阳直射点</span><span class="gray-time" data-r="gtime"></span></div>' +
+      '<div class="gray-legend"><span><i class="lg day"></i>白天</span><span><i class="lg tw"></i>晨昏（灰线）</span><span><i class="lg nt"></i>夜间</span><span><i class="lg sun"></i>太阳直射点</span><span><i class="lg moon"></i>月下点</span><span class="gray-time" data-r="gtime"></span></div>' +
       '<section class="tl-sec"><div class="tl-grid">' + toolText('ga', '我的网格', { v: mine, ph: 'OM89', max: 8 }) + toolText('gb', '对方网格（可选）', { ph: 'JO62', max: 8 }) + '</div>' +
       '<div class="tl-cards" data-r="gsun"></div></section>' +
-      '<p class="tl-note">灰线（晨昏线）附近 D 层吸收弱，低波段（160 / 80 / 40 m）远距离通联的机会更好。双方同时处在日出或日落前后时最理想。示意图，只画陆地轮廓，不含国界。</p>';
+      '<p class="tl-note">灰线（晨昏线）附近 D 层吸收弱，低波段（160 / 80 / 40 m）远距离通联的机会更好。双方同时处在日出或日落前后时最理想。示意图，只画陆地轮廓，不含国界。</p>' +
+      '<section class="tl-sec"><h3 class="sol-h">月亮与 EME（月面反射）</h3><div class="tl-grid">' + toolNum('gf', '频率', 'MHz', { v: emeFreq(), ph: '144.1' }) + toolNum('gm', '最低仰角', '°', { v: '10', ph: '10' }) + '</div>' +
+      '<div class="tl-cards" data-r="gmoon"></div><div data-r="gwin"></div></section>' +
+      '<p class="tl-note">EME 常见做法：双方约好先后发射（例如 144 MHz 常按约定由东边的台先发 2 分钟、430 MHz 由西边的台先发 2.5 分钟，具体以对方或网上约定为准）；报告用 T（能听出信号）、M（抄到部分呼号）、O（双方呼号都抄到）、RO、RRR；144 MHz 的 JT65 / Q65 等数字模式多在 144.100–144.160 MHz。' +
+      '月亮位置为低精度计算（误差约 0.2° 以内），劣化、天空噪声为粗估，只作安排时间参考。</p>';
+    function emeFreq() {
+      var f = parseFloat(Log.form && Log.form.elements.freq ? Log.form.elements.freq.value : '');
+      return f >= 50 ? String(f) : '144.1';   // 记录页的频率在 VHF 以上就直接用
+    }
     function draw() {
       var now = new Date(), sun = sunPos(now), w = App.world;
+      var mg = QSOCalc.moonGeo(now), moonLon = ((mg.ra - QSOCalc.gmst(now)) % 360 + 540) % 360 - 180;   // 月下点
       var map = $('[data-r="gmap"]', box);
       if (!map) return;
       if (w) {
@@ -2878,7 +2887,8 @@
           '<path class="land" id="gland" d="' + w.land + '" stroke-width=".25"/><use href="#gland" class="land" x="-360"/><use href="#gland" class="land" x="360"/>' +
           '<path class="night n1" d="' + nightPath(sun, 0) + '"/><path class="night n2" d="' + nightPath(sun, -6) + '"/><path class="night n3" d="' + nightPath(sun, -12) + '"/>' +
           '<path class="term" d="' + nightPath(sun, 0).replace(/^M-180 -?\d+L/, 'M').replace(/L180 -?\d+Z$/, '') + '" stroke-width=".5"/>' +
-          '<g transform="translate(' + sun.lon.toFixed(2) + ' ' + (-sun.dec).toFixed(2) + ')" class="sunmark"><circle r="4.2"/><circle r="2"/></g>' + marks + '</svg>';
+          '<g transform="translate(' + sun.lon.toFixed(2) + ' ' + (-sun.dec).toFixed(2) + ')" class="sunmark"><circle r="4.2"/><circle r="2"/></g>' +
+          '<g transform="translate(' + moonLon.toFixed(2) + ' ' + (-mg.dec).toFixed(2) + ')" class="moonmark"><circle r="3.4"/></g>' + marks + '</svg>';
       } else map.innerHTML = '<p class="tl-hint">地图加载中…</p>';
       $('[data-r="gtime"]', box).textContent = 'UTC ' + hm(now) + ' · 直射点 ' + (sun.dec >= 0 ? '北纬 ' : '南纬 ') + fixed(Math.abs(sun.dec), 1) + '°';
       var cards = [['我的位置', $('[name=ga]', box).value], ['对方', $('[name=gb]', box).value]].map(function (x) {
@@ -2894,6 +2904,38 @@
         return '<div class="tl-card"><h3 class="tl-card-h">' + x[0] + ' · <span class="mono">' + esc(x[1].toUpperCase()) + '</span></h3>' + rows.join('') + '</div>';
       }).join('');
       $('[data-r="gsun"]', box).innerHTML = cards || '<p class="tl-hint">填写网格后显示当地日出日落时间。</p>';
+      drawMoon(now);
+    }
+    function drawMoon(now) {
+      var a = gridBox($('[name=ga]', box).value), b = gridBox($('[name=gb]', box).value), mhz = parseFloat($('[name=gf]', box).value) || 144;
+      var minEl = parseFloat($('[name=gm]', box).value); if (!(minEl >= -2 && minEl <= 60)) minEl = 10;
+      var mc = $('[data-r="gmoon"]', box), wc = $('[data-r="gwin"]', box);
+      if (!a) { mc.innerHTML = '<p class="tl-hint">填写我的网格后显示月亮方位、仰角和 EME 条件。</p>'; wc.innerHTML = ''; return; }
+      var st = QSOCalc.emeState(now, mhz, a, b || null);
+      function side(m, title, g) {
+        var up = m.el > 0, rows = [outRow('方位', fixed(m.az, 1) + '°'), outRow('仰角', fixed(m.el, 1) + '°', up ? '' : '在地平线下')];
+        if (up && m.el >= 3 && m.el <= 10) rows.push(outRow('低仰角', '<b class="good">地面增益</b>', '最多约 +6 dB'));
+        rows.push(outRow('距离', Math.round(m.km).toLocaleString() + ' km'));
+        return '<div class="tl-card"><h3 class="tl-card-h">月亮 · ' + title + ' <span class="mono">' + esc(g.toUpperCase()) + '</span></h3>' + rows.join('') + '</div>';
+      }
+      var hz = function (v) { var a2 = Math.abs(v); return (v >= 0 ? '+' : '−') + (a2 >= 1000 ? fixed(a2 / 1000, 2) + ' kHz' : Math.round(a2) + ' Hz'); };
+      var dg = st.degrade, dgTxt = dg < 1.5 ? '很好' : dg < 3 ? '好' : dg < 5 ? '一般' : '较差';
+      var path = [outRow('路径损耗', fixed(st.loss, 1) + ' dB', fixed(mhz, mhz < 1000 ? 1 : 0) + ' MHz'),
+        outRow('近地点差', '+' + fixed(st.perigeeDb, 1) + ' dB', '比最近时多的损耗'),
+        outRow('自己的回波', hz(st.echoDoppler), '多普勒')];
+      if (b) path.push(outRow('收对方', hz(st.doppler), '多普勒'));
+      path.push(outRow('天空噪声', '约 ' + Math.round(st.sky.k) + ' K', Math.abs(st.sky.b) < 10 ? '月亮在银河附近，背景噪声大' : '银纬 ' + fixed(st.sky.b, 0) + '°'));
+      path.push(outRow('日月角距', fixed(st.sunSep, 0) + '°', st.sunSep < 15 ? '<span class="bad">离太阳太近，太阳噪声很大</span>' : ''));
+      path.push(outRow('劣化', fixed(dg, 1) + ' dB', dgTxt));
+      mc.innerHTML = side(st.a, '我方', $('[name=ga]', box).value) + (b ? side(st.b, '对方', $('[name=gb]', box).value) : '') +
+        '<div class="tl-card"><h3 class="tl-card-h">EME 路径</h3>' + path.join('') + '</div>';
+      var win = QSOCalc.moonWindows(now, 24, a, b || null, minEl, 5);
+      wc.innerHTML = '<h3 class="sol-h">未来 24 小时' + (b ? '双方都能看到月亮' : '月亮在仰角 ' + minEl + '° 以上') + '的时段</h3>' +
+        (win.length ? '<div class="tl-table-wrap"><table class="tl-table"><thead><tr><th>开始（UTC）</th><th>结束（UTC）</th><th>时长</th><th>最佳时刻</th><th>' + (b ? '较低一方仰角' : '最高仰角') + '</th></tr></thead><tbody>' +
+          win.map(function (x) {
+            var mins = Math.round((x.end - x.start) / 60000);
+            return '<tr><td class="mono">' + hm(x.start) + '</td><td class="mono">' + hm(x.end) + '</td><td>' + (mins >= 60 ? Math.floor(mins / 60) + ' 小时 ' : '') + (mins % 60) + ' 分</td><td class="mono">' + hm(x.best) + '</td><td>' + fixed(x.bestEl, 0) + '°</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<p class="tl-hint">未来 24 小时没有' + (b ? '共同可见' : '') + '的时段。</p>');
     }
     if (!App.world) api('GET', '/static/world.json').then(function (w) { App.world = w; draw(); }).catch(function () {});
     box.addEventListener('input', debounce(draw, 200));
@@ -3025,7 +3067,7 @@
       '<section class="tl-sec"><h3>天线增益换算</h3><div class="tl-grid">' + toolNum('dbi', '增益', 'dBi', { v: 2.15 }) + toolNum('dbd', '增益', 'dBd') + '</div>' +
         '<p class="tl-hint">半波偶极子相对理想点源的增益为 2.15 dB：dBi = dBd + 2.15。比较天线时先统一单位。</p></section>' +
       '<section class="tl-sec"><h3>视距</h3><div class="tl-grid">' + toolNum('h1', '我方天线高度', 'm（海拔差）', { v: 30 }) + toolNum('h2', '对方天线高度', 'm', { v: 10 }) + '</div><div class="tl-result" data-r="los"></div></section>' +
-      '<p class="tl-note">自由空间路径损耗 FSPL = 20·lg d(km) + 20·lg f(MHz) + 32.45，只适用于无遮挡的视距传播；短波靠电离层反射，不能用它估算。视距按地球半径算出的是光学视距（3.57·(√h₁+√h₂)），考虑大气折射（等效地球半径 4/3）的无线电视距要远约 15%（4.12·(√h₁+√h₂)）。</p>';
+      '<p class="tl-note">自由空间路径损耗 FSPL = 20·lg d(km) + 20·lg f(MHz) + 32.45，只适用于无遮挡的视距传播；短波靠电离层反射，不能用它估算。视距按地球半径算出的是光学视距（3.57·(√h₁+√h₂)），考虑大气折射（等效地球半径 4/3）的无线电视距要远约 15%（4.12·(√h₁+√h₂)）。月面反射（EME）的路径损耗、月亮位置和共同可见时段见 <a href="#tools/gray">日月与灰线</a>。</p>';
     var q = function (n) { return toolFloat($('[name="' + n + '"]', box).value); };
     function link() {
       var f = q('f'), d = q('d'), p = q('p'), lt = q('lt') || 0, gt = q('gt') || 0, gr = q('gr') || 0, lr = q('lr') || 0, sens = q('sens');

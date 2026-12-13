@@ -1441,6 +1441,8 @@ a.tool-item { text-decoration: none; }
 .lg.tw { background: #8d94a8; border-color: #8d94a8; }
 .lg.nt { background: #3b4157; border-color: #3b4157; }
 .lg.sun { background: #f5b301; border-color: #f5b301; }
+.gray-map .moonmark circle { fill: #dfe3ea; stroke: #6b7385; stroke-width: .5; }
+.lg.moon { background: #dfe3ea; border-color: #6b7385; }
 .gray-time { margin-left: auto; font-family: var(--mono); color: var(--ink-2); }
 .tl-empty { text-align: center; padding: 36px 20px; }
 .tl-empty svg { width: 38px; height: 38px; color: var(--accent); }
@@ -2308,3 +2310,6 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 .tl-field input[type="range"] { height: 40px; margin: 0; }
 input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+/* 日月与灰线：说明框与下一节、卡片与“共同可见时段”标题之间留出间距 */
+.tl-note + .tl-sec { margin-top: 22px; }
+.tl-sec .tl-cards + [data-r="gwin"] > .sol-h { margin-top: 18px; }

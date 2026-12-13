@@ -1701,7 +1701,9 @@
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     $('#topbar-title').textContent = $('#view-' + v).getAttribute('data-title');
-    window.scrollTo(0, 0);
+    // 换页面时回到顶部；但在工具页里换工具不跳（否则手机上会先跳到顶、再滑下来）
+    if (!(v === 'tools' && App.prevView === 'tools')) window.scrollTo(0, 0);
+    App.prevView = v;
     if (v === 'log') { loadRecent(); if (window.matchMedia('(min-width: 761px)').matches) Log.form.elements.call.focus(); }
     if (v === 'book') loadBook(true);
     if (v === 'stats') loadStats();
@@ -4177,14 +4179,28 @@
     clearInterval(Tools.timer);
     if (Tools.cleanup) { Tools.cleanup(); Tools.cleanup = null; }
     var panel = $('#tool-panel');
+    // 换工具时先撑住原来的高度：否则清空的一瞬间页面变短，浏览器把滚动位置压到顶部，看起来就是“跳一下”
+    panel.style.minHeight = panel.offsetHeight ? panel.offsetHeight + 'px' : '';
     panel.innerHTML = '<header class="tool-head"><h2>' + t.name + '</h2><p>' + t.desc + '</p></header><div class="tool-body"></div>';
     panel.setAttribute('aria-label', t.name);
     TOOL_FN[cur]($('.tool-body', panel));
-    if (Tools.focusId) {   // 从列表切换工具后，焦点留在列表里刚选的那一项
+    requestAnimationFrame(function () { panel.style.minHeight = ''; });
+    var nav = $('#tool-nav'), sel = $('#tool-nav [data-tool="' + cur + '"]');
+    if (Tools.focusId) {   // 从列表切换工具后，焦点留在列表里刚选的那一项（不让页面跟着滚）
       var f = $('#tool-nav [data-tool="' + Tools.focusId + '"]'); Tools.focusId = null;
-      if (f) f.focus();
+      if (f) f.focus({ preventScroll: true });
     }
-    if (Tools.scrollPanel) { Tools.scrollPanel = false; $('#tool-panel').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }); }
+    // 手机上工具列表是一排横向标签：只在这一排里横向滚动，把选中的移到可见处
+    if (sel && nav.scrollWidth > nav.clientWidth + 4) {
+      var left = sel.offsetLeft - nav.offsetLeft, right = left + sel.offsetWidth;
+      if (left < nav.scrollLeft || right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = Math.max(0, left - 16);
+    }
+    if (Tools.scrollPanel) {
+      // 手机：工具内容的开头已经在屏幕上就不动；不在才直接定位到顶栏下方（不做滑动动画）
+      Tools.scrollPanel = false;
+      var top = panel.getBoundingClientRect().top, bar = $('.topbar'), barH = bar && bar.offsetHeight ? bar.offsetHeight : 0;
+      if (top < barH || top > window.innerHeight * 0.6) window.scrollTo(0, window.pageYOffset + top - barH - 8);
+    }
   }
   function openTool(id, fromNav) {
     if (!TOOL_FN[id]) return;

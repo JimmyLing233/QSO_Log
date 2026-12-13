@@ -19,6 +19,7 @@ if command -v node >/dev/null 2>&1; then
   run "解码器回归（SSTV / APT / 气象传真）" node tests/test_dsp.js
   run "APRS 数据包解析" node tests/test_aprs.js
   run "计算工具数值" node tests/test_calc.js
+  run "CW 智能校正" node tests/test_cwfix.js
   run "SSTV 与第三方实现互通（需 pip install sstv，没有时跳过）" python3 tests/test_sstv_interop.py
   if [ "$1" != "quick" ]; then
     if node -e "require('playwright')" >/dev/null 2>&1; then

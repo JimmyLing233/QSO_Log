@@ -3366,15 +3366,35 @@
       '<div class="tl-grid tl-3 cw-dec-opts">' +
         '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2000 Hz）</option>' +
           [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + '">固定 ' + v + ' Hz</option>'; }).join('') + '</select></label>' +
+        '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + '><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>' +
       '</div>' +
       '<div class="cw-meter"><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span><span class="cw-led" data-d-led aria-hidden="true"></span></div>' +
       '<div class="cw-out mono" data-d-out tabindex="0" role="log" aria-live="polite" aria-label="解码结果"></div>' +
       '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span data-d-calls></span></div>' +
-      '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。</p>';
+      '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。' +
+      '打开“智能校正”后，只在点划或间隔本来就听不准的地方，按通联习惯（Q 简语、缩语、报告、呼号格式、本次已出现的呼号和词）挑最合理的读法，原文已经合理就不动；改过的地方有底色，点一下可以看原文。</p>';
     initControls(box);
     var out = $('[data-d-out]', box), live = null, text = '';
+    // 智能校正：已收完的词（原文 / 校正后）+ 还没收完的部分（直接显示原文）
+    var fx = { on: !!store('cwFix'), words: [], base: '', at: 0, fixer: null };
+    function myCalls() {
+      var S = App.settings || {}, list = [myCall()];
+      (S.profiles || []).forEach(function (p) { list.push(p.call); });
+      (S.operators || []).forEach(function (o) { list.push(o.call); });
+      return list.filter(Boolean);
+    }
+    function fixedText() {
+      return (fx.base + ' ' + fx.words.map(function (w) { return w.out; }).join(' ') + ' ' + text.slice(fx.at)).replace(/\s+/g, ' ').trim();
+    }
+    function fixedHtml() {
+      return esc(fx.base) + (fx.base ? ' ' : '') + fx.words.map(function (w) {
+        return w.changed ? '<mark class="cw-fix" tabindex="0" title="原文：' + esc(w.raw) + '" data-raw="' + esc(w.raw) + '" data-out="' + esc(w.out) + '">' + esc(w.out) + '</mark>' : esc(w.out);
+      }).join(' ') + ' ' + esc(text.slice(fx.at));
+    }
+    function shown() { return fx.on ? fixedText() : text; }
+    $('[data-d-fix]', box).addEventListener('change', function (e) { fx.on = e.target.checked; store('cwFix', fx.on); render(); });
     function render(st) {
-      out.textContent = text;
+      if (fx.on) out.innerHTML = fixedHtml(); else out.textContent = text;
       out.scrollTop = out.scrollHeight;
       if (st) {
         $('[data-d-hz]', box).textContent = st.hz ? st.hz + ' Hz' : '—';
@@ -3382,13 +3402,26 @@
         $('[data-d-snr]', box).textContent = st.snr ? Math.round(st.snr) + ' dB' : '—';
       }
       // DE 后面的呼号
-      var calls = [], re = /\bDE\s+([A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?)/g, m;
-      while ((m = re.exec(text))) if (calls.indexOf(m[1]) < 0) calls.push(m[1]);
+      var calls = [], re = /\bDE\s+([A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?)/g, m, src = shown();
+      while ((m = re.exec(src))) if (calls.indexOf(m[1]) < 0) calls.push(m[1]);
       $('[data-d-calls]', box).innerHTML = calls.slice(-4).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
     }
     function makeDec() {
       var hz = +$('[data-d="hz"]', box).value || 0;
-      return new QSODSP.CWDecoder(CW_DEC_RATE, { hz: hz, onChar: function (c, st) { text += c; if (text.length > 4000) text = text.slice(-3000); render(st); }, onRewrite: function (t, st) { if (text.length <= t.length + 50) { text = t; render(st); } } });   // 摸清速度和间隔规律后重断开头
+      fx.fixer = window.QSOCWFix ? new QSOCWFix.Fixer({ calls: myCalls() }) : null;
+      return new QSODSP.CWDecoder(CW_DEC_RATE, { hz: hz,
+        onChar: function (c, st) {
+          text += c;
+          if (text.length > 4000) { var cut = text.length - 3000; text = text.slice(cut); fx.at = Math.max(0, fx.at - cut); fx.base = ''; fx.words = fx.words.slice(-400); }
+          render(st);
+        },
+        onRewrite: function (t, st) { if (text.length <= t.length + 50) { var cut = t.lastIndexOf(' ') + 1; text = t; fx.base = t.slice(0, cut).trim(); fx.words = []; fx.at = cut; render(st); } },   // 摸清速度和间隔规律后重断开头（还没收完的那个词留着，收完再交给校正）
+        onWord: function (pk) {   // 一个词收完：交给智能校正（开关关着也照样算，打开时立即可用）
+          if (!fx.fixer) return;
+          var r = fx.fixer.word(pk);
+          for (var k = 0; k < (r.mergePrev || 0) && fx.words.length; k++) fx.words.pop();
+          fx.words.push(r); fx.at = text.length;
+        } });
     }
     function stopLive() {
       if (!live) return;
@@ -3427,7 +3460,7 @@
       var f = fileIn.files[0]; fileIn.value = '';
       if (!f) return;
       if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
-      text = ''; render();
+      text = ''; fx.words = []; fx.base = ''; fx.at = 0; render();
       out.textContent = '正在读取 ' + f.name + ' …';
       f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
         var d = makeDec(), pos = 0;
@@ -3442,8 +3475,10 @@
       }).catch(function (e) { out.textContent = e.message; });
     });
     box.addEventListener('click', function (e) {
-      if (e.target.closest('[data-d-clear]')) { text = ''; render(); return; }
-      if (e.target.closest('[data-d-copy]')) { if (navigator.clipboard) navigator.clipboard.writeText(text.trim()).then(function () { toast('已复制'); }); return; }
+      if (e.target.closest('[data-d-clear]')) { text = ''; fx.words = []; fx.base = ''; fx.at = 0; render(); return; }
+      if (e.target.closest('[data-d-copy]')) { if (navigator.clipboard) navigator.clipboard.writeText(shown().trim()).then(function () { toast('已复制'); }); return; }
+      var mk = e.target.closest('mark.cw-fix');
+      if (mk) { var showRaw = mk.textContent === mk.getAttribute('data-out'); mk.textContent = mk.getAttribute(showRaw ? 'data-raw' : 'data-out'); mk.classList.toggle('raw', showRaw); return; }
       var c = e.target.closest('[data-d-call]');
       if (c) {
         var call = c.getAttribute('data-d-call');

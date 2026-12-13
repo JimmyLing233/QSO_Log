@@ -2313,3 +2313,8 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* 日月与灰线：说明框与下一节、卡片与“共同可见时段”标题之间留出间距 */
 .tl-note + .tl-sec { margin-top: 22px; }
 .tl-sec .tl-cards + [data-r="gwin"] > .sol-h { margin-top: 18px; }
+/* CW 智能校正：改动过的词（点一下看原文） */
+.cw-out mark.cw-fix { white-space: nowrap; background: color-mix(in srgb, var(--accent) 18%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; cursor: pointer; }
+.cw-out mark.cw-fix.raw { background: var(--warn-soft); color: var(--warn); }
+.cw-fix-sw { align-self: end; min-height: 40px; }
+.cw-fix-sw em { display: block; font-style: normal; font-size: 12px; }

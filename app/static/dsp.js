@@ -1061,7 +1061,8 @@
     this.recentMarks = []; this.recentGaps = []; this.ticks = 0; this.lens = []; this.igaps = []; this.allGaps = []; this.cut = null;
     this.bw = 0; this.setBw();
     this.text = '';
-    this.ev = []; this.evAt = 0; this.evTextAt = 0;   // 开头一段的点划 / 间隔长度：速度、间隔规律摸清后重新断一遍字
+    this.ev = []; this.evAt = 0; this.evTextAt = 0;
+    this.wev = []; this.wraw = ''; this.wgap = 0;   // 开头一段的点划 / 间隔长度：速度、间隔规律摸清后重新断一遍字
   }
   // 找音调：把最近 1 秒分成 25 ms 一段，对 300–2000 Hz 每 10 Hz 算各段的功率。
   // CW 信号时有时无，各段功率高低差别大；不间断的载波各段都一样，噪声则差别小——按“高段与低段之差”打分，
@@ -1228,7 +1229,13 @@
     var on = want, len = this.run - this.pend + ms;
     if (on) { this.mpk = 0; this.mcnt = 0; this.lone = !this.lens.length && (!this.text || this.text.slice(-1) === ' '); }   // 词首的点划
     this.on = on; this.run = this.pend; this.pend = 0;
-    if (this.ev && this.hz && !(this.lockQ < 2.5)) this.ev.push(on ? -len : len);   // 正数是点划，负数是间隔
+    if (this.ev && this.hz && !(this.lockQ < 2.5)) this.ev.push(on ? -len : len);
+    // 给智能校正：本词里每个点划和间隔的长度（点划附带相对电平，衰落时更不确定）
+    if (this.cb.onWord && this.hz && !(this.lockQ < 2.5)) {
+      if (!on) this.wev.push({ m: 1, len: len, q: this.sig > 0 ? Math.min(2, this.mpk / this.sig) : 1 });
+      else if (this.wev.length) this.wev.push({ m: 0, len: len });
+      else this.wgap = len;   // 本词前面的间隔（判断是不是和上一个词连在一起）
+    }   // 正数是点划，负数是间隔
     if (!on) this.mark(len);
     else {
       // 字间隔：记下实际长度（Farnsworth 慢速练习时字间隔会拉得很长）
@@ -1373,6 +1380,7 @@
     if (!this.inReseg && this.hz && this.lockQ < 2.5 && ch !== ' ') { this.tent = null; return; }
     if (this.tent) { var t = this.tent; this.tent = null; if (ch !== ' ') this.emit(t); }
     if (ch === ' ' && (!this.text || this.text.slice(-1) === ' ')) return;
+    if (!this.inReseg) { if (ch === ' ') this.flushWord(); else this.wraw += ch; }
     this.text += ch;
     if (this.ev) { this.evAt = this.ev.length; this.evTextAt = this.text.length; }
     if (this.cb.onChar) this.cb.onChar(ch, this.status());
@@ -1409,6 +1417,15 @@
       if (this.cb.onRewrite) this.cb.onRewrite(this.text, this.status());
     }
   };
+  // 一个词收完：把原始结果和测得的长度交给智能校正（cwfix.js）
+  CWDecoder.prototype.flushWord = function () {
+    if (this.cb.onWord && (this.wraw || this.wev.length)) {
+      var gc = this.gapClass, u = this.unit();
+      this.cb.onWord({ raw: this.wraw, ev: this.wev, gapBefore: this.wgap,
+        p: { u: u, dit: this.dit, cut: this.cut || this.dit * 2, bias: this.bias(), t1: gc ? gc[0] : u * 2, t2: gc ? gc[1] : this.wordGap() } });
+    }
+    this.wev = []; this.wraw = ''; this.wgap = 0;
+  };
   CWDecoder.prototype.status = function () {
     // 门限会让点显得偏短、间隔偏长：速度按“点长 + 点内间隔”的平均算
     var unit = this.ig ? (this.dit + this.ig) / 2 : this.dit;
@@ -1418,6 +1435,7 @@
     if (this.on) { this.mark(this.run); this.on = false; this.run = 0; }
     if (this.lens.length) this.endChar();
     this.tent = null;
+    this.flushWord();
   };
   function sstvYuv(r, g, b) { var Y = 0.299 * r + 0.587 * g + 0.114 * b; return [Y, (b - Y) * 0.564 + 128, (r - Y) * 0.713 + 128]; }
   // FSK ID 可用的字符：大写字母、数字、/ 和 -，最多 16 个

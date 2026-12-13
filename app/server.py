@@ -1700,6 +1700,22 @@ def restore_from(upload_path):
         shutil.rmtree(work, ignore_errors=True)
 
 
+SNAPSHOT_KEEP = 10
+
+
+def prune_backups():
+    """每天的自动备份（qsolog-YYYYMMDD.db）保留 BACKUP_KEEP 份；升级、恢复、批量删除前的快照（qsolog-before-*）按时间另外保留最近 10 份。"""
+    items = list_backups()
+    daily = [b for b in items if re.fullmatch(r"qsolog-\d{8}\.db", b["name"])]
+    snaps = sorted((b for b in items if b["name"].startswith("qsolog-before-")),
+                   key=lambda b: os.path.getmtime(os.path.join(BACKUP_DIR, b["name"])), reverse=True)
+    for old in daily[BACKUP_KEEP:] + snaps[SNAPSHOT_KEEP:]:
+        try:
+            os.remove(os.path.join(BACKUP_DIR, old["name"]))
+        except OSError:
+            pass
+
+
 def list_backups():
     try:
         names = sorted((n for n in os.listdir(BACKUP_DIR) if n.endswith(".db")), reverse=True)
@@ -1734,8 +1750,7 @@ def backup_loop():
                 os.replace(tmp, path)
                 fsync_dir(BACKUP_DIR)
                 log.info("自动备份完成：%s", name)
-            for old in list_backups()[BACKUP_KEEP:]:
-                os.remove(os.path.join(BACKUP_DIR, old["name"]))
+            prune_backups()
         except Exception:  # noqa: BLE001 — 备份失败不应影响主服务
             log.exception("自动备份失败")
         time.sleep(3600)
@@ -3245,57 +3260,73 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     "eqsl_sent": QSL, "eqsl_rcvd": QSL, "qsl_sent_via": {"", "B", "D", "E", "M"}}
 
     def api_post_qsobatch(self, route, params):
-        """批量操作：ids 为记录编号列表；action 为 set（改 QSL 状态）、fill_my（补我方网格）或 delete。"""
+        """批量操作：ids 为记录编号列表；action 为 set（改 QSL 状态）、fill_my（补我方网格）、export（导出 ADIF）或 delete。"""
         data = self.read_json()
         if not isinstance(data, dict):
             raise ApiError(400, "请求格式不正确")
         ids = data.get("ids")
         if not isinstance(ids, list) or not ids or len(ids) > 5000 or \
-                not all(isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in ids):
+                not all(isinstance(i, int) and not isinstance(i, bool) and 0 < i < 2 ** 53 for i in ids):
             raise ApiError(400, "请选择要操作的记录（一次最多 5000 条）")
         ids = sorted(set(ids))
         action = data.get("action")
-        marks = ",".join("?" * len(ids))
+        if action not in ("set", "fill_my", "export", "delete"):
+            raise ApiError(400, "未知的批量操作")
+        vals, home = {}, {}
+        if action == "set":
+            vals = data.get("set")
+            if not isinstance(vals, dict) or not vals:
+                raise ApiError(400, "没有要修改的内容")
+            for k, v in vals.items():
+                if k not in self.BATCH_FIELDS or not isinstance(v, str) or v not in self.BATCH_FIELDS[k]:
+                    raise ApiError(400, f"不能批量修改 {k}")
+        if action == "fill_my":
+            home = home_place()
+            if not home:
+                raise ApiError(400, "请先在“设置 → 台站配置”的常用地址里填写本台网格")
+        if action == "delete":
+            # 批量删除前先备份一次数据库，误删可以从“设置 → 备份”找回
+            name = f"qsolog-before-batch-delete-{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}.db"
+            try:
+                make_backup(os.path.join(BACKUP_DIR, name))
+            except (OSError, sqlite3.Error) as e:
+                raise ApiError(500, f"删除前备份失败，没有删除：{e}") from None
+            prune_backups()
+        # 每批最多 500 个编号，不受 SQLite 单条语句参数个数的限制
+        chunks = [ids[i:i + 500] for i in range(0, len(ids), 500)]
+        changed, rows_out, now = 0, [], now_iso()
+        place_cols = MY_PLACE_KEYS + ("my_qth", "distance")
         with connect() as conn:
-            if action == "set":
-                vals = data.get("set")
-                if not isinstance(vals, dict) or not vals:
-                    raise ApiError(400, "没有要修改的内容")
-                for k, v in vals.items():
-                    if k not in self.BATCH_FIELDS or not isinstance(v, str) or v not in self.BATCH_FIELDS[k]:
-                        raise ApiError(400, f"不能批量修改 {k}")
-                keys = sorted(vals)
-                cur = conn.execute(f"UPDATE qso SET {','.join(f'{k}=?' for k in keys)}, updated_at=? WHERE id IN ({marks})",
-                                   [vals[k] for k in keys] + [now_iso()] + ids)
-                changed = cur.rowcount
-            elif action == "fill_my":
-                home = home_place()
-                if not home:
-                    raise ApiError(400, "请先在“设置 → 台站配置”的常用地址里填写本台网格")
-                changed = 0
-                for row in conn.execute(f"SELECT * FROM qso WHERE id IN ({marks})", ids).fetchall():
-                    q = row_to_qso(row)
-                    if fill_my_place(q, home):
-                        cols = MY_PLACE_KEYS + ("my_qth", "distance")
-                        conn.execute(f"UPDATE qso SET {','.join(f'{c}=?' for c in cols)}, updated_at=? WHERE id=?",
-                                     [q[c] for c in cols] + [now_iso(), q["id"]])
-                        changed += 1
-            elif action == "export":   # 导出所选记录为 ADIF（例如只把这一批交给 TQSL 上传 LoTW）
-                rows = conn.execute(f"SELECT * FROM qso WHERE id IN ({marks}) ORDER BY ts ASC, id ASC", ids).fetchall()
-                stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
-                created = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d %H%M%S")
-                head = (f"QSO Log ADIF export\n{adif_field('ADIF_VER', '3.1.4')}\n"
-                        f"{adif_field('PROGRAMID', 'QSOLog')}\n{adif_field('PROGRAMVERSION', APP_VERSION)}\n"
-                        f"{adif_field('CREATED_TIMESTAMP', created)}\n<EOH>\n\n")
-                body = (head + "".join(qso_to_adif(r) for r in rows)).encode("utf-8")
-                return self.send(200, body, "application/octet-stream", {
-                    "Content-Disposition": f'attachment; filename="qsolog-selected-{stamp}.adi"', "Cache-Control": "no-store"})
-            elif action == "delete":
-                cur = conn.execute(f"DELETE FROM qso WHERE id IN ({marks})", ids)
-                conn.execute(f"UPDATE images SET qso_id=NULL WHERE qso_id IN ({marks})", ids)
-                changed = cur.rowcount
-            else:
-                raise ApiError(400, "未知的批量操作")
+            for chunk in chunks:
+                marks = ",".join("?" * len(chunk))
+                if action == "set":
+                    keys = sorted(vals)
+                    cur = conn.execute(f"UPDATE qso SET {','.join(f'{k}=?' for k in keys)}, updated_at=? WHERE id IN ({marks})",
+                                       [vals[k] for k in keys] + [now] + chunk)
+                    changed += cur.rowcount
+                elif action == "fill_my":
+                    for row in conn.execute(f"SELECT * FROM qso WHERE id IN ({marks})", chunk).fetchall():
+                        q = row_to_qso(row)
+                        if fill_my_place(q, home):
+                            conn.execute(f"UPDATE qso SET {','.join(f'{c}=?' for c in place_cols)}, updated_at=? WHERE id=?",
+                                         [q[c] for c in place_cols] + [now, q["id"]])
+                            changed += 1
+                elif action == "export":
+                    rows_out += conn.execute(f"SELECT * FROM qso WHERE id IN ({marks})", chunk).fetchall()
+                else:
+                    cur = conn.execute(f"DELETE FROM qso WHERE id IN ({marks})", chunk)
+                    conn.execute(f"UPDATE images SET qso_id=NULL WHERE qso_id IN ({marks})", chunk)
+                    changed += cur.rowcount
+        if action == "export":   # 导出所选记录为 ADIF（例如只把这一批交给 TQSL 上传 LoTW）
+            rows_out.sort(key=lambda r: (r["ts"], r["id"]))
+            stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+            created = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d %H%M%S")
+            head = (f"QSO Log ADIF export\n{adif_field('ADIF_VER', '3.1.4')}\n"
+                    f"{adif_field('PROGRAMID', 'QSOLog')}\n{adif_field('PROGRAMVERSION', APP_VERSION)}\n"
+                    f"{adif_field('CREATED_TIMESTAMP', created)}\n<EOH>\n\n")
+            body = (head + "".join(qso_to_adif(r) for r in rows_out)).encode("utf-8")
+            return self.send(200, body, "application/octet-stream", {
+                "Content-Disposition": f'attachment; filename="qsolog-selected-{stamp}.adi"', "Cache-Control": "no-store"})
         self.json(200, {"ok": True, "changed": changed})
 
     def api_post_fillmy(self, route, params):

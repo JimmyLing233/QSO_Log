@@ -379,8 +379,20 @@ def main():
         check("批量操作拒绝：" + why, st == 400, st)
     st, body, hd = api("POST", "/api/qsobatch", {"ids": ids[:2], "action": "export"})
     check("导出所选为 ADIF", st == 200 and body.count(b"<EOR>") == 2 and "selected" in hd.get("Content-Disposition", ""), body[:80])
+    for bad, why in (({"ids": [2 ** 63], "action": "set", "set": {"qsl_sent": "Y"}}, "超大编号"),
+                     ({"ids": [True], "action": "delete"}, "布尔值当编号"),
+                     ({"ids": list(range(1, 5002)), "action": "set", "set": {"qsl_sent": "Y"}}, "超过 5000 条"),
+                     ({"ids": ids, "action": "set", "set": {"qsl_sent": ["Y"]}}, "值不是字符串"),
+                     ({"ids": ids, "action": "set", "set": {"qsl_sent=1,call": "Y"}}, "字段名注入")):
+        st, _, _ = api("POST", "/api/qsobatch", bad)
+        check("批量操作拒绝：" + why, st == 400, st)
+    st, body, _ = api("POST", "/api/qsobatch", {"ids": list(range(1, 1300)), "action": "set", "set": {"eqsl_sent": "N"}})
+    check("批量修改：超过 500 个编号分批处理", st == 200, body[:80])
+    before = set(os.listdir(os.path.join(DATA, "backups"))) if os.path.isdir(os.path.join(DATA, "backups")) else set()
     st, body, _ = api("POST", "/api/qsobatch", {"ids": ids, "action": "delete"})
     check("批量删除", st == 200 and json.loads(body)["changed"] == 4, body[:80])
+    after = set(os.listdir(os.path.join(DATA, "backups")))
+    check("批量删除前自动备份", any(n.startswith("qsolog-before-batch-delete-") for n in after - before), sorted(after - before))
     st, body, _ = api("GET", "/api/qso?q=BAT")
     check("批量删除后查不到", json.loads(body)["total"] == 0)
 

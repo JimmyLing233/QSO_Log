@@ -1353,8 +1353,8 @@ body.pad-open .main { padding-bottom: 300px; }
 .tools { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .tool-side { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 40px); }
 .tool-search { flex: none; }
-.tool-nav { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; padding: 2px; margin: -2px; scrollbar-width: thin; }
-.tool-group { display: flex; flex-direction: column; gap: 2px; }
+.tool-nav { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; padding: 2px; margin: -2px; scrollbar-width: thin; }
+.tool-group { display: flex; flex-direction: column; gap: 6px; }
 .tool-group + .tool-group { margin-top: 8px; }
 .tool-gh { margin: 4px 12px 2px; font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--ink-3); }
 .tool-none { padding: 12px; color: var(--ink-3); font-size: 13px; }
@@ -1394,6 +1394,8 @@ a.tool-item { text-decoration: none; }
 .tl-warn { margin: 8px 0 0; font-size: 13px; color: var(--warn); }
 .tl-note { margin: 16px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); font-size: 12.5px; color: var(--ink-2); line-height: 1.7; }
 .tl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+/* 输入框下面紧跟的结果、表格、卡片之间留出间距 */
+.tl-grid + .tl-cards, .tl-grid + .tl-grid, .tl-grid + .tl-table-wrap, .tl-sec > .tl-cards:not(:first-child) { margin-top: 14px; }
 .tl-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface); }
 .tl-card .tl-card-h { margin: 0 0 4px; font-size: 13.5px; font-weight: 650; }
 .tl-path { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
@@ -2297,3 +2299,6 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 .cw-led.on { background: var(--good); }
 .cw-out { min-height: 140px; max-height: 320px; overflow-y: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); font-size: 15px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
 .cw-dec-opts { margin-top: 14px; }
+
+/* APRS 信标：按钮行和生成结果之间留出间距 */
+.btn-row + [data-r="gen"] { margin-top: 14px; }

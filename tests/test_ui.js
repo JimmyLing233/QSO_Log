@@ -174,6 +174,14 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
     await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(150);
     check('读屏：换页念出标题、焦点到页标题；单选组方向键切换', nav.title === '统计 · QSO Log' && nav.focus === 'H1 统计' && r1 !== r0 + ':true' && /:true$/.test(r1), JSON.stringify({ nav, r0, r1 }));
 
+    // ---- 系统“增强对比度”自动生效
+    const hc = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: 'zh-CN', contrast: 'more', storageState: await ctx.storageState() });
+    const hp = await hc.newPage();
+    await hp.goto(U + '/#log'); await hp.waitForSelector('#shell:not([hidden])');
+    const hv = await hp.evaluate(() => ({ attr: document.documentElement.getAttribute('data-contrast'), ink3: getComputedStyle(document.documentElement).getPropertyValue('--ink-3').trim() }));
+    await hc.close();
+    check('系统打开“增强对比度”时自动加深文字和边框', hv.attr === 'more' && hv.ink3 === '#3d3b35', JSON.stringify(hv));
+
     // ---- 手机
     const m = await browser.newContext(Object.assign({}, devices['iPhone 13'], { locale: 'zh-CN', storageState: await ctx.storageState() }));
     const mp = await m.newPage();

@@ -584,6 +584,10 @@
     root.setAttribute('data-size', size);
     root.setAttribute('data-motion', motion);
     if (cvd === 'on') root.setAttribute('data-cvd', 'on'); else root.removeAttribute('data-cvd');
+    // 对比度：手动“增强”，或跟随系统的“增强对比度”（prefers-contrast: more）
+    var contrast = store('contrast') || 'auto', sysMore = window.matchMedia && matchMedia('(prefers-contrast: more)').matches;
+    if (contrast === 'more' || (contrast === 'auto' && sysMore)) root.setAttribute('data-contrast', 'more'); else root.removeAttribute('data-contrast');
+    $$('[data-contrast-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-contrast-opt') === contrast)); });
     $$('[data-cvd-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-cvd-opt') === cvd)); });
     $$('[data-theme-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-theme-opt') === t)); });
     $$('[data-size-opt]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-size-opt') === size)); });
@@ -2340,6 +2344,11 @@
     $$('[data-cvd-opt]').forEach(function (b) {
       b.addEventListener('click', function () { store('cvd', b.getAttribute('data-cvd-opt')); applyTheme(); });
     });
+    $$('[data-contrast-opt]').forEach(function (b) {
+      b.addEventListener('click', function () { store('contrast', b.getAttribute('data-contrast-opt')); applyTheme(); });
+    });
+    // 系统里切换“增强对比度”时立即跟上
+    if (window.matchMedia) { var mq = matchMedia('(prefers-contrast: more)'); if (mq.addEventListener) mq.addEventListener('change', function () { applyTheme(); }); }
     $('#password-form').addEventListener('submit', function (e) {
       e.preventDefault();
       var f = this, err = $('.form-error', f);

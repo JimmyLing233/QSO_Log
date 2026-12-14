@@ -4708,10 +4708,14 @@
     if (tabBtn) tabBtn.addEventListener('click', function () { if (live) { stopLive(); return; } startLive(true); });
     if (startBtn) startBtn.addEventListener('click', function () { if (live) { stopLive(); return; } startLive(false); });
     function startLive(fromTab) {
-      (fromTab ? getTabAudio() : navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })).then(function (stream) {
+      // 隐藏选项（默认关，界面上没有开关）：localStorage 里 qsolog.sstvAgc 设为 true 时，请浏览器做自动增益（只对麦克风；回声消除、降噪仍关）。
+      // 调频信号的图像在频率里，音量被调整不影响解码；有的浏览器 / 系统会因此调低麦克风音量、减少削波，有的只做数字增益、没有效果。
+      // 这只是“理想值”约束：浏览器不支持就忽略，不会报错
+      var agc = store('sstvAgc') === true;
+      (fromTab ? getTabAudio() : navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: agc } })).then(function (stream) {
         var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
         var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1);
-        var rs = new QSODSP.Resampler(actx.sampleRate, SSTV_RATE), d = makeDecoder(false);
+        var rs = new QSODSP.Resampler(actx.sampleRate, SSTV_RATE), d = makeDecoder(false); var clipHist = [], clipWarned = false;
         var wfall = makeWaterfall($('[data-wf]', box), SSTV_RATE, 1000, 2500, [1200, 1500, 1900, 2300]), level = $('[data-level]', box);
         live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d };
         proc.onaudioprocess = function (ev) {
@@ -4721,6 +4725,9 @@
           var pk = 0; for (var i = 0; i < x.length; i += 4) { var a2 = Math.abs(x[i]); if (a2 > pk) pk = a2; }
           level.style.width = Math.min(100, pk * 100).toFixed(0) + '%';
           level.className = pk > 0.95 ? 'clip' : pk < 0.05 ? 'low' : '';
+          // 持续削波（最近约 3 秒里一半以上的音频块到顶）：提醒一次调小音量。轻度削波解码仍正常，严重时图上会出现细密的斜纹
+          clipHist.push(pk > 0.98 ? 1 : 0); if (clipHist.length > 36) clipHist.shift();
+          if (!clipWarned && clipHist.length >= 36 && clipHist.reduce(function (s2, v) { return s2 + v; }, 0) > 18) { clipWarned = true; toast('输入音量过大（削波），把电台或电脑的音量调小一点，电平条停在中间偏右最好', 'warn'); }
           wfall.push(y);   // 瀑布图：1000–2500 Hz
         };
         src.connect(proc); proc.connect(actx.destination);

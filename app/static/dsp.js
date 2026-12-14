@@ -693,10 +693,19 @@
   // 所以每行都在图像进行中实测，噪声小用快速解调（细节清楚），噪声大逐渐换回 850 Hz（干净）
   SSTVDecoder.prototype.lineNoise = function (st) {
     var m = this.mode, ms = this.ms, a = st + m.syncAt * ms + 1.2 * ms, b = st + (m.syncAt + m.syncLen) * ms - 1.2 * ms, pw = m.tpx * ms * 1.5, v = [];
-    for (var t = a; t + pw <= b; t += pw / 2) v.push(wmean(this.f, this.pr, this.pq, this.demod.center, this.fs, t, t + pw));
-    if (v.length < 3) return null;
-    var mu = 0, q = 0; v.forEach(function (x) { mu += x; }); mu /= v.length; v.forEach(function (x) { q += (x - mu) * (x - mu); });
-    return Math.sqrt(q / (v.length - 1));
+    var self = this;
+    function sd(F, P, Q, c) {
+      var v = [];
+      for (var t = a; t + pw <= b; t += pw / 2) v.push(wmean(F, P, Q, c, self.fs, t, t + pw));
+      if (v.length < 3) return null;
+      var mu = 0, q = 0; v.forEach(function (x) { mu += x; }); mu /= v.length; v.forEach(function (x) { q += (x - mu) * (x - mu); });
+      return Math.sqrt(q / (v.length - 1));
+    }
+    var w = sd(this.f, this.pr, this.pq, this.demod.center);
+    // 音量过大削波时，1200 Hz 同步脉冲的 3 次谐波（3600 Hz）落进快速解调的通带，同步上的读数来回跳，会被误当成噪声大。
+    // 850 Hz 那一路看不到这个谐波：真噪声在快速一路上最多约是它的 2.4 倍，超过 3 倍的部分不算
+    if (w != null && this.nd) { var n2 = sd(this.nf, this.npr, this.npq, this.nd.center); if (n2 != null) w = Math.min(w, 3 * n2); }
+    return w;
   };
   // ---- 没有 VIS（录音 / 视频从图像中间开始、VIS 被切掉或没收到）：找等间隔的 1200 Hz 同步脉冲，
   // 按行周期和脉冲长度在模式表里对上号，连续 8 行以上对得上才开始，从对上的那一行往下画
@@ -755,6 +764,8 @@
     this.syncs = []; this.lost = 0; this.edges = []; this.ecorr = 0; this.r36v = null; this.noise = []; this.lw = null; this.lws = []; this.echoTry = 0; this.echoWins = []; this.echoCands = [];
     this.img = new Uint8ClampedArray(m.w * m.h * 4);
     this.chroma = [];
+    // 亮度 + 色差模式：先按窄范围显示，边收边看发送方实际用哪种（decideRange）
+    this.range = this.cb.range || 'studio'; this.rawY = /^(yuv|pd|r36)$/.test(m.color) ? new Uint8ClampedArray(m.w * m.h) : null;
     if (this.echo) { this.applyEcho(null); this.echo = null; }   // 上一幅图的反射参数不沿用，这幅重新估
     if (this.cb.dual === false && this.nd) this.nd = this.nf = this.npr = this.npq = null;   // 设备跟不上时只留一路解调
     if (this.cb.onStart) this.cb.onStart(m, code);
@@ -830,6 +841,24 @@
   };
   SSTVDecoder.prototype.lineStart = function (n) { return this.timing && n < this.timing.length ? this.timing[n] : this.t0 + n * this.period; };
 
+  // 发送方用的亮度范围：真正的黑色 / 白色背景在原始亮度直方图上会形成尖峰（噪声对称地散在两侧）。
+  // 暗峰在 16 附近、亮峰在 235 附近 → 窄范围（MMSSTV、QSSTV、国际空间站等，最常见）；暗峰在 0–7、亮峰在 248 以上 → 全范围。
+  // 看不出来（图里没有纯黑纯白）时保持窄范围。被削到 0 / 255 的那一格不算（噪声大时窄范围的黑也会被削到 0）
+  SSTVDecoder.prototype.decideRange = function (rows) {
+    if (!this.rawY || this.cb.range) return false;
+    var W = this.mode.w, N = Math.min(this.rawY.length, rows * W), h = new Float64Array(256), i;
+    if (N < W * 24) return false;
+    for (i = 0; i < N; i++) h[this.rawY[i]]++;
+    var sm = function (k) { var t = 0, c = 0; for (var j = k - 2; j <= k + 2; j++) if (j >= 1 && j <= 254) { t += h[j]; c++; } return c ? t / c : 0; };
+    function peak(a, b) { var best = -1, bv = 0; for (var k = a; k <= b; k++) { var v = sm(k); if (v > bv) { bv = v; best = k; } } return { at: best, share: bv * 5 / N }; }
+    var lo = peak(1, 40), hi = peak(215, 254), full = 0, studio = 0;
+    if (lo.share > 0.01) { if (lo.at <= 7) full++; else if (lo.at >= 11 && lo.at <= 24) studio++; }
+    if (hi.share > 0.01) { if (hi.at >= 248) full++; else if (hi.at >= 226 && hi.at <= 242) studio++; }
+    var want = full > studio ? 'full' : 'studio';
+    if (root.QSODSP_DEBUG) root.QSODSP_DEBUG('range', want, JSON.stringify(lo), JSON.stringify(hi));
+    if (want === this.range) return false;
+    this.range = want; return true;
+  };
   SSTVDecoder.prototype.lineWeight = function (n) {
     if (!this.nd) return;
     var sg = this.lineNoise(this.lineStart(n) + (this.ecorr || 0)); if (sg != null) this.noise.push(sg);
@@ -850,6 +879,7 @@
       this.renderLine(n);
       this.next++;
       if (this.cb.onLine) this.cb.onLine(this, n);
+      if (n === 47 && this.decideRange(m.color === 'pd' ? 96 : 48)) for (var q = 0; q < this.next; q++) { this.renderLine(q); if (this.cb.onLine) this.cb.onLine(this, q); }
       if (this.lost > 60 && !final && !this.cb.file) {
         var lp = this.period, le = this.lineStart(n) + lp;
         if (this.band.mean(le - 3 * lp, le) < 0.5) { this.done('lost'); return; }   // 频段里已经不是 SSTV 了（停发、换台、只剩噪声）
@@ -894,10 +924,13 @@
       var o = row * W * 4;
       for (var x = 0; x < W; x++) { img[o] = r[x]; img[o + 1] = g[x]; img[o + 2] = b[x]; img[o + 3] = 255; o += 4; }
     }
+    // 亮度 + 色差 → RGB。大多数发送软件用窄范围（黑 16、白 235，色差 16–240），少数用全范围（0–255），见 decideRange
+    var full = self.range === 'full', ky = full ? 1 : 255 / 219, y0 = full ? 0 : 16, kc = full ? 1 : 255 / 224;
     function yuv(row, Y, U, V) {
       var o = row * W * 4;
+      if (self.rawY) self.rawY.set(Y, row * W);
       for (var x = 0; x < W; x++) {
-        var y = Y[x], u = U[x] - 128, v = V[x] - 128;
+        var y = (Y[x] - y0) * ky, u = (U[x] - 128) * kc, v = (V[x] - 128) * kc;
         img[o] = clamp8(y + 1.402 * v); img[o + 1] = clamp8(y - 0.344136 * u - 0.714136 * v); img[o + 2] = clamp8(y + 1.772 * u); img[o + 3] = 255;
         o += 4;
       }
@@ -930,6 +963,7 @@
     // 用全部同步脉冲重新拟合，再按逐行校正后的时间基准重画整幅图
     this.fit();
     this.retime();
+    this.decideRange(m.color === 'pd' ? this.next * 2 : this.next);
     for (var n = 0; n < this.next; n++) this.renderLine(n);
     this.timing = null;
     // 没有 VIS、从中途开始：收到的行先画在上面；如果对方是正常发完的，把它们挪到底部对齐，各行就回到原来的位置
@@ -940,7 +974,7 @@
       for (var z = 3; z < sh * W4; z += 4) im[z] = 255;
     }
     var result = { mode: m, width: m.w, height: m.h, rows: this.noVis && got >= 16 ? m.h : got, data: this.img, reason: why, noVis: !!this.noVis, missingTop: this.noVis ? m.h - got : 0,
-      slant: this.period / (m.line * this.ms), offset: Math.round(this.off) };
+      slant: this.period / (m.line * this.ms), offset: Math.round(this.off), range: this.rawY ? this.range : null };
     this.state = 'search'; this.noVis = false; this.nvPulses = []; this.nvFrom = Math.round(this.lineStart(this.next));
     this.scanFrom = Math.round(this.lineStart(this.next));
     this.fskFrom = Math.max(this.fskFrom || 0, this.scanFrom - Math.round(200 * this.ms));
@@ -1840,7 +1874,9 @@
     this.tent = null;
     this.flushWord();
   };
-  function sstvYuv(r, g, b) { var Y = 0.299 * r + 0.587 * g + 0.114 * b; return [Y, (b - Y) * 0.564 + 128, (r - Y) * 0.713 + 128]; }
+  // 亮度 + 色差模式（Robot、PD、MP）按电视的“窄范围”发：亮度 16–235、色差 16–240（中心 128），与 MMSSTV、QSSTV 等常用软件一致，
+  // 对方收到的图黑白两端不会被削掉、颜色也不会偏艳
+  function sstvYuv(r, g, b) { var Y = 0.299 * r + 0.587 * g + 0.114 * b; return [16 + Y * 219 / 255, 128 + (b - Y) * 0.564 * 224 / 255, 128 + (r - Y) * 0.713 * 224 / 255]; }
   // FSK ID 可用的字符：大写字母、数字、/ 和 -，最多 16 个
   function fskIdText(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9\/-]/g, '').slice(0, 16); }
 

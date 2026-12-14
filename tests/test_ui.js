@@ -119,15 +119,20 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       const pdf = await p.pdf({ preferCSSPageSize: true, printBackground: true });
       check('打印 ' + orient + '：预览页数与 PDF 一致', n >= 2 && pdfPages(pdf) === n && label.includes('/ ' + n), 'preview ' + n + ' pdf ' + pdfPages(pdf) + ' ' + label);
     }
-    // 打印时每页必须是完整的 A4 尺寸（防止屏幕缩放规则误用到打印上）
+    // 打印时：页面不带屏幕预览的缩放；纸张是 A4、方向与所选一致（页面本身宽度跟随纸张、高度跟随内容，每页一张纸由上面的页数检查保证）
     for (const orient of ['landscape', 'portrait']) {
       await p.click('[data-pv-orient] [data-v="' + orient + '"]');
       await p.waitForTimeout(300);
+      // 模拟打印时“纸张方向”按窗口算：量纵向版面时把窗口设成竖的（真实打印按纸张算，纸张方向由样式表指定）
+      if (orient === 'portrait') await p.setViewportSize({ width: 900, height: 1300 });
       await p.emulateMedia({ media: 'print' });
-      const size = await p.$eval('.pv-pages .pg', el => { const r = el.getBoundingClientRect(); return [Math.round(r.width / 96 * 25.4), Math.round(r.height / 96 * 25.4)]; });
+      const tf = await p.$eval('.pv-pages .pg', el => { const s = getComputedStyle(el); return s.transform + ' zoom ' + s.zoom; });
       await p.emulateMedia({ media: 'screen' });
-      const want = orient === 'landscape' ? [297, 209] : [210, 296];
-      check('打印 ' + orient + '：每页为完整 A4', Math.abs(size[0] - want[0]) <= 1 && Math.abs(size[1] - want[1]) <= 1, size.join('×') + ' mm');
+      if (orient === 'portrait') await p.setViewportSize({ width: 1366, height: 900 });
+      const mb = (await p.pdf({ preferCSSPageSize: true })).toString('latin1').match(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)/);
+      const mm = mb ? [Math.round(mb[1] / 72 * 25.4), Math.round(mb[2] / 72 * 25.4)] : [0, 0];
+      const want = orient === 'landscape' ? [297, 210] : [210, 297];
+      check('打印 ' + orient + '：A4 纸张方向正确、页面不缩放', tf === 'none zoom 1' && Math.abs(mm[0] - want[0]) <= 1 && Math.abs(mm[1] - want[1]) <= 1, tf + ' ' + mm.join('×') + ' mm');
     }
     const blank = await p.$$eval('.pv-pages .pg-void', a => a.length);
     check('打印：末页标注“以下空白”', blank >= 1, blank);

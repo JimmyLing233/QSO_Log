@@ -7118,7 +7118,7 @@
     var keep = {}; [idx[0], idx[1], idx[idx.length - 2], idx[idx.length - 1]].forEach(function (k) { keep[k] = 1; });
     return s.split('').map(function (ch, i) { return /[A-Za-z0-9]/.test(ch) && !keep[i] ? '*' : ch; }).join('');
   }
-  function closePrint() { $('#print-view').hidden = true; document.body.classList.remove('printing-view'); }
+  function closePrint() { $('#print-view').hidden = true; document.body.classList.remove('printing-view'); var ol = document.getElementById('pv-orient-css'); if (ol) ol.parentNode.removeChild(ol); }
 
   function certText(c, hide) {
     if (!c || !c['class']) return '';
@@ -7145,6 +7145,10 @@
     if (!d) return;
     var land = o.orient !== 'portrait', S = d.station;
     pv.setAttribute('data-orient', land ? 'landscape' : 'portrait');
+    // 纸张方向：纵向时加载一个只写 @page { size: A4 portrait } 的样式表（Safari 不认按页面命名的纸张方向，整页规则各浏览器都认）
+    var ol = document.getElementById('pv-orient-css');
+    if (!land && !ol) { ol = document.createElement('link'); ol.id = 'pv-orient-css'; ol.rel = 'stylesheet'; ol.href = '/static/print-portrait.css'; document.head.appendChild(ol); }
+    else if (land && ol) ol.parentNode.removeChild(ol);
     // 有他人操作或用了其他呼号时，才显示“使用呼号 / 操作员”列
     var multi = d.items.some(function (q) { return (q.operator || q.operator_name) || (q.station_call && q.station_call !== S.call); });
     var ncol = multi ? 12 : 11;
@@ -7262,9 +7266,10 @@
       if (last) over = Math.max(over, last.offsetTop + last.offsetHeight - ft.offsetTop);
     });
     if (over > 0 && tries < 3) return renderPrint(o, extra + over + 4, tries + 1);
-    // 空白太小（不到约 12 mm）时不标注
+    // 空白太小（不到约 12 mm）时不标注；其余把高度固定下来：打印时页面高度由内容决定，不能靠“撑满整页”
     $$('.pg-void', box).forEach(function (v) {
       if (v.offsetHeight < 45) { v.remove(); return; }
+      v.style.flex = 'none'; v.style.height = v.offsetHeight + 'px';
       if (v.getAttribute('data-s') !== 'diag') return;
       // 斜线用 SVG 矢量绘制（打印和 PDF 里都是笔直、粗细均匀的实线）。
       // 线旁平行一行微缩文字：呼号、数据摘要前 16 位、页码，肉眼看是一条细线，放大可核对。

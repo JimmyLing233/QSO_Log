@@ -1681,9 +1681,12 @@ body.printing-view { overflow: hidden; }
 .pv-pages { padding: 24px 0 60px; }
 .pv-loading { text-align: center; color: var(--ink-2); padding: 40px; }
 /* 纸张：屏幕上按 A4 比例预览 */
-.pg { position: relative; width: 297mm; height: 209mm; overflow: hidden; margin: 0 auto 18px; padding: 10mm 11mm 9mm; background: #fff; color: #111; box-shadow: 0 2px 12px rgba(0,0,0,.15);
+.pg { position: relative; width: 297mm; height: 210mm; overflow: hidden; margin: 0 auto 18px; padding: 8mm 8mm 23mm; background: #fff; color: #111; box-shadow: 0 2px 12px rgba(0,0,0,.15);
   font-family: var(--font); font-size: 8.6pt; line-height: 1.35; display: flex; flex-direction: column; box-sizing: border-box; }
-.print-view[data-orient="portrait"] .pg { width: 210mm; height: 296mm; }
+.print-view[data-orient="portrait"] .pg { width: 210mm; height: 297mm; padding-bottom: 30mm; }
+/* 纸面版式：四边 8 mm 页边距，底部再留约 8% 的余量（横向 15 mm、纵向 22 mm）。
+   Safari / iPhone / iPad 打印时会按自己的规则整体缩放页面、加上系统页边距（实测 WebKit 在页边距为 0 时会放大约 7%），
+   如果每页正好等于一整张纸，就会右边被截、多出的一截挤到下一张纸上；留了余量，放大一些也还在同一张纸里 */
 .pv-measure { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
 .pv-measure .pg { zoom: 1 !important; overflow: visible; }
 .pv-measure .pg .pg-table { break-inside: auto; }
@@ -1736,19 +1739,29 @@ body.printing-view { overflow: hidden; }
   .pv-opts .seg { flex-wrap: wrap; }
   .pv-actions { width: 100%; } .pv-actions .btn { flex: 1; justify-content: center; }
 }
-@page { size: A4 landscape; margin: 0; }
-@page pg-portrait { size: A4 portrait; margin: 0; }
+@page { size: A4 landscape; margin: 8mm; }
+/* 纵向：由页面加载 print-portrait.css（见 renderPrint）；这里的命名页面供支持它的浏览器使用 */
+@page pg-portrait { size: A4 portrait; margin: 8mm; }
 .print-view[data-orient="portrait"] .pg { page: pg-portrait; }
 @media print {
   body.printing-view > *:not(.print-view) { display: none !important; }
   body.printing-view { overflow: visible; background: #fff; }
+  /* 屏幕上 body 至少一屏高（min-height: 100vh）；打印时 Safari 按屏幕高度算，比纸张可打印高度还大，结尾总会多出一张空白纸 */
+  html, body.printing-view { min-height: 0 !important; height: auto !important; }
   .print-view { position: static; overflow: visible; background: #fff; }
   .no-print { display: none !important; }
   .pv-pages { padding: 0; }
   .pg, .pv-pages .pg { box-shadow: none; margin: 0; zoom: 1; break-after: page; page-break-after: always; }
+  /* 打印时宽度随纸张的可打印区域，高度由内容决定（屏幕上排好的“以下空白”高度已固定），不写死成一整张纸 */
+  .pg, .pv-pages .pg, .print-view[data-orient="portrait"] .pv-pages .pg { width: auto; height: auto; padding: 0; overflow: visible; }
   .pg:last-child { break-after: auto; page-break-after: auto; }
   .pg-table tr:nth-child(even) td { background: #fafafa !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .pg-table th, .pg-void { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+/* 选了“A4 纵向”，打印时纸张却是横向（iPhone / iPad 上常见，打印选项里没改方向）：纵向的长页面放不进横向纸，
+   会被拆成两张。这时整页缩小到 58%，每页仍在一张纸上（只是字小一些）；纸张方向选对时不受影响 */
+@media print and (orientation: landscape) {
+  .print-view[data-orient="portrait"] .pv-pages .pg { zoom: .58; }
 }
 
 /* 统计：波段大类，可展开 */
@@ -1910,8 +1923,8 @@ a.lic-item:hover .lic-ext { color: var(--ink); }
 .print-view[data-orient="portrait"] .c-no { width: 8.5mm; } .print-view[data-orient="portrait"] .c-pwr { width: 11mm; }
 .print-view[data-orient="portrait"] .c-rst { width: 15mm; } .print-view[data-orient="portrait"] .c-freq { width: 15.5mm; }
 .pv-pages { display: flex; flex-direction: column; align-items: center; overflow-x: hidden; --pv-s: 1; }
-.pv-pages .pg { flex: none; transform: scale(var(--pv-s)); transform-origin: top center; margin-bottom: calc(18px - 209mm * (1 - var(--pv-s))); }
-.print-view[data-orient="portrait"] .pv-pages .pg { margin-bottom: calc(18px - 296mm * (1 - var(--pv-s))); }
+.pv-pages .pg { flex: none; transform: scale(var(--pv-s)); transform-origin: top center; margin-bottom: calc(18px - 210mm * (1 - var(--pv-s))); }
+.print-view[data-orient="portrait"] .pv-pages .pg { margin-bottom: calc(18px - 297mm * (1 - var(--pv-s))); }
 @media screen and (max-width: 1180px) { .pv-pages { --pv-s: .75; } }
 @media screen and (max-width: 900px) { .pv-pages { --pv-s: .55; } .print-view[data-orient="portrait"] .pv-pages { --pv-s: .75; } }
 @media screen and (max-width: 600px) { .pv-pages { --pv-s: .32; } .print-view[data-orient="portrait"] .pv-pages { --pv-s: .45; } }

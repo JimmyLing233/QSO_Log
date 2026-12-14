@@ -109,28 +109,70 @@
     return { d: best.d, cr: best.m * Math.cos(best.p), ci: best.m * Math.sin(best.p), mag: best.m, gain: base > 0 ? 1 - best.s / base : 0, ms: best.d * 1000 / fs, zr: zr, zi: zi, base: base };
   }
 
-  // 可增长的浮点缓冲区，支持前缀和以 O(1) 求区间平均
-  function Series() { this.data = new Float32Array(1 << 16); this.sum = new Float64Array((1 << 16) + 1); this.n = 0; }
+  // 可增长的浮点缓冲区，支持前缀和以 O(1) 求区间平均。
+  // 位置一律用“从开始收听算起的第几个采样”（n 为总数）；实时收听时可以丢掉用不到的开头（trim），
+  // 只在内存里保留 base 以后的部分，长时间挂机内存也不会一直涨。
+  // kind：'both'（默认，原值和前缀和都存）、'sum'（只存前缀和，原值由相邻两项相减得到，省内存）、'data'（只存原值，用于原始声音）
+  function Series(base, kind) {
+    this.base = base || 0; this.kind = kind || 'both'; this.n = this.base;
+    this.data = this.kind !== 'sum' ? new Float32Array(1 << 16) : null;
+    this.sum = this.kind !== 'data' ? new Float64Array((1 << 16) + 1) : null;
+  }
+  Series.prototype.cap = function () { return this.data ? this.data.length : this.sum.length - 1; };
+  Series.prototype.resize = function (cap) {
+    var len = this.n - this.base;
+    if (this.data) { var d = new Float32Array(cap); d.set(this.data.subarray(0, len)); this.data = d; }
+    if (this.sum) { var s = new Float64Array(cap + 1); s.set(this.sum.subarray(0, len + 1)); this.sum = s; }
+  };
   Series.prototype.push = function (arr) {
-    if (this.n + arr.length > this.data.length) {
-      var cap = this.data.length; while (cap < this.n + arr.length) cap *= 2;
-      var d = new Float32Array(cap); d.set(this.data.subarray(0, this.n)); this.data = d;
-      var s = new Float64Array(cap + 1); s.set(this.sum.subarray(0, this.n + 1)); this.sum = s;
-    }
-    for (var i = 0; i < arr.length; i++) {
-      this.data[this.n] = arr[i];
-      this.sum[this.n + 1] = this.sum[this.n] + arr[i];
-      this.n++;
-    }
+    var len = this.n - this.base, m = arr.length;
+    if (len + m > this.cap()) { var cap = this.cap(); while (cap < len + m) cap *= 2; this.resize(cap); }
+    if (this.data) this.data.set(arr, len);
+    if (this.sum) { var s = this.sum, acc = s[len]; for (var i = 0; i < m; i++) { acc += arr[i]; s[len + i + 1] = acc; } }
+    this.n = this.base + len + m;
+  };
+  // 第 i 个值（绝对位置）
+  Series.prototype.at = function (i) { var k = i - this.base; return this.data ? this.data[k] : this.sum[k + 1] - this.sum[k]; };
+  // [a, b) 的原始数据（a、b 为绝对位置；只存前缀和时临时还原）
+  Series.prototype.slice = function (a, b) {
+    a = Math.max(this.base, Math.round(a)); b = Math.max(a, Math.min(this.n, Math.round(b)));
+    if (this.data) return this.data.subarray(a - this.base, b - this.base);
+    var out = new Float32Array(b - a), s = this.sum, o = a - this.base;
+    for (var i = 0; i < out.length; i++) out[i] = s[o + i + 1] - s[o + i];
+    return out;
+  };
+  // 截到 to 为止的副本（同样的 base 和存法），用于从某处起重新解调
+  Series.prototype.head = function (to) {
+    var r = new Series(this.base, this.kind), len = Math.max(0, Math.min(this.n, Math.round(to)) - this.base);
+    if (len > r.cap()) { var cap = r.cap(); while (cap < len) cap *= 2; r.resize(cap); }
+    if (this.data) r.data.set(this.data.subarray(0, len));
+    if (this.sum) r.sum.set(this.sum.subarray(0, len + 1));
+    r.n = this.base + len;
+    return r;
+  };
+  // 丢掉 from 之前的数据；留下的部分远小于已分配的空间时顺便缩小
+  Series.prototype.trim = function (from) {
+    from = Math.min(this.n, Math.floor(from)); var k = from - this.base;
+    if (k <= 0) return;
+    var len = this.n - from;
+    if (this.data) this.data.copyWithin(0, k, k + len);
+    if (this.sum) { var s = this.sum, s0 = s[k]; for (var i = 0; i <= len; i++) s[i] = s[i + k] - s0; }
+    this.base = from;
+    var cap = this.cap(); if (cap > 4 * len && cap > (1 << 18)) { while (cap > 2 * len && cap > (1 << 16)) cap >>= 1; this.resize(cap); }
   };
   // [a, b) 区间平均（a、b 可以是小数，按采样点覆盖比例加权）
   Series.prototype.mean = function (a, b) {
+    var o = this.base;
+    a -= o; b -= o;
     if (a < 0) a = 0;
-    if (b > this.n) b = this.n;
+    var len = this.n - o;
+    if (b > len) b = len;
     if (b - a <= 0) return NaN;
     var ia = Math.floor(a), ib = Math.floor(b), s = this.sum, d = this.data;
-    if (ia === ib) return d[Math.min(ia, this.n - 1)];
-    var total = (s[ib] - s[ia + 1]) + d[ia] * (ia + 1 - a) + (ib < this.n ? d[ib] * (b - ib) : 0);
+    if (!s) { var t = 0; for (var q = ia; q < Math.ceil(b); q++) t += d[q]; return t / Math.max(1, Math.ceil(b) - ia); }
+    var va = s[ia + 1] - s[ia];
+    if (ia === ib) return va;
+    var total = (s[ib] - s[ia + 1]) + va * (ia + 1 - a) + (ib < len ? (s[ib + 1] - s[ib]) * (b - ib) : 0);
     return total / (b - a);
   };
 
@@ -304,11 +346,11 @@
     this.ms = fs / 1000;
     if (opts.cancel !== false) this.tc = new ToneCanceller(fs, { lo: 300, hi: 2600, protect: IMG_REF, pair: true });
     this.demod = new FreqDemod(fs, 1900);
-    this.f = new Series();
-    this.raw = new Series();
+    this.f = new Series(0, 'sum');
+    this.raw = new Series(0, 'data');
     // 同步检测：1200 Hz 窄带能量占总能量的比例（回声、电平变化都不影响“是不是 1200 Hz”）；
     // 以及 SSTV 频段（1100–2700 Hz）能量占比（判断信号还在不在）
-    this.sy = new Series(); this.band = new Series(); this.pr = new Series(); this.pq = new Series();
+    this.sy = new Series(0, 'sum'); this.band = new Series(0, 'sum'); this.pr = new Series(0, 'sum'); this.pq = new Series(0, 'sum');
     var fc = 150, a1 = 1 - Math.exp(-2 * Math.PI * fc / fs), a2 = 1 - Math.exp(-2 * Math.PI * 700 / fs), ae = 1 - Math.exp(-2 * Math.PI * fc / fs);
     this.sd = { a: a1, b: a2, e: ae, ph: 0, ph2: 0, z: new Float64Array(6), w: new Float64Array(6), p: 0, pb: 0 };
     // 1200 Hz 检测三级低通的群时延与解调 FIR 的群时延之差（采样数）：找到的同步位置换算回频率序列的时间轴
@@ -338,6 +380,16 @@
     if (this.state === 'search' && !this.forced && this.cb.noVis !== false) this.searchNoVis();
     if (this.state === 'image') this.decodeLines(false);
     if (this.state === 'search' && this.cb.onFskId) this.searchFsk();
+    if (!this.cb.file) this.trim();
+  };
+  // 实时收听：只留还用得到的数据。等信号时留最近 25 秒（没有 VIS 时往回找 20 秒）；收图时从图像开头留起
+  // （反射消除要从开头重新解调）；每多攒 10 秒整理一次
+  SSTVDecoder.prototype.trim = function () {
+    var ms = this.ms, n = this.raw.n, keep = n - 25000 * ms;
+    if (this.state === 'image' || this.state === 'confirm') keep = Math.min(keep, (this.state === 'image' ? this.t0 : this.pending.t0) - 2000 * ms);
+    if (keep - this.raw.base < 10000 * ms) return;
+    var self = this;
+    ['raw', 'f', 'sy', 'band', 'pr', 'pq', 'nf', 'npr', 'npq'].forEach(function (k) { if (self[k]) self[k].trim(keep); });
   };
 
   SSTVDecoder.prototype.syncSeries = function (x) {
@@ -426,8 +478,9 @@
   // ---- VIS 码：1900 Hz 引导 300 ms，1200 Hz 起始位 30 ms，8 位（1100 = 1，1300 = 0，低位在前，第 8 位偶校验），1200 Hz 停止位
   // 窄带检测：返回某频率的单音在 [a, b) 内的“纯度”（该单音功率 / 总功率，纯单音约为 1，噪声接近 0）
   SSTVDecoder.prototype.tone = function (f, a, b) {
-    var x = this.raw.data, n0 = Math.max(0, Math.round(a)), n1 = Math.min(this.raw.n, Math.round(b)), N = n1 - n0;
+    var n0 = Math.max(this.raw.base, Math.round(a)), n1 = Math.min(this.raw.n, Math.round(b)), N = n1 - n0;
     if (N < 16) return 0;
+    var x = this.raw.data; n0 -= this.raw.base;   // 原始声音只存原值
     var w = 2 * Math.PI * f / this.fs, re = 0, im = 0, pw = 0, sw = 0;
     for (var i = 0; i < N; i++) {
       var h = 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / N), v = x[n0 + i];
@@ -562,26 +615,25 @@
     return isFinite(tpx) ? Math.max(850, Math.min(2000, 0.45 / (tpx / 1000))) : 850;
   }
   SSTVDecoder.prototype.redemod = function (cut, from) {
-    var fs = this.fs, nd = new FreqDemod(fs, 1900, cut), taps = nd.mix.h.length, R = this.raw, i0 = Math.max(0, Math.round(from));
-    var w0 = Math.max(0, i0 - taps * 2);
-    if (i0 > w0) nd.process(R.data.subarray(w0, i0));            // 预热滤波器
-    var out = nd.process(R.data.subarray(i0, R.n)), F = new Series(), P1 = new Series(), P2 = new Series();
-    F.push(this.f.data.subarray(0, i0)); F.push(out);
-    P1.push(this.pr.data.subarray(0, i0)); P1.push(nd.lastRe); P2.push(this.pq.data.subarray(0, i0)); P2.push(nd.lastIm);
-    if (cut > 880 && !this.nd) { this.nf = this.f; this.npr = this.pr; this.npq = this.pq; this.nd = this.demod; }
+    var fs = this.fs, nd = new FreqDemod(fs, 1900, cut), taps = nd.mix.h.length, R = this.raw, i0 = Math.max(R.base, Math.round(from)), b0 = this.f.base;
+    var w0 = Math.max(R.base, i0 - taps * 2);
+    if (i0 > w0) nd.process(R.slice(w0, i0));            // 预热滤波器
+    var out = nd.process(R.slice(i0, R.n)), F = this.f.head(i0), P1 = this.pr.head(i0), P2 = this.pq.head(i0);
+    F.push(out); P1.push(nd.lastRe); P2.push(nd.lastIm);
+    if (cut > 880 && !this.nd && this.cb.dual !== false) { this.nf = this.f; this.npr = this.pr; this.npq = this.pq; this.nd = this.demod; }
     else if (cut <= 880) { this.nd = this.nf = this.npr = this.npq = null; }
     this.f = F; this.pr = P1; this.pq = P2; this.demod = nd; this.cut = cut;
   };
   // 按信号强度加权的平均频率：Σ z[n]·conj(z[n-1]) 的角度。回声、衰落把信号抵消得很弱时，瞬时频率乱跳，
   // 但那几个点的向量很短、几乎不影响结果；噪声里的“咔嗒”尖峰也一样
   SSTVDecoder.prototype.applyEcho = function (e) {
-    var fs = this.fs, from = Math.max(0, Math.round(this.t0 - 50 * this.ms)), R = this.raw, self = this;
+    var fs = this.fs, R = this.raw, from = Math.max(R.base, Math.round(this.t0 - 50 * this.ms)), self = this;
     function remake(cut, F0, P0, Q0) {
-      var nd = new FreqDemod(fs, 1900, cut), taps = nd.mix.h.length, w0 = Math.max(0, from - taps * 2);
-      if (from > w0) nd.process(R.data.subarray(w0, from));
+      var nd = new FreqDemod(fs, 1900, cut), taps = nd.mix.h.length, w0 = Math.max(R.base, from - taps * 2), b0 = F0.base;
+      if (from > w0) nd.process(R.slice(w0, from));
       nd.setEcho(e);
-      var out = nd.process(R.data.subarray(from, R.n)), F = new Series(), P = new Series(), Q = new Series();
-      F.push(F0.data.subarray(0, from)); F.push(out); P.push(P0.data.subarray(0, from)); P.push(nd.lastRe); Q.push(Q0.data.subarray(0, from)); Q.push(nd.lastIm);
+      var out = nd.process(R.slice(from, R.n)), F = F0.head(from), P = P0.head(from), Q = Q0.head(from);
+      F.push(out); P.push(nd.lastRe); Q.push(nd.lastIm);
       return [nd, F, P, Q];
     }
     var r = remake(this.cut || 850, this.f, this.pr, this.pq); this.demod = r[0]; this.f = r[1]; this.pr = r[2]; this.pq = r[3];
@@ -605,7 +657,7 @@
       if (b - a < 3000 * ms) { k = ECHO_WIN.length; break; }        // 图像不够长了
       if (this.raw.n < b) { if (!final) break; b = this.raw.n; if (b - a < 3000 * ms) { k = ECHO_WIN.length; break; } }
       k++; this.echoTry = k;
-      var e = estimateEcho(this.raw.data.subarray(Math.round(a), Math.round(b)), this.fs);
+      var e = estimateEcho(this.raw.slice(a, b), this.fs);
       // 每一窗提出一组候选；所有候选放到目前全部窗口上一起打分（单看一窗容易被内容骗）
       var W = this.echoWins || (this.echoWins = []), C = this.echoCands || (this.echoCands = []);
       W.push({ zr: e.zr, zi: e.zi, base: e.base }); if (e.d > 0) C.push({ d: e.d, cr: e.cr, ci: e.ci, mag: e.mag, ms: e.ms });
@@ -704,6 +756,7 @@
     this.img = new Uint8ClampedArray(m.w * m.h * 4);
     this.chroma = [];
     if (this.echo) { this.applyEcho(null); this.echo = null; }   // 上一幅图的反射参数不沿用，这幅重新估
+    if (this.cb.dual === false && this.nd) this.nd = this.nf = this.npr = this.npq = null;   // 设备跟不上时只留一路解调
     if (this.cb.onStart) this.cb.onStart(m, code);
   };
 
@@ -1958,6 +2011,8 @@
       return { width: r.width, height: r.height, rows: r.rows, data: r.data, starts: r.starts };
     }
   };
+  // 第 n 次 onLine 对应图像里的哪几行（PD 一次两行；Robot 36 色度要和上一行配对，上一行也会更新）
+  function sstvRows(m, n) { return m.color === 'pd' ? [2 * n, 2 * n + 1] : m.color === 'r36' ? [Math.max(0, n - 1), n] : [n, n]; }
   function taskTransfer(r) {
     var t = [];
     (function walk(o, depth) {
@@ -1968,6 +2023,6 @@
     return t;
   }
 
-  root.QSODSP = { cleanImage: cleanImage, estimateEcho: estimateEcho, encodeCW: encodeCW, CWDecoder: CWDecoder, cwTiming: cwTiming, cwUnits: cwUnits, MORSE: MORSE, PROSIGNS: PROSIGNS, fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, ToneCanceller: ToneCanceller, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
+  root.QSODSP = { sstvRows: sstvRows, cleanImage: cleanImage, estimateEcho: estimateEcho, encodeCW: encodeCW, CWDecoder: CWDecoder, cwTiming: cwTiming, cwUnits: cwUnits, MORSE: MORSE, PROSIGNS: PROSIGNS, fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, ToneCanceller: ToneCanceller, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
     FreqDemod: FreqDemod, lowpass: lowpass, Resampler: Resampler, median3: median3 };
 })(typeof window !== 'undefined' ? window : globalThis);

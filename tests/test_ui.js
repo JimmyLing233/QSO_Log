@@ -182,6 +182,30 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
     await hc.close();
     check('系统打开“增强对比度”时自动加深文字和边框', hv.attr === 'more' && hv.ink3 === '#3d3b35', JSON.stringify(hv));
 
+    // ---- SSTV 实时收听（后台线程解码）：用假麦克风播放现场合成的 Robot 36 测试图，看能否收下整幅图、页面主线程不卡
+    {
+      require(path.join(ROOT, 'app', 'static', 'dsp.js')); const D = globalThis.QSODSP;
+      const W = 320, H = 240, img = new Uint8ClampedArray(W * H * 4);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4; img[o] = x * 255 / W; img[o + 1] = y * 255 / H; img[o + 2] = ((x >> 4) + (y >> 4)) % 2 ? 230 : 40; img[o + 3] = 255; }
+      const enc = D.encodeSSTV({ width: W, height: H, data: img }, 8, { fs: 48000, level: 0.5 }), sm = enc.samples || enc;
+      const n = 48000 * 2 + sm.length + 48000 * 8, buf = Buffer.alloc(44 + n * 2);
+      buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+      buf.writeUInt32LE(48000, 24); buf.writeUInt32LE(96000, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+      for (let i = 0; i < sm.length; i++) buf.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(sm[i] * 32767))), 44 + (48000 * 2 + i) * 2);
+      const wav = path.join(data, 'sstv-test.wav'); fs.writeFileSync(wav, buf);
+      const b2 = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav] });
+      try {
+        const sc = await b2.newContext({ viewport: { width: 1200, height: 900 }, locale: 'zh-CN', permissions: ['microphone'], storageState: await ctx.storageState() });
+        const sp = await sc.newPage(); const serr = []; sp.on('pageerror', e => serr.push(e.message));
+        await sp.goto(U + '/#tools/sstv'); await sp.waitForSelector('[data-live-start]');
+        await sp.evaluate(() => { window.__long = 0; try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration > 100) window.__long++; })).observe({ entryTypes: ['longtask'] }); } catch (e) { /* 不支持 */ } });
+        await sp.click('[data-live-start]');
+        await sp.waitForSelector('.dec-thumb', { timeout: 75000 });
+        const sv = await sp.evaluate(() => ({ st: document.querySelector('[data-status]').textContent, long: window.__long }));
+        check('SSTV 实时收听在后台线程解出整幅图、页面不卡', /Robot 36 · 240 行/.test(sv.st) && sv.long === 0 && !serr.length, JSON.stringify(sv) + serr.join(' | '));
+      } finally { await b2.close(); }
+    }
+
     // ---- 手机
     const m = await browser.newContext(Object.assign({}, devices['iPhone 13'], { locale: 'zh-CN', storageState: await ctx.storageState() }));
     const mp = await m.newPage();

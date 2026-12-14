@@ -43,16 +43,17 @@
     this.pi = 0; this.pq = 0;
   }
   FreqDemod.prototype.process = function (x) {
-    var n = x.length, I = new Float32Array(n), Q = new Float32Array(n), out = new Float32Array(n);
+    var n = x.length, I = new Float32Array(n), Q = new Float32Array(n), out = new Float32Array(n), PR = new Float32Array(n), PI = new Float32Array(n);
     this.mix.process(x, I, Q);
     var k = this.fs / (2 * Math.PI), pi = this.pi, pq = this.pq, c = this.center;
     for (var i = 0; i < n; i++) {
       var re = I[i] * pi + Q[i] * pq, im = Q[i] * pi - I[i] * pq;
       var f = c + k * Math.atan2(im, re);
       out[i] = f < 800 ? 800 : f > 2700 ? 2700 : f;   // 限幅：噪声尖峰不至于拉偏像素平均值
+      PR[i] = re; PI[i] = im;
       pi = I[i]; pq = Q[i];
     }
-    this.pi = pi; this.pq = pq;
+    this.pi = pi; this.pq = pq; this.lastRe = PR; this.lastIm = PI;
     return out;
   };
 
@@ -253,6 +254,14 @@
     this.demod = new FreqDemod(fs, 1900);
     this.f = new Series();
     this.raw = new Series();
+    // 同步检测：1200 Hz 窄带能量占总能量的比例（回声、电平变化都不影响“是不是 1200 Hz”）；
+    // 以及 SSTV 频段（1100–2700 Hz）能量占比（判断信号还在不在）
+    this.sy = new Series(); this.band = new Series(); this.pr = new Series(); this.pq = new Series();
+    var fc = 150, a1 = 1 - Math.exp(-2 * Math.PI * fc / fs), a2 = 1 - Math.exp(-2 * Math.PI * 700 / fs), ae = 1 - Math.exp(-2 * Math.PI * fc / fs);
+    this.sd = { a: a1, b: a2, e: ae, ph: 0, ph2: 0, z: new Float64Array(6), w: new Float64Array(6), p: 0, pb: 0 };
+    // 1200 Hz 检测三级低通的群时延与解调 FIR 的群时延之差（采样数）：找到的同步位置换算回频率序列的时间轴
+    // （另减 0.9 ms：实测的剩余偏差，各模式一致；校准后整幅图的水平位置误差在 ±0.5 像素以内）
+    this.syShift = 3 * (1 - a1) / a1 + (1 - ae) / ae / 2 - (Math.max(31, Math.round(fs / 12000 * 41) | 1) - 1) / 2 - 0.9 * fs / 1000;
     this.cb = opts;
     this.forced = opts.mode ? MODES[opts.mode] : null;
     this.reset();
@@ -268,11 +277,33 @@
     if (this.tc) samples = this.tc.process(samples);   // 先去掉稳定的干扰载波
     this.raw.push(samples);
     this.f.push(this.demod.process(samples));
+    this.pr.push(this.demod.lastRe); this.pq.push(this.demod.lastIm);
+    this.syncSeries(samples);
     if (this.state === 'confirm') this.confirm();
     if (this.state === 'search') this.searchVis();
     if (this.state === 'search' && this.forced) this.searchSync();
+    if (this.state === 'search' && !this.forced && this.cb.noVis !== false) this.searchNoVis();
     if (this.state === 'image') this.decodeLines(false);
     if (this.state === 'search' && this.cb.onFskId) this.searchFsk();
+  };
+
+  SSTVDecoder.prototype.syncSeries = function (x) {
+    var S = this.sd, fs = this.fs, a = S.a, b = S.b, e = S.e, z = S.z, w = S.w, n = x.length, sy = new Float32Array(n), bd = new Float32Array(n);
+    var w1 = 2 * Math.PI * (1200 + (this.off || 0)) / fs, w2 = 2 * Math.PI * (1900 + (this.off || 0)) / fs;
+    for (var i = 0; i < n; i++) {
+      var v = x[i];
+      S.ph += w1; if (S.ph > 6.283185307179586) S.ph -= 6.283185307179586;
+      S.ph2 += w2; if (S.ph2 > 6.283185307179586) S.ph2 -= 6.283185307179586;
+      var ci = v * Math.cos(S.ph), cq = -v * Math.sin(S.ph);
+      z[0] += a * (ci - z[0]); z[1] += a * (cq - z[1]); z[2] += a * (z[0] - z[2]); z[3] += a * (z[1] - z[3]); z[4] += a * (z[2] - z[4]); z[5] += a * (z[3] - z[5]);
+      var di = v * Math.cos(S.ph2), dq = -v * Math.sin(S.ph2);
+      w[0] += b * (di - w[0]); w[1] += b * (dq - w[1]); w[2] += b * (w[0] - w[2]); w[3] += b * (w[1] - w[3]); w[4] += b * (w[2] - w[4]); w[5] += b * (w[3] - w[5]);
+      S.p += e * (v * v - S.p);                                  // 总功率（同样的平滑）
+      var tot = S.p + 1e-12;
+      sy[i] = Math.min(1, 2 * (z[4] * z[4] + z[5] * z[5]) / tot);
+      bd[i] = Math.min(1, 2 * (w[4] * w[4] + w[5] * w[5]) / tot);
+    }
+    this.sy.push(sy); this.band.push(bd);
   };
 
   // ---- FSK ID：图像后面用 1900 / 2100 Hz 发的呼号（格式见 encodeSSTV）。用校验位确认，不会把图像内容误认成呼号。
@@ -403,6 +434,13 @@
       return;
     }
     this.off = best.off; if (this.tc) this.tc.offset = this.off;   // 保护频率跟着调谐偏差走
+    // 引导音（稳定的 1900 Hz）上频率读数的抖动：用来判断信号好坏，决定解调能跟多快
+    var Fq = this.f, lv = [], la = best.t - 260 * ms, lb = best.t - 30 * ms;
+    for (var q = la; q < lb; q += ms) lv.push(Fq.mean(q, q + ms));
+    lv.sort(function (a, b) { return a - b; });
+    var med = lv[lv.length >> 1] || 1900, dev = lv.map(function (v) { return Math.abs(v - med); }).sort(function (a, b) { return a - b; });
+    this.jit = dev.length ? dev[dev.length >> 1] : 0;
+    if (root.QSODSP_DEBUG) root.QSODSP_DEBUG('jitter', this.jit);
     this.pending = { m: m, t0: best.t + best.len + (m.scottie ? 9 * ms : 0), code: best.code, after: best.t + best.len };
     this.confirm();
   };
@@ -434,27 +472,107 @@
     this.scanFrom = Math.max(from, end);
   };
 
+  // 解调速度按模式定：一个像素越短，频率要跟得越快，否则快速模式（Martin M2、PD 120 等）的细节会被抹糊。
+  // 截止频率约为“0.45 / 像素时长”，限制在 850–2000 Hz（慢速模式保持原来的 850 Hz，抗噪更好）
+  function demodCut(m) {
+    var tpx = Infinity;
+    m.segs.forEach(function (sg) { if (/^(G|B|R|Y|Y0|Y1)$/.test(sg[0])) tpx = Math.min(tpx, sg[1] / m.w); });
+    return isFinite(tpx) ? Math.max(850, Math.min(2000, 0.45 / (tpx / 1000))) : 850;
+  }
+  SSTVDecoder.prototype.redemod = function (cut, from) {
+    var fs = this.fs, nd = new FreqDemod(fs, 1900, cut), taps = nd.mix.h.length, R = this.raw, i0 = Math.max(0, Math.round(from));
+    var w0 = Math.max(0, i0 - taps * 2);
+    if (i0 > w0) nd.process(R.data.subarray(w0, i0));            // 预热滤波器
+    var out = nd.process(R.data.subarray(i0, R.n)), F = new Series(), P1 = new Series(), P2 = new Series();
+    F.push(this.f.data.subarray(0, i0)); F.push(out);
+    P1.push(this.pr.data.subarray(0, i0)); P1.push(nd.lastRe); P2.push(this.pq.data.subarray(0, i0)); P2.push(nd.lastIm);
+    this.f = F; this.pr = P1; this.pq = P2; this.demod = nd; this.cut = cut;
+  };
+  // 按信号强度加权的平均频率：Σ z[n]·conj(z[n-1]) 的角度。回声、衰落把信号抵消得很弱时，瞬时频率乱跳，
+  // 但那几个点的向量很短、几乎不影响结果；噪声里的“咔嗒”尖峰也一样
+  SSTVDecoder.prototype.fmean = function (a, b) {
+    var re = this.pr.mean(a, b), im = this.pq.mean(a, b);
+    if (!(re * re + im * im > 0)) return this.f.mean(a, b);
+    return this.demod.center + this.fs / (2 * Math.PI) * Math.atan2(im, re);
+  };
+  // ---- 没有 VIS（录音 / 视频从图像中间开始、VIS 被切掉或没收到）：找等间隔的 1200 Hz 同步脉冲，
+  // 按行周期和脉冲长度在模式表里对上号，连续 8 行以上对得上才开始，从对上的那一行往下画
+  SSTVDecoder.prototype.searchNoVis = function () {
+    var ms = this.ms, Y = this.sy, n = Y.n, step = Math.round(0.5 * ms);
+    if (n < 6000 * ms) return;
+    var from = Math.max(this.nvFrom || 0, n - Math.round(20000 * ms));
+    if (n - from < 1500 * ms) return;
+    var pulses = this.nvPulses || (this.nvPulses = []), t = from, on = -1;
+    for (; t < n - step; t += step) {
+      var v = Y.mean(t, t + step);
+      if (v > 0.45) { if (on < 0) on = t; }
+      else if (on >= 0) { if (t - on >= 3 * ms && t - on <= 32 * ms) pulses.push([on, t - on]); on = -1; }
+    }
+    this.nvFrom = on >= 0 ? on : t;
+    while (pulses.length && pulses[0][0] < n - 20000 * ms) pulses.shift();
+    if (pulses.length < 9) return;
+    var best = null, codes = Object.keys(MODES);
+    for (var ci = 0; ci < codes.length; ci++) {
+      var m = MODES[codes[ci]], P = m.line * ms, Ls = m.syncLen * ms;
+      if (!m.syncLen || m.line < 100) continue;
+      var cand = pulses.filter(function (p) { return p[1] > 0.6 * Ls && p[1] < 1.6 * Ls; });
+      if (cand.length < 9) continue;
+      for (var a = 0; a < cand.length - 8; a++) {
+        var t0 = cand[a][0], hits = 0, miss = 0, last = t0, k = 1, j = a + 1;
+        while (k < 60 && j < cand.length) {
+          var exp = t0 + k * P, tol = 1.5 * ms + 0.01 * k * P;
+          while (j < cand.length && cand[j][0] < exp - tol) j++;
+          if (j < cand.length && Math.abs(cand[j][0] - exp) <= tol) { hits++; last = cand[j][0]; j++; } else { miss++; if (miss > 3 && miss > hits / 3) break; }
+          if (exp > n) break;
+          k++;
+        }
+        if (hits >= 8 && hits >= 0.75 * (hits + miss) && (!best || hits > best.hits || (hits === best.hits && Math.abs(cand[a][1] - Ls) < best.dl))) best = { m: m, code: +codes[ci], t: t0, hits: hits, dl: Math.abs(cand[a][1] - Ls) };
+        if (best && best.m === m) break;
+      }
+    }
+    if (!best) return;
+    // 调谐偏差：同步脉冲里的频率应为 1200 Hz
+    var fl = [], F = this.f, Ls2 = best.m.syncLen * ms;
+    for (var q = 0; q < 8; q++) fl.push(F.mean(best.t + q * best.m.line * ms + 0.25 * Ls2, best.t + q * best.m.line * ms + 0.75 * Ls2));
+    fl.sort(function (x, y) { return x - y; });
+    var off = fl[fl.length >> 1] - 1200; if (!(Math.abs(off) < 250)) off = 0;
+    this.off = off; if (this.tc) this.tc.offset = off;
+    var med = fl[fl.length >> 1], dv = fl.map(function (x) { return Math.abs(x - med); }).sort(function (x, y) { return x - y; });
+    this.jit = dv[dv.length >> 1] * 2;
+    this.pulses = null; this.nvPulses = []; this.nvFrom = 0;
+    this.noVis = true;
+    this.start(best.m, best.t - best.m.syncAt * ms, best.code);
+  };
   SSTVDecoder.prototype.start = function (m, t0, code) {
+    // 信号好（引导音上频率读数抖动 < 5 Hz）才用快速解调；噪声大（> 15 Hz）时保持原来的 850 Hz，噪声不会被放大
+    var want = demodCut(m), j = this.jit || 0, k = j <= 5 ? 1 : j >= 15 ? 0 : (15 - j) / 10;
+    want = 850 + (want - 850) * k;
+    if (Math.abs(want - (this.cut || 850)) > 30) this.redemod(want, t0 - 50 * this.ms);
     this.state = 'image'; this.mode = m; this.t0 = t0; this.period = m.line * this.ms; this.next = 0;
-    this.syncs = []; this.lost = 0;
+    this.syncs = []; this.lost = 0; this.edges = []; this.ecorr = 0; this.r36v = null;
     this.img = new Uint8ClampedArray(m.w * m.h * 4);
     this.chroma = [];
     if (this.cb.onStart) this.cb.onStart(m, code);
   };
 
   // 在预计位置附近找同步脉冲的起点：取“脉冲内平均频率”与“两侧平均频率”反差最大的位置
+  // 同步脉冲按“1200 Hz 窄带能量占总能量的比例”来找，而不是看解调出的频率高低：
+  // 图像里的黑色（1500 Hz）几乎没有 1200 Hz 成分，不会被当成同步（以前会，整行错位、出现一大块品红 / 青色）；
+  // 扬声器对着麦克风时的回声只改变能量、不改变频率，同步照样找得到
   SSTVDecoder.prototype.findSync = function (expected) {
-    var F = this.f, ms = this.ms, L = this.mode.syncLen * ms, side = Math.min(3 * ms, L / 2), win = Math.min(12, this.mode.syncLen * 1.5) * ms;
-    var best = -1, bestScore = -Infinity, bestIn = 0, step = Math.max(1, Math.round(ms / 6));
-    for (var t = expected - win; t <= expected + win; t += step) {
-      var inside = F.mean(t, t + L), around = 0.5 * (F.mean(t - side, t) + F.mean(t + L, t + L + side));
-      // 同步脉冲是 1200 Hz，比黑电平（1500 Hz）还低。只看“比两边低多少”的话，图像里两边亮、中间黑的地方
-      // （黑色轮廓、眼睛、脚）得分会比真正的同步还高，整行就会错位、出现一大块品红 / 青色。
-      // 所以离 1200 Hz 越远扣分越多：黑色区域（约 1500 Hz）基本不会再被当成同步
-      var score = around - inside - 3 * Math.max(0, inside - this.off - 1260);
+    var Y = this.sy, ms = this.ms, L = this.mode.syncLen * ms, side = Math.min(3 * ms, L / 2), win = Math.min(12, this.mode.syncLen * 1.5) * ms;
+    var sh = this.syShift, best = -1, bestScore = -Infinity, bestIn = 0, sc = [];
+    var t0 = Math.round(expected - win), t1 = Math.round(expected + win);
+    for (var t = t0; t <= t1; t++) {
+      var u = t + sh, inside = Y.mean(u, u + L), around = 0.5 * (Y.mean(u - side, u) + Y.mean(u + L, u + L + side));
+      var score = inside - around; sc.push(score);
       if (score > bestScore) { bestScore = score; best = t; bestIn = inside; }
     }
-    return bestIn - this.off < 1550 && bestScore > 60 ? best : -1;
+    if (!(bestIn > 0.35 && bestScore > 0.15)) return -1;
+    // 抛物线插值，定位到小于一个采样
+    var k = best - t0;
+    if (k > 0 && k < sc.length - 1) { var y0 = sc[k - 1], y1 = sc[k], y2 = sc[k + 1], den = y0 - 2 * y1 + y2; if (den < 0) best += Math.max(-0.5, Math.min(0.5, 0.5 * (y0 - y2) / den)); }
+    return best;
   };
 
   // 按已找到的同步脉冲做线性拟合（稳健：去掉偏差最大的点后再拟合），修正采样率偏差造成的倾斜
@@ -514,19 +632,36 @@
       if (st + this.period + 15 * ms > F.n && !final) break;
       if (st + 20 * ms > F.n) { break; }
       var s = this.findSync(st + m.syncAt * ms);
-      if (s >= 0) { this.syncs.push([n, s]); this.lost = 0; } else this.lost++;
+      if (s >= 0) { this.syncs.push([n, s]); this.lost = 0; var eo = this.edgeAt(s); if (eo != null) { (this.edges || (this.edges = [])).push(eo); this.ecorr = median(this.edges.slice(-80)); } } else this.lost++;
       if (n % 8 === 7 || n < 8) this.fit();
       this.renderLine(n);
       this.next++;
       if (this.cb.onLine) this.cb.onLine(this, n);
-      if (this.lost > 60 && !final && !this.cb.file) { this.done('lost'); return; }
+      if (this.lost > 60 && !final && !this.cb.file) {
+        var lp = this.period, le = this.lineStart(n) + lp;
+        if (this.band.mean(le - 3 * lp, le) < 0.5) { this.done('lost'); return; }   // 频段里已经不是 SSTV 了（停发、换台、只剩噪声）
+      }
     }
     if (this.next >= m.rows) this.done('complete');
   };
 
+  function median(a) { if (a.length < 8) return 0; var b = a.slice().sort(function (p, q) { return p - q; }); return b[b.length >> 1]; }
+  // 同步脉冲之后如果是 1500 Hz 的前肩：找频率从 1200 升到 1500 的那一刻，返回它与预期位置之差（采样数）
+  SSTVDecoder.prototype.edgeAt = function (s) {
+    var m = this.mode, i = 0; while (i < m.segs.length && m.segs[i][0] !== 'sync') i++;
+    var nx = m.segs[i + 1]; if (!nx || !/^(porch|sep)$/.test(nx[0]) || nx[1] < 0.5) return null;
+    // 回声会把上一行末尾的高频抹进同步脉冲，造成提前的“假跳变”：取离预期位置最近的那一次上升
+    var ms = this.ms, L = m.syncLen * ms, F = this.f, th = 1350 + this.off, w = Math.min(0.25, nx[1] / 3) * ms, prev = null, best = null;
+    for (var t = s + L - 2.5 * ms; t <= s + L + 2.5 * ms; t += 1) {
+      var v = F.mean(t - w, t + w);
+      if (prev != null && prev < th && v >= th) { var c = (t - 1 + (th - prev) / (v - prev)) - (s + L); if (best == null || Math.abs(c) < Math.abs(best)) best = c; }
+      prev = v;
+    }
+    return best;
+  };
   // 按当前时间基准把第 n 行信号转成像素
   SSTVDecoder.prototype.renderLine = function (n) {
-    var m = this.mode, ms = this.ms, F = this.f, st = this.lineStart(n), img = this.img, W = m.w;
+    var m = this.mode, ms = this.ms, F = this.f, st = this.lineStart(n) + (this.ecorr || 0), img = this.img, W = m.w;
     var self = this;
     function seg(name) {
       var a = st + m.at[name] * ms, dur = m.segs.filter(function (x) { return x[0] === name; })[0][1] * ms, out = new Uint8ClampedArray(W);
@@ -537,7 +672,7 @@
       for (var x = 0; x < W; x++) {
         var c = a + (x + 0.5) * pw, w0 = Math.max(c - pw * 0.75, lo), w1 = Math.min(c + pw * 0.75, hi);
         if (w1 - w0 < pw * 0.5) { if (c < lo + pw) { w0 = lo; w1 = lo + pw; } else { w0 = hi - pw; w1 = hi; } }
-        out[x] = lum(F.mean(w0, w1) - self.off);
+        out[x] = lum(self.fmean(w0, w1) - self.off);
       }
       return out;
     }
@@ -561,7 +696,11 @@
       var Y = seg('Y'), C = seg('C');
       // 分隔段频率判断这一行是 R-Y（1500 Hz）还是 B-Y（2300 Hz）
       var sepF = F.mean(st + m.at.sep * ms + 0.5 * ms, st + (m.at.sep + 4) * ms) - self.off;
-      var odd = isFinite(sepF) ? sepF > 1900 : n % 2 === 1;
+      // 各行交替出现：按已收各行的“多数票”定下奇偶相位，个别行被回声 / 噪声读错也不会颜色错乱；
+      // 不同软件从哪一种开始不一样，多数票能自动适应
+      var vote = self.r36v || (self.r36v = {}); if (isFinite(sepF)) vote[n] = (sepF > 1900) === (n % 2 === 1) ? 1 : -1;
+      var sum = 0, cnt = 0; for (var q in vote) { sum += vote[q]; cnt++; }
+      var odd = cnt >= 4 ? (sum >= 0 ? n % 2 === 1 : n % 2 === 0) : (isFinite(sepF) ? sepF > 1900 : n % 2 === 1);
       self.chroma[n] = { Y: Y, C: C, odd: odd };
       var prev = self.chroma[n - 1], U, V2;
       if (odd) { U = C; V2 = prev && !prev.odd ? prev.C : C.map(function () { return 128; }); }
@@ -579,9 +718,16 @@
     this.retime();
     for (var n = 0; n < this.next; n++) this.renderLine(n);
     this.timing = null;
-    var result = { mode: m, width: m.w, height: m.h, rows: m.color === 'pd' ? this.next * 2 : this.next, data: this.img, reason: why,
+    // 没有 VIS、从中途开始：收到的行先画在上面；如果对方是正常发完的，把它们挪到底部对齐，各行就回到原来的位置
+    var got = m.color === 'pd' ? this.next * 2 : this.next;
+    if (this.noVis && got < m.h && got > 0) {
+      var sh = m.h - got, W4 = m.w * 4, im = this.img;
+      im.copyWithin(sh * W4, 0, got * W4); im.fill(0, 0, sh * W4);
+      for (var z = 3; z < sh * W4; z += 4) im[z] = 255;
+    }
+    var result = { mode: m, width: m.w, height: m.h, rows: this.noVis && got >= 16 ? m.h : got, data: this.img, reason: why, noVis: !!this.noVis, missingTop: this.noVis ? m.h - got : 0,
       slant: this.period / (m.line * this.ms), offset: Math.round(this.off) };
-    this.state = 'search';
+    this.state = 'search'; this.noVis = false; this.nvPulses = []; this.nvFrom = Math.round(this.lineStart(this.next));
     this.scanFrom = Math.round(this.lineStart(this.next));
     this.fskFrom = Math.max(this.fskFrom || 0, this.scanFrom - Math.round(200 * this.ms));
     if (this.cb.onDone) this.cb.onDone(result);
@@ -959,6 +1105,33 @@
   };
 
   // 3×3 中值滤波，去掉噪点（逐通道）
+  // 自适应降噪：先估计噪声有多大（干净的图几乎不动），亮度做保边平滑（双边滤波），颜色平滑得更狠——
+  // 人眼对颜色细节不敏感，彩色雪花、回声造成的彩色波纹主要在颜色里。strength 0–2，默认 1
+  function cleanImage(data, w, h, strength) {
+    var k = strength == null ? 1 : strength, N = w * h, Y = new Float32Array(N), U = new Float32Array(N), V = new Float32Array(N), i, x, y;
+    for (i = 0; i < N; i++) { var r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2]; Y[i] = 0.299 * r + 0.587 * g + 0.114 * b; U[i] = b - Y[i]; V[i] = r - Y[i]; }
+    // 噪声估计：相邻像素差的中位数（排除边缘：取中位数而不是平均）
+    function sigma(A) { var d = []; for (y = 1; y < h - 1; y += 2) for (x = 1; x < w - 1; x += 2) { var o = y * w + x; d.push(Math.abs(2 * A[o] - A[o - 1] - A[o + 1]) + Math.abs(2 * A[o] - A[o - w] - A[o + w])); } d.sort(function (p, q) { return p - q; }); return (d[d.length >> 1] || 0) / 2.5; }
+    var sy = sigma(Y), sc = Math.max(sigma(U), sigma(V));
+    function bilateral(A, rad, sr) {
+      if (!(sr > 0.5)) return A;
+      var out = new Float32Array(N), ws = [], inv = -1 / (2 * sr * sr);
+      for (var dy = -rad; dy <= rad; dy++) for (var dx = -rad; dx <= rad; dx++) ws.push([dx, dy, Math.exp(-(dx * dx + dy * dy) / (2 * rad * rad * 0.6))]);
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+        var o = y * w + x, c = A[o], sw = 0, sv = 0;
+        for (var t = 0; t < ws.length; t++) { var xx = x + ws[t][0], yy = y + ws[t][1]; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; var v = A[yy * w + xx], dd = v - c, wt = ws[t][2] * Math.exp(dd * dd * inv); sw += wt; sv += wt * v; }
+        out[o] = sv / sw;
+      }
+      return out;
+    }
+    // 亮度：噪声小于 2 时基本不动；颜色：半径 2、容差放宽
+    Y = bilateral(Y, 1, k * (sy < 2 ? 0 : 2.2 * sy));
+    U = bilateral(U, 2, k * (sc < 2 ? 0 : 3.5 * sc)); V = bilateral(V, 2, k * (sc < 2 ? 0 : 3.5 * sc));
+    var out = new Uint8ClampedArray(data.length);
+    for (i = 0; i < N; i++) { var yy2 = Y[i], bb = U[i] + yy2, rr = V[i] + yy2, gg = (yy2 - 0.299 * rr - 0.114 * bb) / 0.587; out[i * 4] = rr; out[i * 4 + 1] = gg; out[i * 4 + 2] = bb; out[i * 4 + 3] = 255; }
+    out.noise = { y: sy, c: sc };
+    return out;
+  }
   function median3(data, w, h) {
     var out = new Uint8ClampedArray(data), v = new Array(9);
     for (var y = 1; y < h - 1; y++) for (var x = 1; x < w - 1; x++) for (var c = 0; c < 3; c++) {
@@ -1624,6 +1797,6 @@
     return t;
   }
 
-  root.QSODSP = { encodeCW: encodeCW, CWDecoder: CWDecoder, cwTiming: cwTiming, cwUnits: cwUnits, MORSE: MORSE, PROSIGNS: PROSIGNS, fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, ToneCanceller: ToneCanceller, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
+  root.QSODSP = { cleanImage: cleanImage, encodeCW: encodeCW, CWDecoder: CWDecoder, cwTiming: cwTiming, cwUnits: cwUnits, MORSE: MORSE, PROSIGNS: PROSIGNS, fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, ToneCanceller: ToneCanceller, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
     FreqDemod: FreqDemod, lowpass: lowpass, Resampler: Resampler, median3: median3 };
 })(typeof window !== 'undefined' ? window : globalThis);

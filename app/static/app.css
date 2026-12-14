@@ -2650,3 +2650,6 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 :root[data-contrast="more"][data-cvd="on"][data-theme="dark"] { --bad: #ff7ab9; }
 @media (prefers-color-scheme: dark) { :root[data-contrast="more"][data-cvd="on"][data-theme="auto"] { --bad: #ff7ab9; } }
 @media (prefers-color-scheme: dark) { :root[data-contrast="more"][data-theme="auto"]:not([data-cvd="on"]) .ap-line .ap-q, :root[data-contrast="more"][data-theme="auto"]:not([data-cvd="on"]) .aprs-card b.ap-q { color: #4ade80; } }
+
+/* SSTV：原始像素显示（放大时不插值） */
+.px-crisp .dec-canvas, .px-crisp .gal-big img { image-rendering: pixelated; }

@@ -4400,12 +4400,21 @@
   }
   function drawRGBA(canvas, w, h, data, denoise) {
     canvas.width = w; canvas.height = h;
-    var px = denoise ? QSODSP.median3(data, w, h) : data;
+    var px = denoise ? QSODSP.cleanImage(data, w, h, 1) : data;   // 自适应：干净的图几乎不动，雪花、彩色波纹压下去
     canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
   }
 
   // ---------------------------------------------------------------- SSTV
   var SSTV_RATE = 12000;
+  // 直接取另一个标签页（或整个屏幕）的声音：在同一台电脑上放视频时，不经过扬声器和麦克风，没有回声、房间噪声和扬声器音色
+  function canTabAudio() { return !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); }
+  function getTabAudio() {
+    return navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' }).then(function (st) {
+      st.getVideoTracks().forEach(function (t) { t.stop(); });
+      if (!st.getAudioTracks().length) throw new Error('没有取到声音：选择标签页时请勾选“同时分享标签页音频”');
+      return new MediaStream(st.getAudioTracks());
+    });
+  }
   // 瀑布图：按屏幕实际像素画（高分屏不糊）；加汉宁窗（频率分得清）；按分贝显示并自动定上下限（信号强弱都看得清）；
   // 颜色从黑到紫、橙、黄白，亮的就是有信号；关键频率画细竖线
   function makeWaterfall(cv, rate, lo, hi, marks) {
@@ -4467,14 +4476,16 @@
               return '<option value="' + m.vis + '">' + esc(m.name) + '（' + m.w + '×' + m.h + (m.color === 'bw' ? '，黑白' : '') + '）</option>';
             }).join('') + '</optgroup>' : '';
           }).join('') + '</select></label>' +
-        '<label class="switch dec-dn"><input type="checkbox" name="denoise"' + (store('sstvDenoise') ? ' checked' : '') + '><span class="switch-ui"></span><span>降噪</span></label>' +
+        '<label class="switch dec-dn"><input type="checkbox" name="denoise"' + (store('sstvDenoise') !== false ? ' checked' : '') + '><span class="switch-ui"></span><span>自动降噪<em>雪花、彩色波纹</em></span></label>' +
+        '<label class="switch dec-dn"><input type="checkbox" name="crisp"' + (store('sstvCrisp') ? ' checked' : '') + '><span class="switch-ui"></span><span>原始像素<em>放大时不模糊</em></span></label>' +
       '</div>' +
       '<div class="dec-src" data-pane="live">' +
         (secure ? '<div class="dec-live"><button type="button" class="btn btn-primary" data-live-start>' + icon('i-wave') + '开始收听</button>' +
+          (canTabAudio() ? '<button type="button" class="btn btn-ghost" data-live-tab title="在这台电脑上用浏览器放视频时：直接取那个标签页的声音，不经过扬声器和麦克风，没有回声">' + icon('i-wave') + '从标签页取声音</button>' : '') +
           '<div class="dec-meter" aria-hidden="true"><i data-level></i></div>' +
           '<div class="wf-box"><canvas class="dec-wf" data-wf role="img" aria-label="音频瀑布图（1000–2500 Hz）"></canvas>' +
           '<div class="wf-scale" aria-hidden="true"><span style="left:13.33%">1200<em>同步</em></span><span style="left:33.33%">1500<em>黑</em></span><span style="left:60%">1900</span><span style="left:86.67%">2300<em>白</em></span></div></div></div>' +
-          '<p class="tl-hint">把电台的音频接到电脑或手机的麦克风 / 声卡输入，音量调到电平条在中间偏右。收到 VIS 码后自动开始，一幅图结束后继续等下一幅。</p>'
+          '<p class="tl-hint">把电台的音频接到电脑或手机的麦克风 / 声卡输入，音量调到电平条在中间偏右。收到 VIS 码后自动开始，一幅图结束后继续等下一幅；没收到 VIS（从图像中间开始）时，认出连续的同步脉冲也会自动开始。' + (canTabAudio() ? '在这台电脑上用浏览器看视频时，点“从标签页取声音”，选中视频所在的标签页并勾选分享音频——不经过扬声器和麦克风，没有回声，图像最清楚。' : '用扬声器对着麦克风时，尽量靠近、调小房间回声（关窗帘、离开墙面），音量适中。') + '</p>'
           : '<div class="tl-empty slim">' + icon('i-alert') + '<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风，你现在是用 http 地址打开的。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ' + esc(location.port || '80') + '</code>），再用 https 地址打开本页，详见 README。录音文件解码不受影响。</p></div>') +
       '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以；一个文件里有多幅图会依次解出</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
@@ -4494,6 +4505,9 @@
     setSrc(store('sstvSrc') === 'file' ? 'file' : 'live');
     $('[data-src]', box).addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) { stopLive(); setSrc(b.getAttribute('data-v')); } });
     dn.addEventListener('change', function () { store('sstvDenoise', dn.checked); var cur = Img.session[Img.cur]; if (cur) showResult(Img.cur); });
+    var crisp = $('[name=crisp]', box);
+    function applyCrisp() { box.classList.toggle('px-crisp', crisp.checked); }
+    crisp.addEventListener('change', function () { store('sstvCrisp', crisp.checked); applyCrisp(); }); applyCrisp();
 
     var pending = false, dec = null;
     function makeDecoder(file) {
@@ -4540,7 +4554,7 @@
       Img.cur = i;
       var r = it.r;
       drawRGBA(canvas, r.width, r.height, r.data, dn.checked);
-      status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + r.rows + ' 行 · ' + esc(it.time) + ' UTC' +
+      status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + (r.noVis ? '从中途开始（没收到 VIS，上方缺 ' + r.missingTop + ' 行）' : r.rows + ' 行') + ' · ' + esc(it.time) + ' UTC' +
         (r.offset ? ' · 频偏 ' + (r.offset > 0 ? '+' : '') + r.offset + ' Hz' : '') + ' · 时钟校正 ' + ((r.slant - 1) * 1e6).toFixed(0) + ' ppm' +
         (it.fsk ? ' · FSK ID <b>' + esc(it.fsk) + '</b>' : '');
       var sv = $('[data-save]', box);
@@ -4609,10 +4623,11 @@
       if (status.textContent.indexOf('正在收听') === 0) stSet(status, 'idle', '已停止', true);
       Tools.cleanup = null;
     }
-    var startBtn = $('[data-live-start]', box);
-    if (startBtn) startBtn.addEventListener('click', function () {
-      if (live) { stopLive(); return; }
-      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
+    var startBtn = $('[data-live-start]', box), tabBtn = $('[data-live-tab]', box);
+    if (tabBtn) tabBtn.addEventListener('click', function () { if (live) { stopLive(); return; } startLive(true); });
+    if (startBtn) startBtn.addEventListener('click', function () { if (live) { stopLive(); return; } startLive(false); });
+    function startLive(fromTab) {
+      (fromTab ? getTabAudio() : navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })).then(function (stream) {
         var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
         var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1);
         var rs = new QSODSP.Resampler(actx.sampleRate, SSTV_RATE), d = makeDecoder(false);
@@ -4631,8 +4646,8 @@
         startBtn.innerHTML = icon('i-x') + '停止收听'; startBtn.classList.add('btn-danger');
         stSet(status, 'wait', '正在收听，等待 VIS 码…', true);
         Tools.cleanup = stopLive;
-      }, function (e) { stSet(status, 'bad', '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), true); });
-    });
+      }, function (e) { stSet(status, 'bad', fromTab ? (e.name === 'NotAllowedError' ? '已取消共享' : '无法取得标签页声音：' + e.message) : '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), true); });
+    }
   }
 
   // ---------------------------------------------------------------- SSTV 发图

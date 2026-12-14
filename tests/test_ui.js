@@ -211,6 +211,22 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       } finally { await b2.close(); }
     }
 
+    // ---- 老浏览器提示：IE 只显示提示页；旧版 Edge 顶部提示、应用照常可用；新版 Edge 不提示
+    {
+      const UAS = { ie: 'Mozilla/5.0 (Windows NT 10.0; WOW64; Trident/7.0; rv:11.0) like Gecko',
+        edge18: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.102 Safari/537.36 Edge/18.19582',
+        edgeNew: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0' };
+      const got = {};
+      for (const k of Object.keys(UAS)) {
+        const oc = await browser.newContext({ userAgent: UAS[k], locale: 'zh-CN', storageState: await ctx.storageState() }); const op = await oc.newPage();
+        op.on('pageerror', e => errs.push('old-' + k + ': ' + e.message));
+        await op.goto(U + '/#log'); await op.waitForTimeout(1200);
+        got[k] = await op.evaluate(() => [!!document.querySelector('.ob-page'), !!document.querySelector('.ob-bar'), !!document.querySelector('#shell:not([hidden])')].map(Number).join(''));
+        await oc.close();
+      }
+      check('老浏览器提示：IE 提示页、旧版 Edge 提示条、新版 Edge 不提示', got.ie === '100' && got.edge18 === '011' && got.edgeNew === '001', JSON.stringify(got));
+    }
+
     // ---- 手机
     const m = await browser.newContext(Object.assign({}, devices['iPhone 13'], { locale: 'zh-CN', storageState: await ctx.storageState() }));
     const mp = await m.newPage();

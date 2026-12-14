@@ -1,6 +1,8 @@
 /* QSO Log — front-end. Vanilla JS, no build step, no external requests. */
 (function () {
   'use strict';
+  // Internet Explorer 运行不了本应用（oldbrowser.js 已显示提示页），这里不再往下执行
+  if (window.QSO_OLD_BROWSER === 'ie') return;
 
   // ================================================================== 基础数据
   var BANDS = [
@@ -3917,7 +3919,7 @@
       text = ''; fx.words = []; fx.base = ''; fx.at = 0; render();
       out.textContent = '正在读取 ' + f.name + ' …';
       var led = $('[data-d-led]', box); stSet(led, 'wait', '正在解码', true);
-      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
+      readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
         var d = makeDec(), pos = 0;
         (function step() {
           if (!document.body.contains(box)) return;
@@ -3932,7 +3934,7 @@
     });
     box.addEventListener('click', function (e) {
       if (e.target.closest('[data-d-clear]')) { text = ''; fx.words = []; fx.base = ''; fx.at = 0; render(); return; }
-      if (e.target.closest('[data-d-copy]')) { if (navigator.clipboard) navigator.clipboard.writeText(shown().trim()).then(function () { toast('已复制'); }); return; }
+      if (e.target.closest('[data-d-copy]')) { copyText(shown().trim()).then(function (ok) { toast(ok ? '已复制' : '复制失败', ok ? 'ok' : 'err'); }); return; }
       var mk = e.target.closest('mark.cw-fix');
       if (mk) { var showRaw = mk.textContent === mk.getAttribute('data-out'); mk.textContent = mk.getAttribute(showRaw ? 'data-raw' : 'data-out'); mk.classList.toggle('raw', showRaw); return; }
       var c = e.target.closest('[data-d-call]');
@@ -4674,7 +4676,7 @@
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '0%';
       stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
-      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, SSTV_RATE); }).then(function (a) {
+      readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, SSTV_RATE); }).then(function (a) {
         stSet(status, 'wait', '正在解码（' + Math.round(a.duration) + ' 秒录音）…', true);
         var total = a.samples.length, before = Img.session.length;
         var d = makeDecoder(true, { onAck: function (k) { bar.style.width = (k / total * 100).toFixed(1) + '%'; } }), pos = 0, chunk = SSTV_RATE * 2;
@@ -5267,7 +5269,7 @@
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '0%';
       stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
-      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, FAX_RATE); }).then(function (a) {
+      readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, FAX_RATE); }).then(function (a) {
         stSet(status, 'wait', '正在解码（' + Math.round(a.duration / 60) + ' 分钟录音）…', true);
         var d = makeDecoder(true), pos = 0, chunk = FAX_RATE;
         (function step() {
@@ -5363,7 +5365,7 @@
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '5%';
       stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
-      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, QSODSP.APT_RATE); }).then(function (a) {
+      readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, QSODSP.APT_RATE); }).then(function (a) {
         stSet(status, 'wait', '正在解码 ' + Math.round(a.duration) + ' 秒录音，请稍候…', true);
         bar.style.width = '30%';
         return dspTask('apt', { samples: a.samples }, [a.samples.buffer]);
@@ -5899,7 +5901,7 @@
       if ((t = e.target.closest('[data-net-role]'))) { n.role = t.getAttribute('data-net-role'); saveNet(n); renderNet(); refreshNet(true); return; }
       if (e.target.closest('[data-net-copy]')) {
         var txt = netListText();
-        if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('已复制点名名单'); }, function () { toast('复制失败', 'err'); });
+        copyText(txt).then(function (ok) { toast(ok ? '已复制点名名单' : '复制失败', ok ? 'ok' : 'err'); });
         return;
       }
       if (e.target.closest('[data-net-end]')) {
@@ -7875,6 +7877,16 @@
     return JSON.stringify(prune(obj), null, 2);
   }
   // http 局域网访问时浏览器不提供 clipboard API，退回 execCommand；仍失败则弹出文本框手动复制
+  // 读取用户选中的本地文件为 ArrayBuffer：新浏览器用 file.arrayBuffer()，旧版 Edge 没有它，退回 FileReader
+  function readFileBuffer(f) {
+    if (f.arrayBuffer) return f.arrayBuffer();
+    return new Promise(function (ok, no) {
+      var r = new FileReader();
+      r.onload = function () { ok(r.result); };
+      r.onerror = function () { no(r.error || new Error('读取文件失败')); };
+      r.readAsArrayBuffer(f);
+    });
+  }
   function copyText(text) {
     function fallback() {
       var ta = document.createElement('textarea');

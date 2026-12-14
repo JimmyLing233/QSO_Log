@@ -1740,9 +1740,8 @@ body.printing-view { overflow: hidden; }
   .pv-actions { width: 100%; } .pv-actions .btn { flex: 1; justify-content: center; }
 }
 @page { size: A4 landscape; margin: 8mm; }
-/* 纵向：由页面加载 print-portrait.css（见 renderPrint）；这里的命名页面供支持它的浏览器使用 */
-@page pg-portrait { size: A4 portrait; margin: 8mm; }
-.print-view[data-orient="portrait"] .pg { page: pg-portrait; }
+/* 纵向：由页面加载 print-portrait.css（见 renderPrint）。不用按页面命名的纸张（page: …）：
+   Safari 不认；Firefox 认，但最后一页之后外层容器剩下的一点会另起一张，结尾多一张空白纸 */
 @media print {
   body.printing-view > *:not(.print-view) { display: none !important; }
   body.printing-view { overflow: visible; background: #fff; }

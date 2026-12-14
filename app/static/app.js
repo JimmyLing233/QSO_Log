@@ -3894,7 +3894,14 @@
         var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1), rs = new QSODSP.Resampler(actx.sampleRate, CW_DEC_RATE), d = makeDec();
         live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d };
         proc.onaudioprocess = function (ev) { if (live) live.dec.push(rs.process(ev.inputBuffer.getChannelData(0))); };
-        live.timer = setInterval(function () { if (!live) return; var st = live.dec.status(), led = $('[data-d-led]', box), want = st.on ? 'live' : 'wait'; if (led.getAttribute('data-st') !== want) stSet(led, want, st.on ? '收到信号' : '等待信号', true); render(st); }, 150);
+        live.timer = setInterval(function () {
+          if (!live) return;
+          var st = live.dec.status(), led = $('[data-d-led]', box), now = Date.now();
+          if (st.on) live.lastOn = now;
+          var want = live.lastOn && now - live.lastOn < 3000 ? 'live' : 'wait';
+          if (led.getAttribute('data-st') !== want) stSet(led, want, want === 'live' ? '正在接收' : '等待信号', true);
+          render(st);
+        }, 150);
         src.connect(proc); proc.connect(actx.destination);
         lb.innerHTML = icon('i-x') + '停止收听'; lb.classList.add('btn-danger');
         stSet($('[data-d-led]', box), 'wait', '等待信号', true);
@@ -4399,6 +4406,49 @@
 
   // ---------------------------------------------------------------- SSTV
   var SSTV_RATE = 12000;
+  // 瀑布图：按屏幕实际像素画（高分屏不糊）；加汉宁窗（频率分得清）；按分贝显示并自动定上下限（信号强弱都看得清）；
+  // 颜色从黑到紫、橙、黄白，亮的就是有信号；关键频率画细竖线
+  function makeWaterfall(cv, rate, lo, hi, marks) {
+    var ctx = cv.getContext('2d'), N = 512, win = new Float32Array(N), floor = null, top = null, tab = null, W = 0, H = 0, dpr = 1;
+    for (var i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+    var stops = [[0, 0, 4], [40, 11, 84], [101, 21, 110], [159, 42, 99], [212, 72, 66], [245, 125, 21], [250, 193, 39], [252, 255, 164]];
+    function color(v) { v = Math.max(0, Math.min(1, v)) * (stops.length - 1); var k = Math.min(stops.length - 2, Math.floor(v)), f = v - k, a = stops[k], b = stops[k + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
+    function setup() {
+      dpr = Math.min(3, window.devicePixelRatio || 1);
+      var w = Math.max(60, Math.round((cv.clientWidth || 300) * dpr)), h = Math.max(20, Math.round((cv.clientHeight || 64) * dpr));
+      if (w === W && h === H) return;
+      W = w; H = h; cv.width = W; cv.height = H; ctx.fillStyle = '#000004'; ctx.fillRect(0, 0, W, H);
+      tab = []; for (var c = 0; c < W; c++) { var f = lo + (c + 0.5) / W * (hi - lo), w0 = 2 * Math.PI * f / rate; tab.push([2 * Math.cos(w0), Math.cos(w0), Math.sin(w0)]); }
+    }
+    return {
+      push: function (y) {
+        if (!y || y.length < 64) return;
+        setup();
+        var n = Math.min(N, y.length), x = new Float32Array(n), off = y.length - n;
+        for (var i = 0; i < n; i++) x[i] = y[off + i] * win[Math.floor(i * N / n)];
+        var db = new Float32Array(W), sorted;
+        for (var c = 0; c < W; c++) {   // Goertzel：每一列一个频率
+          var k = tab[c][0], s1 = 0, s2 = 0;
+          for (var j = 0; j < n; j++) { var s0 = x[j] + k * s1 - s2; s2 = s1; s1 = s0; }
+          var re = s1 - s2 * tab[c][1], im = s2 * tab[c][2];
+          db[c] = 10 * Math.log10(re * re + im * im + 1e-9);
+        }
+        sorted = Array.prototype.slice.call(db).sort(function (a, b) { return a - b; });
+        var f0 = sorted[Math.floor(W * 0.2)], t0 = sorted[W - 1];
+        floor = floor == null ? f0 : floor + (f0 - floor) * 0.05;
+        top = top == null ? t0 : Math.max(t0, top + (t0 - top) * 0.02);
+        var range = Math.max(30, top - floor), rh = Math.max(1, Math.round(dpr));
+        ctx.drawImage(cv, 0, rh, W, H - rh, 0, 0, W, H - rh);   // 往上滚一行
+        var row = ctx.createImageData(W, rh);
+        for (c = 0; c < W; c++) {
+          var rgb = color((db[c] - floor - 3) / range);
+          for (var r = 0; r < rh; r++) { var o = (r * W + c) * 4; row.data[o] = rgb[0]; row.data[o + 1] = rgb[1]; row.data[o + 2] = rgb[2]; row.data[o + 3] = 255; }
+        }
+        (marks || []).forEach(function (m) { var cx = Math.round((m - lo) / (hi - lo) * W); for (var r = 0; r < rh; r++) { var o = (r * W + cx) * 4; if (cx >= 0 && cx < W && row.data[o] + row.data[o + 1] < 120) { row.data[o] = 70; row.data[o + 1] = 80; row.data[o + 2] = 110; } } });
+        ctx.putImageData(row, 0, H - rh);
+      }
+    };
+  }
   function toolSstv(box) {
     var FAMS = ['Robot', 'Martin', 'Scottie', 'PD', 'Wraase', 'Pasokon', 'MMSSTV'];
     var modes = Object.keys(QSODSP.MODES).map(function (k) { return QSODSP.MODES[k]; })
@@ -4421,7 +4471,9 @@
       '</div>' +
       '<div class="dec-src" data-pane="live">' +
         (secure ? '<div class="dec-live"><button type="button" class="btn btn-primary" data-live-start>' + icon('i-wave') + '开始收听</button>' +
-          '<div class="dec-meter" aria-hidden="true"><i data-level></i></div><canvas class="dec-wf" width="300" height="56" data-wf role="img" aria-label="音频频谱（瀑布图）"></canvas></div>' +
+          '<div class="dec-meter" aria-hidden="true"><i data-level></i></div>' +
+          '<div class="wf-box"><canvas class="dec-wf" data-wf role="img" aria-label="音频瀑布图（1000–2500 Hz）"></canvas>' +
+          '<div class="wf-scale" aria-hidden="true"><span style="left:13.33%">1200<em>同步</em></span><span style="left:33.33%">1500<em>黑</em></span><span style="left:60%">1900</span><span style="left:86.67%">2300<em>白</em></span></div></div></div>' +
           '<p class="tl-hint">把电台的音频接到电脑或手机的麦克风 / 声卡输入，音量调到电平条在中间偏右。收到 VIS 码后自动开始，一幅图结束后继续等下一幅。</p>'
           : '<div class="tl-empty slim">' + icon('i-alert') + '<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风，你现在是用 http 地址打开的。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ' + esc(location.port || '80') + '</code>），再用 https 地址打开本页，详见 README。录音文件解码不受影响。</p></div>') +
       '</div>' +
@@ -4564,7 +4616,7 @@
         var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
         var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1);
         var rs = new QSODSP.Resampler(actx.sampleRate, SSTV_RATE), d = makeDecoder(false);
-        var wf = $('[data-wf]', box), wctx = wf.getContext('2d'), level = $('[data-level]', box);
+        var wfall = makeWaterfall($('[data-wf]', box), SSTV_RATE, 1000, 2500, [1200, 1500, 1900, 2300]), level = $('[data-level]', box);
         live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d };
         proc.onaudioprocess = function (ev) {
           var x = ev.inputBuffer.getChannelData(0), y = rs.process(x);
@@ -4573,16 +4625,7 @@
           var pk = 0; for (var i = 0; i < x.length; i += 4) { var a2 = Math.abs(x[i]); if (a2 > pk) pk = a2; }
           level.style.width = Math.min(100, pk * 100).toFixed(0) + '%';
           level.className = pk > 0.95 ? 'clip' : pk < 0.05 ? 'low' : '';
-          // 瀑布图：1000–2500 Hz
-          var img = wctx.getImageData(0, 1, wf.width, wf.height - 1); wctx.putImageData(img, 0, 0);
-          var row = wctx.createImageData(wf.width, 1), N = Math.min(y.length, 1024);
-          for (var c = 0; c < wf.width; c++) {
-            var fr = 1000 + c / wf.width * 1500, w2 = 2 * Math.PI * fr / SSTV_RATE, re = 0, im = 0;
-            for (var k = 0; k < N; k += 2) { re += y[k] * Math.cos(w2 * k); im -= y[k] * Math.sin(w2 * k); }
-            var v = Math.min(255, Math.sqrt(re * re + im * im) / N * 1400), o = c * 4;
-            row.data[o] = v; row.data[o + 1] = v * 0.55; row.data[o + 2] = 40 + v * 0.2; row.data[o + 3] = 255;
-          }
-          wctx.putImageData(row, 0, wf.height - 1);
+          wfall.push(y);   // 瀑布图：1000–2500 Hz
         };
         src.connect(proc); proc.connect(actx.destination);
         startBtn.innerHTML = icon('i-x') + '停止收听'; startBtn.classList.add('btn-danger');

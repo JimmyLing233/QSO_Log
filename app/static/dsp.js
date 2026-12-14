@@ -448,7 +448,10 @@
     var best = -1, bestScore = -Infinity, bestIn = 0, step = Math.max(1, Math.round(ms / 6));
     for (var t = expected - win; t <= expected + win; t += step) {
       var inside = F.mean(t, t + L), around = 0.5 * (F.mean(t - side, t) + F.mean(t + L, t + L + side));
-      var score = around - inside;
+      // 同步脉冲是 1200 Hz，比黑电平（1500 Hz）还低。只看“比两边低多少”的话，图像里两边亮、中间黑的地方
+      // （黑色轮廓、眼睛、脚）得分会比真正的同步还高，整行就会错位、出现一大块品红 / 青色。
+      // 所以离 1200 Hz 越远扣分越多：黑色区域（约 1500 Hz）基本不会再被当成同步
+      var score = around - inside - 3 * Math.max(0, inside - this.off - 1260);
       if (score > bestScore) { bestScore = score; best = t; bestIn = inside; }
     }
     return bestIn - this.off < 1550 && bestScore > 60 ? best : -1;
@@ -527,11 +530,14 @@
     var self = this;
     function seg(name) {
       var a = st + m.at[name] * ms, dur = m.segs.filter(function (x) { return x[0] === name; })[0][1] * ms, out = new Uint8ClampedArray(W);
-      // 每个像素取其时间窗内的平均频率；窗宽为像素宽度的 1.5 倍，降低噪声
-      var pw = dur / W;
+      // 每个像素取其时间窗内的平均频率；窗宽为像素宽度的 1.5 倍，降低噪声。
+      // 解调滤波器会把相邻的同步 / 分隔脉冲（远低于黑电平）抹进扫描两端约 0.7 ms：
+      // 两端的像素只用扫描内部、不受影响的那部分，否则各色通道被拉低的程度不同，图像边上会出现彩边
+      var pw = dur / W, g = Math.min(0.7 * ms, dur * 0.05), lo = a + g, hi = a + dur - g;
       for (var x = 0; x < W; x++) {
-        var c = a + (x + 0.5) * pw;
-        out[x] = lum(F.mean(c - pw * 0.75, c + pw * 0.75) - self.off);
+        var c = a + (x + 0.5) * pw, w0 = Math.max(c - pw * 0.75, lo), w1 = Math.min(c + pw * 0.75, hi);
+        if (w1 - w0 < pw * 0.5) { if (c < lo + pw) { w0 = lo; w1 = lo + pw; } else { w0 = hi - pw; w1 = hi; } }
+        out[x] = lum(F.mean(w0, w1) - self.off);
       }
       return out;
     }

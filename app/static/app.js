@@ -6827,7 +6827,7 @@
       var last = c.last_sync ? _('上次同步 {0}{1}', [fmtLocal(c.last_sync), c.last_result ? ' · 新确认 ' + c.last_result.updated + ' 条' : '']) : (sp.sync ? _('尚未同步') : '');
       return '<section class="svc' + (on ? ' on' : '') + '" data-svc="' + sp.k + '">' +
         '<header class="svc-head"><div><h3>' + esc(c.label || sp.k) + '</h3><p>' + esc(sp.desc) + '</p></div>' +
-        '<label class="switch"><input type="checkbox" data-o="enabled"' + (on ? ' checked' : '') + _(' aria-label="启用 ') + esc(c.label || sp.k) + '"><span class="switch-ui"></span></label></header>' +
+        '<label class="switch"><input type="checkbox" data-o="enabled"' + (on ? ' checked' : '') + ' aria-label="' + esc(_('启用 {0}', [c.label || sp.k])) + '"><span class="switch-ui"></span></label></header>' +
         '<div class="svc-body">' + sp.fields.map(function (f) {
           var secret = f[0] === 'password', has = secret && c.has_password;
           return '<label class="field"><span class="field-label">' + f[1] + (has ? _('<span class="saved-chip">已保存</span>') : '') + '</span>' +
@@ -7050,7 +7050,7 @@
 
   // ================================================================== MCP（让 AI 助手读写日志）
   var Mcp = { data: null, guide: 'start', client: 'json' };
-  var MCP_KEY_PH = 'qsolog_你的密钥';
+  var MCP_KEY_PH = _('qsolog_你的密钥');
   function mcpUrl(sse) { return location.origin + (sse ? '/mcp/sse' : '/mcp'); }
   function fmtDay(t) { return t ? new Date(t * 1000).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '-') : ''; }
   function fmtAgo(t) {

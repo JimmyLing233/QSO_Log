@@ -28,7 +28,8 @@
   ];
   var CHAIN = { 'zh-Hant-HK': ['zh-Hant-HK', 'zh-Hant-TW'], 'zh-Hant-TW': ['zh-Hant-TW'], 'en-GB': ['en-GB', 'en'], en: ['en'], ja: ['ja'] };
 
-  function known(id) { return LOCALES.some(function (l) { return l.id === id; }); }
+  // qps：测试用的伪语言，不在菜单里。每条经过 _() 的文字都套上 ⟦ ⟧，页面上没套住的中文就是漏翻的
+  function known(id) { return id === 'qps' || LOCALES.some(function (l) { return l.id === id; }); }
   // 浏览器给的语言列表 → 界面语言
   function detect(langs) {
     langs = langs || [];
@@ -59,8 +60,19 @@
     if (!vars) return s;
     return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? String(vars[k]) : m; });
   }
+  // 伪语言：带 HTML 的整段，每段标签之间的文字、每个 title / placeholder / aria-label 各自套上 ⟦ ⟧
+  function pseudo(s) {
+    s = String(s);
+    var CJK = /[\u4e00-\u9fff]/;
+    if (!/[<>]|="/.test(s)) return '⟦' + s + '⟧';
+    return s.replace(/(^|>)([^<]+)(?=<|$)/g, function (m, a, b) {
+      if (!CJK.test(b) || /="/.test(b)) return m;
+      return a + b.replace(/^(\s*)([\s\S]*?)(\s*)$/, '$1⟦$2⟧$3');
+    }).replace(/\b(title|placeholder|aria-label|alt)="([^"]*)"/g, function (m, k, v) { return CJK.test(v) ? k + '="⟦' + v + '⟧"' : m; });
+  }
   // 翻译：src 为简体原文
   function t(src, vars) {
+    if (state.locale === 'qps') return pseudo(fill(src, vars));
     var out = null;
     for (var i = 0; i < state.cats.length && out == null; i++) out = pick(state.cats[i][src], vars);
     if (out == null) {
@@ -69,7 +81,7 @@
     }
     return fill(out, vars);
   }
-  function has(src) { return state.cats.some(function (c) { return c[src] != null; }); }
+  function has(src) { return state.locale === 'qps' || state.cats.some(function (c) { return c[src] != null; }); }
 
   function chainOf(id) { return CHAIN[id] || []; }
   // 设定界面语言；cats 为回退链上各层的翻译表（从具体到一般）。浏览器里用 load()
@@ -113,7 +125,7 @@
   }
   // <html lang> 与 data-locale（字体、标点按语言切换用）
   function applyRoot(doc) {
-    var el = doc.documentElement, info = LOCALES.filter(function (l) { return l.id === state.locale; })[0] || LOCALES[0];
+    var el = doc.documentElement, info = LOCALES.filter(function (l) { return l.id === state.locale; })[0] || { id: state.locale, lang: 'zh-Hans-CN' };
     el.setAttribute('lang', info.lang);
     el.setAttribute('data-locale', info.id);
     var title = doc.querySelector('title');

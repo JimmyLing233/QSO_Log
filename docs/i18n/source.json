@@ -26,9 +26,6 @@
  " W · 天线高 ": [
   "app.js"
  ],
- " aria-label=\"启用 ": [
-  "app.js"
- ],
  " aria-label=\"选择 ": [
   "app.js"
  ],
@@ -2588,6 +2585,9 @@
  "qso qth qsl qrz 73 88 cw 缩写": [
   "app.js"
  ],
+ "qsolog_你的密钥": [
+  "app.js"
+ ],
  "rigctld 或 flrig 和 QSO Log 运行在同一台服务器上（用 Docker 部署）时，主机填": [
   "index.html"
  ],
@@ -4326,6 +4326,9 @@
   "app.js"
  ],
  "启动{0}自检通过{1}": [
+  "app.js"
+ ],
+ "启用 {0}": [
   "app.js"
  ],
  "启用图集": [

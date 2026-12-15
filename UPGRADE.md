@@ -94,6 +94,14 @@ docker image prune -f
 
 ---
 
+## 从 v1.8.0 升级到 v1.8.1
+
+`docker-compose.yml` 没有变化，按上面的步骤覆盖后 `docker compose up -d --build` 即可，数据库结构不变。升级后：
+
+- 浏览器刷新一次（手机“添加到主屏幕”的，关掉重开一次）就会换成新版。
+- **用反向代理（`TRUST_PROXY=1`）的**：现在只有直接连进来的一方在 `TRUSTED_PROXIES` 里时，才读取 `X-Forwarded-*` 头，默认是本机和内网网段。代理和 QSO Log 在同一台机器、同一个 Docker 网络或同一个局域网里（绝大多数情况）不用改；代理在别处（例如另一台公网服务器）时，把它的地址加进环境变量 `TRUSTED_PROXIES`，否则登录限流会把所有人当成同一个来源，跨站校验也可能报“跨站请求被拒绝”。
+- 已经设好密码的不受“首次设置码”影响；只有全新安装、经反向代理或域名初始化时才要填（在 `docker compose logs` 里）。
+
 ## 从 v1.7 升级到 v1.8
 
 `docker-compose.yml` 没有变化，按上面的步骤覆盖后 `docker compose up -d --build` 即可。升级后：

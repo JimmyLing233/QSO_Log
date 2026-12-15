@@ -24,6 +24,7 @@ if command -v node >/dev/null 2>&1; then
   run "著名呼号、稀有实体、卫星资料" node tests/test_famous.js
   run "CW 智能校正" node tests/test_cwfix.js
   run "CW 解码页文字拼装（解码器 → 校正 → 显示）" node tests/test_cwview.js
+  run "CW 中文拼音 / 日文和文 / 四位电码译文" node tests/test_cwlang.js
   run "发报练习（电键译码、双桨）" node tests/test_cwkey.js
   run "SSTV 与第三方实现互通（需 pip install sstv，没有时跳过）" python3 tests/test_sstv_interop.py
   if [ "$1" != "quick" ]; then

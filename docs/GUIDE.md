@@ -464,6 +464,7 @@ ADIF、CSV、单条记录 JSON 和数据库备份的字段说明、示例模板�
 - 国家 / DXCC 数据：AD1C Country Files（country-files.com，Jim Reisert AD1C 整理），经 npm 包 `@ham2k/lib-country-files` 1.1.20260530 转换，存于 `app/data/cty_builtin.json`。
 - 地图：Natural Earth 1:110m 陆地轮廓（公有领域），经 npm 包 `world-atlas` 2.0.2（ISC 许可）转换，存于 `app/static/world.json`；地图只画陆地轮廓，不含国界。
 - 内置中继目录：`cn-repeater-index`（MIT 许可，Copyright (c) 2026 bei (BG5FSN)，https://github.com/Tbe1998/cn-repeater-index），原始信息来自 CRAC 业余中继台信息公布页和深圳市工业和信息化局公开信息表；本程序统一了频率、亚音和模式的写法，存于 `app/data/repeaters_cn.json`（许可证全文见同目录的 `repeaters_cn.LICENSE`，整理脚本见 `docs/tools/build_repeaters.py`）。
+- CW 解码的四位中文电码表（`app/static/cw_ctc.json`）和汉语拼音音节表（`app/static/cwpy.js`）：由 Unicode Unihan 数据库（2026-07-31 版，Copyright © 1991-2026 Unicode, Inc.，[Unicode License v3](https://www.unicode.org/license.txt)）的 `kMainlandTelegraph`、`kMandarin`、`kHanyuPinlu` 字段生成，许可声明随文件附带，生成脚本见 `docs/tools/build_cwdata.py`。
 - 太阳与地磁指数：美国 NOAA 空间天气预报中心（SWPC）公开数据，仅在开启后由服务器联网获取。
 
 以上数据都已打包在程序里，除太阳指数和在线服务外，运行时不需要联网。

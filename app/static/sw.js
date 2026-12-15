@@ -1,8 +1,10 @@
 /* QSO Log Service Worker：缓存页面本身，断网时也能打开记录页（只在 HTTPS 或本机访问时生效）。
  * 只缓存静态文件；/api/ 请求一律走网络，不缓存任何日志数据。 */
 'use strict';
-var CACHE = 'qsolog-shell-v1.8.1';
-var SHELL = ['/', '/static/app.css', '/static/app.js', '/static/calc.js', '/static/famous.js', '/static/dsp.js', '/static/cwgrid.js', '/static/cwfix.js', '/static/cwview.js', '/static/cwkey.js', '/static/dspworker.js', '/static/oldbrowser.js', '/static/edgefix.js', '/static/print-portrait.css', '/static/aprs.js', '/static/regions.json', '/static/countries.json',
+var CACHE = 'qsolog-shell-v1.8.1-2';
+// 按需下载的数据（CW 四位电码表等）：不在安装时预下载，第一次用到时下载并缓存，之后断网也能用
+var LAZY = /^\/static\/cw_[a-z]+\.json$/;
+var SHELL = ['/', '/static/app.css', '/static/app.js', '/static/calc.js', '/static/famous.js', '/static/dsp.js', '/static/cwgrid.js', '/static/cwfix.js', '/static/cwview.js', '/static/cwpy.js', '/static/cwlang.js', '/static/cwkey.js', '/static/dspworker.js', '/static/oldbrowser.js', '/static/edgefix.js', '/static/print-portrait.css', '/static/aprs.js', '/static/regions.json', '/static/countries.json',
   '/static/pinyin.json', '/static/world.json', '/static/manifest.webmanifest', '/static/icon.svg', '/static/icon-180.png', '/static/icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -29,7 +31,7 @@ self.addEventListener('fetch', function (e) {
     var timer = setTimeout(fallback, 4000);
     fetch(req).then(function (res) {
       clearTimeout(timer);
-      if (res.ok && (SHELL.indexOf(key) >= 0)) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(key, copy); }); }
+      if (res.ok && (SHELL.indexOf(key) >= 0 || LAZY.test(key))) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(key, copy); }); }
       if (!done) { done = true; resolve(res); }
     }, function () {
       clearTimeout(timer);

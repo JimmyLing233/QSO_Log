@@ -1660,7 +1660,30 @@
     '.': '.-.-.-', ',': '--..--', '?': '..--..', '=': '-...-', '+': '.-.-.', '-': '-....-', '@': '.--.-.', "'": '.----.',
     '(': '-.--.', ')': '-.--.-', ':': '---...', '"': '.-..-.', '!': '-.-.--', '&': '.-...' };
   // 勤务符号（连发、中间不留字间隔）：写成 <SK> 这样
-  var PROSIGNS = { AR: '.-.-.', SK: '...-.-', KN: '-.--.', BT: '-...-', BK: '-...-.-', AS: '.-...', CT: '-.-.-', SN: '...-.', HH: '........' };
+  // CH：中文拼音报文开头（————，中国无线电协会《CW 发送汉字报文的推荐操作规范》）；DO：转和文（日文电码），SN：转回欧文。
+  // 这张表只用于发送和解析 <..> 写法，解码用的码表不变
+  var PROSIGNS = { AR: '.-.-.', SK: '...-.-', KN: '-.--.', BT: '-...-', BK: '-...-.-', AS: '.-...', CT: '-.-.-', SN: '...-.', HH: '........', CH: '----', DO: '-..---' };
+  // 和文电码（日文假名，片假名为准；平假名发送时按片假名）。゛ 浊点、゜ 半浊点单独发，跟在假名后面
+  var WABUN = { 'ア': '--.--', 'イ': '.-', 'ウ': '..-', 'エ': '-.---', 'オ': '.-...', 'カ': '.-..', 'キ': '-.-..', 'ク': '...-', 'ケ': '-.--', 'コ': '----',
+    'サ': '-.-.-', 'シ': '--.-.', 'ス': '---.-', 'セ': '.---.', 'ソ': '---.', 'タ': '-.', 'チ': '..-.', 'ツ': '.--.', 'テ': '.-.--', 'ト': '..-..',
+    'ナ': '.-.', 'ニ': '-.-.', 'ヌ': '....', 'ネ': '--.-', 'ノ': '..--', 'ハ': '-...', 'ヒ': '--..-', 'フ': '--..', 'ヘ': '.', 'ホ': '-..',
+    'マ': '-..-', 'ミ': '..-.-', 'ム': '-', 'メ': '-...-', 'モ': '-..-.', 'ヤ': '.--', 'ユ': '-..--', 'ヨ': '--', 'ラ': '...', 'リ': '--.',
+    'ル': '-.--.', 'レ': '---', 'ロ': '.-.-', 'ワ': '-.-', 'ヰ': '.-..-', 'ヱ': '.--..', 'ヲ': '.---', 'ン': '.-.-.', '゛': '..', '゜': '..--.',
+    'ー': '.--.-', '、': '.-.-.-', '」': '.-.-..', '（': '-.--.-', '）': '.-..-.' };
+  // 假名拆成发送单元：平假名转片假名，小写假名按大写发，带浊点 / 半浊点的拆成“假名 + ゛ / ゜”
+  function kanaUnits(c) {
+    var k = c.charCodeAt(0);
+    if (k >= 0x3041 && k <= 0x3096) { c = String.fromCharCode(k + 0x60); k += 0x60; }   // 平假名 → 片假名
+    var small = 'ァィゥェォッャュョヮヵヶ', big = 'アイウエオツヤユヨワカケ', si = small.indexOf(c);
+    if (si >= 0) c = big.charAt(si);
+    if (c === 'ヴ') return ['ウ', '゛'];
+    if (c === '。') return ['」'];
+    if (WABUN[c]) return [c];
+    var base = String.fromCharCode(k - 1), base2 = String.fromCharCode(k - 2);
+    if ('カキクケコサシスセソタチツテトハヒフヘホ'.indexOf(base) >= 0) return [base, '゛'];
+    if ('ハヒフヘホ'.indexOf(base2) >= 0) return [base2, '゜'];
+    return null;
+  }
   var MORSE_REV = (function () {
     var r = {};
     Object.keys(MORSE).forEach(function (k) { if (!r[MORSE[k]]) r[MORSE[k]] = k; });
@@ -1739,6 +1762,7 @@
       }
       if (/\s/.test(c)) { if (out.length && out[out.length - 1].ch !== ' ') out.push({ ch: ' ' }); i++; continue; }
       if (MORSE[c]) out.push({ ch: c, code: MORSE[c] });
+      else if (/[\u3041-\u30ff、。（）]/.test(c)) { var ku = kanaUnits(c); if (ku) ku.forEach(function (x) { out.push({ ch: x, code: WABUN[x] }); }); }
       i++;
     }
     while (out.length && out[out.length - 1].ch === ' ') out.pop();
@@ -2661,6 +2685,6 @@
     return t;
   }
 
-  root.QSODSP = { DigitalSstvDetector: DigitalSstvDetector, probWord: probWord, sstvRows: sstvRows, cleanImage: cleanImage, estimateEcho: estimateEcho, encodeCW: encodeCW, CWDecoder: CWDecoder, cwTiming: cwTiming, cwUnits: cwUnits, MORSE: MORSE, PROSIGNS: PROSIGNS, fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, ToneCanceller: ToneCanceller, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
+  root.QSODSP = { DigitalSstvDetector: DigitalSstvDetector, probWord: probWord, sstvRows: sstvRows, cleanImage: cleanImage, estimateEcho: estimateEcho, encodeCW: encodeCW, CWDecoder: CWDecoder, cwTiming: cwTiming, cwUnits: cwUnits, MORSE: MORSE, PROSIGNS: PROSIGNS, WABUN: WABUN, fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, ToneCanceller: ToneCanceller, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
     FreqDemod: FreqDemod, lowpass: lowpass, Resampler: Resampler, median3: median3 };
 })(typeof window !== 'undefined' ? window : globalThis);

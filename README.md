@@ -243,6 +243,7 @@ QSO Log 用到了这些开放数据与项目，感谢它们的作者：
 - [Natural Earth](https://www.naturalearthdata.com/) 与 [world-atlas](https://github.com/topojson/world-atlas)：离线地图
 - [i18n-iso-countries](https://github.com/michaelwittig/node-i18n-iso-countries)、[pypinyin](https://github.com/mozillazg/python-pinyin)：国家中文名与拼音检索
 - [cn-repeater-index](https://github.com/Tbe1998/cn-repeater-index)（BG5FSN）：内置中继目录
+- [Unicode Unihan](https://www.unicode.org/charts/unihan.html)：CW 解码的四位中文电码表与拼音音节表
 - WSJT-X、JTDX、Hamlib、flrig：电台联动所用的公开协议
 
 完整的许可与声明见 [使用手册 · 数据来源](docs/GUIDE.md#数据来源)，以及程序里的“设置 → 系统 → 开源许可与声明”。
@@ -251,6 +252,6 @@ QSO Log 用到了这些开放数据与项目，感谢它们的作者：
 
 QSO Log 以 [MIT 许可证](LICENSE) 开源，Copyright (c) 2026 Akari。
 
-以下文件不在 MIT 许可范围内：`app/static/logo-crac.png`（著作权归 CRAC）、`app/data/cty_builtin.json`（AD1C Country Files，按其官网条款）、`app/data/repeaters_cn.json`（cn-repeater-index，MIT，版权归原作者，见 `repeaters_cn.LICENSE`）。
+以下文件不在 MIT 许可范围内：`app/static/logo-crac.png`（著作权归 CRAC）、`app/data/cty_builtin.json`（AD1C Country Files，按其官网条款）、`app/data/repeaters_cn.json`（cn-repeater-index，MIT，版权归原作者，见 `repeaters_cn.LICENSE`）、`app/static/cw_ctc.json` 与 `app/static/cwpy.js`（由 Unicode Unihan 数据库生成，Unicode License v3，声明见文件内）。
 
 <p align="center"><sub>73 de QSO Log</sub></p>

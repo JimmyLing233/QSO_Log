@@ -3326,9 +3326,10 @@
     };
     box.innerHTML =
       '<section class="tl-sec"><h3>发报</h3>' +
-        '<label class="field tl-field"><span class="field-label">要发的内容<em>勤务符号写成 &lt;SK&gt;、&lt;AR&gt;、&lt;KN&gt;、&lt;BT&gt;</em></span>' +
+        '<label class="field tl-field"><span class="field-label">要发的内容<em>勤务符号写成 &lt;SK&gt;、&lt;AR&gt;、&lt;KN&gt;、&lt;BT&gt;；中文报头 &lt;CH&gt;，和文 &lt;DO&gt; … &lt;SN&gt;，假名直接写</em></span>' +
           '<textarea class="input mono upper cw-text" data-cw-text rows="2" maxlength="500" spellcheck="false" autocapitalize="characters">' + esc('CQ CQ DE ' + (me.call || 'BG1ABC') + ' ' + (me.call || 'BG1ABC') + ' K') + '</textarea></label>' +
         cwSettingsHtml(o) +
+        '<div class="tl-actions cw-tpl"><span class="hint-text">范例：</span><button type="button" class="link-btn" data-cw-tpl="py">中文拼音报文</button><button type="button" class="link-btn" data-cw-tpl="wb">日文和文</button></div>' +
         '<div class="tl-actions"><button type="button" class="btn btn-primary" data-cw-play>' + icon('i-wave') + '播放</button>' +
           '<button type="button" class="btn btn-ghost" data-cw-stop>停止</button>' +
           '<button type="button" class="btn btn-ghost" data-cw-wav>' + icon('i-down') + '下载 WAV</button><span class="tl-hint" data-cw-dur></span></div>' +
@@ -3373,6 +3374,12 @@
         return;
       }
       if (e.target.closest('[data-cw-stop]')) { stop(); return; }
+      var tp = e.target.closest('[data-cw-tpl]');
+      if (tp) {
+        // 中文：按《CW 发送汉字报文的推荐操作规范》——CH 和 = 开头，拼音带声调数字，括号（—·——·—）里是数字，AR 结束
+        text.value = tp.getAttribute('data-cw-tpl') === 'py' ? 'UR RST 599 <CH> = NI3 HAO3 HUAN1 YING2 )73) <AR> KN' : '<DO> コチラハ ヤマダ デス <SN> K';
+        calc(); return;
+      }
       if (e.target.closest('[data-cw-play]')) {
         stop();
         var b = build(), units = $$('.cw-u', show), marks = b.enc.marks, idx = -1;
@@ -3841,6 +3848,8 @@
       '<div class="tl-grid tl-3 cw-dec-opts">' +
         '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2500 Hz）</option>' +
           [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + '">固定 ' + v + ' Hz</option>'; }).join('') + '</select></label>' +
+        '<label class="field tl-field"><span class="field-label">语种<em>另出译文</em></span><select class="input select" data-d="lang">' +
+          [['auto', '自动（按报头切换）'], ['en', '只看英文'], ['py', '中文拼音报文'], ['wb', '日文和文'], ['ctc', '四位中文电码']].map(function (k) { return '<option value="' + k[0] + '"' + ((store('cwLang') || 'auto') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + '><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-prob' + (store('cwProb') ? ' checked' : '') + '><span class="switch-ui"></span><span>概率解码<em class="muted">实验：手键节奏乱、信号弱时更准，强衰落时可能稍差</em></span></label>' +
       '</div>' +
@@ -3853,13 +3862,31 @@
       '</div>' +
       '<div class="cw-multi" data-d-multiout hidden></div>' +
       '<div class="cw-out mono" data-d-out tabindex="0" role="log" aria-live="polite" aria-label="解码结果"></div>' +
+      '<div class="cw-trans" data-d-trans hidden role="log" aria-live="polite" aria-label="译文（拼音 / 和文 / 电码）"></div>' +
       '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span data-d-calls></span></div>' +
       '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。' +
-      '打开“智能校正”后，只在点划或间隔本来就听不准的地方，按通联习惯（Q 简语、缩语、报告、呼号格式、本次已出现的呼号和词）挑最合理的读法，原文已经合理就不动；改过的地方有底色，点一下可以看原文。</p>';
+      '打开“智能校正”后，只在点划或间隔本来就听不准的地方，按通联习惯（Q 简语、缩语、报告、呼号格式、本次已出现的呼号和词）挑最合理的读法，原文已经合理就不动；改过的地方有底色，点一下可以看原文。' +
+      '“语种”选自动时，收到中文报头 CH（————）加 =（—···—）后按拼音转写到 AR，收到 DO（—··———）后按和文转成假名到 SN；译文另起一行，原文一个字都不改。拼音数字声调显示成调号，不合法的音节标红；括号里的数字字母原样，斜线里是示例词（～ 代表本字）。' +
+      '四位中文电码按大陆标准电码本转汉字（第一次使用时下载约 90 KB 的电码表）。</p>';
     initControls(box);
     var out = $('[data-d-out]', box), live = null;
     // 文字拼装（原文 + 智能校正后的词）在 cwview.js 里，不依赖页面，可单独测试
-    var view = new QSOCWView.View(null), fx = { on: !!store('cwFix') };
+    var lang = window.QSOCWLang ? new QSOCWLang.Lang({ mode: store('cwLang') || 'auto' }) : null;
+    var view = new QSOCWView.View(null, lang), fx = { on: !!store('cwFix') }, trans = $('[data-d-trans]', box);
+    // 四位电码表：第一次选“电码”时才下载（Service Worker 会缓存，之后断网也能用）
+    function loadCtc() {
+      if (!lang || lang.ctc || loadCtc.busy) return;
+      loadCtc.busy = true;
+      fetch('/static/cw_ctc.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (t) { lang.setCtc(t); render(); }, function (e) { toast('电码表下载失败：' + e.message, 'err'); })
+        .then(function () { loadCtc.busy = false; });
+    }
+    if (lang && lang.mode === 'ctc') loadCtc();
+    $('[data-d="lang"]', box).addEventListener('change', function () {
+      store('cwLang', this.value);
+      if (lang) { lang.setMode(this.value); if (this.value === 'ctc') loadCtc(); }
+      render();
+    });
     function myCalls() {
       var S = App.settings || {}, list = [myCall()];
       (S.profiles || []).forEach(function (p) { list.push(p.call); });
@@ -3872,6 +3899,9 @@
     function render(st) {
       if (fx.on) out.innerHTML = view.fixedHtml(); else out.textContent = view.text;
       out.scrollTop = out.scrollHeight;
+      var hasT = !!(lang && lang.has());
+      if (trans.hidden === hasT) trans.hidden = !hasT;
+      if (hasT) { var th = lang.html(); if (trans.getAttribute('data-h') !== th) { trans.innerHTML = th; trans.setAttribute('data-h', th); trans.scrollTop = trans.scrollHeight; } }
       if (st) {
         $('[data-d-hz]', box).textContent = st.hz ? st.hz + ' Hz' : '—';
         $('[data-d-wpm]', box).textContent = st.wpm ? st.wpm + ' WPM' : '—';
@@ -3971,7 +4001,7 @@
     });
     box.addEventListener('click', function (e) {
       if (e.target.closest('[data-d-clear]')) { view.clear(); render(); return; }
-      if (e.target.closest('[data-d-copy]')) { copyText(shown().trim()).then(function (ok) { toast(ok ? '已复制' : '复制失败', ok ? 'ok' : 'err'); }); return; }
+      if (e.target.closest('[data-d-copy]')) { copyText(shown().trim() + (lang && lang.has() ? '\n\n' + lang.text() : '')).then(function (ok) { toast(ok ? '已复制' : '复制失败', ok ? 'ok' : 'err'); }); return; }
       var mk = e.target.closest('mark.cw-fix');
       if (mk) { var showRaw = mk.textContent === mk.getAttribute('data-out'); mk.textContent = mk.getAttribute(showRaw ? 'data-raw' : 'data-out'); mk.classList.toggle('raw', showRaw); return; }
       var c = e.target.closest('[data-d-call]');
@@ -7257,7 +7287,8 @@
       ['china-division', '2.7.0', '省、市、区县区划数据，源自国家统计局区划代码', 'MIT', 'https://github.com/modood/Administrative-divisions-of-China'],
       ['i18n-iso-countries', '7.14.0', '国家与地区中文名、ISO 代码', 'MIT', 'https://github.com/michaelwittig/node-i18n-iso-countries'],
       ['pypinyin', '', '国家与地区的拼音检索数据（打包时生成，运行时不需要）', 'MIT', 'https://github.com/mozillazg/python-pinyin'],
-      ['cn-repeater-index', '', '内置中继目录，由 bei（BG5FSN）从 CRAC、深圳市工业和信息化局等公开信息整理；本程序统一了字段写法', 'MIT', 'https://github.com/Tbe1998/cn-repeater-index']
+      ['cn-repeater-index', '', '内置中继目录，由 bei（BG5FSN）从 CRAC、深圳市工业和信息化局等公开信息整理；本程序统一了字段写法', 'MIT', 'https://github.com/Tbe1998/cn-repeater-index'],
+      ['Unicode Unihan Database', '2026-07-31', 'CW 解码的四位中文电码表（大陆标准电码本）和汉语拼音音节表（打包时生成）。Copyright © 1991-2026 Unicode, Inc.', 'Unicode License v3', 'https://www.unicode.org/license.txt']
     ]],
     ['在线服务（可选，默认关闭）', [
       ['NOAA SWPC', '', '太阳与地磁指数，开启后由服务器联网获取', 'Public Domain', 'https://www.swpc.noaa.gov/'],

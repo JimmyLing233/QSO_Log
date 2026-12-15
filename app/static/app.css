@@ -2409,6 +2409,13 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* CW 智能校正：改动过的词（点一下看原文） */
 .cw-out mark.cw-fix { white-space: nowrap; background: var(--accent-soft); background: color-mix(in srgb, var(--accent) 18%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; cursor: pointer; }
 .cw-out mark.cw-fix.raw { background: var(--warn-soft); color: var(--warn); }
+.cw-trans { margin-top: 8px; max-height: 200px; overflow-y: auto; padding: 10px 14px; border: 1px solid var(--accent-line); border-radius: 10px; background: var(--accent-soft); font-size: 17px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
+.cw-trans .cw-l-tag { display: inline-block; margin: 0 2px; padding: 0 6px; border-radius: 4px; font-size: 12px; line-height: 1.6; vertical-align: 2px; background: var(--accent); color: var(--accent-ink); }
+.cw-trans .cw-l-bad { color: var(--bad); text-decoration: underline wavy; text-underline-offset: 3px; }
+.cw-trans .cw-l-note { color: var(--ink-3); font-size: .88em; }
+.cw-trans .cw-l-pause { color: var(--ink-3); padding: 0 4px; }
+.cw-trans .cw-l-ctc { border-bottom: 1px dotted var(--ink-3); }
+.cw-tpl { margin-top: -4px; }
 .cw-fix-sw { align-self: end; min-height: 40px; }
 .cw-fix-sw em { display: block; font-style: normal; font-size: 12px; }
 /* 特殊呼号卡片（信标、BR 中继台） */

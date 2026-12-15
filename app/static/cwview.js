@@ -4,9 +4,10 @@
   'use strict';
   function escHtml(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  // fixer：QSOCWFix.Fixer 实例（没有时只显示原文）
-  function View(fixer) {
+  // fixer：QSOCWFix.Fixer 实例（没有时只显示原文）；lang：QSOCWLang.Lang 实例（中文拼音 / 和文 / 电码的译文行，可选）
+  function View(fixer, lang) {
     this.fixer = fixer || null;
+    this.lang = lang || null;
     this.clear();
   }
   View.prototype.clear = function () {
@@ -14,6 +15,7 @@
     this.words = [];               // 已收完、交给校正的词：{ out, raw, changed, pre, nl, end }
     this.base = '';                // 整段重来（没有改写范围）时，之前的原文
     this.at = 0;                   // text 里已经交给校正的位置；之后的部分按原文显示
+    if (this.lang) this.lang.clear();
   };
   View.prototype.onChar = function (c) {
     this.text += c;
@@ -21,16 +23,18 @@
       var cut = this.text.length - 3000;
       this.text = this.text.slice(cut); this.at = Math.max(0, this.at - cut); this.base = '';
       this.words = this.words.slice(-400); this.words.forEach(function (w) { w.end -= cut; });
+      if (this.lang) this.lang.shift(cut);
     }
   };
   // 解码器改写了末尾的一段（摸清这一段的速度和间隔规律后重断开头、换人另起一行、去掉噪声冒出的字）：
   // rw.cut 是末尾被替换的字数、rw.text 是新内容；这一段之前已经校正好的词保留，这一段里的词先按原文显示
   View.prototype.onRewrite = function (t, rw) {
     if (!rw) {
-      if (this.text.length <= t.length + 50) { var c0 = t.lastIndexOf(' ') + 1; this.text = t; this.base = t.slice(0, c0).trim(); this.words = []; this.at = c0; }
+      if (this.text.length <= t.length + 50) { var c0 = t.lastIndexOf(' ') + 1; this.text = t; this.base = t.slice(0, c0).trim(); this.words = []; this.at = c0; if (this.lang) this.lang.clear(); }
       return;
     }
     var P = Math.max(0, this.text.length - rw.cut);
+    if (this.lang) this.lang.cut(P);
     this.text = this.text.slice(0, P) + rw.text;
     while (this.words.length && this.words[this.words.length - 1].end > P) this.words.pop();
     if (this.words.length) this.at = this.words[this.words.length - 1].end;
@@ -38,6 +42,7 @@
   };
   // 一个词收完：交给智能校正（开关关着也照样算，打开时立即可用）
   View.prototype.onWord = function (pk) {
+    if (this.lang) this.lang.onWord(pk, this.text.length);
     if (!this.fixer) return;
     var r = this.fixer.word(pk), pre = '';
     for (var k = 0; k < (r.mergePrev || 0) && this.words.length; k++) { var pw = this.words.pop(); if (pw.pre) pre = pw.pre + (pre ? ' ' + pre : ''); }

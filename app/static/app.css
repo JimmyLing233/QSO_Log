@@ -2666,12 +2666,65 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* SSTV：原始像素显示（放大时不插值） */
 .px-crisp .dec-canvas, .px-crisp .gal-big img { image-rendering: pixelated; }
 
-/* ================================================================ 老浏览器提示（oldbrowser.js）：只用最基本的写法，IE 也能显示 */
+/* ================================================================ 老浏览器提示（oldbrowser.js）
+   这段要在 IE 11 和旧版 Edge 里也能正确显示：不用 CSS 变量、Grid、弹性布局的 gap，颜色直接写成应用的暖色调 */
+body.old-ie { margin: 0; background: #eeebe4; }
 body.old-ie > * { display: none !important; }
-body.old-ie > .ob-page { display: block !important; max-width: 640px; margin: 60px auto; padding: 0 24px; font-family: "Microsoft YaHei", "微软雅黑", sans-serif; color: #222; line-height: 1.7; }
-.ob-title { font-size: 22px; margin: 0 0 16px; }
-.ob-text { font-size: 15px; margin: 0 0 12px; }
-.ob-url { font-family: Consolas, monospace; font-size: 14px; background: #f2f2f2; padding: 8px 12px; word-break: break-all; }
-.ob-bar { position: relative; z-index: 200; padding: 10px 16px; background: #fff4d6; color: #3a2a00; border-bottom: 1px solid #e0c470; font-size: 14px; line-height: 1.6; }
-.ob-bar-text { margin-right: 12px; }
-.ob-bar-btn { margin-top: 6px; padding: 4px 12px; font-size: 14px; border: 1px solid #b08a2a; background: #fff; color: #3a2a00; cursor: pointer; }
+body.old-ie > .obw-page { display: block !important; }
+.obw-page { min-height: 100vh; padding: 48px 20px; box-sizing: border-box; background: #eeebe4; font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", sans-serif; color: #26251f; }
+.obw-card { display: block; max-width: 620px; margin: 0 auto; padding: 32px 36px 28px; box-sizing: border-box; background: #fbfaf6; border: 1px solid #dfdacf; border-radius: 18px; box-shadow: 0 1px 2px rgba(38,37,31,.06), 0 12px 36px rgba(38,37,31,.10); line-height: 1.65; }
+.obw-brand { display: flex; align-items: center; margin-bottom: 26px; }
+.obw-logo { display: block; width: 40px; height: 40px; padding: 8px; margin-right: 12px; box-sizing: border-box; border-radius: 11px; background: #a3471f; color: #fff; }
+.obw-glyph { display: block; width: 24px; height: 24px; }
+.obw-name { display: block; font-size: 17px; font-weight: 700; line-height: 1.25; }
+.obw-sub { display: block; font-size: 12px; font-weight: 400; color: #6d6a62; }
+.obw-hero { display: flex; align-items: center; padding: 18px 20px; margin-bottom: 18px; border-radius: 14px; background: #f6ead0; border: 1px solid #ecd9ae; }
+.obw-badge { display: block; -ms-flex-negative: 0; flex-shrink: 0; width: 44px; height: 44px; padding: 10px; margin-right: 16px; box-sizing: border-box; border-radius: 50%; background: #fff; color: #835509; box-shadow: 0 1px 3px rgba(131,85,9,.18); }
+.obw-badge-sm { width: 32px; height: 32px; padding: 7px; margin-right: 10px; }
+.obw-badge-i { display: block; width: 100%; height: 100%; }
+.obw-title { margin: 0; font-size: 22px; line-height: 1.3; color: #26251f; }
+.obw-lead { margin: 2px 0 0; font-size: 14px; color: #6b4507; }
+.obw-text { margin: 0 0 22px; font-size: 14.5px; color: #4b4943; }
+.obw-h2 { margin: 0 0 12px; font-size: 15px; color: #26251f; }
+.obw-steps { list-style: none; margin: 0 0 18px; padding: 0; }
+.obw-step { display: flex; align-items: flex-start; padding: 10px 0; border-top: 1px solid #ebe6da; }
+.obw-step:first-child { border-top: 0; padding-top: 0; }
+.obw-step-n { display: block; -ms-flex-negative: 0; flex-shrink: 0; width: 26px; height: 26px; margin-right: 12px; border-radius: 50%; background: #26251f; color: #fff; font-size: 13px; font-weight: 700; line-height: 26px; text-align: center; }
+.obw-step-body { display: block; min-width: 0; }
+.obw-step-t { display: block; font-size: 14.5px; color: #26251f; }
+.obw-step-d { display: block; font-size: 13px; color: #6d6a62; }
+.obw-url { display: flex; align-items: stretch; margin: 0 0 16px; }
+.obw-url-in { -ms-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px; margin-right: 8px; box-sizing: border-box; border: 1px solid #d3cdbf; border-radius: 10px; background: #fff; color: #26251f; font: 14px Consolas, "Courier New", monospace; }
+.obw-url-in:focus { outline: 2px solid #a3471f; outline-offset: 1px; }
+.obw-btn { display: inline-block; height: 40px; padding: 0 16px; box-sizing: border-box; border-radius: 10px; font: 600 14px "Microsoft YaHei", "微软雅黑", "PingFang SC", sans-serif; cursor: pointer; white-space: nowrap; }
+.obw-btn:focus { outline: 2px solid #a3471f; outline-offset: 2px; }
+.obw-btn-dark { border: 1px solid #26251f; background: #26251f; color: #fff; }
+.obw-btn-dark:hover { background: #3a3830; }
+.obw-btn-ghost { border: 1px solid #d3cdbf; background: #fff; color: #26251f; }
+.obw-btn-ghost:hover { background: #f4f1ea; }
+.obw-alt { margin: 0; padding-top: 14px; border-top: 1px solid #ebe6da; font-size: 13px; color: #6d6a62; }
+.obw-link { color: #a3471f; font-weight: 600; }
+/* 旧版 Edge：右下角浮动卡片，不挤占下面的页面 */
+.obw-toast { position: fixed; right: 20px; bottom: 20px; z-index: 300; width: 400px; max-width: calc(100% - 24px); padding: 18px 18px 16px; box-sizing: border-box;
+  background: #fbfaf6; color: #26251f; border: 1px solid #e3d5b3; border-top: 4px solid #c58a1b; border-radius: 14px;
+  box-shadow: 0 2px 6px rgba(38,37,31,.10), 0 16px 44px rgba(38,37,31,.22); font-family: "Microsoft YaHei", "微软雅黑", sans-serif; line-height: 1.6; }
+.obw-toast-head { display: flex; align-items: center; margin-bottom: 6px; }
+.obw-toast-t { font-size: 15px; }
+.obw-toast-d { margin: 0 0 12px; font-size: 13.5px; color: #4b4943; }
+.obw-toast .obw-steps { display: none; margin: 0 0 12px; padding: 12px 12px 4px; border-radius: 10px; background: #f4f1ea; }
+.obw-toast.obw-open .obw-steps { display: block; }
+.obw-steps-sm .obw-step-t { font-size: 13.5px; }
+.obw-steps-sm .obw-step-d { font-size: 12.5px; }
+.obw-steps-sm .obw-step-n { width: 22px; height: 22px; line-height: 22px; font-size: 12px; margin-right: 10px; }
+.obw-actions { display: flex; justify-content: flex-end; }
+.obw-actions .obw-btn { height: 36px; margin-left: 8px; }
+@media (max-width: 560px) {
+  .obw-page { padding: 16px 12px; }
+  .obw-card { padding: 22px 18px 18px; border-radius: 14px; }
+  .obw-title { font-size: 19px; }
+  .obw-url { display: block; }
+  .obw-url-in { width: 100%; margin: 0 0 8px; }
+  .obw-url .obw-btn { width: 100%; }
+  .obw-toast { right: 12px; left: 12px; bottom: 12px; width: auto; max-width: none; }
+}
+@media print { .obw-toast { display: none !important; } }

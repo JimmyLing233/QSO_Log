@@ -221,7 +221,7 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
         const oc = await browser.newContext({ userAgent: UAS[k], locale: 'zh-CN', storageState: await ctx.storageState() }); const op = await oc.newPage();
         op.on('pageerror', e => errs.push('old-' + k + ': ' + e.message));
         await op.goto(U + '/#log'); await op.waitForTimeout(1200);
-        got[k] = await op.evaluate(() => [!!document.querySelector('.ob-page'), !!document.querySelector('.ob-bar'), !!document.querySelector('#shell:not([hidden])')].map(Number).join(''));
+        got[k] = await op.evaluate(() => [!!document.querySelector('.obw-page'), !!document.querySelector('.obw-toast'), !!document.querySelector('#shell:not([hidden])')].map(Number).join(''));
         await oc.close();
       }
       check('老浏览器提示：IE 提示页、旧版 Edge 提示条、新版 Edge 不提示', got.ie === '100' && got.edge18 === '011' && got.edgeNew === '001', JSON.stringify(got));

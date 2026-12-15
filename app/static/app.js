@@ -834,7 +834,7 @@
       var it = st.items[i];
       if (!it) return;
       input.value = it.v;
-      input.classList.remove('invalid');
+      unmarkField(input);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
       close();
@@ -1100,7 +1100,7 @@
     function close() { panel.hidden = true; wrap.classList.remove('open'); if (openCombo === api) openCombo = null; }
     function set(v) {
       input.value = v;
-      input.classList.remove('invalid');
+      unmarkField(input);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
     }
@@ -1566,8 +1566,60 @@
     return out;
   }
 
+  // ---- 字段报错（所有表单共用）：红框之外，也让读屏知道“哪个框错了、错在哪”。
+  //   框上设 aria-invalid，aria-describedby 指向本表单的报错文字；先写文字、再设属性、最后聚焦，
+  //   读屏聚焦到这个框时就会念出原因。字段报错时报错文字暂不当 alert 播报（否则会念两遍），
+  //   服务器返回这类不属于某个框的错误照旧是 alert。改了这个框，红框和报错文字一起消失。
+  var fieldErrN = 0;
+  function unmarkField(el) {
+    if (!el || !el.getAttribute) return;
+    el.classList.remove('invalid');
+    el.removeAttribute('aria-invalid');
+    var id = el.getAttribute('data-err-for');
+    if (id) {
+      var d = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== id; });
+      if (d.length) el.setAttribute('aria-describedby', d.join(' ')); else el.removeAttribute('aria-describedby');
+      el.removeAttribute('data-err-for');
+    }
+  }
+  function resetErrBox(form) {
+    var box = $('.form-error', form);
+    if (box && box.hasAttribute('data-field-err')) { box.removeAttribute('data-field-err'); box.textContent = ''; box.setAttribute('role', 'alert'); }
+  }
+  function clearFieldErrors(form) {
+    $$('.invalid, [aria-invalid="true"]', form).forEach(unmarkField);
+    resetErrBox(form);
+  }
+  function markFieldError(form, el, msg, noFocus) {
+    clearFieldErrors(form);
+    if (!el) return msg;
+    var box = $('.form-error', form);
+    if (box) {
+      if (!box.id) box.id = 'form-err-' + (++fieldErrN);
+      box.removeAttribute('role'); box.setAttribute('data-field-err', ''); box.textContent = msg;
+      var d = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+      if (d.indexOf(box.id) < 0) d.push(box.id);
+      el.setAttribute('aria-describedby', d.join(' ')); el.setAttribute('data-err-for', box.id);
+    }
+    el.classList.add('invalid'); el.setAttribute('aria-invalid', 'true');
+    var more = el.closest('details');
+    if (more) more.open = true;
+    if (!form.qsoErrWatch) {
+      form.qsoErrWatch = true;
+      var off = function (e) {
+        var t = e.target;
+        if (t && t.getAttribute && t.getAttribute('aria-invalid') === 'true') unmarkField(t);
+        // 有的框自己的输入处理已经先清掉了红框：只要表单里没有出错的框了，报错文字也清掉
+        if (!$('[aria-invalid="true"]', form)) resetErrBox(form);
+      };
+      form.addEventListener('input', off); form.addEventListener('change', off);
+    }
+    if (!noFocus) el.focus();
+    return msg;
+  }
+
   function validate(form, data) {
-    $$('.invalid', form).forEach(function (el) { el.classList.remove('invalid'); });
+    clearFieldErrors(form);
     var bad = null, msg = '';
     function fail(name, m) { if (!bad) { bad = form.elements[name]; msg = m; } }
     var callRe = /^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/;
@@ -1592,13 +1644,7 @@
       if (data[k] && !callRe.test(data[k].toUpperCase())) fail(k, '呼号格式不正确');
     });
     if (data.via === 'RPT' && !data.freq_rx && !data.freq) fail('freq_rx', '请填写中继频率');
-    if (bad) {
-      bad.classList.add('invalid');
-      var more = bad.closest('details');
-      if (more) more.open = true;
-      bad.focus();
-      return msg;
-    }
+    if (bad) return markFieldError(form, bad, msg);
     return '';
   }
 
@@ -1674,9 +1720,9 @@
       e.preventDefault();
       var setup = this.getAttribute('data-setup') === '1';
       var pw = $('#auth-password').value, err = $('#auth-error');
-      err.textContent = '';
-      if (pw.length < 8) { err.textContent = '密码至少 8 位'; return; }
-      if (setup && pw !== $('#auth-confirm').value) { err.textContent = '两次输入的密码不一致'; return; }
+      clearFieldErrors(this); err.textContent = '';
+      if (pw.length < 8) { markFieldError(this, $('#auth-password'), '密码至少 8 位'); return; }
+      if (setup && pw !== $('#auth-confirm').value) { markFieldError(this, $('#auth-confirm'), '两次输入的密码不一致'); return; }
       var btn = $('#auth-submit');
       btn.disabled = true;
       var req = setup
@@ -2381,9 +2427,9 @@
     $('#password-form').addEventListener('submit', function (e) {
       e.preventDefault();
       var f = this, err = $('.form-error', f);
-      err.textContent = '';
-      if (f.elements['new'].value.length < 8) { err.textContent = '新密码至少 8 位'; return; }
-      if (f.elements['new'].value !== f.elements.confirm.value) { err.textContent = '两次输入的新密码不一致'; return; }
+      clearFieldErrors(f); err.textContent = '';
+      if (f.elements['new'].value.length < 8) { markFieldError(f, f.elements['new'], '新密码至少 8 位'); return; }
+      if (f.elements['new'].value !== f.elements.confirm.value) { markFieldError(f, f.elements.confirm, '两次输入的新密码不一致'); return; }
       api('POST', '/api/password', { old: f.elements.old.value, 'new': f.elements['new'].value }).then(function () {
         f.reset();
         toast('密码已修改，其他设备已退出登录');
@@ -2538,7 +2584,7 @@
     $('#onb-next').addEventListener('click', function () {
       if (Onb.step === 0) {
         var c = $('[name=call]', box).value.trim().toUpperCase();
-        if (!/^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/.test(c) || !/\d/.test(c)) { $('.form-error', box).textContent = '请填写有效的呼号'; return; }
+        if (!/^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/.test(c) || !/\d/.test(c)) { markFieldError(box, $('[name=call]', box), '请填写有效的呼号'); return; }
       }
       if (Onb.step === 2) { finishOnboard(); return; }
       Onb.step++; showOnbStep();
@@ -3553,7 +3599,10 @@
     // ---- 译码输出、跟着发的核对
     function onChar(c) {
       sent += c;
-      var out = $('[data-ks-out]', box); out.textContent = sent; out.scrollTop = out.scrollHeight;
+      // 只往后追加一个文字节点（不整段替换）：读屏的 log 区只念新发的这个字
+      var out = $('[data-ks-out]', box);
+      if (out.textContent === sent.slice(0, -c.length)) out.appendChild(document.createTextNode(c)); else out.textContent = sent;
+      out.scrollTop = out.scrollHeight;
       if (target) check();
       if (c === ' ' || /\S$/.test(sent)) stats();
     }
@@ -3871,13 +3920,18 @@
           '<label class="switch"><input type="checkbox" data-d-multi' + (store('cwMulti') ? ' checked' : '') + '><span class="switch-ui"></span><span>同时解其他信号<em>最多 3 路，点一行换成主解码</em></span></label></div>' +
       '</div>' +
       '<div class="cw-multi" data-d-multiout hidden></div>' +
-      '<div class="cw-out mono" data-d-out tabindex="0" role="log" aria-live="polite" aria-label="解码结果"></div>' +
-      '<div class="cw-trans" data-d-trans hidden role="log" aria-live="polite" aria-label="译文（拼音 / 和文 / 电码）"></div>' +
-      '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span data-d-calls></span></div>' +
+      // 显示区每来一个字都整段重画（智能校正会回头改字），不能做 live 区，否则读屏会反复整段重读；
+      // 新内容由下面隐藏的播报区每隔两三秒念一次“刚收完的词”
+      '<div class="cw-out mono" data-d-out tabindex="0" role="region" aria-label="解码结果"></div>' +
+      '<div class="cw-trans" data-d-trans hidden tabindex="0" role="region" aria-label="译文（拼音 / 和文 / 电码）"></div>' +
+      '<p class="sr-only" data-d-say aria-live="polite"></p>' +
+      '<div class="tl-actions cw-acts"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span class="cw-calls" data-d-calls></span>' +
+        '<label class="switch cw-say-sw"><input type="checkbox" data-d-say-on' + (store('cwSay') === false ? '' : ' checked') + '><span class="switch-ui"></span><span>读屏播报新词</span></label></div>' +
       '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。' +
       '打开“智能校正”后，只在点划或间隔本来就听不准的地方，按通联习惯（Q 简语、缩语、报告、呼号格式、本次已出现的呼号和词）挑最合理的读法，原文已经合理就不动；改过的地方有底色，点一下可以看原文。' +
       '“语种”选自动时，收到中文报头 CH（————）加 =（—···—）后按拼音转写到 AR，收到 DO（—··———）后按和文转成假名到 SN；译文另起一行，原文一个字都不改。拼音数字声调显示成调号，不合法的音节标红，下面按常用词转成汉字（鼠标停在字上看其他可能）；括号里的数字字母原样，斜线里是示例词（～ 代表本字），会用来确定是哪个字；停顿之后的核对和前一遍不一致时，按更通顺的一遍理解。' +
       '点划听不准的地方会按拼音音节、常用词、和文常用词、电码前后字的搭配挑更合理的读法，改过的有底色，鼠标停在上面看原读法。没有报头但像中文拼音、和文或电码时，只出提示，点了才按它显示。' +
+      '用读屏软件时，解码区不会逐字反复朗读；打开“读屏播报新词”，每隔两三秒念一次刚收完的词。' +
       '四位中文电码按大陆标准电码本转汉字。词典第一次用到时下载（拼音约 340 KB、电码表约 40 KB，压缩后），之后断网也能用。</p>';
     initControls(box);
     var out = $('[data-d-out]', box), live = null;
@@ -3916,9 +3970,11 @@
     function shown() { return view.shown(fx.on); }
     $('[data-d-fix]', box).addEventListener('change', function (e) { fx.on = e.target.checked; store('cwFix', fx.on); render(); });
     $('[data-d-prob]', box).addEventListener('change', function (e) { store('cwProb', e.target.checked); if (live) live.dec.cb.prob = e.target.checked; });   // 收听中切换：从下一个词起生效
+    // 只在内容真的变了时才动页面（实时收听时每 150 ms 刷一次状态，以前每次都整段重画）
+    var lastOut = null, lastCalls = null;
     function render(st) {
-      if (fx.on) out.innerHTML = view.fixedHtml(); else out.textContent = view.text;
-      out.scrollTop = out.scrollHeight;
+      var oh = fx.on ? view.fixedHtml() : esc(view.text);
+      if (oh !== lastOut) { lastOut = oh; out.innerHTML = oh; out.scrollTop = out.scrollHeight; }
       var hint = lang && lang.hint, hasT = !!(lang && (lang.has() || hint));
       if (trans.hidden === hasT) trans.hidden = !hasT;
       if (hasT) {
@@ -3934,9 +3990,30 @@
         $('[data-d-wpm]', box).textContent = st.wpm ? st.wpm + ' WPM' : '—';
         $('[data-d-snr]', box).textContent = st.snr ? Math.round(st.snr) + ' dB' : '—';
       }
-      // DE 后面的呼号
-      $('[data-d-calls]', box).innerHTML = view.calls(fx.on).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
+      // DE 后面的呼号（没变就不重画：键盘焦点停在“记录”按钮上时不会被冲掉）
+      var ch = view.calls(fx.on).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
+      if (ch !== lastCalls) { lastCalls = ch; $('[data-d-calls]', box).innerHTML = ch; }
+      sayHint();
     }
+    // ---- 读屏播报：每隔约 2.5 秒把这段时间里收完的词念一遍（还没收完的词、回头改过的字都不念）
+    var say = $('[data-d-say]', box), sayOn = store('cwSay') !== false, saidAt = 0, saidHint = null;
+    function sayNow(t) { if (!sayOn || !t) return; say.textContent = ''; setTimeout(function () { say.textContent = t; }, 30); }
+    function sayWords() {
+      var t = view.text, end = Math.max(t.lastIndexOf(' '), t.lastIndexOf('\n'));
+      if (saidAt > t.length) saidAt = Math.max(0, end);   // 原文被改写或截短
+      if (end <= saidAt) return;
+      var chunk = t.slice(saidAt, end).replace(/\s+/g, ' ').trim();
+      saidAt = end;
+      if (chunk) sayNow(chunk);
+    }
+    function sayHint() {
+      var h = lang && lang.hint, k = h ? h.kind : null;
+      if (k === saidHint) return;
+      saidHint = k;
+      if (k) sayNow({ py: '这一段像是中文拼音报文', wb: '这一段像是日文和文', ctc: '这一段像是四位中文电码' }[k] + '，可以在译文区按它显示');
+    }
+    var sayTimer = setInterval(function () { if (!document.body.contains(box)) { clearInterval(sayTimer); return; } if (live) sayWords(); }, 2500);
+    $('[data-d-say-on]', box).addEventListener('change', function () { sayOn = this.checked; store('cwSay', sayOn); saidAt = view.text.length; });
     function makeDec() {
       var hz = +$('[data-d="hz"]', box).value || 0;
       view.fixer = window.QSOCWFix ? new QSOCWFix.Fixer({ calls: myCalls() }) : null;
@@ -4009,8 +4086,8 @@
       var f = fileIn.files[0]; fileIn.value = '';
       if (!f) return;
       if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
-      view.clear(); render();
-      out.textContent = '正在读取 ' + f.name + ' …';
+      view.clear(); saidAt = 0; render();
+      out.textContent = '正在读取 ' + f.name + ' …'; lastOut = null;
       var led = $('[data-d-led]', box); stSet(led, 'wait', '正在解码', true);
       readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
         var d = makeDec(), pos = 0;
@@ -4022,12 +4099,12 @@
           d.finish(); render(d.status());
           var got = view.text.trim();
           stSet(led, got ? 'ok' : 'bad', got ? '解码完成' : '没有解出电码', true);
-          if (!got) out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。';
+          if (!got) { lastOut = null; out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。'; }
         })();
-      }).catch(function (e) { stSet(led, 'bad', '读取失败', true); out.textContent = e.message; });
+      }).catch(function (e) { stSet(led, 'bad', '读取失败', true); lastOut = null; out.textContent = e.message; });
     });
     box.addEventListener('click', function (e) {
-      if (e.target.closest('[data-d-clear]')) { view.clear(); render(); return; }
+      if (e.target.closest('[data-d-clear]')) { view.clear(); saidAt = 0; render(); return; }
       if (e.target.closest('[data-d-copy]')) { copyText(shown().trim() + (lang && lang.has() ? '\n\n' + lang.text() : '')).then(function (ok) { toast(ok ? '已复制' : '复制失败', ok ? 'ok' : 'err'); }); return; }
       var mk = e.target.closest('mark.cw-fix');
       if (mk) { var showRaw = mk.textContent === mk.getAttribute('data-out'); mk.textContent = mk.getAttribute(showRaw ? 'data-raw' : 'data-out'); mk.classList.toggle('raw', showRaw); return; }
@@ -4521,9 +4598,9 @@
     form.elements.call.addEventListener('change', function () { fillQsoOptions(form, +form.elements.qso_id.value || null); });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
-      var err = $('.form-error', form); err.textContent = '';
+      var err = $('.form-error', form); clearFieldErrors(form); err.textContent = '';
       var data = readSaveForm(form);
-      if (data.ts && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(data.ts)) { err.textContent = '时间格式应为 YYYY-MM-DD HH:MM（UTC）'; return; }
+      if (data.ts && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(data.ts)) { markFieldError(form, form.elements.ts, '时间格式应为 YYYY-MM-DD HH:MM（UTC）'); return; }
       onSubmit(data).catch(function (e2) { err.textContent = e2.message; });
     });
   }
@@ -7995,7 +8072,7 @@
 
     var doLookup = debounce(lookup, 280);
     bindCallInput(els.call, function () {
-      els.call.classList.remove('invalid');
+      unmarkField(els.call);
       updatePhonetic();
       doLookup();
     });
@@ -8085,7 +8162,7 @@
     Log.prefilled = {};
     Log.live = true;
     $('[data-live]', form).checked = true;
-    $$('.invalid', form).forEach(function (el) { el.classList.remove('invalid'); });
+    clearFieldErrors(form);
     $('#log-error').textContent = '';
     Log.powerManual = false;
     if (!first) autoPower();
@@ -8694,7 +8771,7 @@
       Edit.id = id;
       Edit.data = q;
       var form = Edit.form;
-      $$('.invalid', form).forEach(function (el) { el.classList.remove('invalid'); });
+      clearFieldErrors(form);
       $('.form-error', form).textContent = '';
       fillForm(form, q);
       $('#edit-title').textContent = q.call;

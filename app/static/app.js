@@ -9,6 +9,15 @@
   // N_('原文')：只标记“这是要翻译的原文”（给提取脚本看），不翻译；用在先选好原文、再交给 _() 的地方
   function N_(s) { return s; }
   var _ = window.QSOI18n ? window.QSOI18n.t : function (s, v) { return v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s; };
+  // 样式表里由 ::before / ::after 显示的文字，按当前语言放进 CSS 变量
+  (function () {
+    var q = function (x) { return '"' + String(x).replace(/["\\]/g, '\\$&') + '"'; };
+    var st = document.documentElement.style;
+    st.setProperty('--t-none', q(_('暂无')));
+    st.setProperty('--t-expires', q(_('到期') + ' '));
+    st.setProperty('--t-last-used', q(_('最近') + ' '));
+    st.setProperty('--t-img-missing', q(_('图片文件缺失')));
+  })();
 
   // ================================================================== 基础数据
   var BANDS = [
@@ -1792,13 +1801,13 @@
       b.classList.toggle('active', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
-    $('#topbar-title').textContent = $('#view-' + v).getAttribute('data-title');
+    $('#topbar-title').textContent = _($('#view-' + v).getAttribute('data-title'));
     // 换页面时回到顶部；但在工具页里换工具不跳（否则手机上会先跳到顶、再滑下来）
     if (!(v === 'tools' && App.prevView === 'tools')) window.scrollTo(0, 0);
     var changed = App.prevView !== v;
     App.prevView = v;
     if (changed) {
-      document.title = $('#view-' + v).getAttribute('data-title') + ' · QSO Log';
+      document.title = _($('#view-' + v).getAttribute('data-title')) + ' · QSO Log';
       // 键盘 / 读屏用户换页后从页首开始；首次打开不抢焦点
       if (App.routed && !(v === 'log' && window.matchMedia('(min-width: 761px)').matches)) {
         var h1 = $('#view-' + v + ' h1');

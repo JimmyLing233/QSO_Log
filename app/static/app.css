@@ -685,6 +685,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
   #password-form .form-actions, #station-form .form-actions { position: static; margin: 16px 0 0; padding: 0; border: 0; background: none; }
 
   .head-actions .btn { padding: 0 10px; }
+  .view-head { flex-wrap: wrap; row-gap: 10px; }   /* 译文较长时按钮换到标题下方，而不是伸出屏幕 */
+  .head-actions { flex-wrap: wrap; min-width: 0; }
   #view-book .head-actions [data-export="csv"] { display: none; }
   .flt-toggle { display: inline-flex; padding: 0 12px; }
   .filter-row { display: none; }
@@ -1076,7 +1078,7 @@ button.ph:hover { border-color: var(--accent); color: var(--ink-2); }
 .sub-head { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .sub-head .link-btn { font-size: 12.5px; }
 .call-rows { display: flex; flex-direction: column; gap: 8px; }
-.call-rows:empty::before { content: "暂无"; color: var(--ink-3); font-size: 12.5px; }
+.call-rows:empty::before { content: "—"; content: var(--t-none, "—"); color: var(--ink-3); font-size: 12.5px; }
 .call-row-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 36px; gap: 8px; align-items: center; }
 .cert-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 .power-grid { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: 13px; }
@@ -1388,6 +1390,9 @@ body.pad-open .tabbar, body.pad-open .log-form .form-actions { visibility: hidde
 body.pad-open .main { padding-bottom: 300px; }
 @media (max-width: 720px) {
   .form-bar .contest-btn { height: 42px; flex: 1 1 calc(33.333% - 6px); min-width: 0; justify-content: center; order: 4; }   /* 比赛 / 点名 / 信标 平分一行 */
+  .form-bar .contest-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  :root[data-locale="ja"] .form-bar .contest-btn { padding: 0 8px; }
+  :root[data-locale="ja"] .form-bar .contest-btn svg { display: none; }   /* 日文标签较长，窄屏只留文字，避免折行 */
   .form-bar .profile-pick { flex: 1 1 100%; min-width: 0; order: 5; }
   .form-bar .profile-pick .xsel-btn { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .form-bar .rig-chip { order: 6; flex: 1 1 100%; justify-content: center; height: 36px; }
@@ -2078,8 +2083,8 @@ a.lic-item:hover .lic-ext { color: var(--ink); }
   .mcp-table tr:last-child { border-bottom: 0; }
   .mcp-table td { padding: 0; border: 0; font-size: 13px; color: var(--ink-2); }
   .mcp-table td:nth-child(1) { grid-column: 1 / -1; color: var(--ink); }
-  .mcp-table td:nth-child(3)::before { content: "到期 "; color: var(--ink-3); }
-  .mcp-table td:nth-child(4)::before { content: "最近 "; color: var(--ink-3); }
+  .mcp-table td:nth-child(3)::before { content: var(--t-expires, ""); color: var(--ink-3); }
+  .mcp-table td:nth-child(4)::before { content: var(--t-last-used, ""); color: var(--ink-3); }
   .mcp-table td small { display: inline; margin-left: 6px; }
   .mcp-act { grid-row: 2 / span 2; grid-column: 2; align-self: center; }
   .mcp-tools, .mcp-sec { grid-template-columns: minmax(0, 1fr); }
@@ -2106,7 +2111,7 @@ a.lic-item:hover .lic-ext { color: var(--ink); }
 /* 图片文件缺失时显示占位，而不是破图 + 文字 */
 .img-missing { position: relative; }
 .img-missing > img { visibility: hidden; }
-.img-missing::after { content: "图片文件缺失"; position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center;
+.img-missing::after { content: var(--t-img-missing, ""); position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center;
   background: var(--surface-2); color: var(--ink-3); font-size: 12.5px; }
 a.img-missing::after, .gal-big.img-missing::after { aspect-ratio: auto; bottom: 0; }
 /* 日志表：中继通联的频率列不再被挤成四行 */

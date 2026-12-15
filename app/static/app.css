@@ -136,7 +136,6 @@ kbd {
 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 ::selection { background: var(--accent-soft); }
-.noscript { padding: 40px; text-align: center; }
 
 /* ---------------------------------------------------------------- boot */
 .boot { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -2666,36 +2665,54 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* SSTV：原始像素显示（放大时不插值） */
 .px-crisp .dec-canvas, .px-crisp .gal-big img { image-rendering: pixelated; }
 
-/* ================================================================ 老浏览器提示（oldbrowser.js）
-   这段要在 IE 11 和旧版 Edge 里也能正确显示：不用 CSS 变量、Grid、弹性布局的 gap，颜色直接写成应用的暖色调 */
-body.old-ie { margin: 0; background: #eeebe4; }
-body.old-ie > * { display: none !important; }
-body.old-ie > .obw-page { display: block !important; }
-.obw-page { min-height: 100vh; padding: 48px 20px; box-sizing: border-box; background: #eeebe4; font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", sans-serif; color: #26251f; }
+/* ================================================================ 老浏览器提示（index.html 里的 #obw-legacy、oldbrowser.js）
+   要在 IE 8–11、旧版 Edge、Java 写的手机浏览器等远古浏览器里也能正确显示：
+   不用 CSS 变量、Grid、弹性布局（左右排列用 display:table），颜色直接写成应用的暖色调；不认识的写法会被忽略，只是少些圆角和阴影。
+   换浏览器的整页提示默认显示：认得 @supports 的浏览器才会把它藏起来，远古浏览器不认识这一段，提示就一直在。
+   脚本发现浏览器缺本应用必需的功能时，给 <html> 加上 obw-old，整页只留提示。 */
+#obw-legacy { position: relative; z-index: 2147483000; }
+.obw-ns { display: none; }
+@supports (--a: 0) {
+  #obw-legacy { display: none; }
+  .obw-ns { display: block; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2147483000; overflow: auto; }
+  html.obw-old #obw-legacy { display: block; }
+}
+html.obw-old body { margin: 0; background: #eeebe4; }
+html.obw-old body > * { display: none !important; }
+html.obw-old body > #obw-legacy { display: block !important; }
+.obw-page { min-height: 640px; min-height: 100vh; margin: 0; padding: 48px 20px; box-sizing: border-box; background: #eeebe4; font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif; color: #26251f; text-align: left; }
 .obw-card { display: block; max-width: 620px; margin: 0 auto; padding: 32px 36px 28px; box-sizing: border-box; background: #fbfaf6; border: 1px solid #dfdacf; border-radius: 18px; box-shadow: 0 1px 2px rgba(38,37,31,.06), 0 12px 36px rgba(38,37,31,.10); line-height: 1.65; }
-.obw-brand { display: flex; align-items: center; margin-bottom: 26px; }
-.obw-logo { display: block; width: 40px; height: 40px; padding: 8px; margin-right: 12px; box-sizing: border-box; border-radius: 11px; background: #a3471f; color: #fff; }
-.obw-glyph { display: block; width: 24px; height: 24px; }
+.obw-card br, .obw-step-body br { display: none; }   /* 只给不认识 CSS 的浏览器换行用 */
+.obw-brand { display: table; margin-bottom: 26px; }
+.obw-logo-img { display: table-cell; width: 40px; height: 40px; border: 0; border-radius: 11px; vertical-align: middle; }
+.obw-brand-t { display: table-cell; padding-left: 12px; vertical-align: middle; }
 .obw-name { display: block; font-size: 17px; font-weight: 700; line-height: 1.25; }
 .obw-sub { display: block; font-size: 12px; font-weight: 400; color: #6d6a62; }
-.obw-hero { display: flex; align-items: center; padding: 18px 20px; margin-bottom: 18px; border-radius: 14px; background: #f6ead0; border: 1px solid #ecd9ae; }
-.obw-badge { display: block; -ms-flex-negative: 0; flex-shrink: 0; width: 44px; height: 44px; padding: 10px; margin-right: 16px; box-sizing: border-box; border-radius: 50%; background: #fff; color: #835509; box-shadow: 0 1px 3px rgba(131,85,9,.18); }
-.obw-badge-sm { width: 32px; height: 32px; padding: 7px; margin-right: 10px; }
-.obw-badge-i { display: block; width: 100%; height: 100%; }
+.obw-hero { display: table; width: 100%; margin-bottom: 18px; box-sizing: border-box; border-radius: 14px; background: #f6ead0; border: 1px solid #ecd9ae; }
+.obw-hero-i { display: table-cell; width: 44px; vertical-align: middle; }
+.obw-badge { display: block; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #835509; box-shadow: 0 1px 3px rgba(131,85,9,.18);
+  font: 800 22px/44px Georgia, "Times New Roman", serif; text-align: center; }
+.obw-hero { border-spacing: 18px 16px; }   /* 表格的格间距当内边距用，老浏览器也认 */
+.obw-hero-t { display: table-cell; vertical-align: middle; }
+.obw-badge-sm { display: inline-block; width: 30px; height: 30px; margin-right: 10px; font-size: 16px; line-height: 30px; }
 .obw-title { margin: 0; font-size: 22px; line-height: 1.3; color: #26251f; }
 .obw-lead { margin: 2px 0 0; font-size: 14px; color: #6b4507; }
 .obw-text { margin: 0 0 22px; font-size: 14.5px; color: #4b4943; }
 .obw-h2 { margin: 0 0 12px; font-size: 15px; color: #26251f; }
-.obw-steps { list-style: none; margin: 0 0 18px; padding: 0; }
-.obw-step { display: flex; align-items: flex-start; padding: 10px 0; border-top: 1px solid #ebe6da; }
+.obw-steps { list-style: none; margin: 0 0 18px; padding: 0; counter-reset: obw; }
+.obw-step { display: table; width: 100%; padding: 10px 0; border-top: 1px solid #ebe6da; counter-increment: obw; }
 .obw-step:first-child { border-top: 0; padding-top: 0; }
-.obw-step-n { display: block; -ms-flex-negative: 0; flex-shrink: 0; width: 26px; height: 26px; margin-right: 12px; border-radius: 50%; background: #26251f; color: #fff; font-size: 13px; font-weight: 700; line-height: 26px; text-align: center; }
-.obw-step-body { display: block; min-width: 0; }
+.obw-step:before { content: counter(obw); float: left; display: block; width: 26px; height: 26px; border-radius: 50%; background: #26251f; color: #fff; font-size: 13px; font-weight: 700; line-height: 26px; text-align: center; }
+.obw-step-body { display: block; margin-left: 38px; }
 .obw-step-t { display: block; font-size: 14.5px; color: #26251f; }
 .obw-step-d { display: block; font-size: 13px; color: #6d6a62; }
-.obw-url { display: flex; align-items: stretch; margin: 0 0 16px; }
-.obw-url-in { -ms-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px; margin-right: 8px; box-sizing: border-box; border: 1px solid #d3cdbf; border-radius: 10px; background: #fff; color: #26251f; font: 14px Consolas, "Courier New", monospace; }
+.obw-url { margin: 0 0 16px; }
+.obw-url-in { display: block; width: 100%; height: 40px; padding: 0 12px; margin: 0 0 8px; box-sizing: border-box; border: 1px solid #d3cdbf; border-radius: 10px; background: #fff; color: #26251f; font: 14px Consolas, "Courier New", monospace; line-height: 38px; }
 .obw-url-in:focus { outline: 2px solid #a3471f; outline-offset: 1px; }
+@supports (display: flex) {   /* 新一点的浏览器：地址框和按钮排一行 */
+  .obw-url { display: flex; align-items: stretch; }
+  .obw-url-in { flex: 1 1 auto; min-width: 0; width: auto; margin: 0 8px 0 0; }
+}
 .obw-btn { display: inline-block; height: 40px; padding: 0 16px; box-sizing: border-box; border-radius: 10px; font: 600 14px "Microsoft YaHei", "微软雅黑", "PingFang SC", sans-serif; cursor: pointer; white-space: nowrap; }
 .obw-btn:focus { outline: 2px solid #a3471f; outline-offset: 2px; }
 .obw-btn-dark { border: 1px solid #26251f; background: #26251f; color: #fff; }
@@ -2715,12 +2732,14 @@ body.old-ie > .obw-page { display: block !important; }
 .obw-toast.obw-open .obw-steps { display: block; }
 .obw-steps-sm .obw-step-t { font-size: 13.5px; }
 .obw-steps-sm .obw-step-d { font-size: 12.5px; }
-.obw-steps-sm .obw-step-n { width: 22px; height: 22px; line-height: 22px; font-size: 12px; margin-right: 10px; }
+.obw-steps-sm .obw-step:before { width: 22px; height: 22px; line-height: 22px; font-size: 12px; }
+.obw-steps-sm .obw-step-body { margin-left: 32px; }
 .obw-actions { display: flex; justify-content: flex-end; }
 .obw-actions .obw-btn { height: 36px; margin-left: 8px; }
 @media (max-width: 560px) {
   .obw-page { padding: 16px 12px; }
   .obw-card { padding: 22px 18px 18px; border-radius: 14px; }
+  .obw-hero { border-spacing: 14px 14px; }
   .obw-title { font-size: 19px; }
   .obw-url { display: block; }
   .obw-url-in { width: 100%; margin: 0 0 8px; }

@@ -211,20 +211,28 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       } finally { await b2.close(); }
     }
 
-    // ---- 老浏览器提示：IE 只显示提示页；旧版 Edge 顶部提示、应用照常可用；新版 Edge 不提示
+    // ---- 老浏览器提示：IE、缺必需功能的旧浏览器只显示提示页；旧版 Edge 右下角卡片、应用照常可用；新版 Edge 不提示；关掉脚本显示“请开启 JavaScript”
     {
       const UAS = { ie: 'Mozilla/5.0 (Windows NT 10.0; WOW64; Trident/7.0; rv:11.0) like Gecko',
         edge18: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.102 Safari/537.36 Edge/18.19582',
-        edgeNew: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0' };
+        edgeNew: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+        old: null, nojs: null };
       const got = {};
       for (const k of Object.keys(UAS)) {
-        const oc = await browser.newContext({ userAgent: UAS[k], locale: 'zh-CN', storageState: await ctx.storageState() }); const op = await oc.newPage();
+        const opt = { locale: 'zh-CN', storageState: await ctx.storageState() };
+        if (UAS[k]) opt.userAgent = UAS[k];
+        if (k === 'nojs') opt.javaScriptEnabled = false;
+        const oc = await browser.newContext(opt); const op = await oc.newPage();
+        if (k === 'old') await op.addInitScript(() => { delete Element.prototype.closest; });   // 模拟缺少必需功能的旧浏览器
         op.on('pageerror', e => errs.push('old-' + k + ': ' + e.message));
         await op.goto(U + '/#log'); await op.waitForTimeout(1200);
-        got[k] = await op.evaluate(() => [!!document.querySelector('.obw-page'), !!document.querySelector('.obw-toast'), !!document.querySelector('#shell:not([hidden])')].map(Number).join(''));
+        const vis = sel => op.$eval(sel, e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? 1 : 0; }).catch(() => 0);
+        got[k] = '' + await vis('#obw-legacy') + await vis('.obw-toast') + await vis('#shell') + await vis('.obw-ns');
+        if (k === 'ie') got.ieText = await op.$eval('#obw-lead', e => e.textContent) + '|' + await op.$$eval('.obw-url-in', l => l.length);
         await oc.close();
       }
-      check('老浏览器提示：IE 提示页、旧版 Edge 提示条、新版 Edge 不提示', got.ie === '100' && got.edge18 === '011' && got.edgeNew === '001', JSON.stringify(got));
+      check('老浏览器提示：IE / 旧浏览器提示页、旧版 Edge 卡片、新版 Edge 不提示、关脚本提示', got.ie === '1000' && got.edge18 === '0110' && got.edgeNew === '0010' &&
+        got.old === '1000' && got.nojs === '0001' && got.ieText === 'QSO Log 不支持 Internet Explorer|1', JSON.stringify(got));
     }
 
     // ---- 手机

@@ -25,7 +25,32 @@
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
-  <noscript><p class="noscript">QSO Log 需要启用 JavaScript。</p></noscript>
+  <!-- 换浏览器提示：直接写在页面里，脚本跑不起来、甚至不认识 CSS 的远古浏览器也能看到。
+       能运行本应用的浏览器里由 app.css 隐藏；IE、旧版 Edge 等由 oldbrowser.js 补充。只用最老的 HTML 标签。 -->
+  <div id="obw-legacy" class="obw-page">
+    <div class="obw-card" role="main">
+      <div class="obw-brand"><img class="obw-logo-img" src="/static/icon-180.png" width="40" height="40" alt=""><span class="obw-brand-t"><b class="obw-name">QSO Log</b><br><small class="obw-sub">业余无线电通联日志</small></span></div>
+      <div class="obw-hero"><span class="obw-hero-i"><span class="obw-badge" aria-hidden="true">!</span></span><div class="obw-hero-t"><h1 class="obw-title">请换一个浏览器打开</h1><p class="obw-lead" id="obw-lead">这个浏览器太旧，打不开 QSO Log</p></div></div>
+      <p class="obw-text" id="obw-text">旧浏览器大多已经停止安全更新，在里面登录、输入密码，可能泄露你的密码和日志数据；本应用用到的录音解码、深色主题等功能，它也做不到。</p>
+      <h2 class="obw-h2">三步换浏览器</h2>
+      <ol class="obw-steps">
+        <li class="obw-step"><div class="obw-step-body"><b class="obw-step-t" id="obw-s1-t">打开一个新浏览器</b><br><span class="obw-step-d" id="obw-s1-d">电脑上用新版 Edge、Chrome 或 Firefox；手机上用系统自带的浏览器。老式按键手机（功能机）打不开本应用，请换用电脑或智能手机。</span></div></li>
+        <li class="obw-step"><div class="obw-step-body"><b class="obw-step-t">记下本页地址</b><br><span class="obw-step-d" id="obw-s2-d">把地址栏里的网址抄下来。</span></div></li>
+        <li class="obw-step"><div class="obw-step-body"><b class="obw-step-t">在新浏览器里打开，照常登录</b><br><span class="obw-step-d">登录信息和日志都保存在服务器上，换浏览器不会丢。</span></div></li>
+      </ol>
+      <div id="obw-url-slot"></div>
+      <p class="obw-alt">下载新浏览器：<a class="obw-link" href="https://www.microsoft.com/edge">Edge</a> · <a class="obw-link" href="https://www.google.com/chrome/">Chrome</a> · <a class="obw-link" href="https://www.mozilla.org/firefox/">Firefox</a></p>
+    </div>
+  </div>
+  <noscript>
+    <div class="obw-page obw-ns">
+      <div class="obw-card" role="main">
+        <div class="obw-brand"><img class="obw-logo-img" src="/static/icon-180.png" width="40" height="40" alt=""><span class="obw-brand-t"><b class="obw-name">QSO Log</b><br><small class="obw-sub">业余无线电通联日志</small></span></div>
+        <div class="obw-hero"><span class="obw-hero-i"><span class="obw-badge" aria-hidden="true">!</span></span><div class="obw-hero-t"><h1 class="obw-title">请开启 JavaScript</h1><p class="obw-lead">QSO Log 需要 JavaScript 才能运行</p></div></div>
+        <p class="obw-text">这个浏览器关掉了 JavaScript（脚本）。请在浏览器设置里开启，或者把本站加入允许运行脚本的名单，然后刷新本页。用了屏蔽脚本的插件的话，也请对本站放行。</p>
+      </div>
+    </div>
+  </noscript>
 
   <div id="boot" class="boot" aria-hidden="true"><span class="boot-mark"></span></div>
 

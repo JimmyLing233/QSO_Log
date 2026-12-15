@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   // Internet Explorer 运行不了本应用（oldbrowser.js 已显示提示页），这里不再往下执行
-  if (window.QSO_OLD_BROWSER === 'ie') return;
+  if (window.QSO_OLD_BROWSER === 'ie' || window.QSO_OLD_BROWSER === 'old') return;   // 跑不动本应用的浏览器：只显示换浏览器提示（oldbrowser.js）
 
   // ================================================================== 基础数据
   var BANDS = [

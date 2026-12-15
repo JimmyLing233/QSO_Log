@@ -9,8 +9,11 @@
  *   QSOAPRS.symbolHtml(table, code, size, sprite)  符号图标的 HTML（emoji / 自绘几何图形 / 文字徽章；可选用户导入的图集）
  *   QSOAPRS.symbolList()     全部有图标的符号，供对照表使用
  */
-(function (root) {
+// 界面语言就绪后再建表（表里的说明文字要用 _() 翻译）
+(function (go, root) { if (root.QSOI18n && root.QSOI18n.ready) root.QSOI18n.ready.then(function () { go(root); }, function () { go(root); }); else go(root); })(function (root) {
   'use strict';
+  // 界面文字：_('简体原文', { 占位符 })，见 i18n.js
+  var _ = function (s, v) { var I = root.QSOI18n; return I ? I.t(s, v) : (v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s); };
 
   var KNOT_KMH = 1.852, MPH_KMH = 1.609344, FT_M = 0.3048;
 
@@ -18,41 +21,41 @@
   // 每个符号：[中文名称, 图标]。图标是 emoji（由用户系统的字体显示，项目不带图片），
   // 或 # 开头的几何图形（APRS 特有的星形、菱形、数字圆等，见 shapeSvg），或 @ 开头的文字徽章（商标类符号不画标志）。
   var SYM = { '/': {
-    '!': ['警察局', '🚔'], '"': ['（保留）', ''], '#': ['数字中继', '#star'], '$': ['电话', '☎️'], '%': ['DX Cluster', '@DX'], '&': ['短波网关', '#diamond:H'],
-    "'": ['小型飞机', '🛩️'], '(': ['移动卫星站', '🛰️'], ')': ['轮椅（无障碍）', '♿'], '*': ['雪地摩托', '🛷'], '+': ['红十字', '#cross'], ',': ['童子军', '⚜️'],
-    '-': ['房屋（固定台）', '🏠'], '.': ['叉号', '#xmark'], '/': ['红点', '#dot'], ':': ['火情', '🔥'], ';': ['营地 / 便携操作', '⛺'], '<': ['摩托车', '🏍️'],
-    '=': ['火车', '🚂'], '>': ['汽车', '🚗'], '?': ['文件服务器', '🗄️'], '@': ['台风预测路径', '🌀'], A: ['救护站', '⛑️'], B: ['BBS', '📬'], C: ['独木舟', '🛶'],
-    D: ['（保留）', ''], E: ['目击 / 观察点', '👁️'], F: ['拖拉机 / 农用车', '🚜'], G: ['网格方块', '#grid:3'], H: ['酒店', '🏨'], I: ['TCP/IP', '🌐'], J: ['（保留）', ''],
-    K: ['学校', '🏫'], L: ['电脑用户', '🖥️'], M: ['MacAPRS', '@Mac'], N: ['NTS 电台', '📨'], O: ['气球', '🎈'], P: ['警察', '🚓'], Q: ['（未定义）', ''], R: ['房车', '🚐'],
-    S: ['航天飞机', '🚀'], T: ['SSTV', '📺'], U: ['公交车', '🚌'], V: ['ATV（业余电视）', '📹'], W: ['国家气象站点', '#circle:W:#2563eb'], X: ['直升机', '🚁'], Y: ['帆船', '⛵'],
-    Z: ['WinAPRS', '@Win'], '[': ['行人', '🚶'], '\\': ['测向站（三角）', '#tri:#0f766e'], ']': ['邮局', '📮'], '^': ['大型飞机', '✈️'], _: ['气象站', '#circle:WX:#2563eb'],
-    '`': ['碟形天线', '📡'], a: ['救护车', '🚑'], b: ['自行车', '🚲'], c: ['事故指挥所', '#box:IC:#dc2626'], d: ['消防局', '🧯'], e: ['马匹', '🐎'], f: ['消防车', '🚒'],
-    g: ['滑翔机', '🪂'], h: ['医院', '🏥'], i: ['IOTA 岛屿', '🏝️'], j: ['吉普车', '🚙'], k: ['卡车', '🚚'], l: ['笔记本电脑', '💻'], m: ['Mic-E 中继', '📶'],
-    n: ['节点', '#bull'], o: ['应急指挥中心', '#box:EOC:#dc2626'], p: ['狗', '🐕'], q: ['网格方块（2×2）', '#grid:2'], r: ['中继台', '🗼'], s: ['船（机动）', '🚤'],
-    t: ['卡车停靠站', '⛽'], u: ['大货车', '🚛'], v: ['面包车', '🚐'], w: ['水站', '💧'], x: ['X Window（Unix）', '@X11'], y: ['八木天线（固定台）', '🏡'], z: ['避难所', '🏚️'],
-    '{': ['（保留）', ''], '|': ['（TNC 保留）', ''], '}': ['（保留）', ''], '~': ['（TNC 保留）', '']
+    '!': [_('警察局'), '🚔'], '"': [_('（保留）'), ''], '#': [_('数字中继'), '#star'], '$': [_('电话'), '☎️'], '%': ['DX Cluster', '@DX'], '&': [_('短波网关'), '#diamond:H'],
+    "'": [_('小型飞机'), '🛩️'], '(': [_('移动卫星站'), '🛰️'], ')': [_('轮椅（无障碍）'), '♿'], '*': [_('雪地摩托'), '🛷'], '+': [_('红十字'), '#cross'], ',': [_('童子军'), '⚜️'],
+    '-': [_('房屋（固定台）'), '🏠'], '.': [_('叉号'), '#xmark'], '/': [_('红点'), '#dot'], ':': [_('火情'), '🔥'], ';': [_('营地 / 便携操作'), '⛺'], '<': [_('摩托车'), '🏍️'],
+    '=': [_('火车'), '🚂'], '>': [_('汽车'), '🚗'], '?': [_('文件服务器'), '🗄️'], '@': [_('台风预测路径'), '🌀'], A: [_('救护站'), '⛑️'], B: ['BBS', '📬'], C: [_('独木舟'), '🛶'],
+    D: [_('（保留）'), ''], E: [_('目击 / 观察点'), '👁️'], F: [_('拖拉机 / 农用车'), '🚜'], G: [_('网格方块'), '#grid:3'], H: [_('酒店'), '🏨'], I: ['TCP/IP', '🌐'], J: [_('（保留）'), ''],
+    K: [_('学校'), '🏫'], L: [_('电脑用户'), '🖥️'], M: ['MacAPRS', '@Mac'], N: [_('NTS 电台'), '📨'], O: [_('气球'), '🎈'], P: [_('警察'), '🚓'], Q: [_('（未定义）'), ''], R: [_('房车'), '🚐'],
+    S: [_('航天飞机'), '🚀'], T: ['SSTV', '📺'], U: [_('公交车'), '🚌'], V: [_('ATV（业余电视）'), '📹'], W: [_('国家气象站点'), '#circle:W:#2563eb'], X: [_('直升机'), '🚁'], Y: [_('帆船'), '⛵'],
+    Z: ['WinAPRS', '@Win'], '[': [_('行人'), '🚶'], '\\': [_('测向站（三角）'), '#tri:#0f766e'], ']': [_('邮局'), '📮'], '^': [_('大型飞机'), '✈️'], _: [_('气象站'), '#circle:WX:#2563eb'],
+    '`': [_('碟形天线'), '📡'], a: [_('救护车'), '🚑'], b: [_('自行车'), '🚲'], c: [_('事故指挥所'), '#box:IC:#dc2626'], d: [_('消防局'), '🧯'], e: [_('马匹'), '🐎'], f: [_('消防车'), '🚒'],
+    g: [_('滑翔机'), '🪂'], h: [_('医院'), '🏥'], i: [_('IOTA 岛屿'), '🏝️'], j: [_('吉普车'), '🚙'], k: [_('卡车'), '🚚'], l: [_('笔记本电脑'), '💻'], m: [_('Mic-E 中继'), '📶'],
+    n: [_('节点'), '#bull'], o: [_('应急指挥中心'), '#box:EOC:#dc2626'], p: [_('狗'), '🐕'], q: [_('网格方块（2×2）'), '#grid:2'], r: [_('中继台'), '🗼'], s: [_('船（机动）'), '🚤'],
+    t: [_('卡车停靠站'), '⛽'], u: [_('大货车'), '🚛'], v: [_('面包车'), '🚐'], w: [_('水站'), '💧'], x: ['X Window（Unix）', '@X11'], y: [_('八木天线（固定台）'), '🏡'], z: [_('避难所'), '🏚️'],
+    '{': [_('（保留）'), ''], '|': [_('（TNC 保留）'), ''], '}': [_('（保留）'), ''], '~': [_('（TNC 保留）'), '']
   }, '\\': {
-    '!': ['紧急', '🚨'], '"': ['（保留）', ''], '#': ['数字中继（叠加）', '#star'], '$': ['银行 / ATM', '🏦'], '%': ['电厂', '🏭'], '&': ['网关（I = iGate，R = 只收，T = 单向）', '#diamond'],
-    "'": ['事故现场', '💥'], '(': ['多云', '☁️'], ')': ['火情监测（卫星）', '🛰️'], '*': ['雪', '❄️'], '+': ['教堂', '⛪'], ',': ['女童子军', '⚜️'], '-': ['房屋（短波）', '🏠'],
-    '.': ['位置不明', '❓'], '/': ['航点 / 目的地', '📍'], '0': ['圆圈（叠加数字）', '#circle::#475569'], '8': ['无线网络', '📶'], '9': ['加油站', '⛽'], ':': ['冰雹', '🌨️'],
-    ';': ['公园 / 野餐', '🌳'], '<': ['大风预警旗', '🚩'], '>': ['汽车（叠加）', '🚗'], '?': ['信息亭', 'ℹ️'], '@': ['台风', '🌀'], A: ['方框（叠加）', '#box::#ffffff'],
-    B: ['吹雪', '🌬️'], C: ['海岸警卫队', '⚓'], D: ['毛毛雨', '🌦️'], E: ['烟', '💨'], F: ['冻雨', '🧊'], G: ['阵雪', '🌨️'], H: ['霾', '🌫️'], I: ['阵雨', '🌦️'], J: ['闪电', '⚡'],
-    K: ['Kenwood', '@KW'], L: ['灯塔', '🗼'], M: ['MARS', '@MARS'], N: ['航标', '⚓'], O: ['火箭', '🚀'], P: ['停车场', '🅿️'], Q: ['地震', '〰️'], R: ['餐厅', '🍴'], S: ['卫星', '🛰️'],
-    T: ['雷暴', '⛈️'], U: ['晴', '☀️'], V: ['VORTAC 导航台', '#hex'], W: ['国家气象站点（叠加）', '#circle::#2563eb'], X: ['药店', '💊'], Y: ['电台 / 设备', '📻'], '[': ['墙云', '☁️'],
-    '^': ['飞机（叠加）', '✈️'], _: ['气象站（叠加）', '#circle:WX:#2563eb'], '`': ['雨', '🌧️'], a: ['ARRL / ARES / WinLink（叠加）', '#diamond::#dc2626'], b: ['扬沙 / 浮尘', '🌪️'],
-    c: ['民防 / RACES（叠加）', '#tri:#1d4ed8'], d: ['DX 报告', '@DX'], e: ['冰粒', '🌨️'], f: ['漏斗云', '🌪️'], g: ['大风旗', '🚩'], h: ['商店 / 交易会', '🛒'], i: ['兴趣点（叠加）', '#box::#111827'],
-    j: ['施工区', '🚧'], k: ['越野车', '🚙'], l: ['区域', '#box::#64748b'], m: ['里程碑 / 数值标牌', '#box::#16a34a'], n: ['三角（叠加）', '#tri:#7c3aed'], o: ['小圆点', '#dot:#334155'],
-    p: ['局部多云', '⛅'], r: ['洗手间', '🚻'], s: ['船（叠加）', '🚤'], t: ['龙卷风', '🌪️'], u: ['卡车（叠加）', '🚚'], v: ['面包车（叠加）', '🚐'], w: ['洪水', '🌊'], x: ['障碍 / 事故', '⚠️'],
-    y: ['气象观察员', '👀'], z: ['避难所（叠加）', '🏚️'], '{': ['雾', '🌫️']
+    '!': [_('紧急'), '🚨'], '"': [_('（保留）'), ''], '#': [_('数字中继（叠加）'), '#star'], '$': [_('银行 / ATM'), '🏦'], '%': [_('电厂'), '🏭'], '&': [_('网关（I = iGate，R = 只收，T = 单向）'), '#diamond'],
+    "'": [_('事故现场'), '💥'], '(': [_('多云'), '☁️'], ')': [_('火情监测（卫星）'), '🛰️'], '*': [_('雪'), '❄️'], '+': [_('教堂'), '⛪'], ',': [_('女童子军'), '⚜️'], '-': [_('房屋（短波）'), '🏠'],
+    '.': [_('位置不明'), '❓'], '/': [_('航点 / 目的地'), '📍'], '0': [_('圆圈（叠加数字）'), '#circle::#475569'], '8': [_('无线网络'), '📶'], '9': [_('加油站'), '⛽'], ':': [_('冰雹'), '🌨️'],
+    ';': [_('公园 / 野餐'), '🌳'], '<': [_('大风预警旗'), '🚩'], '>': [_('汽车（叠加）'), '🚗'], '?': [_('信息亭'), 'ℹ️'], '@': [_('台风'), '🌀'], A: [_('方框（叠加）'), '#box::#ffffff'],
+    B: [_('吹雪'), '🌬️'], C: [_('海岸警卫队'), '⚓'], D: [_('毛毛雨'), '🌦️'], E: [_('烟'), '💨'], F: [_('冻雨'), '🧊'], G: [_('阵雪'), '🌨️'], H: [_('霾'), '🌫️'], I: [_('阵雨'), '🌦️'], J: [_('闪电'), '⚡'],
+    K: ['Kenwood', '@KW'], L: [_('灯塔'), '🗼'], M: ['MARS', '@MARS'], N: [_('航标'), '⚓'], O: [_('火箭'), '🚀'], P: [_('停车场'), '🅿️'], Q: [_('地震'), '〰️'], R: [_('餐厅'), '🍴'], S: [_('卫星'), '🛰️'],
+    T: [_('雷暴'), '⛈️'], U: [_('晴'), '☀️'], V: [_('VORTAC 导航台'), '#hex'], W: [_('国家气象站点（叠加）'), '#circle::#2563eb'], X: [_('药店'), '💊'], Y: [_('电台 / 设备'), '📻'], '[': [_('墙云'), '☁️'],
+    '^': [_('飞机（叠加）'), '✈️'], _: [_('气象站（叠加）'), '#circle:WX:#2563eb'], '`': [_('雨'), '🌧️'], a: [_('ARRL / ARES / WinLink（叠加）'), '#diamond::#dc2626'], b: [_('扬沙 / 浮尘'), '🌪️'],
+    c: [_('民防 / RACES（叠加）'), '#tri:#1d4ed8'], d: [_('DX 报告'), '@DX'], e: [_('冰粒'), '🌨️'], f: [_('漏斗云'), '🌪️'], g: [_('大风旗'), '🚩'], h: [_('商店 / 交易会'), '🛒'], i: [_('兴趣点（叠加）'), '#box::#111827'],
+    j: [_('施工区'), '🚧'], k: [_('越野车'), '🚙'], l: [_('区域'), '#box::#64748b'], m: [_('里程碑 / 数值标牌'), '#box::#16a34a'], n: [_('三角（叠加）'), '#tri:#7c3aed'], o: [_('小圆点'), '#dot:#334155'],
+    p: [_('局部多云'), '⛅'], r: [_('洗手间'), '🚻'], s: [_('船（叠加）'), '🚤'], t: [_('龙卷风'), '🌪️'], u: [_('卡车（叠加）'), '🚚'], v: [_('面包车（叠加）'), '🚐'], w: [_('洪水'), '🌊'], x: [_('障碍 / 事故'), '⚠️'],
+    y: [_('气象观察员'), '👀'], z: [_('避难所（叠加）'), '🏚️'], '{': [_('雾'), '🌫️']
   } };
-  for (var d = 0; d <= 9; d++) SYM['/'][String(d)] = ['数字 ' + d, '#circle:' + d + ':#475569'];
+  for (var d = 0; d <= 9; d++) SYM['/'][String(d)] = [_('数字 {0}', [d]), '#circle:' + d + ':#475569'];
 
   function symbolInfo(table, code) {
     if (table == null || code == null) return null;
     var primary = table === '/', overlay = /^[0-9A-Z]$/.test(table) ? table : (/^[a-j]$/.test(table) ? String.fromCharCode(table.charCodeAt(0) - 49) : '');
     var e = SYM[primary ? '/' : '\\'][code];
     return { table: table, code: code, overlay: overlay, primary: primary, icon: e ? e[1] : '',
-      name: (e && e[0]) || (primary ? '主符号表 ' : '备用符号表 ') + code };
+      name: (e && e[0]) || (primary ? _('主符号表 ') : _('备用符号表 ')) + code };
   }
 
   // ---------------------------------------------------------------- 图标
@@ -116,35 +119,35 @@
   // ---------------------------------------------------------------- 目的地址（tocall）：常见软件 / 设备
   var TOCALLS = [
     ['APDW', 'Dire Wolf'], ['APDR', 'APRSdroid'], ['APRX', 'aprx'], ['APX', 'Xastir'], ['APU25N', 'UI-View32'], ['APAGW', 'AGWtracker'],
-    ['APK0', 'Kenwood 手台 / 车台'], ['APK1', 'Kenwood TM-D700'], ['APY', 'Yaesu'], ['APWW', 'APRSIS32'], ['APRS', '通用（未注明软件）'],
-    ['APZ', '实验性软件']
+    ['APK0', _('Kenwood 手台 / 车台')], ['APK1', 'Kenwood TM-D700'], ['APY', 'Yaesu'], ['APWW', 'APRSIS32'], ['APRS', _('通用（未注明软件）')],
+    ['APZ', _('实验性软件')]
   ];
   function tocallInfo(to) {
     var base = to.split('-')[0];
     for (var i = 0; i < TOCALLS.length; i++) if (base.indexOf(TOCALLS[i][0]) === 0) return TOCALLS[i][1];
-    return /^AP/.test(base) ? '软件标识 ' + base : '';
+    return /^AP/.test(base) ? _('软件标识 {0}', [base]) : '';
   }
 
   // ---------------------------------------------------------------- 路径
   var QCONS = {
-    qAC: '客户端直接登录服务器发来（已校验）', qAX: '客户端未校验', qAU: '经 UDP 发来', qAo: '由未校验的 iGate 从无线电转发',
-    qAO: '由 iGate 从无线电转发（非标准）', qAS: '服务器生成', qAr: '由 iGate 从无线电转发（路径已裁剪）', qAR: '由 iGate 从无线电接收后转发',
-    qAZ: '服务器不再转发', qAI: '带路由追踪', qAc: '客户端直连'
+    qAC: _('客户端直接登录服务器发来（已校验）'), qAX: _('客户端未校验'), qAU: _('经 UDP 发来'), qAo: _('由未校验的 iGate 从无线电转发'),
+    qAO: _('由 iGate 从无线电转发（非标准）'), qAS: _('服务器生成'), qAr: _('由 iGate 从无线电转发（路径已裁剪）'), qAR: _('由 iGate 从无线电接收后转发'),
+    qAZ: _('服务器不再转发'), qAI: _('带路由追踪'), qAc: _('客户端直连')
   };
   function parsePath(parts) {
     var out = [], q = null, igate = null;
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i], used = /\*$/.test(p), call = p.replace(/\*$/, '');
-      if (/^qA[A-Za-z]$/.test(call)) { q = { code: call, note: QCONS[call] || 'APRS-IS q 标记' }; igate = parts[i + 1] || null; out.push({ call: call, used: false, note: q.note, q: true }); continue; }
+      if (/^qA[A-Za-z]$/.test(call)) { q = { code: call, note: QCONS[call] || _('APRS-IS q 标记') }; igate = parts[i + 1] || null; out.push({ call: call, used: false, note: q.note, q: true }); continue; }
       var note = '';
       var m = /^WIDE(\d)-(\d)$/.exec(call);
-      if (m) note = '通用中继：最多 ' + m[1] + ' 跳，还剩 ' + m[2] + ' 跳';
-      else if (/^WIDE\d$/.test(call) || call === 'WIDE') note = '通用中继（已用完）';
-      else if (call === 'TCPIP' || call === 'TCPXX') note = '经互联网（APRS-IS）发出';
-      else if (call === 'NOGATE' || call === 'RFONLY') note = '要求 iGate 不要转发到互联网';
-      else if (/^(TRACE|RELAY|ECHO|GATE)/.test(call)) note = '旧式中继别名';
-      else if (igate === call) note = '把这个包转到互联网的 iGate';
-      else if (used) note = '经此中继转发';
+      if (m) note = _('通用中继：最多 {0} 跳，还剩 {1} 跳', [m[1], m[2]]);
+      else if (/^WIDE\d$/.test(call) || call === 'WIDE') note = _('通用中继（已用完）');
+      else if (call === 'TCPIP' || call === 'TCPXX') note = _('经互联网（APRS-IS）发出');
+      else if (call === 'NOGATE' || call === 'RFONLY') note = _('要求 iGate 不要转发到互联网');
+      else if (/^(TRACE|RELAY|ECHO|GATE)/.test(call)) note = _('旧式中继别名');
+      else if (igate === call) note = _('把这个包转到互联网的 iGate');
+      else if (used) note = _('经此中继转发');
       out.push({ call: call, used: used, note: note });
     }
     return { path: out, q: q, igate: igate };
@@ -159,7 +162,7 @@
     var m = /^(\d{2})(\d{2})(\d{2})([zh/])$/.exec(s);
     if (!m) return null;
     if (m[4] === 'h') return { raw: s, kind: 'HMS', text: m[1] + ':' + m[2] + ':' + m[3] + ' UTC' };
-    return { raw: s, kind: m[4] === 'z' ? 'DHM-UTC' : 'DHM-local', text: m[1] + ' 日 ' + m[2] + ':' + m[3] + (m[4] === 'z' ? ' UTC' : '（当地时间）') };
+    return { raw: s, kind: m[4] === 'z' ? 'DHM-UTC' : 'DHM-local', text: m[1] + _(' 日 ') + m[2] + ':' + m[3] + (m[4] === 'z' ? ' UTC' : _('（当地时间）')) };
   }
 
   // ---------------------------------------------------------------- 位置
@@ -193,7 +196,7 @@
       if ((T & 0x18) === 0x10) out.altitude_ft = Math.pow(1.002, cv * 91 + sv);   // GGA 来源：cs 是海拔
       else if (cv >= 0 && cv <= 89) { out.course = cv * 4; out.speed_kn = Math.pow(1.08, sv) - 1; }
       else if (c === '{') out.range_mi = 2 * Math.pow(1.08, sv);
-      out.gps = ['旧数据（非当前定位）', '当前定位'][(T >> 5) & 1];
+      out.gps = [_('旧数据（非当前定位）'), _('当前定位')][(T >> 5) & 1];
     }
     return out;
   }
@@ -205,7 +208,7 @@
     if (m[1] === 'W') { if (!/\d/.test(m[2]) || !/\d/.test(m[3])) return; dl = +m[2] / 1000; dn = +m[3] / 1000; }
     else { dl = (m[2].charCodeAt(0) - 33) / 91 * 0.01; dn = (m[3].charCodeAt(0) - 33) / 91 * 0.01; }
     r.lat += (r.lat < 0 ? -1 : 1) * dl / 60; r.lon += (r.lon < 0 ? -1 : 1) * dn / 60;
-    r.dao = m[1] === 'W' ? '人工可读（精确到 0.001 分）' : 'Base91（精确到约 0.0001 分）';
+    r.dao = m[1] === 'W' ? _('人工可读（精确到 0.001 分）') : _('Base91（精确到约 0.0001 分）');
     r.comment = r.comment.replace(m[0], '').trim();
   }
 
@@ -218,7 +221,7 @@
       r.speed_kn = sp; s = s.slice(7);
     } else if ((m = /^PHG(\d)(.)(\d)(\d)/.exec(s))) {
       var p = +m[1], h = m[2].charCodeAt(0) - 48;
-      r.phg = { power_w: p * p, height_m: round(10 * Math.pow(2, h) * FT_M, 1), gain_dbi: +m[3], dir: +m[4] ? (+m[4] * 45) + '°' : '全向' };
+      r.phg = { power_w: p * p, height_m: round(10 * Math.pow(2, h) * FT_M, 1), gain_dbi: +m[3], dir: +m[4] ? (+m[4] * 45) + '°' : _('全向') };
       s = s.slice(7);
     } else if ((m = /^RNG(\d{4})/.exec(s))) { r.range_mi = +m[1]; s = s.slice(7); }
     else if ((m = /^DFS(\d)(\d)(\d)(\d)/.exec(s))) { r.dfs = { strength_s: +m[1], height_m: round(10 * Math.pow(2, +m[2]) * FT_M, 1), gain_dbi: +m[3] }; s = s.slice(7); }
@@ -266,7 +269,7 @@
   }
 
   // ---------------------------------------------------------------- Mic-E
-  var MICE_STD = ['紧急（Emergency）', '优先（Priority）', '特别（Special）', '已承诺（Committed）', '返回中（Returning）', '执勤中（In Service）', '途中（En Route）', '下班（Off Duty）'];
+  var MICE_STD = [_('紧急（Emergency）'), _('优先（Priority）'), _('特别（Special）'), _('已承诺（Committed）'), _('返回中（Returning）'), _('执勤中（In Service）'), _('途中（En Route）'), _('下班（Off Duty）')];
   function miceDigit(c) {
     if (/[0-9]/.test(c)) return { d: c, bit: 0, custom: false, south: true, offset: 0, west: false };
     if (/[A-J]/.test(c)) return { d: String(c.charCodeAt(0) - 65), bit: 1, custom: true };
@@ -278,10 +281,10 @@
   }
   function parseMicE(r, dest, info) {
     var dst = dest.split('-')[0];
-    if (dst.length !== 6 || info.length < 9) return '目的地址或信息字段长度不对，不是有效的 Mic-E';
+    if (dst.length !== 6 || info.length < 9) return _('目的地址或信息字段长度不对，不是有效的 Mic-E');
     var ds = [];
-    for (var i = 0; i < 6; i++) { var x = miceDigit(dst[i]); if (!x) return '目的地址里有 Mic-E 不允许的字符：' + dst[i]; ds.push(x); }
-    if (ds[3].south === undefined || ds[4].offset === undefined || ds[5].west === undefined) return '目的地址第 4–6 位不符合 Mic-E 规则';
+    for (var i = 0; i < 6; i++) { var x = miceDigit(dst[i]); if (!x) return _('目的地址里有 Mic-E 不允许的字符：{0}', [dst[i]]); ds.push(x); }
+    if (ds[3].south === undefined || ds[4].offset === undefined || ds[5].west === undefined) return _('目的地址第 4–6 位不符合 Mic-E 规则');
     var latStr = ds.map(function (x) { return x.d; }).join(''), amb = (latStr.match(/ /g) || []).length;
     var lat = +latStr.slice(0, 2).replace(/ /g, '0') + parseFloat((latStr.slice(2, 4) + '.' + latStr.slice(4, 6)).replace(/ /g, '0')) / 60;
     if (ds[3].south) lat = -lat;
@@ -299,7 +302,7 @@
     r.lat = lat; r.lon = lon; r.ambiguity = amb; r.format = 'mice';
     r.speed_kn = speed; if (course > 0 && course <= 360) r.course = course % 360;
     r.symbol = symbolInfo(info[8], info[7]);
-    r.mice = { message: bits === 0 && !custom ? MICE_STD[0] : (custom ? '自定义消息 C' + (7 - bits) : MICE_STD[bits]), raw_bits: String(ds[0].bit) + ds[1].bit + ds[2].bit,
+    r.mice = { message: bits === 0 && !custom ? MICE_STD[0] : (custom ? _('自定义消息 C{0}', [7 - bits]) : MICE_STD[bits]), raw_bits: String(ds[0].bit) + ds[1].bit + ds[2].bit,
       current: info[0] === '`' };
     var rest = info.slice(9);
     // 设备类型前缀（Kenwood）
@@ -307,7 +310,7 @@
       var tail = rest.slice(-1);
       r.mice.device = rest[0] === '>' ? (tail === '=' ? 'Kenwood TH-D72' : tail === '^' ? 'Kenwood TH-D74' : 'Kenwood TH-D7') : (tail === '=' ? 'Kenwood TM-D710' : 'Kenwood TM-D700');
       rest = rest.slice(1); if (/[=^]$/.test(rest)) rest = rest.slice(0, -1);
-    } else if (rest[0] === '`' || rest[0] === "'") { r.mice.device = rest[0] === '`' ? 'Mic-E 设备（带短信功能）' : 'Mic-E 设备（追踪器）'; rest = rest.slice(1); }
+    } else if (rest[0] === '`' || rest[0] === "'") { r.mice.device = rest[0] === '`' ? _('Mic-E 设备（带短信功能）') : _('Mic-E 设备（追踪器）'); rest = rest.slice(1); }
     // 海拔：3 位 Base91 + '}'，单位米，减 10000
     var a = /^(.{0,8}?)([!-{]{3})\}/.exec(rest);
     if (a) { r.altitude_m = b91(a[2]) - 10000; rest = rest.slice(0, a.index) + a[1] + rest.slice(a.index + a[0].length); }
@@ -326,7 +329,7 @@
     var f = info.split('*')[0].split(',');
     r.nmea = f[0].slice(1);
     if (/RMC$/.test(f[0])) {
-      if (f[2] !== 'A') r.warnings.push('GPS 未定位（RMC 状态不是 A）');
+      if (f[2] !== 'A') r.warnings.push(_('GPS 未定位（RMC 状态不是 A）'));
       r.lat = nmeaCoord(f[3], f[4], 2); r.lon = nmeaCoord(f[5], f[6], 3);
       if (f[7]) r.speed_kn = parseFloat(f[7]);
       if (f[8]) r.course = parseFloat(f[8]);
@@ -335,21 +338,21 @@
       if (f[9]) r.altitude_m = parseFloat(f[9]);
     } else if (/GLL$/.test(f[0])) {
       r.lat = nmeaCoord(f[1], f[2], 2); r.lon = nmeaCoord(f[3], f[4], 3);
-    } else r.warnings.push('暂不解析这种 NMEA 语句');
+    } else r.warnings.push(_('暂不解析这种 NMEA 语句'));
     if (r.lat != null) r.format = 'nmea';
   }
 
   // ---------------------------------------------------------------- 主解析
   var TYPE_NAME = {
-    position: '位置报告', mice: 'Mic-E 位置', object: '对象（Object）', item: '物品（Item）', message: '消息', bulletin: '公告',
-    status: '状态', weather: '气象报告', telemetry: '遥测', nmea: '原始 GPS（NMEA）', thirdparty: '第三方转发', capabilities: '站点能力',
-    query: '查询', userdefined: '自定义格式', other: '其他 / 未识别'
+    position: _('位置报告'), mice: _('Mic-E 位置'), object: _('对象（Object）'), item: _('物品（Item）'), message: _('消息'), bulletin: _('公告'),
+    status: _('状态'), weather: _('气象报告'), telemetry: _('遥测'), nmea: _('原始 GPS（NMEA）'), thirdparty: _('第三方转发'), capabilities: _('站点能力'),
+    query: _('查询'), userdefined: _('自定义格式'), other: _('其他 / 未识别')
   };
 
   function finishPosition(r, rest) {
     var cut = 0, pos = parseCompressed(rest);
     if (!pos) pos = parseUncompressed(rest);
-    if (!pos) return '没有识别出位置（既不是 4903.50N/07201.75W 这样的格式，也不是压缩格式）';
+    if (!pos) return _('没有识别出位置（既不是 4903.50N/07201.75W 这样的格式，也不是压缩格式）');
     r.lat = pos.lat; r.lon = pos.lon; r.ambiguity = pos.ambiguity; r.format = pos.format;
     r.symbol = symbolInfo(pos.table, pos.code);
     ['course', 'speed_kn', 'altitude_ft', 'range_mi', 'gps'].forEach(function (k) { if (pos[k] != null) r[k] = pos[k]; });
@@ -378,7 +381,7 @@
       case '/': case '@': {
         r.type = 'position'; r.messaging = t === '@';
         r.timestamp = parseTimestamp(info.slice(1, 8));
-        if (!r.timestamp) { err = '时间戳格式不对（应为 7 位，如 092345z）'; break; }
+        if (!r.timestamp) { err = _('时间戳格式不对（应为 7 位，如 092345z）'); break; }
         err = finishPosition(r, info.slice(8));
         break;
       }
@@ -390,7 +393,7 @@
       case ';': {
         r.type = 'object';
         m = /^;(.{9})([*_])(.{7})/.exec(info);
-        if (!m) { err = '对象格式不对：应为 ;名称（9 位）*时间戳位置'; break; }
+        if (!m) { err = _('对象格式不对：应为 ;名称（9 位）*时间戳位置'); break; }
         r.object = { name: m[1].trim(), live: m[2] === '*' };
         r.timestamp = parseTimestamp(m[3]);
         err = finishPosition(r, info.slice(18));
@@ -399,25 +402,25 @@
       case ')': {
         r.type = 'item';
         m = /^\)([^!_]{3,9})([!_])/.exec(info);
-        if (!m) { err = '物品格式不对：应为 )名称!位置'; break; }
+        if (!m) { err = _('物品格式不对：应为 )名称!位置'); break; }
         r.object = { name: m[1].trim(), live: m[2] === '!' };
         err = finishPosition(r, info.slice(m[0].length));
         break;
       }
       case ':': {
         m = /^:(.{9}):(.*)$/.exec(info);
-        if (!m) { err = '消息格式不对：收件人应补足 9 位'; r.type = 'message'; break; }
+        if (!m) { err = _('消息格式不对：收件人应补足 9 位'); r.type = 'message'; break; }
         var to = m[1].trim(), text = m[2];
         r.type = /^BLN/.test(to) ? 'bulletin' : 'message';
         r.message = { to: to, text: text };
         var ack = /^(ack|rej)([A-Za-z0-9}]{1,5})$/.exec(text);
-        if (ack) { r.message.kind = ack[1] === 'ack' ? '确认（ack）' : '拒收（rej）'; r.message.ref = ack[2]; r.message.text = ''; }
+        if (ack) { r.message.kind = ack[1] === 'ack' ? _('确认（ack）') : _('拒收（rej）'); r.message.ref = ack[2]; r.message.text = ''; }
         else {
           var id = /\{([A-Za-z0-9]{1,5})(\}.*)?$/.exec(text);
           if (id) { r.message.id = id[1]; r.message.text = text.slice(0, id.index); }
           var tdef = /^(PARM|UNIT|EQNS|BITS)\.(.*)$/.exec(r.message.text);
-          if (tdef) r.message.kind = { PARM: '遥测通道名称', UNIT: '遥测单位', EQNS: '遥测换算公式', BITS: '遥测开关量定义' }[tdef[1]];
-          if (r.type === 'bulletin') r.message.kind = '公告 ' + to.slice(3);
+          if (tdef) r.message.kind = { PARM: _('遥测通道名称'), UNIT: _('遥测单位'), EQNS: _('遥测换算公式'), BITS: _('遥测开关量定义') }[tdef[1]];
+          if (r.type === 'bulletin') r.message.kind = _('公告 {0}', [to.slice(3)]);
         }
         break;
       }
@@ -431,31 +434,31 @@
       case 'T': {
         r.type = 'telemetry';
         m = /^T#(\d{1,3}|MIC),?([^,]*),([^,]*),([^,]*),([^,]*),([^,]*),?([01]{8})?(.*)$/.exec(info);
-        if (!m) { err = '遥测格式不对：应为 T#序号,模拟1,…,模拟5,8 位开关量'; break; }
+        if (!m) { err = _('遥测格式不对：应为 T#序号,模拟1,…,模拟5,8 位开关量'); break; }
         r.telemetry = { seq: m[1], analog: [m[2], m[3], m[4], m[5], m[6]].map(function (x) { return x === '' ? null : +x; }), bits: m[7] || '', comment: (m[8] || '').trim() };
         break;
       }
       case '_': {
         r.type = 'weather';
-        if (!/^\d{8}/.test(info.slice(1))) { err = '无位置气象报告应以 8 位时间（月日时分）开头'; break; }
+        if (!/^\d{8}/.test(info.slice(1))) { err = _('无位置气象报告应以 8 位时间（月日时分）开头'); break; }
         var mdhm = info.slice(1, 9);
-        r.timestamp = { raw: mdhm, kind: 'MDHM', text: mdhm.slice(0, 2) + ' 月 ' + mdhm.slice(2, 4) + ' 日 ' + mdhm.slice(4, 6) + ':' + mdhm.slice(6, 8) };
+        r.timestamp = { raw: mdhm, kind: 'MDHM', text: mdhm.slice(0, 2) + _(' 月 ') + mdhm.slice(2, 4) + _(' 日 ') + mdhm.slice(4, 6) + ':' + mdhm.slice(6, 8) };
         var w = parseWeather(info.slice(9), true);
         r.weather = w.wx; r.comment = w.rest.trim();
-        if (!w.any) err = '没有识别出气象数据';
+        if (!w.any) err = _('没有识别出气象数据');
         break;
       }
       case '$': {
         r.type = 'nmea';
         if (/^\$(GP|GN|GL|BD|GB)[A-Z]{3},/.test(info)) parseNmea(r, info);
-        else err = '不是可识别的 NMEA 语句';
+        else err = _('不是可识别的 NMEA 语句');
         break;
       }
       case '}': {
         r.type = 'thirdparty';
         var inner = parse(info.slice(1));
         r.inner = inner;
-        if (inner.error) err = '内层数据包：' + inner.error;
+        if (inner.error) err = _('内层数据包：{0}', [inner.error]);
         break;
       }
       case '<': r.type = 'capabilities'; r.capabilities = info.slice(1).split(',').map(function (x) { return x.trim(); }).filter(Boolean); break;
@@ -496,14 +499,14 @@
     var pre = stripPrefix(raw.trim());
     if (pre.line !== raw.trim()) { r.raw = raw = pre.line; r.received = pre.received; r.prefixTags = pre.tags; }
     var m = /^([A-Za-z0-9-]{1,9})>([A-Za-z0-9-]{1,9})((?:,[^,:]+)*):(.*)$/.exec(raw.trim());
-    if (!m) { r.error = '不是 TNC2 格式。应为“源呼号>目的地址,路径:信息”，例如 BG1ABC-9>APRS,WIDE1-1:!3954.12N/11623.45E>'; return r; }
+    if (!m) { r.error = _('不是 TNC2 格式。应为“源呼号>目的地址,路径:信息”，例如 BG1ABC-9>APRS,WIDE1-1:!3954.12N/11623.45E>'); return r; }
     r.from = m[1].toUpperCase(); r.to = m[2].toUpperCase();
     var pp = parsePath(m[3] ? m[3].slice(1).split(',') : []);
     r.path = pp.path; r.qconstruct = pp.q; r.igate = pp.igate;
     r.tocall = tocallInfo(r.to);
     var info = m[4];
     r.info = info;
-    if (!info) { r.error = '信息字段为空'; return r; }
+    if (!info) { r.error = _('信息字段为空'); return r; }
     var err = parseInfo(r, info);
     if (err) r.error = err;
     r.typeName = TYPE_NAME[r.type] || r.type;
@@ -556,4 +559,4 @@
   }
 
   root.QSOAPRS = { parse: parse, parseLines: parseLines, toPoint: toPoint, symbolInfo: symbolInfo, symbolHtml: symbolHtml, symbolList: symbolList, encodePosition: encodePosition, TYPE_NAME: TYPE_NAME };
-})(typeof window !== 'undefined' ? window : globalThis);
+}, typeof window !== 'undefined' ? window : globalThis);

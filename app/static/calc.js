@@ -1,7 +1,10 @@
 /* QSO Log 计算工具用到的公式：网格、距离方位、天线尺寸、驻波、功率单位、馈线损耗、S 表、链路预算、视距。
  * 纯函数，不依赖页面；浏览器里是 window.QSOCalc，tests/test_calc.js 用它核对数值。 */
-(function (root) {
+// 界面语言就绪后再建表（表里的说明文字要用 _() 翻译）
+(function (go, root) { if (root.QSOI18n && root.QSOI18n.ready) root.QSOI18n.ready.then(function () { go(root); }, function () { go(root); }); else go(root); })(function (root) {
   'use strict';
+  // 界面文字：_('简体原文', { 占位符 })，见 i18n.js
+  var _ = function (s, v) { var I = root.QSOI18n; return I ? I.t(s, v) : (v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s); };
   var C = 299.792458;   // 光速，单位取 m·MHz，使 λ(m) = C / f(MHz)
 
   // ---- 梅登黑德网格（Maidenhead locator）
@@ -39,7 +42,7 @@
     return { km: km, bearing: br, long_km: 40030 - km, long_bearing: (br + 180) % 360 };
   }
   function compass(br) {
-    var dirs = ['北', '北偏东', '东北', '东偏北', '东', '东偏南', '东南', '南偏东', '南', '南偏西', '西南', '西偏南', '西', '西偏北', '西北', '北偏西'];
+    var dirs = [_('北'), _('北偏东'), _('东北'), _('东偏北'), _('东'), _('东偏南'), _('东南'), _('南偏东'), _('南'), _('南偏西'), _('西南'), _('西偏南'), _('西'), _('西偏北'), _('西北'), _('北偏西')];
     return dirs[Math.round(br / 22.5) % 16];
   }
 
@@ -95,24 +98,24 @@
   // 匹配损耗（dB/100 m）≈ a·√f + b·f（f 为 MHz）：a 主要是导体损耗、b 是介质损耗。系数按各厂家典型数据拟合，
   // 只作估算，以实际电缆规格书为准。z：特性阻抗，vf：速度因子，g：分组
   var CABLES = [
-    { n: 'RG-58 / SYV-50-3', a: 1.25, b: 0.0083, z: 50, vf: 0.66, g: '常用 50 Ω' },
-    { n: 'RG-8X / SYWV-50-5', a: 0.85, b: 0.0060, z: 50, vf: 0.78, g: '常用 50 Ω' },
-    { n: 'RG-213 / SYV-50-7', a: 0.58, b: 0.0042, z: 50, vf: 0.66, g: '常用 50 Ω' },
-    { n: 'RG-174（细线）', a: 2.75, b: 0.0200, z: 50, vf: 0.66, g: '常用 50 Ω' },
-    { n: 'RG-316（细线、耐温）', a: 2.60, b: 0.0200, z: 50, vf: 0.69, g: '常用 50 Ω' },
-    { n: 'LMR-195', a: 1.08, b: 0.0050, z: 50, vf: 0.80, g: '低损耗 50 Ω' },
-    { n: 'LMR-240', a: 0.87, b: 0.0033, z: 50, vf: 0.84, g: '低损耗 50 Ω' },
-    { n: 'LMR-400 / SYWV-50-7 发泡', a: 0.373, b: 0.0022, z: 50, vf: 0.85, g: '低损耗 50 Ω' },
-    { n: 'LMR-600', a: 0.238, b: 0.0012, z: 50, vf: 0.87, g: '低损耗 50 Ω' },
-    { n: 'LMR-900', a: 0.165, b: 0.0010, z: 50, vf: 0.87, g: '低损耗 50 Ω' },
-    { n: '1/2" Heliax（LDF4-50A）', a: 0.199, b: 0.0004, z: 50, vf: 0.88, g: '硬馈管 50 Ω' },
-    { n: '7/8" Heliax（LDF5-50A）', a: 0.103, b: 0.0009, z: 50, vf: 0.89, g: '硬馈管 50 Ω' },
-    { n: '1-5/8" Heliax（LDF7-50A）', a: 0.060, b: 0.0006, z: 50, vf: 0.88, g: '硬馈管 50 Ω' },
+    { n: 'RG-58 / SYV-50-3', a: 1.25, b: 0.0083, z: 50, vf: 0.66, g: _('常用 50 Ω') },
+    { n: 'RG-8X / SYWV-50-5', a: 0.85, b: 0.0060, z: 50, vf: 0.78, g: _('常用 50 Ω') },
+    { n: 'RG-213 / SYV-50-7', a: 0.58, b: 0.0042, z: 50, vf: 0.66, g: _('常用 50 Ω') },
+    { n: 'RG-174（细线）', a: 2.75, b: 0.0200, z: 50, vf: 0.66, g: _('常用 50 Ω') },
+    { n: 'RG-316（细线、耐温）', a: 2.60, b: 0.0200, z: 50, vf: 0.69, g: _('常用 50 Ω') },
+    { n: 'LMR-195', a: 1.08, b: 0.0050, z: 50, vf: 0.80, g: _('低损耗 50 Ω') },
+    { n: 'LMR-240', a: 0.87, b: 0.0033, z: 50, vf: 0.84, g: _('低损耗 50 Ω') },
+    { n: 'LMR-400 / SYWV-50-7 发泡', a: 0.373, b: 0.0022, z: 50, vf: 0.85, g: _('低损耗 50 Ω') },
+    { n: 'LMR-600', a: 0.238, b: 0.0012, z: 50, vf: 0.87, g: _('低损耗 50 Ω') },
+    { n: 'LMR-900', a: 0.165, b: 0.0010, z: 50, vf: 0.87, g: _('低损耗 50 Ω') },
+    { n: '1/2" Heliax（LDF4-50A）', a: 0.199, b: 0.0004, z: 50, vf: 0.88, g: _('硬馈管 50 Ω') },
+    { n: '7/8" Heliax（LDF5-50A）', a: 0.103, b: 0.0009, z: 50, vf: 0.89, g: _('硬馈管 50 Ω') },
+    { n: '1-5/8" Heliax（LDF7-50A）', a: 0.060, b: 0.0006, z: 50, vf: 0.88, g: _('硬馈管 50 Ω') },
     { n: 'RG-6（有线电视线）', a: 0.70, b: 0.0, z: 75, vf: 0.85, g: '75 Ω' },
     { n: 'RG-59', a: 1.05, b: 0.0040, z: 75, vf: 0.66, g: '75 Ω' },
     { n: 'RG-11', a: 0.45, b: 0.0010, z: 75, vf: 0.82, g: '75 Ω' },
-    { n: '300 Ω 扁馈线', a: 0.25, b: 0.0020, z: 300, vf: 0.82, g: '平衡馈线' },
-    { n: '450 Ω 梯形线（窗口线）', a: 0.08, b: 0.0010, z: 450, vf: 0.91, g: '平衡馈线' }
+    { n: '300 Ω 扁馈线', a: 0.25, b: 0.0020, z: 300, vf: 0.82, g: _('平衡馈线') },
+    { n: '450 Ω 梯形线（窗口线）', a: 0.08, b: 0.0010, z: 450, vf: 0.91, g: _('平衡馈线') }
   ];
   // 馈线损耗。swr：天线端的驻波（可省略）——驻波带来额外损耗，电台端看到的驻波也比天线端小（ARRL 公式）
   function cableLoss(c, len, f, pin, swr) {
@@ -132,7 +135,7 @@
   // ---- S 表：短波 S9 = −73 dBm（50 µV / 50 Ω），超短波 S9 = −93 dBm，每级 6 dB
   function sMeter(dbm, hf) {
     var s9 = hf ? -73 : -93, s = 9 + (dbm - s9) / 6;
-    var text = s > 9 ? 'S9 + ' + Math.round(dbm - s9) + ' dB' : s < 0 ? '低于 S0' : 'S' + (Math.round(Math.max(0, s) * 10) / 10).toFixed(1);
+    var text = s > 9 ? 'S9 + ' + Math.round(dbm - s9) + ' dB' : s < 0 ? _('低于 S0') : 'S' + (Math.round(Math.max(0, s) * 10) / 10).toFixed(1);
     return { s: s, s9: s9, text: text, microvolts: Math.sqrt(dbmToW(dbm) * 50) * 1e6 };
   }
 
@@ -280,11 +283,11 @@
   // 每轮从 UTC 整 3 分钟开始；同一个信标在下一个波段晚 10 秒出现。每次发射：22 WPM 的呼号，
   // 然后 4 个 1 秒的长划，功率依次 100 W、10 W、1 W、0.1 W。位置为 4 位网格（大致位置）。
   var BEACONS = [
-    ['4U1UN', '联合国总部（纽约）', 'FN30'], ['VE8AT', '加拿大 努纳武特', 'EQ79'], ['W6WX', '美国 加利福尼亚', 'CM97'],
-    ['KH6RS', '美国 夏威夷', 'BL10'], ['ZL6B', '新西兰', 'RE78'], ['VK6RBP', '澳大利亚 西澳', 'OF87'],
-    ['JA2IGY', '日本 三重', 'PM84'], ['RR9O', '俄罗斯 新西伯利亚', 'NO14'], ['VR2B', '中国香港', 'OL72'],
+    ['4U1UN', _('联合国总部（纽约）'), 'FN30'], ['VE8AT', _('加拿大 努纳武特'), 'EQ79'], ['W6WX', _('美国 加利福尼亚'), 'CM97'],
+    ['KH6RS', _('美国 夏威夷'), 'BL10'], ['ZL6B', '新西兰', 'RE78'], ['VK6RBP', _('澳大利亚 西澳'), 'OF87'],
+    ['JA2IGY', _('日本 三重'), 'PM84'], ['RR9O', _('俄罗斯 新西伯利亚'), 'NO14'], ['VR2B', '中国香港', 'OL72'],
     ['4S7B', '斯里兰卡', 'NJ06'], ['ZS6DN', '南非', 'KG44'], ['5Z4B', '肯尼亚', 'KI88'],
-    ['4X6TU', '以色列', 'KM72'], ['OH2B', '芬兰', 'KP20'], ['CS3B', '葡萄牙 马德拉', 'IM12'],
+    ['4X6TU', '以色列', 'KM72'], ['OH2B', '芬兰', 'KP20'], ['CS3B', _('葡萄牙 马德拉'), 'IM12'],
     ['LU4AA', '阿根廷', 'GF05'], ['OA4B', '秘鲁', 'FH17'], ['YV5B', '委内瑞拉', 'FJ69']
   ].map(function (b, i) { return { call: b[0], place: b[1], grid: b[2], idx: i }; });
   var BEACON_BANDS = [[14.100, '20m'], [18.110, '17m'], [21.150, '15m'], [24.930, '12m'], [28.200, '10m']].map(function (b, i) { return { mhz: b[0], band: b[1], idx: i }; });
@@ -327,4 +330,4 @@
     BEACONS: BEACONS, BEACON_BANDS: BEACON_BANDS, beaconSlot: beaconSlot, beaconsNow: beaconsNow, beaconNext: beaconNext, beaconByCall: beaconByCall, beaconBand: beaconBand,
     gmst: gmst, moonGeo: moonGeo, moonTopo: moonTopo, sunRaDec: sunRaDec, angSep: angSep, galactic: galactic, skyTemp: skyTemp, emePathLoss: emePathLoss, emeState: emeState, moonWindows: moonWindows
   };
-})(typeof window !== 'undefined' ? window : globalThis);
+}, typeof window !== 'undefined' ? window : globalThis);

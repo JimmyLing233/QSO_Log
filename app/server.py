@@ -1320,8 +1320,24 @@ def build_filter(params):
     return ("WHERE " + " AND ".join(where)) if where else "", args
 
 
+# 法规地区：功率合规、操作证等级、合规打印格式只内置了中国大陆的规定；选其他地区时不做这些检查
+REG_REGIONS = ("CN", "HK", "MO", "TW", "OTHER")
+
+
+_REG_CACHE = [0.0, "CN"]
+
+
+def reg_region():
+    # 统计时每条记录都要问一次：读一次数据库后缓存 5 秒（改设置时立即更新）
+    now = time.monotonic()
+    if now - _REG_CACHE[0] > 5:
+        v = get_setting("reg_region", "CN")
+        _REG_CACHE[:] = [now, v if v in REG_REGIONS else "CN"]
+    return _REG_CACHE[1]
+
+
 def power_issue(row, lic):
-    if row["qso_type"] == "SWL":
+    if row["qso_type"] == "SWL" or reg_region() != "CN":
         return None
     if callable(lic):
         lic = lic(row)
@@ -3259,7 +3275,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 "licenses": get_json_setting("licenses", []),
                 "power_groups": POWER_GROUPS,
                 "cty": CDB.status(), "bands": R.BANDS, "provinces": R.CN_PROVINCES,
-                "ctcss": R.CTCSS_TONES}
+                "ctcss": R.CTCSS_TONES, "reg_region": reg_region()}
 
     def api_get_settings(self, route, params):
         self.json(200, self.settings_payload())
@@ -3272,6 +3288,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             set_setting("license_vhf_max", clean_value("license_vhf_max", "power", None, lic.get("vhf_max")))
         if "me" in data:
             set_setting("me", json.dumps(clean_me(data["me"]), ensure_ascii=False))
+        if "reg_region" in data:
+            if data["reg_region"] not in REG_REGIONS:
+                raise ApiError(400, "法规地区不正确")
+            set_setting("reg_region", data["reg_region"])
+            _REG_CACHE[:] = [time.monotonic(), data["reg_region"]]
         for key, (fn, limit, label) in SETTING_LISTS.items():
             if key in data:
                 items = clean_list(data[key], fn, limit, label)
@@ -4124,6 +4145,9 @@ def mcp_call_tool(name, args, key):
         row = collections.defaultdict(str, {"freq": freq, "band": band, "power": power, "qso_type": "QSO",
                                             "operator": op, "operator_name": op})
         lic = LicenseResolver()(row)
+        if reg_region() != "CN":
+            return {"freq": freq, "band": band or "不在业余波段内", "power": power, "ok": True, "issue": None,
+                    "note": "当前法规地区没有内置功率规定，未做检查"}
         issue = R.power_check(freq, band, power, lic)
         return {"freq": freq, "band": band or "不在业余波段内", "power": power, "ok": issue is None, "issue": issue,
                 "limits_used": {k: v for k, v in (lic or {}).items() if v not in (None, "")}}

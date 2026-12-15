@@ -12,6 +12,8 @@
  * 浏览器里是 window.QSOCWLang；Node 测试直接 require。依赖 dsp.js（码表）、cwgrid.js（网格）、cwpy.js（音节表）。 */
 (function (root) {
   'use strict';
+  // 界面文字：_('简体原文', { 占位符 })，见 i18n.js
+  var _ = function (s, v) { var I = root.QSOI18n; return I ? I.t(s, v) : (v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s); };
   var req = typeof require === 'function' ? require : null;
   var G = root.QSOGrid || (req ? (req('./cwgrid.js'), root.QSOGrid) : null);
   if (!root.QSOPinyinTable && req) req('./cwpy.js');
@@ -75,7 +77,7 @@
   }
   function sylHtml(x) {
     var m = esc(toneMark(x.s, x.t));
-    if (!x.ok) return '<span class="cw-l-bad" title="这个音节没有第 ' + x.t + ' 声">' + m + '</span>';
+    if (!x.ok) return _('<span class="cw-l-bad" title="这个音节没有第 ') + x.t + _(' 声">') + m + '</span>';
     if (x.diff) return '<span class="cw-l-diff" title="' + esc(x.diff) + '">' + m + '</span>';
     return m;
   }
@@ -330,7 +332,7 @@
       if (mode === 'auto' && st.pendDo > 0) {
         st.pendDo--;
         var wb = this.cands(pk, 'wb', 1)[0];
-        if (wb && l && wb.cost < l.cost - 1.5) { st.cur = 'wb'; st.pendDo = 0; this.push([{ k: 'tag', t: '和文' }].concat(this.wabunWord(pk)), end, before, 'wb', pk); return; }
+        if (wb && l && wb.cost < l.cost - 1.5) { st.cur = 'wb'; st.pendDo = 0; this.push([{ k: 'tag', t: _('和文') }].concat(this.wabunWord(pk)), end, before, 'wb', pk); return; }
       }
       if (cur === 'en') { parts = this.header(text); if (mode === 'auto' && st.cur === 'en' && !parts.length) ev = this.evidence(pk, l, text); }
       else if (cur === 'py') parts = this.pinyinWord(lc, text);
@@ -352,13 +354,13 @@
       if (tok === '<CH>' || tok === 'CH') { st.pend = 2; return; }
       if (st.pend > 0 && (tok === '=' || tok.charAt(0) === '=')) {
         st.cur = 'py'; st.pend = 0; st.paren = false; st.note = false;
-        parts.push({ k: 'tag', t: '拼音' });
+        parts.push({ k: 'tag', t: _('拼音') });
         var rest = tok.slice(1) + (i + 1 < all.length ? ' ' + all.slice(i + 1).join(' ') : '');
         if (rest.trim()) parts = parts.concat(self.pinyin(rest.trim()));
         all.length = 0;   // 余下的已经按拼音处理
         return;
       }
-      if (tok === '<DO>') { st.cur = 'wb'; parts.push({ k: 'tag', t: '和文' }); all.length = 0; return; }
+      if (tok === '<DO>') { st.cur = 'wb'; parts.push({ k: 'tag', t: _('和文') }); all.length = 0; return; }
       if (tok === 'DO') st.pendDo = 1;
     });
     if (parts.length) this.hint = null;
@@ -414,7 +416,7 @@
       if (/^I{3,}$/.test(tok)) { parts.push({ k: 'pause', t: '‖' }); continue; }
       if (tok === '\u0001') { parts.push({ k: 'lit', t: '/' }); continue; }
       if (tok === ')' || tok === '(') { parts.push({ k: 'lit', t: st.paren ? '）' : '（' }); st.paren = !st.paren; continue; }
-      if (tok === '/') { parts.push({ k: st.note ? 'noteEnd' : 'noteBegin', t: st.note ? '〕' : '〔例：' }); st.note = !st.note; continue; }
+      if (tok === '/') { parts.push({ k: st.note ? 'noteEnd' : 'noteBegin', t: st.note ? '〕' : _('〔例：') }); st.note = !st.note; continue; }
       if (st.paren) { parts.push({ k: 'lit', t: tok }); continue; }
       if (st.note && tok === 'V') { parts.push({ k: 'note', t: '～', v: true }); continue; }
       var sp = /[A-Z]/.test(tok) ? splitPinyin(tok) : null;
@@ -463,7 +465,7 @@
         var ch = T && T[tok];
         var cands = alt.length ? alt.slice(0, 6) : [];
         if (ch && !cands.some(function (a) { return a.code === tok; })) cands.unshift({ code: tok, ch: ch, cost: lc[0] ? lc[0].cost : 0 });
-        parts.push(ch || cands.length ? { k: 'ctc', code: tok, t: ch || cands[0].ch, cands: cands } : { k: 'bad', t: tok, title: T ? '电码本里没有 ' + tok : '电码表还没载入' });
+        parts.push(ch || cands.length ? { k: 'ctc', code: tok, t: ch || cands[0].ch, cands: cands } : { k: 'bad', t: tok, title: T ? _('电码本里没有 {0}', [tok]) : _('电码表还没载入') });
         return;
       }
       if (tok === '<AR>' || tok === '<SK>' || tok === '+') { parts.push({ k: 'end', t: tok === '<SK>' ? 'SK' : 'AR' }); if (this.mode === 'auto') st.cur = 'en'; return; }
@@ -522,10 +524,10 @@
     var i = Math.max(0, Math.min(h.at, this.items.length - 1)), saved = this.items.slice(i);
     if (!saved.length) return;
     this.items.length = i; this.st = copy(saved[0].before); this.st.cur = h.kind; this.st.paren = false; this.st.note = false;
-    var tag = { py: '拼音', wb: '和文', ctc: '电码' }[h.kind];
+    var tag = { py: _('拼音'), wb: _('和文'), ctc: _('电码') }[h.kind];
     for (var k = 0; k < saved.length; k++) {
       this.onWord(saved[k].pk, saved[k].end, true);
-      if (k === 0 && this.items.length) this.items[this.items.length - 1].parts.unshift({ k: 'tag', t: tag + '（无报头）' });
+      if (k === 0 && this.items.length) this.items[this.items.length - 1].parts.unshift({ k: 'tag', t: _('{0}（无报头）', [tag]) });
     }
   };
   Lang.prototype.dismissHint = function () { if (this.hint) this.quiet[this.hint.kind] = this.items.length - 1 + 40; this.hint = null; };
@@ -573,7 +575,7 @@
         for (var i = 0; i < r.sy.length; i++) { if (q.sy[i].s === r.sy[i].s) same++; else diff.push(i); }
         if (!diff.length || same < r.sy.length * 0.6) { if (!diff.length) r.dup = q; continue; }
         var a = P.convert(q.sy, q.force).c, b = P.convert(r.sy, r.force).c, win = a <= b ? q : r, lose = win === q ? r : q;
-        diff.forEach(function (i) { lose.sy[i].diff = '两遍不一致，按 ' + toneMark(win.sy[i].s, win.sy[i].t) + ' 理解'; });
+        diff.forEach(function (i) { lose.sy[i].diff = _('两遍不一致，按 {0} 理解', [toneMark(win.sy[i].s, win.sy[i].t)]); });
         lose.use = win; r.dup = q;
         break;
       }
@@ -621,12 +623,12 @@
         var s;
         if (!html) s = p.k === 'tag' || p.k === 'end' ? '【' + p.t + '】' : p.k === 'ctc' ? p.pick || p.t : p.t;
         else if (p.k === 'tag' || p.k === 'end') s = '<span class="cw-l-tag">' + esc(p.t) + '</span>';
-        else if (p.k === 'py') s = p.was ? '<span class="cw-l-fix" title="原读法：' + esc(p.was) + '">' + p.sy.map(sylHtml).join('') + '</span>' : p.sy.map(sylHtml).join('');
+        else if (p.k === 'py') s = p.was ? _('<span class="cw-l-fix" title="原读法：') + esc(p.was) + '">' + p.sy.map(sylHtml).join('') + '</span>' : p.sy.map(sylHtml).join('');
         else if (p.k === 'note' || p.k === 'noteBegin' || p.k === 'noteEnd') s = '<span class="cw-l-note">' + (p.sy ? p.sy.map(sylHtml).join('') : esc(p.t)) + '</span>';
-        else if (p.k === 'bad') s = '<span class="cw-l-bad" title="' + esc(p.title || '不是合法拼音') + '">' + esc(p.t) + '</span>';
-        else if (p.k === 'ctc') s = '<span class="cw-l-ctc' + (p.was ? ' cw-l-fix' : '') + '" title="' + esc((p.pcode || p.code) + (p.was ? '，按上下文改过，原读法 ' + p.was : '')) + '">' + esc(p.pick || p.t) + '</span>';
-        else if (p.k === 'wb' && p.was) s = '<span class="cw-l-fix" title="原读法：' + esc(p.was) + '">' + esc(p.t) + '</span>';
-        else if (p.k === 'pause') s = '<span class="cw-l-pause" title="停顿">' + esc(p.t) + '</span>';
+        else if (p.k === 'bad') s = '<span class="cw-l-bad" title="' + esc(p.title || _('不是合法拼音')) + '">' + esc(p.t) + '</span>';
+        else if (p.k === 'ctc') s = '<span class="cw-l-ctc' + (p.was ? ' cw-l-fix' : '') + '" title="' + esc((p.pcode || p.code) + (p.was ? _('，按上下文改过，原读法 {0}', [p.was]) : '')) + '">' + esc(p.pick || p.t) + '</span>';
+        else if (p.k === 'wb' && p.was) s = _('<span class="cw-l-fix" title="原读法：') + esc(p.was) + '">' + esc(p.t) + '</span>';
+        else if (p.k === 'pause') s = _('<span class="cw-l-pause" title="停顿">') + esc(p.t) + '</span>';
         else s = esc(p.t);
         // 和文、汉字之间不加空格；其他按词隔开
         var tight = p.k === 'wb' || p.k === 'ctc';
@@ -640,10 +642,10 @@
         return run.map(function (seg) {
           if (!html) return seg.w;
           var alt = seg.alts.filter(function (a) { return a !== seg.w; }).slice(0, 5);
-          return '<span' + (alt.length ? ' title="也可能是：' + esc(alt.join('、')) + '"' : '') + '>' + esc(seg.w) + '</span>';
+          return '<span' + (alt.length ? _(' title="也可能是：{0}"', [esc(alt.join('、'))]) : '') + '>' + esc(seg.w) + '</span>';
         }).join('');
       }).join(html ? ' ｜ ' : ' | ');
-      line += html ? '<div class="cw-l-hz"><span class="cw-l-tag">汉字</span> ' + h + '</div>' : '\n' + h;
+      line += html ? _('<div class="cw-l-hz"><span class="cw-l-tag">汉字</span> ') + h + '</div>' : '\n' + h;
     }
     return line;
   }

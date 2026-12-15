@@ -4,6 +4,8 @@
 // 时间单位都是毫秒（调用方用 performance.now() 之类的单调时钟）。
 (function (root) {
   'use strict';
+  // 界面文字：_('简体原文', { 占位符 })，见 i18n.js
+  var _ = function (s, v) { var I = root.QSOI18n; return I ? I.t(s, v) : (v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s); };
   var D = root.QSODSP || {};
   var REV = {};
   Object.keys(D.MORSE || {}).forEach(function (k) { if (!REV[D.MORSE[k]]) REV[D.MORSE[k]] = k; });
@@ -88,7 +90,7 @@
   KeyDecoder.prototype.stats = function () {
     var E = this.elems.slice(-60), dots = E.filter(function (e) { return e.sym === '.'; }).map(function (e) { return e.len; }),
       dashes = E.filter(function (e) { return e.sym === '-'; }).map(function (e) { return e.len; });
-    if (dots.length < 3 || dashes.length < 3) return { ready: false, advice: '再多发几个字（点和划都要有），就能评估节奏。' };
+    if (dots.length < 3 || dashes.length < 3) return { ready: false, advice: _('再多发几个字（点和划都要有），就能评估节奏。') };
     var d = mean(dots), h = mean(dashes), u = (d + h / 3) / 2;
     // 间隔：先按译码时的分界（< 2 个单位算点划间）分；如果译出的字里无效码多、而“点划间”的间隔又明显分成长短两群，
     // 长的那群其实是被压短的字间隔（字粘在一起了）——光看间隔长度分不出“字间隔太紧”和“点划间停太久”，要结合译码结果
@@ -104,15 +106,15 @@
     }
     var r = { ready: true, wpm: 1200 / u, dotMs: d, dashMs: h, ratio: h / d, intra: ig.length ? mean(ig) / d : null, charGap: cg.length ? mean(cg) / u : null,
       steady: 1 - Math.min(1, (cv(dots) + cv(dashes)) / 2), tips: [] };
-    if (r.ratio < 2.5) r.tips.push(['划偏短（只有点的 ' + r.ratio.toFixed(1) + ' 倍），把划拉长一些，标准是 3 倍', 3 - r.ratio]);
-    if (r.ratio > 3.6) r.tips.push(['划偏长（点的 ' + r.ratio.toFixed(1) + ' 倍），收短一些，标准是 3 倍', r.ratio - 3]);
-    if (r.intra != null && r.intra < 0.65) r.tips.push(['点划之间太紧（' + r.intra.toFixed(1) + ' 个点长），松开要干脆、停够一个点长', (1 - r.intra) * 2]);
-    if (r.intra != null && r.intra > 1.6) r.tips.push(['点划之间停得太久（' + r.intra.toFixed(1) + ' 个点长），一个字里的点划要连贯，否则会被听成两个字', r.intra - 1]);
-    if (r.charGap != null && r.charGap < 2.4) r.tips.push(['字与字之间太紧（' + r.charGap.toFixed(1) + ' 个点长），容易粘成一个字，标准是 3', (3 - r.charGap)]);
-    if (r.charGap != null && r.charGap > 4.5) r.tips.push(['字间隔偏长（' + r.charGap.toFixed(1) + ' 个点长），标准是 3', (r.charGap - 3) / 2]);
-    if (r.steady < 0.75) r.tips.push(['点划长短不太稳定，先放慢一点，跟着灯光和声音找节奏', (0.75 - r.steady) * 4]);
+    if (r.ratio < 2.5) r.tips.push([_('划偏短（只有点的 {0} 倍），把划拉长一些，标准是 3 倍', [r.ratio.toFixed(1)]), 3 - r.ratio]);
+    if (r.ratio > 3.6) r.tips.push([_('划偏长（点的 {0} 倍），收短一些，标准是 3 倍', [r.ratio.toFixed(1)]), r.ratio - 3]);
+    if (r.intra != null && r.intra < 0.65) r.tips.push([_('点划之间太紧（{0} 个点长），松开要干脆、停够一个点长', [r.intra.toFixed(1)]), (1 - r.intra) * 2]);
+    if (r.intra != null && r.intra > 1.6) r.tips.push([_('点划之间停得太久（{0} 个点长），一个字里的点划要连贯，否则会被听成两个字', [r.intra.toFixed(1)]), r.intra - 1]);
+    if (r.charGap != null && r.charGap < 2.4) r.tips.push([_('字与字之间太紧（{0} 个点长），容易粘成一个字，标准是 3', [r.charGap.toFixed(1)]), (3 - r.charGap)]);
+    if (r.charGap != null && r.charGap > 4.5) r.tips.push([_('字间隔偏长（{0} 个点长），标准是 3', [r.charGap.toFixed(1)]), (r.charGap - 3) / 2]);
+    if (r.steady < 0.75) r.tips.push([_('点划长短不太稳定，先放慢一点，跟着灯光和声音找节奏'), (0.75 - r.steady) * 4]);
     r.tips.sort(function (a, b) { return b[1] - a[1]; });
-    r.advice = r.tips.length ? r.tips[0][0] : '节奏很好：点划比、间隔都接近标准，可以试着提速。';
+    r.advice = r.tips.length ? r.tips[0][0] : _('节奏很好：点划比、间隔都接近标准，可以试着提速。');
     return r;
   };
 

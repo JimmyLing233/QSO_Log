@@ -16,6 +16,7 @@
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/oldbrowser.js" defer></script>
+  <script src="/static/i18n.js" defer></script>
   <script src="/static/calc.js" defer></script>
   <script src="/static/famous.js" defer></script>
   <script src="/static/dsp.js" defer></script>
@@ -610,6 +611,17 @@
             <div class="card-head"><h2 class="card-title">快速设置</h2></div>
             <p class="muted">用三步向导重新填写呼号、操作证、执照和常用设备。</p>
             <div class="btn-row"><button type="button" class="btn btn-ghost" id="open-onboard">打开设置向导</button></div>
+          </div>
+
+          <div class="card setting-card" id="lang-card">
+            <div class="card-head"><h2 class="card-title">语言与地区</h2></div>
+            <div class="form-fields lang-fields">
+              <label class="field"><span class="field-label">界面语言</span><select class="input select" id="locale-select"></select></label>
+              <label class="field"><span class="field-label">法规地区</span><select class="input select" id="reg-select">
+                <option value="CN">中国大陆</option><option value="HK">中国香港</option><option value="MO">中国澳门</option><option value="TW">中国台湾地区</option><option value="OTHER">其他国家或地区</option>
+              </select></label>
+            </div>
+            <p class="hint" id="reg-hint">功率合规检查、操作证等级和合规打印格式按中国大陆《业余无线电台管理办法》设计，只在“中国大陆”下启用。</p>
           </div>
 
           <div class="card setting-card">

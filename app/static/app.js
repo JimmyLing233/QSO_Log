@@ -1,8 +1,12 @@
 /* QSO Log — front-end. Vanilla JS, no build step, no external requests. */
-(function () {
+// 界面语言就绪（翻译表下载好）之后再运行：下面建常量表时就要用到 _()
+(function (go) { if (window.QSOI18n && window.QSOI18n.ready) window.QSOI18n.ready.then(go, go); else go(); })(function () {
   'use strict';
   // Internet Explorer 运行不了本应用（oldbrowser.js 已显示提示页），这里不再往下执行
   if (window.QSO_OLD_BROWSER === 'ie' || window.QSO_OLD_BROWSER === 'old') return;   // 跑不动本应用的浏览器：只显示换浏览器提示（oldbrowser.js）
+
+  // 界面文字：_('简体原文', { 占位符 })，见 i18n.js
+  var _ = window.QSOI18n ? window.QSOI18n.t : function (s, v) { return v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s; };
 
   // ================================================================== 基础数据
   var BANDS = [
@@ -25,41 +29,41 @@
   var VOICE_DIGI = { FM: 1, DMR: 1, C4FM: 1, 'D-STAR': 1, M17: 1, AM: 1 };
   var PHONE = { SSB: 1, FM: 1, AM: 1, USB: 1, LSB: 1, DMR: 1, C4FM: 1, 'D-STAR': 1, M17: 1, FREEDV: 1 };
   var CWLIKE = { CW: 1, RTTY: 1, PSK31: 1, OLIVIA: 1 };
-  var QSL_OPTS = [['', '—'], ['N', '否'], ['Y', '是'], ['R', '已请求'], ['Q', '排队中'], ['I', '忽略']];
-  var QSL_VIA_OPTS = [['', '—'], ['B', '卡片局'], ['D', '直邮'], ['E', '电子'], ['M', '经管理员']];
-  var CONT_OPTS = [['', '自动'], ['AS', '亚洲'], ['EU', '欧洲'], ['NA', '北美洲'], ['SA', '南美洲'], ['AF', '非洲'], ['OC', '大洋洲'], ['AN', '南极洲']];
-  var PROP_OPTS = [['', '—'], ['F2', 'F2 电离层'], ['ES', 'Es 偶发 E 层'], ['TEP', '跨赤道'], ['GWAVE', '地波'],
-    ['LOS', '视距'], ['TR', '对流层'], ['MS', '流星余迹'], ['EME', '月面反射'], ['AUR', '极光'], ['AUE', '极光 E'],
-    ['BS', '后向散射'], ['RS', '雨散射'], ['FAI', '场向不规则体'], ['ION', '电离层散射'], ['IRL', '激光'], ['ECH', '回波']];
-  var VIA_OPTS = [['', '直频'], ['RPT', '中继'], ['SAT', '卫星'], ['NET', '网络']];
-  var VIA_NAME = { '': '直频', RPT: '中继', SAT: '卫星', NET: '网络' };
+  var QSL_OPTS = [['', '—'], ['N', _('否')], ['Y', _('是')], ['R', _('已请求')], ['Q', _('排队中')], ['I', _('忽略')]];
+  var QSL_VIA_OPTS = [['', '—'], ['B', _('卡片局')], ['D', _('直邮')], ['E', _('电子')], ['M', _('经管理员')]];
+  var CONT_OPTS = [['', _('自动')], ['AS', _('亚洲')], ['EU', _('欧洲')], ['NA', _('北美洲')], ['SA', _('南美洲')], ['AF', _('非洲')], ['OC', _('大洋洲')], ['AN', '南极洲']];
+  var PROP_OPTS = [['', '—'], ['F2', _('F2 电离层')], ['ES', _('Es 偶发 E 层')], ['TEP', _('跨赤道')], ['GWAVE', _('地波')],
+    ['LOS', _('视距')], ['TR', _('对流层')], ['MS', _('流星余迹')], ['EME', _('月面反射')], ['AUR', _('极光')], ['AUE', _('极光 E')],
+    ['BS', _('后向散射')], ['RS', _('雨散射')], ['FAI', _('场向不规则体')], ['ION', _('电离层散射')], ['IRL', _('激光')], ['ECH', _('回波')]];
+  var VIA_OPTS = [['', _('直频')], ['RPT', _('中继')], ['SAT', _('卫星')], ['NET', _('网络')]];
+  var VIA_NAME = { '': _('直频'), RPT: _('中继'), SAT: _('卫星'), NET: _('网络') };
   var SATS = ['ISS', 'SO-50', 'AO-91', 'AO-7', 'AO-27', 'RS-44', 'IO-117', 'CAS-4A', 'CAS-4B', 'CAS-5A', 'CAS-6',
     'XW-2A', 'TEVEL', 'PO-101', 'FO-29', 'QO-100'];
   var LICENSE_RULES = {
-    A: { label: 'A 类', hf: null, vhf: 25, strict: false, max: 3000 },
-    B: { label: 'B 类', hf: 15, vhf: 25, strict: true, max: null },
-    B_OLD: { label: 'B 类（2024-03-01 前取得）', hf: 100, vhf: 25, strict: false, max: null },
-    C: { label: 'C 类', hf: 1000, vhf: 25, strict: false, max: null }
+    A: { label: _('A 类'), hf: null, vhf: 25, strict: false, max: 3000 },
+    B: { label: _('B 类'), hf: 15, vhf: 25, strict: true, max: null },
+    B_OLD: { label: _('B 类（2024-03-01 前取得）'), hf: 100, vhf: 25, strict: false, max: null },
+    C: { label: _('C 类'), hf: 1000, vhf: 25, strict: false, max: null }
   };
 
   var BAND_GROUPS = [
-    ['LF', 'LF / MF · 长波与中波', ['2190m', '630m', '160m']],
-    ['HF', 'HF · 短波', ['80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m']],
-    ['VHF', 'VHF · 甚高频', ['6m', '4m', '2m', '1.25m']],
-    ['UHF', 'UHF · 特高频', ['70cm', '33cm', '23cm', '13cm']],
-    ['SHF', 'SHF · 微波', ['9cm', '6cm', '3cm']]
+    ['LF', _('LF / MF · 长波与中波'), ['2190m', '630m', '160m']],
+    ['HF', _('HF · 短波'), ['80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m']],
+    ['VHF', _('VHF · 甚高频'), ['6m', '4m', '2m', '1.25m']],
+    ['UHF', _('UHF · 特高频'), ['70cm', '33cm', '23cm', '13cm']],
+    ['SHF', _('SHF · 微波'), ['9cm', '6cm', '3cm']]
   ];
   var MODE_GROUPS = [
-    ['话音', ['SSB', 'USB', 'LSB', 'FM', 'AM']],
-    ['等幅报', ['CW']],
-    ['数字', ['FT8', 'FT4', 'JS8', 'Q65', 'MSK144', 'JT65', 'RTTY', 'PSK31', 'OLIVIA', 'MFSK', 'SSTV', 'PKT']],
-    ['数字话音', ['DMR', 'C4FM', 'D-STAR', 'M17', 'FREEDV']]
+    [_('话音'), ['SSB', 'USB', 'LSB', 'FM', 'AM']],
+    [_('等幅报'), ['CW']],
+    [_('数字'), ['FT8', 'FT4', 'JS8', 'Q65', 'MSK144', 'JT65', 'RTTY', 'PSK31', 'OLIVIA', 'MFSK', 'SSTV', 'PKT']],
+    [_('数字话音'), ['DMR', 'C4FM', 'D-STAR', 'M17', 'FREEDV']]
   ];
   var PROVINCE_GROUPS = [
-    ['1 区', ['北京市']], ['2 区', ['黑龙江省', '吉林省', '辽宁省']], ['3 区', ['天津市', '内蒙古自治区', '河北省', '山西省']],
-    ['4 区', ['上海市', '山东省', '江苏省']], ['5 区', ['浙江省', '江西省', '福建省']], ['6 区', ['安徽省', '河南省', '湖北省']],
-    ['7 区', ['湖南省', '广东省', '广西壮族自治区', '海南省']], ['8 区', ['四川省', '重庆市', '贵州省', '云南省']],
-    ['9 区', ['陕西省', '甘肃省', '宁夏回族自治区', '青海省']], ['0 区', ['新疆维吾尔自治区', '西藏自治区']],
+    [_('1 区'), ['北京市']], [_('2 区'), ['黑龙江省', '吉林省', '辽宁省']], [_('3 区'), ['天津市', '内蒙古自治区', '河北省', '山西省']],
+    [_('4 区'), ['上海市', '山东省', '江苏省']], [_('5 区'), ['浙江省', '江西省', '福建省']], [_('6 区'), ['安徽省', '河南省', '湖北省']],
+    [_('7 区'), ['湖南省', '广东省', '广西壮族自治区', '海南省']], [_('8 区'), ['四川省', '重庆市', '贵州省', '云南省']],
+    [_('9 区'), ['陕西省', '甘肃省', '宁夏回族自治区', '青海省']], [_('0 区'), ['新疆维吾尔自治区', '西藏自治区']],
     ['港澳台地区', ['香港特别行政区', '澳门特别行政区', '台湾省']]
   ];
   // 各省无线电管理职能所在部门。第三列为 true 的已在官方页面核实，其余按现行机构名称列出，请以证书为准。
@@ -117,16 +121,16 @@
   }
   function bandOptions(withCats) {
     return BAND_GROUPS.map(function (g) {
-      return '<optgroup label="' + g[1] + '">' + (withCats ? '<option value="cat:' + g[0] + '">全部 ' + g[0] + '</option>' : '') +
+      return '<optgroup label="' + g[1] + '">' + (withCats ? '<option value="cat:' + g[0] + _('">全部 ') + g[0] + '</option>' : '') +
         g[2].map(function (b) { return '<option value="' + b + '">' + b + '\u3000' + bandHint(b) + '</option>'; }).join('') + '</optgroup>';
     }).join('');
   }
   var MODE_NAMES = {
-    SSB: '单边带', USB: '上边带', LSB: '下边带', FM: '调频', AM: '调幅', CW: '等幅报', PKT: '数据包 / APRS',
-    FT8: '弱信号数字', FT4: '弱信号数字（快速）', JS8: '键盘通信数字', Q65: '弱信号（散射 / 月面反射）',
-    MSK144: '流星余迹', JT65: '弱信号数字', RTTY: '无线电传', PSK31: '相移键控', OLIVIA: '多音频移键控',
-    MFSK: '多频移键控', SSTV: '慢扫描电视', DMR: '数字移动无线电', C4FM: '四电平调频（数字话音）',
-    'D-STAR': '数字话音', M17: '开源数字话音', FREEDV: '开源数字话音（短波）'
+    SSB: _('单边带'), USB: _('上边带'), LSB: _('下边带'), FM: _('调频'), AM: _('调幅'), CW: _('等幅报'), PKT: _('数据包 / APRS'),
+    FT8: _('弱信号数字'), FT4: _('弱信号数字（快速）'), JS8: _('键盘通信数字'), Q65: _('弱信号（散射 / 月面反射）'),
+    MSK144: _('流星余迹'), JT65: _('弱信号数字'), RTTY: _('无线电传'), PSK31: _('相移键控'), OLIVIA: _('多音频移键控'),
+    MFSK: _('多频移键控'), SSTV: _('慢扫描电视'), DMR: _('数字移动无线电'), C4FM: _('四电平调频（数字话音）'),
+    'D-STAR': _('数字话音'), M17: _('开源数字话音'), FREEDV: _('开源数字话音（短波）')
   };
   function modeLabel(m) { return MODE_NAMES[m] ? m + ' · ' + MODE_NAMES[m] : m; }
   function modeOptions() {
@@ -149,14 +153,14 @@
   }
   var COMBO = {
     net: function () {
-      var mine = ((Net.info || {}).nets || []).map(function (x) { return { v: x.name, hint: x.n + ' 条' }; });
-      return mine.length ? [{ label: '参加过的点名', items: mine }] : [];
+      var mine = ((Net.info || {}).nets || []).map(function (x) { return { v: x.name, hint: _('{0} 条', [x.n]) }; });
+      return mine.length ? [{ label: _('参加过的点名'), items: mine }] : [];
     },
     contest: function () {
-      var mine = ((Contest.info || {}).contests || []).map(function (x) { return { v: x.id, hint: x.n + ' 条' }; });
+      var mine = ((Contest.info || {}).contests || []).map(function (x) { return { v: x.id, hint: _('{0} 条', [x.n]) }; });
       var common = ['CQ-WW-SSB', 'CQ-WW-CW', 'CQ-WW-RTTY', 'CQ-WPX-SSB', 'CQ-WPX-CW', 'ARRL-DX-SSB', 'ARRL-DX-CW', 'IARU-HF', 'WAE-DX-CW', 'ALL-ASIAN-DX-CW', 'ALL-ASIAN-DX-SSB', 'CQ-WW-DIGI', 'FT8-RU']
         .filter(function (x) { return !mine.some(function (m) { return m.v === x; }); }).map(function (x) { return { v: x }; });
-      return (mine.length ? [{ label: '我的比赛', items: mine }] : []).concat([{ label: '常见比赛（Cabrillo 名称）', items: common }]);
+      return (mine.length ? [{ label: _('我的比赛'), items: mine }] : []).concat([{ label: _('常见比赛（Cabrillo 名称）'), items: common }]);
     },
     province: function (input) {
       if (!prefixOf(input) && countryOf(input.form) && !CHINA_NAMES[countryOf(input.form)]) return [];
@@ -183,19 +187,19 @@
       list.forEach(function (c) {
         groups[c.g].push({ v: c.n, hint: c.a2 || '', keys: [c.py, c.ab, c.a2, c.a3, c.en] });
       });
-      return [{ label: '中国', items: groups.cn }, { label: '国家与地区（按拼音排序）', items: groups.iso },
-        { label: '业余无线电实体（DXCC，非 ISO 国家）', items: groups.dx }].filter(function (g) { return g.items.length; });
+      return [{ label: '中国', items: groups.cn }, { label: _('国家与地区（按拼音排序）'), items: groups.iso },
+        { label: _('业余无线电实体（DXCC，非 ISO 国家）'), items: groups.dx }].filter(function (g) { return g.items.length; });
     },
     // 核发机构：按证书版本与等级把相关的一组放在最前
     authority: function (input) {
-      var prov = { label: '省级无线电管理机构 · 新版 A、B 类证书、电台执照', items: AUTHORITIES.map(function (a) {
-        return { v: a[1], hint: a[2] ? provShort(a[0]) : provShort(a[0]) + ' · 以证书为准', keys: [a[0], provShort(a[0])] };
+      var prov = { label: _('省级无线电管理机构 · 新版 A、B 类证书、电台执照'), items: AUTHORITIES.map(function (a) {
+        return { v: a[1], hint: a[2] ? provShort(a[0]) : _('{0} · 以证书为准', [provShort(a[0])]), keys: [a[0], provShort(a[0])] };
       }) };
-      var national = { label: '国家层面 · C 类证书（新旧版）、15W 以上短波电台', items: [
-        { v: '中国无线电协会业余无线电分会', hint: 'C 类考核与换发组织单位' },
-        { v: '工业和信息化部无线电管理局', hint: '国家无线电管理机构 · 以证书为准' }
+      var national = { label: _('国家层面 · C 类证书（新旧版）、15W 以上短波电台'), items: [
+        { v: _('中国无线电协会业余无线电分会'), hint: _('C 类考核与换发组织单位') },
+        { v: _('工业和信息化部无线电管理局'), hint: _('国家无线电管理机构 · 以证书为准') }
       ] };
-      var old = { label: '旧版证书 · A、B、C 类统一核发', items: [{ v: '中国无线电协会', hint: '旧版《中国无线电协会业余电台操作证书》' }] };
+      var old = { label: _('旧版证书 · A、B、C 类统一核发'), items: [{ v: _('中国无线电协会'), hint: _('旧版《中国无线电协会业余电台操作证书》') }] };
       var box = input.closest && input.closest('.cert-grid');
       if (!box) return [prov, national, old];
       var c = readCert(box);
@@ -204,51 +208,51 @@
       return [prov, national, old];
     },
     license: function () {
-      return [{ label: '电台执照', items: (App.settings.licenses || []).map(function (l) {
-        return { v: l.number || l.call, hint: [l.call, l.primary ? '主执照' : ''].filter(Boolean).join(' · ') };
+      return [{ label: _('电台执照'), items: (App.settings.licenses || []).map(function (l) {
+        return { v: l.number || l.call, hint: [l.call, l.primary ? _('主执照') : ''].filter(Boolean).join(' · ') };
       }) }];
     },
     mycall: function () {
       var me = App.settings.me || {}, items = [];
-      if (me.call) items.push({ v: me.call, hint: '主呼号' });
-      (me.calls || []).forEach(function (c) { items.push({ v: c.call, hint: c.label || '异地 / 海外' }); });
-      return items.length ? [{ label: '我的呼号', items: items }] : [];
+      if (me.call) items.push({ v: me.call, hint: _('主呼号') });
+      (me.calls || []).forEach(function (c) { items.push({ v: c.call, hint: c.label || _('异地 / 海外') }); });
+      return items.length ? [{ label: _('我的呼号'), items: items }] : [];
     },
     operator: function () {
       var me = App.settings.me || {};
-      var items = [{ v: '', label: '本人', hint: me.call || '', op: null }].concat((App.settings.operators || []).map(function (o) {
-        return { v: o.name || o.call, hint: o.trainee ? '实习' + (o.call ? ' · ' + o.call : '') : o.call, op: o, keys: [o.call] };
+      var items = [{ v: '', label: _('本人'), hint: me.call || '', op: null }].concat((App.settings.operators || []).map(function (o) {
+        return { v: o.name || o.call, hint: o.trainee ? _('实习{0}', [o.call ? ' · ' + o.call : '']) : o.call, op: o, keys: [o.call] };
       }));
-      return [{ label: '操作员', items: items }];
+      return [{ label: _('操作员'), items: items }];
     },
     opcall: function (input) {
       var name = input.form.elements.operator_name.value.trim();
       var o = (App.settings.operators || []).filter(function (x) { return (x.name || x.call) === name; })[0];
       if (!o) return [];
-      var items = (o.call ? [{ v: o.call, hint: '主呼号' }] : []).concat((o.calls || []).map(function (c) { return { v: c.call, hint: c.label }; }));
+      var items = (o.call ? [{ v: o.call, hint: _('主呼号') }] : []).concat((o.calls || []).map(function (c) { return { v: c.call, hint: c.label }; }));
       return items.length ? [{ label: o.name || o.call, items: items }] : [];
     },
     rig: function () {
-      return [{ label: '我的设备', items: (App.settings.rigs || []).map(function (r) { return { v: r.name, hint: r.sn ? 'SN ' + r.sn : '' }; }) }];
+      return [{ label: _('我的设备'), items: (App.settings.rigs || []).map(function (r) { return { v: r.name, hint: r.sn ? 'SN ' + r.sn : '' }; }) }];
     },
     antenna: function () {
-      return [{ label: '我的天线', items: (App.settings.antennas || []).map(function (a) { return { v: a.name, hint: a.note }; }) }];
+      return [{ label: _('我的天线'), items: (App.settings.antennas || []).map(function (a) { return { v: a.name, hint: a.note }; }) }];
     },
     address: function () {
-      return [{ label: '常用地址', items: (App.settings.addresses || []).map(function (a) {
-        return { v: a.name, hint: (a.home ? '固定台 · ' : '') + place(a), addr: a };
+      return [{ label: _('常用地址'), items: (App.settings.addresses || []).map(function (a) {
+        return { v: a.name, hint: (a.home ? _('固定台 · ') : '') + place(a), addr: a };
       }) }];
     },
     tone: function () {
-      return [{ label: 'CTCSS 模拟亚音（Hz）', grid: true, items: CTCSS_ALL.map(function (t) { return { v: t.toFixed(1) }; }) },
-        { label: 'DCS 数字亚音', grid: true, items: DCS_CODES.map(function (c) { return { v: 'D' + c + 'N' }; }) }];
+      return [{ label: _('CTCSS 模拟亚音（Hz）'), grid: true, items: CTCSS_ALL.map(function (t) { return { v: t.toFixed(1) }; }) },
+        { label: _('DCS 数字亚音'), grid: true, items: DCS_CODES.map(function (c) { return { v: 'D' + c + 'N' }; }) }];
     },
     sat: function () {
       var F = window.QSOFamous;
-      if (!F) return [{ label: '常见业余卫星', grid: true, items: SATS.map(function (t) { return { v: t }; }) }];
-      return [{ label: '在用卫星（AMSAT，' + F.SATS_CHECKED + ' 核对）', items: F.SATS.map(function (t) {
-        return { v: t.name, hint: (t.type === 'fm' ? 'FM 中继 ' : '线性 ') + t.mode + (t.st === 'weak' ? ' · 不稳定' : '') };
-      }) }, { label: '已失效（补记旧通联用）', grid: true, items: F.OLD_SATS.map(function (t) { return { v: t }; }) }];
+      if (!F) return [{ label: _('常见业余卫星'), grid: true, items: SATS.map(function (t) { return { v: t }; }) }];
+      return [{ label: _('在用卫星（AMSAT，{0} 核对）', [F.SATS_CHECKED]), items: F.SATS.map(function (t) {
+        return { v: t.name, hint: (t.type === 'fm' ? _('FM 中继 ') : _('线性 ')) + t.mode + (t.st === 'weak' ? _(' · 不稳定') : '') };
+      }) }, { label: _('已失效（补记旧通联用）'), grid: true, items: F.OLD_SATS.map(function (t) { return { v: t }; }) }];
     },
     repeater: function (input) {
       if (input.form && formState(input.form).via !== 'RPT') return null;
@@ -263,11 +267,11 @@
         });
       };
       var d = RepDir.data || { builtin: { items: [] }, imported: { items: [] } };
-      return [{ label: '常用中继', items: mine }, { label: '导入的中继' + (d.imported.name ? '（' + d.imported.name + '）' : ''), items: dir(d.imported.items), limit: 40 },
-        { label: '内置中继目录（公开信息，仅供参考）', items: dir(d.builtin.items), limit: 40 }];
+      return [{ label: _('常用中继'), items: mine }, { label: _('导入的中继{0}', [d.imported.name ? '（' + d.imported.name + '）' : '']), items: dir(d.imported.items), limit: 40 },
+        { label: _('内置中继目录（公开信息，仅供参考）'), items: dir(d.builtin.items), limit: 40 }];
     },
     offset: function () {
-      return [{ label: '常用频差（MHz，发射 − 接收）', items: OFFSETS.map(function (o) { return { v: o, hint: o === '0.000' ? '同频' : '' }; }) }];
+      return [{ label: _('常用频差（MHz，发射 − 接收）'), items: OFFSETS.map(function (o) { return { v: o, hint: o === '0.000' ? _('同频') : '' }; }) }];
     }
   };
 
@@ -278,109 +282,109 @@
 
   var SECTIONS = [
     { id: 'core', fields: [
-      { k: 'date', label: '日期', note: 'UTC', type: 'date', mono: true, cls: 'span-2 m-half' },
-      { k: 'time', label: '时间', note: 'UTC', type: 'time', mono: true, cls: 'span-2 m-half', live: true },
-      { k: 'freq', label: function (s) { return moved(s) ? '发射频率' : '频率'; },
-        note: function (s) { return moved(s) ? '上行 MHz' : 'MHz'; },
+      { k: 'date', label: _('日期'), note: 'UTC', type: 'date', mono: true, cls: 'span-2 m-half' },
+      { k: 'time', label: _('时间'), note: 'UTC', type: 'time', mono: true, cls: 'span-2 m-half', live: true },
+      { k: 'freq', label: function (s) { return moved(s) ? _('发射频率') : _('频率'); },
+        note: function (s) { return moved(s) ? _('上行 MHz') : 'MHz'; },
         type: 'num', mono: true, ph: function (s) { return moved(s) ? '' : '14.074'; }, max: 12, anchor: true,
         cls: function (s) { return s.via === 'SAT' ? 'span-3 m-half' : 'span-2 m-half'; } },
-      { k: 'band', label: '波段', type: 'band', cls: function (s) { return !moved(s) && isSWL(s) ? 'span-3 m-half' : 'span-2 m-half'; } },
-      { k: 'mode', label: '模式', type: 'mode', cls: function (s) {
+      { k: 'band', label: _('波段'), type: 'band', cls: function (s) { return !moved(s) && isSWL(s) ? 'span-3 m-half' : 'span-2 m-half'; } },
+      { k: 'mode', label: _('模式'), type: 'mode', cls: function (s) {
         if (moved(s)) return isSWL(s) ? 'span-6 m-half' : 'span-3 m-half';
         return isSWL(s) ? 'span-3 m-half' : 'span-2 m-half';
       } },
-      { k: 'power', label: '功率', note: 'W', type: 'num', mono: true, max: 8, hint: true,
+      { k: 'power', label: _('功率'), note: 'W', type: 'num', mono: true, max: 8, hint: true,
         cls: function (s) { return moved(s) ? 'span-3 m-half' : 'span-2 m-half'; },
         when: function (s) { return !isSWL(s); } },
       { k: '_chips', type: 'chips', cls: 'span-6', logOnly: true }
     ] },
     { id: 'link', icon: function (s) { return { RPT: 'i-tower', SAT: 'i-sat', NET: 'i-globe' }[s.via] || 'i-tower'; },
-      title: function (s) { return VIA_NAME[s.via] + '信息'; }, when: function (s) { return !!s.via; }, fields: [
-      { k: '_preset', label: '常用中继', type: 'preset', cls: 'span-3', when: viaIn('RPT') },
-      { k: 'rpt_name', label: function (s) { return s.via === 'NET' ? '节点 / 房间' : '中继名称 / 呼号'; }, type: 'text', max: 60, combo: 'repeater',
+      title: function (s) { return _('{0}信息', [VIA_NAME[s.via]]); }, when: function (s) { return !!s.via; }, fields: [
+      { k: '_preset', label: _('常用中继'), type: 'preset', cls: 'span-3', when: viaIn('RPT') },
+      { k: 'rpt_name', label: function (s) { return s.via === 'NET' ? _('节点 / 房间') : _('中继名称 / 呼号'); }, type: 'text', max: 60, combo: 'repeater',
         cls: function (s) { return s.via === 'NET' ? 'span-6' : 'span-3'; }, when: viaIn('RPT', 'NET'),
-        ph: function (s) { return s.via === 'NET' ? '例如 EchoLink 节点、网络房间' : '例如 BR1XX 北京 439.460'; } },
-      { k: 'sat_name', label: '卫星', type: 'text', upper: true, max: 30, combo: 'sat', cls: 'span-3 m-half', when: viaIn('SAT'), ph: 'SO-50' },
-      { k: 'sat_mode', label: '卫星模式', type: 'text', upper: true, max: 10, cls: 'span-3 m-half', when: viaIn('SAT'), ph: 'V/U' },
+        ph: function (s) { return s.via === 'NET' ? _('例如 EchoLink 节点、网络房间') : _('例如 BR1XX 北京 439.460'); } },
+      { k: 'sat_name', label: _('卫星'), type: 'text', upper: true, max: 30, combo: 'sat', cls: 'span-3 m-half', when: viaIn('SAT'), ph: 'SO-50' },
+      { k: 'sat_mode', label: _('卫星模式'), type: 'text', upper: true, max: 10, cls: 'span-3 m-half', when: viaIn('SAT'), ph: 'V/U' },
       { k: '_satcard', type: 'satcard', cls: 'span-6', when: viaIn('SAT'), logOnly: true },
-      { k: 'freq_rx', label: '接收频率', note: '下行 MHz', type: 'num', mono: true, max: 12,
+      { k: 'freq_rx', label: _('接收频率'), note: _('下行 MHz'), type: 'num', mono: true, max: 12,
         cls: function (s) { return s.via === 'SAT' ? 'span-3 m-half' : 'span-2 m-half'; }, when: viaIn('RPT', 'SAT') },
-      { k: '_offset', label: '频差', note: 'MHz', type: 'text', mono: true, max: 9, combo: 'offset', ph: '-5.000', cls: 'span-2 m-half', when: viaIn('RPT') },
+      { k: '_offset', label: _('频差'), note: 'MHz', type: 'text', mono: true, max: 9, combo: 'offset', ph: '-5.000', cls: 'span-2 m-half', when: viaIn('RPT') },
       { k: '_slot', type: 'slot' },
-      { k: 'ctcss', label: '亚音', note: '发射', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', ph: '88.5 / D023N',
+      { k: 'ctcss', label: _('亚音'), note: _('发射'), type: 'text', mono: true, upper: true, max: 8, combo: 'tone', ph: '88.5 / D023N',
         cls: 'span-3 m-half', when: viaIn('RPT', 'SAT') },
-      { k: 'ctcss_rx', label: '亚音', note: '接收', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', ph: '可选',
+      { k: 'ctcss_rx', label: _('亚音'), note: _('接收'), type: 'text', mono: true, upper: true, max: 8, combo: 'tone', ph: _('可选'),
         cls: 'span-3 m-half', when: viaIn('RPT') }
     ] },
     { id: 'report', fields: [
-      { k: 'rst_sent', label: function (s) { return isSWL(s) ? '收听报告' : 'RST 发'; }, type: 'text', mono: true, max: 8,
+      { k: 'rst_sent', label: function (s) { return isSWL(s) ? _('收听报告') : _('RST 发'); }, type: 'text', mono: true, max: 8,
         cls: function (s) { return isSWL(s) ? 'span-2 m-half' : 'span-1 m-half'; } },
-      { k: 'rst_rcvd', label: 'RST 收', type: 'text', mono: true, max: 8, cls: 'span-1 m-half', when: function (s) { return !isSWL(s); } },
-      { k: 'heard_with', label: '对方正在联络', type: 'text', mono: true, upper: true, max: 30, cls: 'span-2 m-half', when: isSWL, ph: '呼号' },
-      { k: 'name', label: '姓名', type: 'text', max: 80, cls: function (s) { return isSWL(s) ? 'span-2' : 'span-4'; } }
+      { k: 'rst_rcvd', label: _('RST 收'), type: 'text', mono: true, max: 8, cls: 'span-1 m-half', when: function (s) { return !isSWL(s); } },
+      { k: 'heard_with', label: _('对方正在联络'), type: 'text', mono: true, upper: true, max: 30, cls: 'span-2 m-half', when: isSWL, ph: _('呼号') },
+      { k: 'name', label: _('姓名'), type: 'text', max: 80, cls: function (s) { return isSWL(s) ? 'span-2' : 'span-4'; } }
     ] },
-    { id: 'place', icon: 'i-pin', title: '对方位置', fields: [
-      { k: 'country', label: '国家 / 地区', note: '自动识别', type: 'text', max: 60, combo: 'country', cls: 'span-2 m-half', auto: true },
-      { k: 'province', label: '省 / 州', type: 'text', max: 30, combo: 'province', cls: 'span-2 m-half', auto: true },
-      { k: 'city', label: '市', type: 'text', max: 40, combo: 'city', cls: 'span-2 m-half' },
-      { k: 'district', label: '区 / 县', type: 'text', max: 40, combo: 'district', cls: 'span-2 m-half' },
-      { k: 'landmark', label: '地标 / 详细位置', type: 'text', max: 120, cls: 'span-2 m-half', ph: '可选' },
-      { k: 'grid', label: '网格', type: 'text', mono: true, max: 8, cls: 'span-2 m-half', ph: 'OL72 / OL72bm' }
+    { id: 'place', icon: 'i-pin', title: _('对方位置'), fields: [
+      { k: 'country', label: _('国家 / 地区'), note: _('自动识别'), type: 'text', max: 60, combo: 'country', cls: 'span-2 m-half', auto: true },
+      { k: 'province', label: _('省 / 州'), type: 'text', max: 30, combo: 'province', cls: 'span-2 m-half', auto: true },
+      { k: 'city', label: _('市'), type: 'text', max: 40, combo: 'city', cls: 'span-2 m-half' },
+      { k: 'district', label: _('区 / 县'), type: 'text', max: 40, combo: 'district', cls: 'span-2 m-half' },
+      { k: 'landmark', label: _('地标 / 详细位置'), type: 'text', max: 120, cls: 'span-2 m-half', ph: _('可选') },
+      { k: 'grid', label: _('网格'), type: 'text', mono: true, max: 8, cls: 'span-2 m-half', ph: 'OL72 / OL72bm' }
     ] },
     { id: 'qsl', fields: [
-      { k: 'comment', label: '备注', type: 'text', max: 1000, cls: 'span-6' }
+      { k: 'comment', label: _('备注'), type: 'text', max: 1000, cls: 'span-6' }
     ] },
-    { id: 'more', title: '更多信息', more: true, groups: [
-      { id: 'me', title: '我方', note: '默认取自当前台站配置，可逐项修改', fields: [
-        { k: 'station_call', label: '使用呼号', type: 'text', mono: true, upper: true, max: 20, combo: 'mycall', cls: 'span-2 m-half' },
-        { k: 'operator_name', label: '操作员', type: 'text', max: 40, combo: 'operator', ph: '本人', cls: 'span-2 m-half' },
-        { k: 'operator', label: '操作员呼号', type: 'text', mono: true, upper: true, max: 20, combo: 'opcall', ph: '实习可留空', cls: 'span-2 m-half' },
-        { k: 'my_rig', label: '设备', type: 'text', max: 120, combo: 'rig', cls: 'span-2 m-half' },
-        { k: 'my_antenna', label: '天线', type: 'text', max: 120, combo: 'antenna', cls: 'span-2 m-half' },
-        { k: 'license_no', label: '电台执照', type: 'text', mono: true, max: 40, combo: 'license', cls: 'span-2' },
-        { k: '_address', label: '常用地址', type: 'text', max: 30, combo: 'address', ph: '选择后填入下面的位置', cls: 'span-2' },
-        { k: 'my_province', label: '省', type: 'text', max: 30, combo: 'province', cls: 'span-2 m-half' },
-        { k: 'my_city', label: '市', type: 'text', max: 40, combo: 'city', cls: 'span-2 m-half' },
-        { k: 'my_district', label: '区 / 县', type: 'text', max: 40, combo: 'district', cls: 'span-2 m-half' },
-        { k: 'my_landmark', label: '地标 / 详细位置', type: 'text', max: 120, cls: 'span-2 m-half' },
-        { k: 'my_grid', label: '我的网格', type: 'text', mono: true, max: 8, cls: 'span-2 m-half' }
+    { id: 'more', title: _('更多信息'), more: true, groups: [
+      { id: 'me', title: _('我方'), note: _('默认取自当前台站配置，可逐项修改'), fields: [
+        { k: 'station_call', label: _('使用呼号'), type: 'text', mono: true, upper: true, max: 20, combo: 'mycall', cls: 'span-2 m-half' },
+        { k: 'operator_name', label: _('操作员'), type: 'text', max: 40, combo: 'operator', ph: _('本人'), cls: 'span-2 m-half' },
+        { k: 'operator', label: _('操作员呼号'), type: 'text', mono: true, upper: true, max: 20, combo: 'opcall', ph: _('实习可留空'), cls: 'span-2 m-half' },
+        { k: 'my_rig', label: _('设备'), type: 'text', max: 120, combo: 'rig', cls: 'span-2 m-half' },
+        { k: 'my_antenna', label: _('天线'), type: 'text', max: 120, combo: 'antenna', cls: 'span-2 m-half' },
+        { k: 'license_no', label: _('电台执照'), type: 'text', mono: true, max: 40, combo: 'license', cls: 'span-2' },
+        { k: '_address', label: _('常用地址'), type: 'text', max: 30, combo: 'address', ph: _('选择后填入下面的位置'), cls: 'span-2' },
+        { k: 'my_province', label: _('省'), type: 'text', max: 30, combo: 'province', cls: 'span-2 m-half' },
+        { k: 'my_city', label: _('市'), type: 'text', max: 40, combo: 'city', cls: 'span-2 m-half' },
+        { k: 'my_district', label: _('区 / 县'), type: 'text', max: 40, combo: 'district', cls: 'span-2 m-half' },
+        { k: 'my_landmark', label: _('地标 / 详细位置'), type: 'text', max: 120, cls: 'span-2 m-half' },
+        { k: 'my_grid', label: _('我的网格'), type: 'text', mono: true, max: 8, cls: 'span-2 m-half' }
       ] },
-      { id: 'peer', title: '对方设备', fields: [
-        { k: 'rig', label: '设备', type: 'text', max: 120, cls: 'span-2 m-half' },
-        { k: 'antenna', label: '天线', type: 'text', max: 120, cls: 'span-2 m-half' },
-        { k: 'rx_pwr', label: '功率', note: 'W', type: 'num', mono: true, max: 8, cls: 'span-2' }
+      { id: 'peer', title: _('对方设备'), fields: [
+        { k: 'rig', label: _('设备'), type: 'text', max: 120, cls: 'span-2 m-half' },
+        { k: 'antenna', label: _('天线'), type: 'text', max: 120, cls: 'span-2 m-half' },
+        { k: 'rx_pwr', label: _('功率'), note: 'W', type: 'num', mono: true, max: 8, cls: 'span-2' }
       ] },
-      { id: 'contest', title: '比赛', note: '打开记录页顶部的“比赛”后才显示', fields: [
-        { k: 'contest_id', label: '比赛', type: 'text', upper: true, max: 40, cls: 'span-2', ph: '例如 CQ-WW-SSB' },
-        { k: 'stx', label: '发出交换', type: 'text', mono: true, max: 40, cls: 'span-2 m-half' },
-        { k: 'srx', label: '收到交换', type: 'text', mono: true, max: 40, cls: 'span-2 m-half' }
+      { id: 'contest', title: _('比赛'), note: _('打开记录页顶部的“比赛”后才显示'), fields: [
+        { k: 'contest_id', label: _('比赛'), type: 'text', upper: true, max: 40, cls: 'span-2', ph: _('例如 CQ-WW-SSB') },
+        { k: 'stx', label: _('发出交换'), type: 'text', mono: true, max: 40, cls: 'span-2 m-half' },
+        { k: 'srx', label: _('收到交换'), type: 'text', mono: true, max: 40, cls: 'span-2 m-half' }
       ] },
-      { id: 'act', title: '活动', fields: [
-        { k: 'net', label: '点名', type: 'text', max: 60, cls: 'span-2', combo: 'net', ph: '例如 北京周三晚点名' },
-        { k: 'sota_ref', label: '对方 SOTA', type: 'text', mono: true, upper: true, max: 20, cls: 'span-2 m-half', ph: 'BY/BJ-001' },
-        { k: 'pota_ref', label: '对方 POTA', type: 'text', mono: true, upper: true, max: 60, cls: 'span-2 m-half', ph: 'CN-0001' },
+      { id: 'act', title: _('活动'), fields: [
+        { k: 'net', label: _('点名'), type: 'text', max: 60, cls: 'span-2', combo: 'net', ph: _('例如 北京周三晚点名') },
+        { k: 'sota_ref', label: _('对方 SOTA'), type: 'text', mono: true, upper: true, max: 20, cls: 'span-2 m-half', ph: 'BY/BJ-001' },
+        { k: 'pota_ref', label: _('对方 POTA'), type: 'text', mono: true, upper: true, max: 60, cls: 'span-2 m-half', ph: 'CN-0001' },
         { k: 'iota', label: 'IOTA', type: 'text', mono: true, upper: true, max: 10, cls: 'span-2 m-half', ph: 'AS-007' },
-        { k: 'my_sota_ref', label: '我的 SOTA', type: 'text', mono: true, upper: true, max: 20, cls: 'span-2 m-half' },
-        { k: 'my_pota_ref', label: '我的 POTA', type: 'text', mono: true, upper: true, max: 60, cls: 'span-2 m-half' }
+        { k: 'my_sota_ref', label: _('我的 SOTA'), type: 'text', mono: true, upper: true, max: 20, cls: 'span-2 m-half' },
+        { k: 'my_pota_ref', label: _('我的 POTA'), type: 'text', mono: true, upper: true, max: 60, cls: 'span-2 m-half' }
       ] },
-      { id: 'qsl', title: 'QSL 与确认', fields: [
-        { k: 'qsl_sent', label: 'QSL 卡发', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
-        { k: 'qsl_rcvd', label: 'QSL 卡收', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
-        { k: 'qsl_via', label: 'QSL 经由', type: 'text', mono: true, upper: true, max: 40, cls: 'span-3 m-half', ph: '管理员呼号' },
-        { k: 'qsl_sent_via', label: '寄出方式', type: 'select', opts: QSL_VIA_OPTS, cls: 'span-3 m-half' },
-        { k: 'qsl_ref', label: '单据号', type: 'text', mono: true, max: 60, cls: 'span-6', ph: '卡片局单号、挂号信 / 快递单号等' },
-        { k: 'lotw_sent', label: 'LoTW 上传', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
-        { k: 'lotw_rcvd', label: 'LoTW 确认', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
-        { k: 'eqsl_sent', label: 'eQSL 发', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
-        { k: 'eqsl_rcvd', label: 'eQSL 收', type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' }
+      { id: 'qsl', title: _('QSL 与确认'), fields: [
+        { k: 'qsl_sent', label: _('QSL 卡发'), type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
+        { k: 'qsl_rcvd', label: _('QSL 卡收'), type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
+        { k: 'qsl_via', label: _('QSL 经由'), type: 'text', mono: true, upper: true, max: 40, cls: 'span-3 m-half', ph: _('管理员呼号') },
+        { k: 'qsl_sent_via', label: _('寄出方式'), type: 'select', opts: QSL_VIA_OPTS, cls: 'span-3 m-half' },
+        { k: 'qsl_ref', label: _('单据号'), type: 'text', mono: true, max: 60, cls: 'span-6', ph: _('卡片局单号、挂号信 / 快递单号等') },
+        { k: 'lotw_sent', label: _('LoTW 上传'), type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
+        { k: 'lotw_rcvd', label: _('LoTW 确认'), type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
+        { k: 'eqsl_sent', label: _('eQSL 发'), type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' },
+        { k: 'eqsl_rcvd', label: _('eQSL 收'), type: 'select', opts: QSL_OPTS, cls: 'span-3 m-half' }
       ] },
-      { id: 'other', title: '其他', fields: [
-        { k: 'time_off', label: '结束时间', note: 'UTC', type: 'text', mono: true, max: 5, cls: 'span-2 m-half', ph: 'HH:MM' },
-        { k: 'prop_mode', label: '传播方式', type: 'select', opts: PROP_OPTS, cls: 'span-2 m-half', when: function (s) { return !s.via; } },
-        { k: 'dxcc', label: 'DXCC 编号', type: 'num', mono: true, max: 3, cls: 'span-2 m-half', auto: true },
-        { k: 'cont', label: '大洲', type: 'select', opts: CONT_OPTS, cls: 'span-2 m-half', auto: true },
-        { k: 'cqz', label: 'CQ 分区', type: 'num', mono: true, max: 2, cls: 'span-2 m-half', auto: true },
-        { k: 'ituz', label: 'ITU 分区', type: 'num', mono: true, max: 2, cls: 'span-2 m-half', auto: true }
+      { id: 'other', title: _('其他'), fields: [
+        { k: 'time_off', label: _('结束时间'), note: 'UTC', type: 'text', mono: true, max: 5, cls: 'span-2 m-half', ph: 'HH:MM' },
+        { k: 'prop_mode', label: _('传播方式'), type: 'select', opts: PROP_OPTS, cls: 'span-2 m-half', when: function (s) { return !s.via; } },
+        { k: 'dxcc', label: _('DXCC 编号'), type: 'num', mono: true, max: 3, cls: 'span-2 m-half', auto: true },
+        { k: 'cont', label: _('大洲'), type: 'select', opts: CONT_OPTS, cls: 'span-2 m-half', auto: true },
+        { k: 'cqz', label: _('CQ 分区'), type: 'num', mono: true, max: 2, cls: 'span-2 m-half', auto: true },
+        { k: 'ituz', label: _('ITU 分区'), type: 'num', mono: true, max: 2, cls: 'span-2 m-half', auto: true }
       ] }
     ] }
   ];
@@ -460,8 +464,12 @@
     return parts.length ? parts.join(' ') : (q[p + 'qth'] || '');
   }
 
+  // 法规地区：功率合规、操作证等级、合规打印格式只内置了中国大陆的规定
+  function regRegion() { return (App.settings && App.settings.reg_region) || 'CN'; }
+
   // 功率合规：与服务器端 refdata.power_check 一致
   function powerCheck(freq, band, power, lic) {
+    if (regRegion() !== 'CN') return null;   // 只内置了中国大陆的规定
     lic = lic || {};
     var cls = LICENSE_RULES[lic['class']] || null;
     var hfCap = num(lic.hf_max), vhfCap = num(lic.vhf_max);
@@ -471,22 +479,22 @@
     if (mhz == null) return null;
     var hf = mhz < 30;
     if (lic.minor) {
-      if (mhz < 30 || mhz > 3000) return '未成年人只能在 30–3000MHz 发射';
-      if (num(power) !== null && num(power) > 25) return '超出未成年人的功率上限（应不大于 25W）';
+      if (mhz < 30 || mhz > 3000) return _('未成年人只能在 30–3000MHz 发射');
+      if (num(power) !== null && num(power) > 25) return _('超出未成年人的功率上限（应不大于 25W）');
     }
     if (cls) {
-      if (hf && cls.hf === null) return cls.label + '操作证不能在 30MHz 以下发射';
-      if (cls.max && mhz > cls.max) return cls.label + '操作证只能在 30–3000MHz 发射';
+      if (hf && cls.hf === null) return _('{0}操作证不能在 30MHz 以下发射', [cls.label]);
+      if (cls.max && mhz > cls.max) return _('{0}操作证只能在 30–3000MHz 发射', [cls.label]);
     }
     var pw = num(power);
     if (pw === null) return null;
     var limit = null, strict = false, src = '';
     if (cls) { limit = hf ? cls.hf : cls.vhf; strict = hf && cls.strict; src = cls.label; }
     var cap = hf ? hfCap : vhfCap;
-    if (cap !== null && (limit === null || cap < limit || (cap === limit && !strict))) { limit = cap; strict = false; src = '执照核定'; }
+    if (cap !== null && (limit === null || cap < limit || (cap === limit && !strict))) { limit = cap; strict = false; src = _('执照核定'); }
     if (limit === null) return null;
     if ((strict && pw >= limit) || (!strict && pw > limit)) {
-      return '超出 ' + src + ' ' + (hf ? '30MHz 以下' : '30MHz 以上') + '的功率上限（应' + (strict ? '小于 ' : '不大于 ') + limit + 'W）';
+      return _('超出 ') + src + ' ' + (hf ? _('30MHz 以下') : _('30MHz 以上')) + _('的功率上限（应') + (strict ? _('小于 ') : _('不大于 ')) + limit + 'W）';
     }
     return null;
   }
@@ -497,15 +505,15 @@
     if (mhz === null && band) mhz = BAND_LOW[band];
     if (mhz == null) return '';
     var hf = mhz < 30, cap = num(hf ? lic.hf_max : lic.vhf_max), lim = cls ? (hf ? cls.hf : cls.vhf) : null;
-    if (cap !== null && (lim === null || cap <= lim)) return '上限 ' + cap + 'W（执照）';
-    if (lim !== null) return '上限 ' + (hf && cls.strict ? '<' : '≤') + lim + 'W';
+    if (cap !== null && (lim === null || cap <= lim)) return _('上限 {0}W（执照）', [cap]);
+    if (lim !== null) return _('上限 {0}{1}W', [hf && cls.strict ? '<' : '≤', lim]);
     return '';
   }
 
   // ================================================================== API
   function api(method, path, body, raw, tries) {
     tries = tries || 0;
-    var opts = { method: method, credentials: 'same-origin', headers: { 'X-Requested-With': 'QSOLog' } };
+    var opts = { method: method, credentials: 'same-origin', headers: { 'X-Requested-With': 'QSOLog', 'X-QSO-Lang': window.QSOI18n ? QSOI18n.locale() : 'zh-Hans-CN' } };
     if (body !== undefined) {
       if (raw) { opts.body = body; opts.headers['Content-Type'] = 'application/octet-stream'; }
       else { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
@@ -520,7 +528,7 @@
         try { data = txt ? JSON.parse(txt) : null; } catch (e) { /* not json */ }
         if (res.status === 401 && path.indexOf('/api/login') !== 0 && path.indexOf('/api/password') !== 0) showAuth(false);
         if (!res.ok) {
-          var err = new Error((data && data.error) || ('请求失败（' + res.status + '）'));
+          var err = new Error((data && data.error) || (_('请求失败（{0}）', [res.status])));
           err.status = res.status;
           throw err;
         }
@@ -559,7 +567,7 @@
     $('#dialog-title').textContent = title;
     $('#dialog-msg').textContent = msg || '';
     var ok = $('#dialog-ok');
-    ok.textContent = okText || '确定';
+    ok.textContent = okText || _('确定');
     ok.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
     d.hidden = false;
     var prev = document.activeElement;
@@ -646,8 +654,8 @@
       case 'select':
         return '<select id="' + id + '" name="' + name + '" class="' + cls + ' select">' + options(f.opts) + '</select>';
       case 'preset':
-        return '<span class="preset-row"><select id="' + id + '" class="input select" data-preset><option value="">选择常用中继…</option></select>' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-save-preset title="把当前中继信息存为常用">存为常用</button></span>';
+        return '<span class="preset-row"><select id="' + id + _('" class="input select" data-preset><option value="">选择常用中继…</option></select>') +
+          _('<button type="button" class="btn btn-ghost btn-sm" data-save-preset title="把当前中继信息存为常用">存为常用</button></span>');
       case 'date':
         return '<input id="' + id + '" name="' + name + '" type="date" class="' + cls + '"' + (name === 'date' ? ' required' : '') + '>';
       case 'time':
@@ -665,13 +673,13 @@
     if (f.logOnly && mode !== 'log') return '';
     var id = mode + '-' + f.k.replace(/^_/, 'x');
     if (f.type === 'chips') {
-      return '<div class="chips span-6" data-f="' + f.k + '" role="group" aria-label="常用模式"><span class="chips-label">常用模式</span>' +
+      return '<div class="chips span-6" data-f="' + f.k + _('" role="group" aria-label="常用模式"><span class="chips-label">常用模式</span>') +
         QUICK_MODES.map(function (m) { return '<button type="button" class="chip" data-mode-chip="' + m + '">' + m + '</button>'; }).join('') + '</div>';
     }
     var noteHtml = '<em data-note></em>';
     if (f.live && mode === 'log') {
-      noteHtml = '<label class="live-toggle" title="实时跟随当前 UTC 时间"><input type="checkbox" data-live checked>' +
-        '<span class="live-dot"></span><span>实时</span></label>';
+      noteHtml = _('<label class="live-toggle" title="实时跟随当前 UTC 时间"><input type="checkbox" data-live checked>') +
+        _('<span class="live-dot"></span><span>实时</span></label>');
     }
     if (f.type === 'slot') return '<span class="slot" data-anchor="link" hidden></span>';
     if (f.type === 'satcard') return '<div class="sat-slot" data-f="' + f.k + '" data-satcard></div>';
@@ -698,7 +706,7 @@
       }
       if (sec.more) {
         html += '<details class="more" data-sec="' + sec.id + '"><summary><span>' + esc(sec.title) +
-          '</span><em>我方台站、对方设备、活动、QSL 卡与 LoTW/eQSL、DXCC 分区等</em></summary><div class="form-fields">' + inner + '</div></details>';
+          _('</span><em>我方台站、对方设备、活动、QSL 卡与 LoTW/eQSL、DXCC 分区等</em></summary><div class="form-fields">') + inner + '</div></details>';
       } else {
         html += '<div class="sec" data-sec="' + sec.id + '">' +
           (sec.title ? '<div class="sec-label" data-sec-title="' + sec.id + '"></div>' : '') +
@@ -756,7 +764,7 @@
     btn.type = 'button';
     btn.className = 'combo-btn';
     btn.tabIndex = -1;
-    btn.setAttribute('aria-label', '展开选项');
+    btn.setAttribute('aria-label', _('展开选项'));
     btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     wrap.appendChild(btn);
     var panel = document.createElement('div');
@@ -798,7 +806,7 @@
         });
         html += '</div>';
       });
-      if (!items.length) html = '<div class="combo-empty">' + (srcGroups.length ? '没有匹配项，可以直接输入' : '没有可选项，可以直接输入') + '</div>';
+      if (!items.length) html = '<div class="combo-empty">' + (srcGroups.length ? _('没有匹配项，可以直接输入') : _('没有可选项，可以直接输入')) + '</div>';
       panel.innerHTML = html;
       st.items = items;
       st.active = -1;
@@ -1058,7 +1066,7 @@
       btn.type = 'button';
       btn.className = 'combo-btn';
       btn.tabIndex = -1;
-      btn.setAttribute('aria-label', '打开日历');
+      btn.setAttribute('aria-label', _('打开日历'));
       btn.innerHTML = icon('i-cal');
       wrap.appendChild(btn);
     }
@@ -1073,17 +1081,17 @@
       var y = view[0], m = view[1];
       var first = new Date(Date.UTC(y, m, 1)), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
       var lead = (first.getUTCDay() + 6) % 7, today = todayUtc(), cur = normDate(input.value);
-      var html = '<div class="cal-head"><button type="button" class="icon-btn" data-cal="-1" aria-label="上个月">‹</button>' +
-        '<span class="cal-title">' + y + ' 年 ' + (m + 1) + ' 月</span>' +
-        '<button type="button" class="icon-btn" data-cal="1" aria-label="下个月">›</button></div><div class="cal-grid">' +
-        ['一', '二', '三', '四', '五', '六', '日'].map(function (w) { return '<span class="cal-w">' + w + '</span>'; }).join('');
+      var html = _('<div class="cal-head"><button type="button" class="icon-btn" data-cal="-1" aria-label="上个月">‹</button>') +
+        '<span class="cal-title">' + y + _(' 年 ') + (m + 1) + _(' 月</span>') +
+        _('<button type="button" class="icon-btn" data-cal="1" aria-label="下个月">›</button></div><div class="cal-grid">') +
+        [_('一'), _('二'), _('三'), _('四'), _('五'), _('六'), _('日')].map(function (w) { return '<span class="cal-w">' + w + '</span>'; }).join('');
       for (var i = 0; i < lead; i++) html += '<span></span>';
       for (var d = 1; d <= days; d++) {
         var ds = y + '-' + pad(m + 1) + '-' + pad(d);
         html += '<button type="button" class="cal-d' + (ds === today ? ' today' : '') + (ds === cur ? ' sel' : '') + '" data-day="' + ds + '">' + d + '</button>';
       }
-      html += '</div><div class="cal-foot"><button type="button" class="link-btn" data-day="' + today + '">今天（UTC）</button>' +
-        '<button type="button" class="link-btn" data-day="">清除</button></div>';
+      html += '</div><div class="cal-foot"><button type="button" class="link-btn" data-day="' + today + _('">今天（UTC）</button>') +
+        _('<button type="button" class="link-btn" data-day="">清除</button></div>');
       panel.innerHTML = html;
     }
     function open() {
@@ -1157,7 +1165,7 @@
       var frozen = cityFrozen(provOf(form, pre));
       city.readOnly = frozen;
       city.classList.toggle('frozen', frozen);
-      if (frozen) { city.value = ''; city.placeholder = '无市级'; city.title = '直辖市、特别行政区没有市一级，直接选择区'; }
+      if (frozen) { city.value = ''; city.placeholder = _('无市级'); city.title = _('直辖市、特别行政区没有市一级，直接选择区'); }
       else if (city.placeholder === '无市级') { city.placeholder = ''; city.title = ''; }
     });
   }
@@ -1233,17 +1241,17 @@
 
   function buildBar(bar) {
     bar.innerHTML =
-      '<div class="seg" role="radiogroup" aria-label="记录类型" data-seg="qso_type">' +
-        '<button type="button" role="radio" data-v="">通联</button><button type="button" role="radio" data-v="SWL">守听</button></div>' +
-      '<div class="seg" role="radiogroup" aria-label="通联方式" data-seg="via">' +
+      _('<div class="seg" role="radiogroup" aria-label="记录类型" data-seg="qso_type">') +
+        _('<button type="button" role="radio" data-v="">通联</button><button type="button" role="radio" data-v="SWL">守听</button></div>') +
+      _('<div class="seg" role="radiogroup" aria-label="通联方式" data-seg="via">') +
         VIA_OPTS.map(function (o) { return '<button type="button" role="radio" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
       '<input type="hidden" name="qso_type"><input type="hidden" name="via">' +
       (bar.getAttribute('data-bar') === 'log'
-        ? '<button type="button" class="contest-btn" data-contest-toggle aria-pressed="false">' + icon('i-flag') + '<span>比赛</span></button>' +
-          '<button type="button" class="contest-btn" data-net-toggle aria-pressed="false" title="中继点名：连续登记报到的台">' + icon('i-tower') + '<span>点名</span></button>' +
-          '<button type="button" class="contest-btn" data-beacon-toggle aria-pressed="false" title="NCDXF/IARU 国际信标：现在谁在发，听到了记为守听">' + icon('i-wave') + '<span>信标</span></button>' +
+        ? '<button type="button" class="contest-btn" data-contest-toggle aria-pressed="false">' + icon('i-flag') + _('<span>比赛</span></button>') +
+          _('<button type="button" class="contest-btn" data-net-toggle aria-pressed="false" title="中继点名：连续登记报到的台">') + icon('i-tower') + _('<span>点名</span></button>') +
+          _('<button type="button" class="contest-btn" data-beacon-toggle aria-pressed="false" title="NCDXF/IARU 国际信标：现在谁在发，听到了记为守听">') + icon('i-wave') + _('<span>信标</span></button>') +
           '<button type="button" class="rig-chip" data-rig-chip hidden></button>' +
-          '<label class="profile-pick" title="当前台站配置">' + icon('i-pin') + '<select class="select-bare" data-profile aria-label="台站配置"></select></label>'
+          _('<label class="profile-pick" title="当前台站配置">') + icon('i-pin') + _('<select class="select-bare" data-profile aria-label="台站配置"></select></label>')
         : '');
   }
 
@@ -1270,7 +1278,7 @@
       if (t) t.innerHTML = (sec.icon ? icon(val(sec.icon, s)) : '') + '<span>' + esc(val(sec.title, s)) + '</span>';
       if (t && sec.id === 'place' && form.id === 'log-form') {
         t.innerHTML += '<button type="button" class="sec-toggle" data-place-toggle aria-expanded="' + String(placeOpen()) + '">' +
-          '<em data-place-sum></em><i>' + (placeOpen() ? '收起' : '展开') + '</i></button>';
+          '<em data-place-sum></em><i>' + (placeOpen() ? _('收起') : _('展开')) + '</i></button>';
         secEl.classList.toggle('collapsed', !placeOpen());
         updatePlaceSummary(form);
       }
@@ -1297,8 +1305,8 @@
     applyPlace(form);
     if (form.id === 'log-form') updateSummary();
     if (form.id === 'log-form') {
-      $('#log-save').innerHTML = icon('i-check') + '<span>' + (isSWL(s) ? '保存守听' : '保存通联') + '</span>';
-      $('#view-log .view-title').textContent = isSWL(s) ? '记录守听' : '记录通联';
+      $('#log-save').innerHTML = icon('i-check') + '<span>' + (isSWL(s) ? _('保存守听') : _('保存通联')) + '</span>';
+      $('#view-log .view-title').textContent = isSWL(s) ? _('记录守听') : _('记录通联');
     }
   }
 
@@ -1371,7 +1379,7 @@
       els.rpt_name.addEventListener('blur', function () {
         if (formState(form).via !== 'RPT' || els.freq_rx.value.trim()) return;
         var r = matchRepeater(els.rpt_name.value);
-        if (r) { fillRepeater(form, r); toast('已按中继目录填入 ' + r.call + ' 的频率和亚音，请核对'); }
+        if (r) { fillRepeater(form, r); toast(_('已按中继目录填入 {0} 的频率和亚音，请核对', [r.call])); }
       });
     }
     var preset = $('[data-preset]', form);
@@ -1394,10 +1402,10 @@
       $('[data-save-preset]', form).addEventListener('click', function () {
         var r = { name: els.rpt_name.value.trim(), freq_rx: els.freq_rx.value.trim(), freq: els.freq.value.trim(),
           ctcss: els.ctcss.value.trim(), ctcss_rx: els.ctcss_rx.value.trim(), mode: els.mode.value, note: '' };
-        if (!r.name || !r.freq_rx) { toast('请先填写中继名称和接收频率', 'err'); return; }
+        if (!r.name || !r.freq_rx) { toast(_('请先填写中继名称和接收频率'), 'err'); return; }
         var list = (App.settings.repeaters || []).slice();
         list.push(r);
-        saveSettings({ repeaters: list }).then(function () { toast('已存为常用中继：' + r.name); });
+        saveSettings({ repeaters: list }).then(function () { toast(_('已存为常用中继：{0}', [r.name])); });
       });
     }
   }
@@ -1408,7 +1416,7 @@
     return api('GET', '/api/repeaters').then(function (d) { RepDir.data = d; renderRepDir(); }, function () {});
   }
   function repHint(r) {
-    return ['收 ' + (typeof r.freq_rx === 'string' ? r.freq_rx : fmtFreq(r.freq_rx)), r.offset && +r.offset ? fmtOff(+r.offset) : '同频', r.ctcss ? '亚音 ' + r.ctcss : '', (r.modes || []).join('/')]
+    return [_('收 {0}', [typeof r.freq_rx === 'string' ? r.freq_rx : fmtFreq(r.freq_rx)]), r.offset && +r.offset ? fmtOff(+r.offset) : _('同频'), r.ctcss ? _('亚音 {0}', [r.ctcss]) : '', (r.modes || []).join('/')]
       .filter(Boolean).join(' · ');
   }
   // 只认呼号完全相同、而且只有一条的情况，避免填错
@@ -1435,13 +1443,13 @@
     var box = $('#repdir-body'), d = RepDir.data;
     if (!box || !d) return;
     var imp = d.imported;
-    box.innerHTML = '<div class="repdir-row"><div><b>内置目录 ' + d.builtin.items.length + ' 座</b><p>' + esc(d.builtin.about) + '</p>' +
-      '<p class="hint-text">来源：' + d.builtin.sources.map(function (s) { return esc(s.name) + '（' + esc(s.date) + '）'; }).join('、') +
-      '；经 cn-repeater-index（MIT）整理，本程序统一了频率、亚音与模式写法。</p></div></div>' +
-      '<div class="repdir-row"><div><b>' + (imp.items.length ? '已导入 ' + imp.items.length + ' 座' + (imp.name ? '：' + esc(imp.name) : '') : '导入自己的中继列表') + '</b>' +
-      '<p>支持 CHIRP 导出的 CSV，或带表头（呼号、下行、上行、亚音、模式、地区、备注）的表格。导入会替换上一次导入的内容，不影响“常用中继”。</p></div>' +
-      '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-up') + '选择 CSV 文件<input type="file" accept=".csv,text/csv" id="repdir-file" hidden></label>' +
-      (imp.items.length ? '<button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="repdir-clear">清空导入</button>' : '') + '</div></div>';
+    box.innerHTML = _('<div class="repdir-row"><div><b>内置目录 ') + d.builtin.items.length + _(' 座</b><p>') + esc(d.builtin.about) + '</p>' +
+      _('<p class="hint-text">来源：') + d.builtin.sources.map(function (s) { return esc(s.name) + '（' + esc(s.date) + '）'; }).join('、') +
+      _('；经 cn-repeater-index（MIT）整理，本程序统一了频率、亚音与模式写法。</p></div></div>') +
+      '<div class="repdir-row"><div><b>' + (imp.items.length ? _('已导入 {0} 座{1}', [imp.items.length, imp.name ? '：' + esc(imp.name) : '']) : _('导入自己的中继列表')) + '</b>' +
+      _('<p>支持 CHIRP 导出的 CSV，或带表头（呼号、下行、上行、亚音、模式、地区、备注）的表格。导入会替换上一次导入的内容，不影响“常用中继”。</p></div>') +
+      '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-up') + _('选择 CSV 文件<input type="file" accept=".csv,text/csv" id="repdir-file" hidden></label>') +
+      (imp.items.length ? _('<button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="repdir-clear">清空导入</button>') : '') + '</div></div>';
   }
   function initRepDir() {
     var box = $('#repdir-body');
@@ -1449,14 +1457,14 @@
     box.addEventListener('change', function (e) {
       if (e.target.id !== 'repdir-file' || !e.target.files[0]) return;
       var f = e.target.files[0];
-      if (f.size > 3 * 1024 * 1024) { toast('文件太大（上限 3 MB）', 'err'); return; }
+      if (f.size > 3 * 1024 * 1024) { toast(_('文件太大（上限 3 MB）'), 'err'); return; }
       f.text().then(function (text) { return api('POST', '/api/repeaters/import', { text: text, name: f.name.replace(/\.csv$/i, '') }); })
-        .then(function (d) { RepDir.data = d; renderRepDir(); toast('已导入 ' + d.added + ' 座中继'); }, function (er) { toast(er.message, 'err'); });
+        .then(function (d) { RepDir.data = d; renderRepDir(); toast(_('已导入 {0} 座中继', [d.added])); }, function (er) { toast(er.message, 'err'); });
     });
     box.addEventListener('click', function (e) {
       if (!e.target.closest('#repdir-clear')) return;
-      ask('清空导入的中继？', '只清空导入的列表；内置目录和“常用中继”不受影响。', '清空', true).then(function (ok) {
-        if (ok) api('DELETE', '/api/repeaters/import').then(function (d) { RepDir.data = d; renderRepDir(); toast('已清空'); });
+      ask(_('清空导入的中继？'), _('只清空导入的列表；内置目录和“常用中继”不受影响。'), _('清空'), true).then(function (ok) {
+        if (ok) api('DELETE', '/api/repeaters/import').then(function (d) { RepDir.data = d; renderRepDir(); toast(_('已清空')); });
       });
     });
   }
@@ -1480,7 +1488,7 @@
     var e = form.elements;
     var parts = [e.country.value || e.country.placeholder, e.province.value || e.province.placeholder, e.city.value, e.district.value, e.grid.value]
       .filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; });
-    el.textContent = parts.join(' · ') || '未填写';
+    el.textContent = parts.join(' · ') || _('未填写');
   }
 
   function updateSummary() {
@@ -1495,8 +1503,8 @@
     if (!isSWL(s) && els.power.value) parts.push(els.power.value + 'W');
     var where = [els.province.value || els.province.placeholder, els.city.value, els.district.value].filter(Boolean).join(' ');
     if (where) parts.push(where);
-    box.innerHTML = (isSWL(s) ? '<i class="mini-tag swl">守听</i>' : '') +
-      '<b>' + esc(call || '未填呼号') + '</b>' + (parts.length ? '<span>' + esc(parts.join(' · ')) + '</span>' : '');
+    box.innerHTML = (isSWL(s) ? _('<i class="mini-tag swl">守听</i>') : '') +
+      '<b>' + esc(call || _('未填呼号')) + '</b>' + (parts.length ? '<span>' + esc(parts.join(' · ')) + '</span>' : '');
     box.classList.toggle('no-call', !call);   // 不用 empty：那是列表空状态的通用样式（带 56px 内边距）
   }
 
@@ -1623,27 +1631,27 @@
     var bad = null, msg = '';
     function fail(name, m) { if (!bad) { bad = form.elements[name]; msg = m; } }
     var callRe = /^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/;
-    if (!data.call) fail('call', '请输入对方呼号');
-    else if (!callRe.test(data.call)) fail('call', '呼号格式不正确');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.elements.date.value)) fail('date', '请填写日期');
-    if (!normHM(form.elements.time.value)) fail('time', '时间格式不正确，例如 1355 或 13:55');
+    if (!data.call) fail('call', _('请输入对方呼号'));
+    else if (!callRe.test(data.call)) fail('call', _('呼号格式不正确'));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.elements.date.value)) fail('date', _('请填写日期'));
+    if (!normHM(form.elements.time.value)) fail('time', _('时间格式不正确，例如 1355 或 13:55'));
     ['freq', 'freq_rx'].forEach(function (k) {
-      if (data[k] && !(num(data[k]) > 0 && /^[0-9.]+$/.test(data[k]))) fail(k, '频率需为数字（MHz）');
+      if (data[k] && !(num(data[k]) > 0 && /^[0-9.]+$/.test(data[k]))) fail(k, _('频率需为数字（MHz）'));
     });
     ['power', 'rx_pwr'].forEach(function (k) {
-      if (data[k] && !/^\d+(\.\d+)?\s*[wW]?$/.test(data[k])) fail(k, '功率请填写数字（单位 W）');
+      if (data[k] && !/^\d+(\.\d+)?\s*[wW]?$/.test(data[k])) fail(k, _('功率请填写数字（单位 W）'));
     });
     var gridRe = /^[A-R]{2}([0-9]{2}([A-X]{2}([0-9]{2})?)?)?$/i;
-    if (data.grid && !gridRe.test(data.grid)) fail('grid', '网格格式不正确，例如 OL72 或 OL72bm');
-    if (data.my_grid && !gridRe.test(data.my_grid)) fail('my_grid', '我的网格格式不正确');
+    if (data.grid && !gridRe.test(data.grid)) fail('grid', _('网格格式不正确，例如 OL72 或 OL72bm'));
+    if (data.my_grid && !gridRe.test(data.my_grid)) fail('my_grid', _('我的网格格式不正确'));
     ['ctcss', 'ctcss_rx'].forEach(function (k) {
-      if (data[k] && !/^(\d{2,3}(\.\d)?|D[0-7]{3}[NI]?)$/i.test(data[k])) fail(k, '亚音请填写 CTCSS 频率（如 88.5）或 DCS 码（如 D023N）');
+      if (data[k] && !/^(\d{2,3}(\.\d)?|D[0-7]{3}[NI]?)$/i.test(data[k])) fail(k, _('亚音请填写 CTCSS 频率（如 88.5）或 DCS 码（如 D023N）'));
     });
-    if (data.time_off && !normTime(data.time_off)) fail('time_off', '结束时间格式不正确');
+    if (data.time_off && !normTime(data.time_off)) fail('time_off', _('结束时间格式不正确'));
     ['station_call', 'operator', 'heard_with'].forEach(function (k) {
-      if (data[k] && !callRe.test(data[k].toUpperCase())) fail(k, '呼号格式不正确');
+      if (data[k] && !callRe.test(data[k].toUpperCase())) fail(k, _('呼号格式不正确'));
     });
-    if (data.via === 'RPT' && !data.freq_rx && !data.freq) fail('freq_rx', '请填写中继频率');
+    if (data.via === 'RPT' && !data.freq_rx && !data.freq) fail('freq_rx', _('请填写中继频率'));
     if (bad) return markFieldError(form, bad, msg);
     return '';
   }
@@ -1661,12 +1669,12 @@
     $('#auth').hidden = false;
     var form = $('#auth-form');
     form.setAttribute('data-setup', setup ? '1' : '');
-    $('#auth-title').textContent = setup ? '开始使用' : '欢迎回来';
-    $('#auth-desc').textContent = setup ? '首次使用，请设置登录密码。之后在任何设备上都用它登录。' : '输入密码以继续。';
+    $('#auth-title').textContent = setup ? _('开始使用') : _('欢迎回来');
+    $('#auth-desc').textContent = setup ? _('首次使用，请设置登录密码。之后在任何设备上都用它登录。') : _('输入密码以继续。');
     $('#auth-call-wrap').hidden = !setup;
     $('#auth-confirm-wrap').hidden = !setup;
     $('#auth-code-wrap').hidden = !(setup && App.setupCode);
-    $('#auth-submit').textContent = setup ? '创建并进入' : '登录';
+    $('#auth-submit').textContent = setup ? _('创建并进入') : _('登录');
     $('#auth-password').setAttribute('autocomplete', setup ? 'new-password' : 'current-password');
     $('#auth-error').textContent = '';
     $('#auth-passkey').hidden = true;
@@ -1697,10 +1705,10 @@
     return out;
   }
   function passkeyErr(e) {
-    if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return '已取消，或没有可用的通行密钥';
-    if (e && e.name === 'InvalidStateError') return '这台设备已经添加过通行密钥了';
-    if (e && e.name === 'SecurityError') return '这个地址不能使用通行密钥（需要 HTTPS 和主机名）';
-    return (e && e.message) || '操作失败';
+    if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return _('已取消，或没有可用的通行密钥');
+    if (e && e.name === 'InvalidStateError') return _('这台设备已经添加过通行密钥了');
+    if (e && e.name === 'SecurityError') return _('这个地址不能使用通行密钥（需要 HTTPS 和主机名）');
+    return (e && e.message) || _('操作失败');
   }
   function passkeyLogin() {
     var err = $('#auth-error');
@@ -1710,7 +1718,7 @@
     }).then(function (c) { return api('POST', '/api/passkey-login', { credential: credJson(c) }); })
       .then(function () { enterApp(); }, function (e) {
         // 旧版 Edge 只支持一部分通行密钥功能，不能“不输用户名直接选密钥”登录
-        err.textContent = window.QSO_OLD_BROWSER === 'edge' ? '这个浏览器（旧版 Edge）不支持用通行密钥登录，请输入密码登录，或换用新版 Edge' : passkeyErr(e);
+        err.textContent = window.QSO_OLD_BROWSER === 'edge' ? _('这个浏览器（旧版 Edge）不支持用通行密钥登录，请输入密码登录，或换用新版 Edge') : passkeyErr(e);
       });
   }
 
@@ -1721,8 +1729,8 @@
       var setup = this.getAttribute('data-setup') === '1';
       var pw = $('#auth-password').value, err = $('#auth-error');
       clearFieldErrors(this); err.textContent = '';
-      if (pw.length < 8) { markFieldError(this, $('#auth-password'), '密码至少 8 位'); return; }
-      if (setup && pw !== $('#auth-confirm').value) { markFieldError(this, $('#auth-confirm'), '两次输入的密码不一致'); return; }
+      if (pw.length < 8) { markFieldError(this, $('#auth-password'), _('密码至少 8 位')); return; }
+      if (setup && pw !== $('#auth-confirm').value) { markFieldError(this, $('#auth-confirm'), _('两次输入的密码不一致')); return; }
       var btn = $('#auth-submit');
       btn.disabled = true;
       var req = setup
@@ -1804,10 +1812,10 @@
   }
 
   // ================================================================== 设置
-  var PROFILE_TYPES = [['fixed', '固定台'], ['mobile', '车载'], ['portable', '便携（手台）'], ['field', '野外 / 临时']];
-  var TYPE_NAME = { fixed: '固定台', mobile: '车载', portable: '便携（手台）', field: '野外 / 临时' };
-  var POWER_ROWS = [['SSB', 'SSB 单边带'], ['CW', 'CW 等幅报'], ['AM', 'AM 调幅'], ['FM', 'FM / 数字话音'], ['DIGI', '数字模式（FT8 等）']];
-  var CLASS_OPTS = [['', '未设置'], ['A', 'A 类'], ['B', 'B 类'], ['B_OLD', 'B 类（2024-03-01 前取得）'], ['C', 'C 类']];
+  var PROFILE_TYPES = [['fixed', _('固定台')], ['mobile', _('车载')], ['portable', _('便携（手台）')], ['field', _('野外 / 临时')]];
+  var TYPE_NAME = { fixed: _('固定台'), mobile: _('车载'), portable: _('便携（手台）'), field: _('野外 / 临时') };
+  var POWER_ROWS = [['SSB', _('SSB 单边带')], ['CW', _('CW 等幅报')], ['AM', _('AM 调幅')], ['FM', _('FM / 数字话音')], ['DIGI', _('数字模式（FT8 等）')]];
+  var CLASS_OPTS = [['', _('未设置')], ['A', _('A 类')], ['B', _('B 类')], ['B_OLD', _('B 类（2024-03-01 前取得）')], ['C', _('C 类')]];
 
   function byId(list, id) { return (list || []).filter(function (x) { return x.id === id; })[0] || null; }
   function homeAddress() { return (App.settings.addresses || []).filter(function (a) { return a.home; })[0] || null; }
@@ -1853,15 +1861,15 @@
   function reminders() {
     var S = App.settings, out = [];
     function cert(c, who) {
-      if (c && c.version === 'old') out.push(who + '的旧版操作证书' + (utcParts().date > RENEW_DEADLINE ? '已过换发期限' : '需在 ' + RENEW_DEADLINE + ' 前换发'));
+      if (c && c.version === 'old') out.push(_('{0}的旧版操作证书{1}', [who, utcParts().date > RENEW_DEADLINE ? '已过换发期限' : '需在 ' + RENEW_DEADLINE + ' 前换发']));
     }
-    cert((S.me || {}).license, '你');
+    cert((S.me || {}).license, _('你'));
     (S.operators || []).forEach(function (o) { cert(o.license, o.name || o.call); });
     (S.licenses || []).forEach(function (l) {
       var d = daysUntil(l.expires);
       if (d === null) return;
-      if (d < 0) out.push('电台执照 ' + (l.number || l.call) + ' 已于 ' + l.expires + ' 到期');
-      else if (d <= 60) out.push('电台执照 ' + (l.number || l.call) + ' 将于 ' + l.expires + ' 到期（还有 ' + d + ' 天）');
+      if (d < 0) out.push(_('电台执照 {0} 已于 {1} 到期', [l.number || l.call, l.expires]));
+      else if (d <= 60) out.push(_('电台执照 {0} 将于 {1} 到期（还有 {2} 天）', [l.number || l.call, l.expires, d]));
     });
     return out;
   }
@@ -1883,8 +1891,8 @@
     store('remindSeen', { key: key, day: today });
     var until = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
     setTimeout(function () {
-      toast(r[0] + (r.length > 1 ? '（另有 ' + (r.length - 1) + ' 项提醒，见设置 → 执照与中继）' : ''), 'warn', {
-        label: '知道了', keep: true, fn: function () { store('remindMute', { key: key, until: until }); }
+      toast(r[0] + (r.length > 1 ? _('（另有 {0} 项提醒，见设置 → 执照与中继）', [r.length - 1]) : ''), 'warn', {
+        label: _('知道了'), keep: true, fn: function () { store('remindMute', { key: key, until: until }); }
       });
     }, 800);
   }
@@ -1916,19 +1924,20 @@
 
   function onSettingsChanged() {
     var s = App.settings;
+    var rs = $('#reg-select'); if (rs) rs.value = regRegion();
     var prof = currentProfile();
-    $$('[data-bind="station_call"]').forEach(function (el) { el.textContent = myCall() || '通联日志'; });
+    $$('[data-bind="station_call"]').forEach(function (el) { el.textContent = myCall() || _('通联日志'); });
     $('#app-version').textContent = 'v' + (s.version || '');
     var sel = $('[data-profile]', Log.form);
     if (sel) {
       sel.innerHTML = (s.profiles || []).map(function (p) {
-        return '<option value="' + esc(p.id) + '">' + esc(p.name + ' · ' + (TYPE_NAME[p.type] || '固定台')) + '</option>';
+        return '<option value="' + esc(p.id) + '">' + esc(p.name + ' · ' + (TYPE_NAME[p.type] || _('固定台'))) + '</option>';
       }).join('');
       sel.value = prof.id || '';
       $('.profile-pick', Log.form).hidden = !(s.profiles || []).length;
     }
     $$('[data-preset]').forEach(function (p) {
-      p.innerHTML = '<option value="">' + ((s.repeaters || []).length ? '选择常用中继…' : '暂无常用中继') + '</option>' +
+      p.innerHTML = '<option value="">' + ((s.repeaters || []).length ? _('选择常用中继…') : _('暂无常用中继')) + '</option>' +
         (s.repeaters || []).map(function (r) {
           return '<option value="' + esc(r.id) + '">' + esc(r.name + ' · ' + fmtFreq(r.freq_rx) + (r.ctcss ? ' · ' + r.ctcss : '')) + '</option>';
         }).join('');
@@ -1946,139 +1955,139 @@
   // ---------------------------------------------------------------- 列表型设置
   var LISTS = {
     profiles: {
-      el: '#profile-list', title: '台站配置', min: 1,
+      el: '#profile-list', title: _('台站配置'), min: 1,
       item: function (p) {
         var S = App.settings, rig = byId(S.rigs, p.rig), ant = byId(S.antennas, p.antenna);
         var addr = byId(S.addresses, p.address) || (p.type === 'fixed' ? homeAddress() : null), op = byId(S.operators, p.operator);
         return { title: p.name, badge: TYPE_NAME[p.type], current: p.id === currentProfile().id,
-          sub: [p.call || myCall(), op ? '操作员 ' + (op.name || op.call) : '', rig && rig.name, ant && ant.name, addr && addr.name,
-            (function () { var l = byId(S.licenses, p.license); return l ? '执照 ' + (l.number || l.call) : ''; })()].filter(Boolean).join(' · ') };
+          sub: [p.call || myCall(), op ? _('操作员 {0}', [op.name || op.call]) : '', rig && rig.name, ant && ant.name, addr && addr.name,
+            (function () { var l = byId(S.licenses, p.license); return l ? _('执照 {0}', [l.number || l.call]) : ''; })()].filter(Boolean).join(' · ') };
       },
       form: function () {
         var S = App.settings;
         return [
-          { k: 'name', label: '名称', type: 'text', max: 30, ph: '例如 家里、车上、山顶', cls: 'span-3 m-half' },
-          { k: 'type', label: '类型', type: 'select', opts: PROFILE_TYPES, cls: 'span-3 m-half' },
-          { k: 'call', label: '使用呼号', type: 'select', cls: 'span-3 m-half',
-            opts: [['', '主呼号' + (myCall() ? ' · ' + myCall() : '')]].concat(((S.me || {}).calls || []).map(function (c) { return [c.call, c.call + (c.label ? ' · ' + c.label : '')]; })) },
-          { k: 'operator', label: '默认操作员', type: 'select', cls: 'span-3 m-half',
-            opts: [['', '本人']].concat((S.operators || []).map(function (o) { return [o.id, (o.name || o.call) + (o.trainee ? '（实习）' : '')]; })) },
-          { k: 'rig', label: '设备', type: 'select', cls: 'span-2 m-half', opts: [['', '—']].concat((S.rigs || []).map(function (r) { return [r.id, r.name]; })) },
-          { k: 'antenna', label: '天线', type: 'select', cls: 'span-2 m-half', opts: [['', '—']].concat((S.antennas || []).map(function (a) { return [a.id, a.name]; })) },
-          { k: 'license', label: '电台执照', type: 'select', cls: 'span-6',
-            opts: [['', '使用主执照']].concat((S.licenses || []).map(function (l) { return [l.id, (l.number || '未填编号') + (l.call ? ' · ' + l.call : '') + (l.primary ? '（主执照）' : '')]; })) },
-          { k: 'address', label: '地址', type: 'select', cls: 'span-2',
-            opts: [['', '固定台用固定台地址，其他不填']].concat((S.addresses || []).map(function (a) { return [a.id, a.name + (a.home ? '（固定台）' : '')]; })) }
+          { k: 'name', label: _('名称'), type: 'text', max: 30, ph: _('例如 家里、车上、山顶'), cls: 'span-3 m-half' },
+          { k: 'type', label: _('类型'), type: 'select', opts: PROFILE_TYPES, cls: 'span-3 m-half' },
+          { k: 'call', label: _('使用呼号'), type: 'select', cls: 'span-3 m-half',
+            opts: [['', _('主呼号{0}', [myCall() ? ' · ' + myCall() : ''])]].concat(((S.me || {}).calls || []).map(function (c) { return [c.call, c.call + (c.label ? ' · ' + c.label : '')]; })) },
+          { k: 'operator', label: _('默认操作员'), type: 'select', cls: 'span-3 m-half',
+            opts: [['', _('本人')]].concat((S.operators || []).map(function (o) { return [o.id, (o.name || o.call) + (o.trainee ? _('（实习）') : '')]; })) },
+          { k: 'rig', label: _('设备'), type: 'select', cls: 'span-2 m-half', opts: [['', '—']].concat((S.rigs || []).map(function (r) { return [r.id, r.name]; })) },
+          { k: 'antenna', label: _('天线'), type: 'select', cls: 'span-2 m-half', opts: [['', '—']].concat((S.antennas || []).map(function (a) { return [a.id, a.name]; })) },
+          { k: 'license', label: _('电台执照'), type: 'select', cls: 'span-6',
+            opts: [['', _('使用主执照')]].concat((S.licenses || []).map(function (l) { return [l.id, (l.number || _('未填编号')) + (l.call ? ' · ' + l.call : '') + (l.primary ? _('（主执照）') : '')]; })) },
+          { k: 'address', label: _('地址'), type: 'select', cls: 'span-2',
+            opts: [['', _('固定台用固定台地址，其他不填')]].concat((S.addresses || []).map(function (a) { return [a.id, a.name + (a.home ? _('（固定台）') : '')]; })) }
         ];
       },
       blank: { type: 'fixed' }
     },
     licenses: {
-      el: '#license-list', title: '电台执照',
+      el: '#license-list', title: _('电台执照'),
       item: function (l) {
         var d = daysUntil(l.expires);
-        var badge = d === null ? '' : d < 0 ? '已过期' : d <= 60 ? '即将到期' : '';
-        return { title: (l.number || '未填编号') + (l.call ? ' · ' + l.call : ''), badge: [l.primary ? '主执照' : '', badge].filter(Boolean).join(' · '),
-          sub: [l.kind === 'area' ? '设置区域 ' + (l.site || '—') : '台址 ' + (l.site || '—'), l.freqs,
-            l.hf_max || l.vhf_max ? '核定功率 ' + (l.hf_max ? '短波 ' + l.hf_max + 'W' : '') + (l.vhf_max ? ' 超短波 ' + l.vhf_max + 'W' : '') : '',
-            l.expires ? '有效期至 ' + l.expires : ''].filter(Boolean).join(' · ') };
+        var badge = d === null ? '' : d < 0 ? _('已过期') : d <= 60 ? _('即将到期') : '';
+        return { title: (l.number || _('未填编号')) + (l.call ? ' · ' + l.call : ''), badge: [l.primary ? _('主执照') : '', badge].filter(Boolean).join(' · '),
+          sub: [l.kind === 'area' ? _('设置区域 {0}', [l.site || '—']) : _('台址 {0}', [l.site || '—']), l.freqs,
+            l.hf_max || l.vhf_max ? _('核定功率 {0}{1}', [l.hf_max ? '短波 ' + l.hf_max + 'W' : '', l.vhf_max ? ' 超短波 ' + l.vhf_max + 'W' : '']) : '',
+            l.expires ? _('有效期至 {0}', [l.expires]) : ''].filter(Boolean).join(' · ') };
       },
       form: function () {
         return [
-          { k: 'number', label: '执照编号', type: 'text', mono: true, max: 40, cls: 'span-3 m-half' },
-          { k: 'call', label: '呼号', type: 'text', mono: true, upper: true, max: 20, combo: 'mycall', cls: 'span-3 m-half' },
-          { k: 'kind', label: '类型', type: 'select', opts: [['fixed', '固定台址'], ['area', '设置区域（移动 / 便携）']], cls: 'span-3 m-half' },
-          { k: 'primary', label: '设为主执照', type: 'switch', cls: 'span-3 m-half' },
-          { k: 'site', label: '台址 / 设置区域', type: 'text', max: 120, cls: 'span-6' },
-          { k: 'freqs', label: '使用频率', type: 'text', max: 120, ph: '按执照填写，例如 144–146MHz、430–440MHz', cls: 'span-6' },
-          { k: 'hf_max', label: '核定功率 · 30MHz 以下', note: 'W', type: 'num', mono: true, max: 8, cls: 'span-3 m-half' },
-          { k: 'vhf_max', label: '核定功率 · 30MHz 以上', note: 'W', type: 'num', mono: true, max: 8, cls: 'span-3 m-half' },
-          { k: 'issued', label: '颁发日期', type: 'date', cls: 'span-2 m-half' },
-          { k: 'expires', label: '有效期至', note: '不超过 5 年', type: 'date', cls: 'span-2 m-half' },
-          { k: 'authority', label: '发证机关', type: 'text', max: 60, combo: 'authority', cls: 'span-2' },
-          { k: 'note', label: '备注', type: 'text', max: 120, cls: 'span-6' }
+          { k: 'number', label: _('执照编号'), type: 'text', mono: true, max: 40, cls: 'span-3 m-half' },
+          { k: 'call', label: _('呼号'), type: 'text', mono: true, upper: true, max: 20, combo: 'mycall', cls: 'span-3 m-half' },
+          { k: 'kind', label: _('类型'), type: 'select', opts: [['fixed', _('固定台址')], ['area', _('设置区域（移动 / 便携）')]], cls: 'span-3 m-half' },
+          { k: 'primary', label: _('设为主执照'), type: 'switch', cls: 'span-3 m-half' },
+          { k: 'site', label: _('台址 / 设置区域'), type: 'text', max: 120, cls: 'span-6' },
+          { k: 'freqs', label: _('使用频率'), type: 'text', max: 120, ph: _('按执照填写，例如 144–146MHz、430–440MHz'), cls: 'span-6' },
+          { k: 'hf_max', label: _('核定功率 · 30MHz 以下'), note: 'W', type: 'num', mono: true, max: 8, cls: 'span-3 m-half' },
+          { k: 'vhf_max', label: _('核定功率 · 30MHz 以上'), note: 'W', type: 'num', mono: true, max: 8, cls: 'span-3 m-half' },
+          { k: 'issued', label: _('颁发日期'), type: 'date', cls: 'span-2 m-half' },
+          { k: 'expires', label: _('有效期至'), note: _('不超过 5 年'), type: 'date', cls: 'span-2 m-half' },
+          { k: 'authority', label: _('发证机关'), type: 'text', max: 60, combo: 'authority', cls: 'span-2' },
+          { k: 'note', label: _('备注'), type: 'text', max: 120, cls: 'span-6' }
         ];
       },
       blank: { kind: 'fixed' }
     },
     rigs: {
-      el: '#rig-list', title: '设备',
+      el: '#rig-list', title: _('设备'),
       item: function (r) {
         var pw = POWER_ROWS.map(function (row) {
           var v = (r.power || {})[row[0]] || {};
           return v.hf || v.vhf ? row[0] + ' ' + [v.hf, v.vhf].filter(Boolean).join('/') + 'W' : '';
         }).filter(Boolean).join('  ');
-        return { title: r.name, sub: [r.sn ? 'SN ' + r.sn : '', r.approval ? '核准码 ' + r.approval : '', pw].filter(Boolean).join(' · ') || '未填写详情' };
+        return { title: r.name, sub: [r.sn ? 'SN ' + r.sn : '', r.approval ? _('核准码 {0}', [r.approval]) : '', pw].filter(Boolean).join(' · ') || _('未填写详情') };
       },
       form: function () {
         return [
-          { k: 'name', label: '名称 / 型号', type: 'text', max: 60, ph: '例如 IC-7300', cls: 'span-3' },
-          { k: 'sn', label: '序列号 SN', type: 'text', mono: true, max: 60, cls: 'span-3 m-half' },
-          { k: 'approval', label: '型号核准码', type: 'text', mono: true, max: 60, ph: 'CMIIT ID', cls: 'span-3 m-half' },
-          { k: 'note', label: '备注', type: 'text', max: 120, cls: 'span-3' },
-          { k: 'power', label: '各模式发射功率', note: 'W，留空表示不支持或不确定', type: 'powergrid', cls: 'span-6' }
+          { k: 'name', label: _('名称 / 型号'), type: 'text', max: 60, ph: _('例如 IC-7300'), cls: 'span-3' },
+          { k: 'sn', label: _('序列号 SN'), type: 'text', mono: true, max: 60, cls: 'span-3 m-half' },
+          { k: 'approval', label: _('型号核准码'), type: 'text', mono: true, max: 60, ph: 'CMIIT ID', cls: 'span-3 m-half' },
+          { k: 'note', label: _('备注'), type: 'text', max: 120, cls: 'span-3' },
+          { k: 'power', label: _('各模式发射功率'), note: _('W，留空表示不支持或不确定'), type: 'powergrid', cls: 'span-6' }
         ];
       }
     },
     antennas: {
-      el: '#antenna-list', title: '天线',
+      el: '#antenna-list', title: _('天线'),
       item: function (a) { return { title: a.name, sub: a.note || '' }; },
       form: function () {
         return [
-          { k: 'name', label: '名称 / 型号', type: 'text', max: 60, ph: '例如 Diamond X-50、40m 偶极', cls: 'span-6' },
-          { k: 'note', label: '备注', type: 'text', max: 120, ph: '波段、架设高度、方向等', cls: 'span-6' }
+          { k: 'name', label: _('名称 / 型号'), type: 'text', max: 60, ph: _('例如 Diamond X-50、40m 偶极'), cls: 'span-6' },
+          { k: 'note', label: _('备注'), type: 'text', max: 120, ph: _('波段、架设高度、方向等'), cls: 'span-6' }
         ];
       }
     },
     addresses: {
-      el: '#address-list', title: '常用地址',
-      item: function (a) { return { title: a.name, badge: a.home ? '固定台地址' : '', sub: [place(a), a.grid].filter(Boolean).join(' · ') }; },
+      el: '#address-list', title: _('常用地址'),
+      item: function (a) { return { title: a.name, badge: a.home ? _('固定台地址') : '', sub: [place(a), a.grid].filter(Boolean).join(' · ') }; },
       form: function () {
         return [
-          { k: 'name', label: '名称', type: 'text', max: 30, ph: '例如 家、单位、香山', cls: 'span-3 m-half' },
-          { k: 'home', label: '设为固定台地址', type: 'switch', cls: 'span-3 m-half' },
-          { k: 'province', label: '省', type: 'text', max: 30, combo: 'province', cls: 'span-2 m-half' },
-          { k: 'city', label: '市', type: 'text', max: 40, combo: 'city', cls: 'span-2 m-half' },
-          { k: 'district', label: '区 / 县', type: 'text', max: 40, combo: 'district', cls: 'span-2' },
-          { k: 'landmark', label: '地标 / 详细位置', type: 'text', max: 120, cls: 'span-4', ph: '可选' },
-          { k: 'grid', label: '网格', type: 'text', mono: true, max: 8, cls: 'span-2', ph: 'OM89ax' }
+          { k: 'name', label: _('名称'), type: 'text', max: 30, ph: _('例如 家、单位、香山'), cls: 'span-3 m-half' },
+          { k: 'home', label: _('设为固定台地址'), type: 'switch', cls: 'span-3 m-half' },
+          { k: 'province', label: _('省'), type: 'text', max: 30, combo: 'province', cls: 'span-2 m-half' },
+          { k: 'city', label: _('市'), type: 'text', max: 40, combo: 'city', cls: 'span-2 m-half' },
+          { k: 'district', label: _('区 / 县'), type: 'text', max: 40, combo: 'district', cls: 'span-2' },
+          { k: 'landmark', label: _('地标 / 详细位置'), type: 'text', max: 120, cls: 'span-4', ph: _('可选') },
+          { k: 'grid', label: _('网格'), type: 'text', mono: true, max: 8, cls: 'span-2', ph: 'OM89ax' }
         ];
       }
     },
     operators: {
-      el: '#operator-list', title: '操作员',
+      el: '#operator-list', title: _('操作员'),
       item: function (o) {
         var cls = (o.license || {})['class'];
-        return { title: o.name || o.call, badge: o.trainee ? '实习' : '',
-          sub: [o.call, cls ? LICENSE_RULES[cls].label + '操作证' : '', (o.calls || []).map(function (c) { return c.call; }).join(' / '), o.note].filter(Boolean).join(' · ') };
+        return { title: o.name || o.call, badge: o.trainee ? _('实习') : '',
+          sub: [o.call, cls ? _('{0}操作证', [LICENSE_RULES[cls].label]) : '', (o.calls || []).map(function (c) { return c.call; }).join(' / '), o.note].filter(Boolean).join(' · ') };
       },
       form: function () {
         return [
-          { k: 'name', label: '姓名', type: 'text', max: 30, cls: 'span-3 m-half' },
-          { k: 'call', label: '呼号', type: 'text', mono: true, upper: true, max: 20, ph: '实习可留空', cls: 'span-3 m-half' },
-          { k: 'trainee', label: '实习操作员（无呼号或在指导下操作）', type: 'switch', cls: 'span-6' },
-          { k: 'license', label: '操作证', type: 'cert', cls: 'span-6' },
-          { k: 'calls', label: '异地 / 海外呼号', type: 'calls', cls: 'span-6' },
-          { k: 'note', label: '备注', type: 'text', max: 120, cls: 'span-6' }
+          { k: 'name', label: _('姓名'), type: 'text', max: 30, cls: 'span-3 m-half' },
+          { k: 'call', label: _('呼号'), type: 'text', mono: true, upper: true, max: 20, ph: _('实习可留空'), cls: 'span-3 m-half' },
+          { k: 'trainee', label: _('实习操作员（无呼号或在指导下操作）'), type: 'switch', cls: 'span-6' },
+          { k: 'license', label: _('操作证'), type: 'cert', cls: 'span-6' },
+          { k: 'calls', label: _('异地 / 海外呼号'), type: 'calls', cls: 'span-6' },
+          { k: 'note', label: _('备注'), type: 'text', max: 120, cls: 'span-6' }
         ];
       }
     },
     repeaters: {
-      el: '#repeater-list', title: '常用中继',
+      el: '#repeater-list', title: _('常用中继'),
       item: function (r) {
-        return { title: r.name, sub: ['收 ' + fmtFreq(r.freq_rx), r.freq ? '发 ' + fmtFreq(r.freq) + '（' + fmtOff(r.freq - r.freq_rx) + '）' : '',
-          r.ctcss ? '亚音 ' + r.ctcss : '', r.mode, r.note].filter(Boolean).join(' · ') };
+        return { title: r.name, sub: [_('收 {0}', [fmtFreq(r.freq_rx)]), r.freq ? _('发 {0}（{1}）', [fmtFreq(r.freq), fmtOff(r.freq - r.freq_rx)]) : '',
+          r.ctcss ? _('亚音 {0}', [r.ctcss]) : '', r.mode, r.note].filter(Boolean).join(' · ') };
       },
       form: function () {
         return [
-          { k: 'name', label: '名称 / 呼号', type: 'text', max: 60, cls: 'span-6', ph: '例如 BR1XX 北京 439.460' },
-          { k: 'freq_rx', label: '接收频率', note: '下行 MHz', type: 'num', mono: true, max: 12, cls: 'span-2 m-half' },
-          { k: '_offset', label: '频差', note: 'MHz', type: 'text', mono: true, max: 9, combo: 'offset', ph: '-5.000', cls: 'span-2 m-half' },
-          { k: 'freq', label: '发射频率', note: '上行 MHz', type: 'num', mono: true, max: 12, cls: 'span-2' },
-          { k: 'ctcss', label: '亚音', note: '发射', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', cls: 'span-2 m-half', ph: '88.5' },
-          { k: 'ctcss_rx', label: '亚音', note: '接收', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', cls: 'span-2 m-half', ph: '可选' },
-          { k: 'mode', label: '模式', type: 'mode', cls: 'span-2' },
-          { k: 'note', label: '备注', type: 'text', max: 120, cls: 'span-6', ph: '覆盖范围、管理员等' }
+          { k: 'name', label: _('名称 / 呼号'), type: 'text', max: 60, cls: 'span-6', ph: _('例如 BR1XX 北京 439.460') },
+          { k: 'freq_rx', label: _('接收频率'), note: _('下行 MHz'), type: 'num', mono: true, max: 12, cls: 'span-2 m-half' },
+          { k: '_offset', label: _('频差'), note: 'MHz', type: 'text', mono: true, max: 9, combo: 'offset', ph: '-5.000', cls: 'span-2 m-half' },
+          { k: 'freq', label: _('发射频率'), note: _('上行 MHz'), type: 'num', mono: true, max: 12, cls: 'span-2' },
+          { k: 'ctcss', label: _('亚音'), note: _('发射'), type: 'text', mono: true, upper: true, max: 8, combo: 'tone', cls: 'span-2 m-half', ph: '88.5' },
+          { k: 'ctcss_rx', label: _('亚音'), note: _('接收'), type: 'text', mono: true, upper: true, max: 8, combo: 'tone', cls: 'span-2 m-half', ph: _('可选') },
+          { k: 'mode', label: _('模式'), type: 'mode', cls: 'span-2' },
+          { k: 'note', label: _('备注'), type: 'text', max: 120, cls: 'span-6', ph: _('覆盖范围、管理员等') }
         ];
       },
       blank: { mode: 'FM' }
@@ -2092,10 +2101,10 @@
         var it = cfg.item(x);
         return '<li><div class="item-main"><div class="item-title">' + esc(it.title || '—') +
           (it.badge ? '<span class="badge badge-worked">' + esc(it.badge) + '</span>' : '') +
-          (it.current ? '<span class="badge badge-new">当前</span>' : '') + '</div>' +
+          (it.current ? _('<span class="badge badge-new">当前</span>') : '') + '</div>' +
           '<div class="item-sub">' + esc(it.sub || '') + '</div></div>' +
-          '<button type="button" class="icon-btn" data-edit-item="' + key + ':' + esc(x.id) + '" aria-label="编辑">' + icon('i-edit') + '</button></li>';
-      }).join('') || '<li class="item-empty">还没有' + cfg.title + '。</li>';
+          '<button type="button" class="icon-btn" data-edit-item="' + key + ':' + esc(x.id) + _('" aria-label="编辑">') + icon('i-edit') + '</button></li>';
+      }).join('') || _('<li class="item-empty">还没有') + cfg.title + '。</li>';
     });
   }
 
@@ -2103,7 +2112,7 @@
     var cfg = LISTS[key], list = (App.settings[key] || []).slice(), idx = -1;
     list.forEach(function (x, i) { if (x.id === id) idx = i; });
     openSheet({
-      title: (idx >= 0 ? '编辑' : '新增') + cfg.title,
+      title: (idx >= 0 ? _('编辑') : _('新增')) + cfg.title,
       fields: cfg.form(),
       values: idx >= 0 ? list[idx] : (cfg.blank || {}),
       onSave: function (data) {
@@ -2112,14 +2121,14 @@
         if (key === 'licenses' && data.primary) list.forEach(function (a) { if (a !== data) a.primary = false; });
         var patch = {}; patch[key] = list;
         return api('PUT', '/api/settings', patch).then(function (s) {
-          App.settings = s; onSettingsChanged(); renderSettings(); toast('已保存');
+          App.settings = s; onSettingsChanged(); renderSettings(); toast(_('已保存'));
           if (Log.form && (key === 'profiles' || key === 'rigs' || key === 'addresses' || key === 'antennas' || key === 'licenses')) applyProfile(true);
         });
       },
       onDelete: idx >= 0 && !(cfg.min && list.length <= cfg.min) ? function () {
         list.splice(idx, 1);
         var patch = {}; patch[key] = list;
-        return api('PUT', '/api/settings', patch).then(function (s) { App.settings = s; onSettingsChanged(); renderSettings(); toast('已删除'); });
+        return api('PUT', '/api/settings', patch).then(function (s) { App.settings = s; onSettingsChanged(); renderSettings(); toast(_('已删除')); });
       } : null
     });
   }
@@ -2130,9 +2139,9 @@
   }
   function callRowHtml(c) {
     c = c || {};
-    return '<div class="call-row-item"><input class="input mono upper" data-cr="call" maxlength="20" autocapitalize="characters" spellcheck="false" placeholder="例如 VR2/BG1ABC" value="' + esc(c.call || '') + '">' +
-      '<input class="input" data-cr="label" maxlength="40" placeholder="地区 / 说明，例如 香港、日本" value="' + esc(c.label || '') + '">' +
-      '<button type="button" class="icon-btn" data-cr-del aria-label="删除">' + icon('i-x') + '</button></div>';
+    return _('<div class="call-row-item"><input class="input mono upper" data-cr="call" maxlength="20" autocapitalize="characters" spellcheck="false" placeholder="例如 VR2/BG1ABC" value="') + esc(c.call || '') + '">' +
+      _('<input class="input" data-cr="label" maxlength="40" placeholder="地区 / 说明，例如 香港、日本" value="') + esc(c.label || '') + '">' +
+      _('<button type="button" class="icon-btn" data-cr-del aria-label="删除">') + icon('i-x') + '</button></div>';
   }
   function readCallRows(box) {
     return $$('.call-row-item', box).map(function (row) {
@@ -2149,30 +2158,29 @@
       $$('[data-cr="call"]', box).pop().focus();
     });
   }
-  var CERT_VERSIONS = [['new', '新版：业余无线电台操作技术能力验证证书'], ['old', '旧版：中国无线电协会业余电台操作证书']];
+  var CERT_VERSIONS = [['new', _('新版：业余无线电台操作技术能力验证证书')], ['old', _('旧版：中国无线电协会业余电台操作证书')]];
   var RENEW_DEADLINE = '2026-12-31';
   function certHtml(c) {
     c = c || {};
     function opts(list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (cur || '') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); }
     return '<div class="cert-grid">' +
-      '<label class="field"><span class="field-label">等级</span><select class="input select" data-cert="class">' + opts(CLASS_OPTS, c['class']) + '</select></label>' +
-      '<label class="field"><span class="field-label">证书版本</span><select class="input select" data-cert="version">' + opts(CERT_VERSIONS, c.version || 'new') + '</select></label>' +
-      '<label class="field"><span class="field-label">证书编号</span><input class="input mono" data-cert="number" maxlength="40" value="' + esc(c.number || '') + '"></label>' +
-      '<label class="field"><span class="field-label">发证日期</span><input class="input mono" type="date" data-cert="date" value="' + esc(c.date || '') + '"></label>' +
-      '<label class="field span-all"><span class="field-label">核发机构</span><input class="input" data-cert="authority" data-combo="authority" maxlength="60" value="' + esc(c.authority || '') + '"></label>' +
-      '<label class="switch span-all"><input type="checkbox" data-cert="minor"' + (c.minor ? ' checked' : '') + '><span class="switch-ui"></span><span>未成年人（只能使用 30–3000MHz、不大于 25W，第八条）</span></label>' +
+      _('<label class="field"><span class="field-label">等级</span><select class="input select" data-cert="class">') + opts(CLASS_OPTS, c['class']) + '</select></label>' +
+      _('<label class="field"><span class="field-label">证书版本</span><select class="input select" data-cert="version">') + opts(CERT_VERSIONS, c.version || 'new') + '</select></label>' +
+      _('<label class="field"><span class="field-label">证书编号</span><input class="input mono" data-cert="number" maxlength="40" value="') + esc(c.number || '') + '"></label>' +
+      _('<label class="field"><span class="field-label">发证日期</span><input class="input mono" type="date" data-cert="date" value="') + esc(c.date || '') + '"></label>' +
+      _('<label class="field span-all"><span class="field-label">核发机构</span><input class="input" data-cert="authority" data-combo="authority" maxlength="60" value="') + esc(c.authority || '') + '"></label>' +
+      '<label class="switch span-all"><input type="checkbox" data-cert="minor"' + (c.minor ? ' checked' : '') + _('><span class="switch-ui"></span><span>未成年人（只能使用 30–3000MHz、不大于 25W，第八条）</span></label>') +
       '<p class="cert-hint span-all" data-cert-hint>' + esc(certHint(c)) + '</p>' +
       '</div>';
   }
   function certHint(c) {
     var isC = c['class'] === 'C';
     if ((c.version || 'new') === 'old') {
-      var renew = isC ? '新版 C 类由中国无线电协会统一组织换发' : '新版 A、B 类按核发地向所在省级无线电管理机构换发';
-      return '旧版 A、B、C 类证书都是中国无线电协会核发的《中国无线电协会业余电台操作证书》。' +
-        (utcParts().date > RENEW_DEADLINE ? '换发期限（' + RENEW_DEADLINE + '）已过，请尽快换发；' : '可使用至 ' + RENEW_DEADLINE + '，请在此前换发；') + renew + '。';
+      var renew = isC ? _('新版 C 类由中国无线电协会统一组织换发') : _('新版 A、B 类按核发地向所在省级无线电管理机构换发');
+      return _('旧版 A、B、C 类证书都是中国无线电协会核发的《中国无线电协会业余电台操作证书》。{0}{1}。', [utcParts().date > RENEW_DEADLINE ? '换发期限（' + RENEW_DEADLINE + '）已过，请尽快换发；' : '可使用至 ' + RENEW_DEADLINE + '，请在此前换发；', renew]);
     }
-    if (isC) return 'C 类由国家层面组织：中国无线电协会业余无线电分会组织考核和换发，工业和信息化部无线电管理局监督。核发机构以证书上印的为准。';
-    return '新版 A、B 类证书由省级无线电管理机构（各省工业和信息化厅、经济和信息化厅等）核发，以证书上印的为准。';
+    if (isC) return _('C 类由国家层面组织：中国无线电协会业余无线电分会组织考核和换发，工业和信息化部无线电管理局监督。核发机构以证书上印的为准。');
+    return _('新版 A、B 类证书由省级无线电管理机构（各省工业和信息化厅、经济和信息化厅等）核发，以证书上印的为准。');
   }
   function readCert(box) {
     var o = {};
@@ -2180,7 +2188,7 @@
       var k = el.getAttribute('data-cert');
       if (k) o[k] = el.type === 'checkbox' ? el.checked : el.value.trim();
     });
-    if (o.version === 'old' && !o.authority && box.closest && box.closest('form')) o.authority = '中国无线电协会';
+    if (o.version === 'old' && !o.authority && box.closest && box.closest('form')) o.authority = _('中国无线电协会');
     return o;
   }
   function wireCert(box) {
@@ -2191,8 +2199,8 @@
       var c = readCert(box);
       $('[data-cert-hint]', box).textContent = certHint(c);
       // 旧版证书统一由中国无线电协会核发：留空时自动填入
-      if (c.version === 'old' && !auth.value.trim()) auth.value = '中国无线电协会';
-      auth.placeholder = c.version === 'old' ? '中国无线电协会' : c['class'] === 'C' ? '国家层面，以证书为准' : '所在省级无线电管理机构，以证书为准';
+      if (c.version === 'old' && !auth.value.trim()) auth.value = _('中国无线电协会');
+      auth.placeholder = c.version === 'old' ? _('中国无线电协会') : c['class'] === 'C' ? _('国家层面，以证书为准') : _('所在省级无线电管理机构，以证书为准');
     }
     ['version', 'class'].forEach(function (k) {
       var el = $('[data-cert="' + k + '"]', box);
@@ -2202,7 +2210,7 @@
   }
   function powerGridHtml(p) {
     p = p || {};
-    return '<table class="power-grid"><thead><tr><th>模式</th><th>短波 HF<em>30MHz 以下</em></th><th>超短波 V/UHF<em>30MHz 以上</em></th></tr></thead><tbody>' +
+    return _('<table class="power-grid"><thead><tr><th>模式</th><th>短波 HF<em>30MHz 以下</em></th><th>超短波 V/UHF<em>30MHz 以上</em></th></tr></thead><tbody>') +
       POWER_ROWS.map(function (row) {
         var v = p[row[0]] || {};
         return '<tr><td>' + row[1] + '</td>' + ['hf', 'vhf'].map(function (b) {
@@ -2241,41 +2249,41 @@
     // 国家数据
     var c = s.cty || {};
     var builtin = c.source === 'builtin', bundled = c.source === 'bundled';
-    $('#cty-note').textContent = builtin ? '当前：内置简表' : bundled ? '当前：内置 AD1C 数据 ' + (c.bundled_version || '') + '（' + c.entities + ' 个 DXCC 实体）'
-      : '当前：上传的 ' + c.source + '（' + c.entities + ' 个实体）';
+    $('#cty-note').textContent = builtin ? _('当前：内置简表') : bundled ? _('当前：内置 AD1C 数据 {0}（{1} 个 DXCC 实体）', [c.bundled_version || '', c.entities])
+      : _('当前：上传的 {0}（{1} 个实体）', [c.source, c.entities]);
     $('#cty-desc').textContent = builtin
-      ? '内置简表覆盖约 150 个常见国家/地区，只按呼号前缀估算。需要准确的 DXCC 实体、CQ/ITU 分区和大洲时，到 country-files.com 下载 AD1C 的 cty.dat（或含 DXCC 编号的 cty.csv）后在这里上传。'
+      ? _('内置简表覆盖约 150 个常见国家/地区，只按呼号前缀估算。需要准确的 DXCC 实体、CQ/ITU 分区和大洲时，到 country-files.com 下载 AD1C 的 cty.dat（或含 DXCC 编号的 cty.csv）后在这里上传。')
       : bundled
-        ? '已内置 AD1C Country Files（' + (c.bundled_version || '') + '），可识别全部 DXCC 实体、CQ / ITU 分区和大洲，包括特殊呼号例外。数据每隔几个月会更新：到 country-files.com 下载新的 cty.dat 后在这里上传即可覆盖内置数据。中国呼号的省份按分区号与后缀首字母推断；带 /数字 的异地操作只提示所在分区。'
-        : '正在使用上传的 AD1C Country Files 识别国家/地区与分区（含特殊呼号例外）。手动填写过的国家/地区和省份不会被改动。';
+        ? _('已内置 AD1C Country Files（') + (c.bundled_version || '') + _('），可识别全部 DXCC 实体、CQ / ITU 分区和大洲，包括特殊呼号例外。数据每隔几个月会更新：到 country-files.com 下载新的 cty.dat 后在这里上传即可覆盖内置数据。中国呼号的省份按分区号与后缀首字母推断；带 /数字 的异地操作只提示所在分区。')
+        : _('正在使用上传的 AD1C Country Files 识别国家/地区与分区（含特殊呼号例外）。手动填写过的国家/地区和省份不会被改动。');
     $('#cty-reset').hidden = builtin || bundled;
     api('GET', '/api/backup/list').then(function (r) {
-      $('#backup-note').textContent = '保留最近 ' + r.keep + ' 份';
+      $('#backup-note').textContent = _('保留最近 {0} 份', [r.keep]);
       $('#backup-list').innerHTML = r.items.slice(0, 5).map(function (b) {
         return '<li><span>' + esc(b.name) + '</span><span>' + esc((b.size / 1024).toFixed(0)) + ' KB</span></li>';
-      }).join('') || '<li><span>暂无自动备份</span><span></span></li>';
+      }).join('') || _('<li><span>暂无自动备份</span><span></span></li>');
     }).catch(function () {});
   }
 
   function renderRules() {
     var S = App.settings, me = S.me || {}, cur = (me.license || {})['class'];
-    var people = [{ name: me.call || '本人', c: me.license || {} }].concat((S.operators || []).map(function (o) { return { name: o.name || o.call, c: o.license || {} }; }));
-    var rows = [['A', 'A 类', '不可发射', '≤ 25W（30–3000MHz）'], ['B', 'B 类', '< 15W', '≤ 25W'],
-      ['B_OLD', 'B 类（2024-03-01 前取得）', '≤ 100W', '≤ 25W'], ['C', 'C 类', '≤ 1000W', '≤ 25W'], ['MINOR', '未成年人', '不可发射', '≤ 25W（30–3000MHz）']];
+    var people = [{ name: me.call || _('本人'), c: me.license || {} }].concat((S.operators || []).map(function (o) { return { name: o.name || o.call, c: o.license || {} }; }));
+    var rows = [['A', _('A 类'), _('不可发射'), '≤ 25W（30–3000MHz）'], ['B', _('B 类'), '< 15W', '≤ 25W'],
+      ['B_OLD', _('B 类（2024-03-01 前取得）'), '≤ 100W', '≤ 25W'], ['C', _('C 类'), '≤ 1000W', '≤ 25W'], ['MINOR', _('未成年人'), _('不可发射'), '≤ 25W（30–3000MHz）']];
     var lic = primaryLicense();
     $('#license-rules').innerHTML = '<ul class="reminders" id="reminders" hidden></ul>' +
-      '<table class="rules-table"><thead><tr><th>操作证</th><th>30MHz 以下</th><th>30MHz 以上</th><th>适用人员</th></tr></thead><tbody>' +
+      _('<table class="rules-table"><thead><tr><th>操作证</th><th>30MHz 以下</th><th>30MHz 以上</th><th>适用人员</th></tr></thead><tbody>') +
       rows.map(function (r) {
         var who = people.filter(function (p) { return r[0] === 'MINOR' ? p.c.minor : p.c['class'] === r[0]; }).map(function (p) { return p.name; });
         return '<tr class="' + (r[0] === cur ? 'on' : '') + '"><td>' + r[1] + '</td><td class="mono">' + r[2] + '</td><td class="mono">' + r[3] + '</td><td>' + esc(who.join('、')) + '</td></tr>';
       }).join('') + '</tbody></table>' +
       '<ul class="rules-notes">' +
-      '<li>操作证等级按人设置；记录时按所选操作员的等级检查，实习或未登记等级时按本人。</li>' +
-      '<li>电台执照载明的核定功率优先，与操作证上限取更严格的值' + (lic ? '（当前主执照：' + esc(lic.number || lic.call) + (lic.hf_max ? '，短波 ' + esc(lic.hf_max) + 'W' : '') + (lic.vhf_max ? '，超短波 ' + esc(lic.vhf_max) + 'W' : '') + '）' : '') + '。</li>' +
-      '<li>设置、使用 15 瓦以上的短波业余无线电台，需向国家无线电管理机构申请（第十条）。</li>' +
-      '<li>电台执照有效期不超过 5 年（第二十条）；到期前 60 天起在这里提醒。</li>' +
-      '<li>日志应如实记入通信时间、频率、模式和对象，并保留 2 年以上（第三十六条）；每次通信开始、结束时发送呼号，通信中间隔不超过 10 分钟（第三十七条）。</li>' +
-      '<li>依据工信部《业余无线电台管理办法》（工信部令第 67 号，2024 年 3 月 1 日起施行）。条款内容以官方文本与你的证书、执照为准。</li></ul>';
+      _('<li>操作证等级按人设置；记录时按所选操作员的等级检查，实习或未登记等级时按本人。</li>') +
+      _('<li>电台执照载明的核定功率优先，与操作证上限取更严格的值') + (lic ? _('（当前主执照：{0}{1}{2}）', [esc(lic.number || lic.call), lic.hf_max ? '，短波 ' + esc(lic.hf_max) + 'W' : '', lic.vhf_max ? '，超短波 ' + esc(lic.vhf_max) + 'W' : '']) : '') + '。</li>' +
+      _('<li>设置、使用 15 瓦以上的短波业余无线电台，需向国家无线电管理机构申请（第十条）。</li>') +
+      _('<li>电台执照有效期不超过 5 年（第二十条）；到期前 60 天起在这里提醒。</li>') +
+      _('<li>日志应如实记入通信时间、频率、模式和对象，并保留 2 年以上（第三十六条）；每次通信开始、结束时发送呼号，通信中间隔不超过 10 分钟（第三十七条）。</li>') +
+      _('<li>依据工信部《业余无线电台管理办法》（工信部令第 67 号，2024 年 3 月 1 日起施行）。条款内容以官方文本与你的证书、执照为准。</li></ul>');
     renderReminders();
   }
 
@@ -2292,7 +2300,7 @@
         return '<label class="switch ' + f.cls + '"><input type="checkbox" name="' + f.k + '"' + (vals[f.k] ? ' checked' : '') + '><span class="switch-ui"></span><span>' + esc(f.label) + '</span></label>';
       }
       if (f.type === 'calls') {
-        return '<div class="field ' + f.cls + '" data-special="calls"><div class="sub-head"><span>' + esc(f.label) + '</span><button type="button" class="link-btn" data-cr-add>+ 添加</button></div>' +
+        return '<div class="field ' + f.cls + '" data-special="calls"><div class="sub-head"><span>' + esc(f.label) + _('</span><button type="button" class="link-btn" data-cr-add>+ 添加</button></div>') +
           '<div class="call-rows">' + callRowsHtml(vals[f.k]) + '</div></div>';
       }
       if (f.type === 'cert') {
@@ -2361,7 +2369,7 @@
     });
     $('#sheet-delete').addEventListener('click', function () {
       if (!Sheet.onDelete) return;
-      ask('确定删除？', '删除后无法恢复。', '删除', true).then(function (ok) {
+      ask(_('确定删除？'), _('删除后无法恢复。'), _('删除'), true).then(function (ok) {
         if (ok) Sheet.onDelete().then(closeSheet, function (err) { $('.form-error', form).textContent = err.message; });
       });
     });
@@ -2382,7 +2390,7 @@
       var f = this;
       saveSettings({ me: { call: f.elements.call.value.trim(), name: f.elements.name.value.trim(),
         calls: readCallRows($('#me-calls')), license: readCert($('#me-cert')) } })
-        .then(function () { toast('已保存'); if (Log.form) applyProfile(true); });
+        .then(function () { toast(_('已保存')); if (Log.form) applyProfile(true); });
     });
     var cf = $('#cty-file');
     $('#cty-upload').addEventListener('click', function () { cf.click(); });
@@ -2393,14 +2401,14 @@
       api('POST', '/api/cty', f, true).then(function (r) {
         App.settings.cty = r.cty;
         renderSettings();
-        toast('已载入 ' + r.entities + ' 个国家/地区实体');
-        return ask('重新识别已有记录？', '用新数据重新识别所有“自动识别”的国家/地区与分区。手动填写的不会改动。', '重新识别');
+        toast(_('已载入 {0} 个国家/地区实体', [r.entities]));
+        return ask(_('重新识别已有记录？'), _('用新数据重新识别所有“自动识别”的国家/地区与分区。手动填写的不会改动。'), _('重新识别'));
       }).then(function (ok) { if (ok) recompute(); }, function (err) { toast(err.message, 'err'); });
     });
     $('#cty-reset').addEventListener('click', function () {
-      ask('恢复内置数据？', '将删除已上传的 cty 文件，改用程序内置的 AD1C 数据。', '恢复').then(function (ok) {
+      ask(_('恢复内置数据？'), _('将删除已上传的 cty 文件，改用程序内置的 AD1C 数据。'), _('恢复')).then(function (ok) {
         if (!ok) return;
-        api('DELETE', '/api/cty').then(function (r) { App.settings.cty = r.cty; renderSettings(); toast('已恢复内置数据'); recompute(); });
+        api('DELETE', '/api/cty').then(function (r) { App.settings.cty = r.cty; renderSettings(); toast(_('已恢复内置数据')); recompute(); });
       });
     });
     $('#cty-recompute').addEventListener('click', recompute);
@@ -2428,16 +2436,16 @@
       e.preventDefault();
       var f = this, err = $('.form-error', f);
       clearFieldErrors(f); err.textContent = '';
-      if (f.elements['new'].value.length < 8) { markFieldError(f, f.elements['new'], '新密码至少 8 位'); return; }
-      if (f.elements['new'].value !== f.elements.confirm.value) { markFieldError(f, f.elements.confirm, '两次输入的新密码不一致'); return; }
+      if (f.elements['new'].value.length < 8) { markFieldError(f, f.elements['new'], _('新密码至少 8 位')); return; }
+      if (f.elements['new'].value !== f.elements.confirm.value) { markFieldError(f, f.elements.confirm, _('两次输入的新密码不一致')); return; }
       api('POST', '/api/password', { old: f.elements.old.value, 'new': f.elements['new'].value }).then(function () {
         f.reset();
-        toast('密码已修改，其他设备已退出登录');
+        toast(_('密码已修改，其他设备已退出登录'));
       }, function (e2) { err.textContent = e2.message; });
     });
     $('#logout').addEventListener('click', function () { api('POST', '/api/logout').then(function () { showAuth(false); }); });
     $('#logout-all').addEventListener('click', function () {
-      ask('退出所有设备？', '所有设备（包括这一台）都需要重新登录。', '全部退出', true).then(function (ok) {
+      ask(_('退出所有设备？'), _('所有设备（包括这一台）都需要重新登录。'), _('全部退出'), true).then(function (ok) {
         if (ok) api('POST', '/api/logout?all=1').then(function () { showAuth(false); });
       });
     });
@@ -2465,25 +2473,25 @@
     var addr = (S.addresses || []).filter(function (a) { return a.home; })[0] || {};
     var box = $('#onboard');
     $('#onb-body').innerHTML =
-      '<section data-step="0"><p class="muted">先填最常用的信息，其余以后在“设置”里随时补充。</p><div class="grid-2">' +
-        '<label class="field"><span class="field-label">我的呼号</span><input class="input mono upper input-lg" name="call" maxlength="20" autocapitalize="characters" spellcheck="false" placeholder="BG1ABC" value="' + esc(me.call || '') + '"></label>' +
-        '<label class="field"><span class="field-label">姓名</span><input class="input" name="name" maxlength="30" placeholder="可选" value="' + esc(me.name || '') + '"></label></div>' +
-        '<div class="sub-head"><span>我的操作证</span><em>等级决定功率上限检查</em></div><div id="onb-cert">' + certHtml(me.license) + '</div></section>' +
-      '<section data-step="1" hidden><p class="muted">电台执照用于核定功率和到期提醒。还没有执照可以直接跳过。</p><div class="grid-2">' +
-        '<label class="field"><span class="field-label">执照编号</span><input class="input mono" name="lic_number" maxlength="40" value="' + esc(lic.number && lic.number !== '待补充' ? lic.number : '') + '"></label>' +
-        '<label class="field"><span class="field-label">有效期至</span><input class="input mono" type="date" name="lic_expires" value="' + esc(lic.expires || '') + '"></label>' +
-        '<label class="field"><span class="field-label">核定功率 · 短波</span><input class="input mono" name="lic_hf" inputmode="decimal" maxlength="6" placeholder="W，可空" value="' + esc(lic.hf_max || '') + '"></label>' +
-        '<label class="field"><span class="field-label">核定功率 · 超短波</span><input class="input mono" name="lic_vhf" inputmode="decimal" maxlength="6" placeholder="W，可空" value="' + esc(lic.vhf_max || '') + '"></label></div></section>' +
-      '<section data-step="2" hidden><p class="muted">告诉我你最常用的电台，记录时会自动填入设备、功率与我方位置。</p>' +
-        '<div class="segmented onb-type" role="radiogroup">' + [['fixed', '固定台'], ['mobile', '车载'], ['portable', '便携（手台）'], ['field', '野外']].map(function (t) {
+      _('<section data-step="0"><p class="muted">先填最常用的信息，其余以后在“设置”里随时补充。</p><div class="grid-2">') +
+        _('<label class="field"><span class="field-label">我的呼号</span><input class="input mono upper input-lg" name="call" maxlength="20" autocapitalize="characters" spellcheck="false" placeholder="BG1ABC" value="') + esc(me.call || '') + '"></label>' +
+        _('<label class="field"><span class="field-label">姓名</span><input class="input" name="name" maxlength="30" placeholder="可选" value="') + esc(me.name || '') + '"></label></div>' +
+        _('<div class="sub-head"><span>我的操作证</span><em>等级决定功率上限检查</em></div><div id="onb-cert">') + certHtml(me.license) + '</div></section>' +
+      _('<section data-step="1" hidden><p class="muted">电台执照用于核定功率和到期提醒。还没有执照可以直接跳过。</p><div class="grid-2">') +
+        _('<label class="field"><span class="field-label">执照编号</span><input class="input mono" name="lic_number" maxlength="40" value="') + esc(lic.number && lic.number !== '待补充' ? lic.number : '') + '"></label>' +
+        _('<label class="field"><span class="field-label">有效期至</span><input class="input mono" type="date" name="lic_expires" value="') + esc(lic.expires || '') + '"></label>' +
+        _('<label class="field"><span class="field-label">核定功率 · 短波</span><input class="input mono" name="lic_hf" inputmode="decimal" maxlength="6" placeholder="W，可空" value="') + esc(lic.hf_max || '') + '"></label>' +
+        _('<label class="field"><span class="field-label">核定功率 · 超短波</span><input class="input mono" name="lic_vhf" inputmode="decimal" maxlength="6" placeholder="W，可空" value="') + esc(lic.vhf_max || '') + '"></label></div></section>' +
+      _('<section data-step="2" hidden><p class="muted">告诉我你最常用的电台，记录时会自动填入设备、功率与我方位置。</p>') +
+        '<div class="segmented onb-type" role="radiogroup">' + [['fixed', _('固定台')], ['mobile', _('车载')], ['portable', _('便携（手台）')], ['field', _('野外')]].map(function (t) {
           return '<button type="button" role="radio" data-onb-type="' + t[0] + '" aria-checked="' + String((prof.type || 'fixed') === t[0]) + '">' + t[1] + '</button>';
         }).join('') + '</div><div class="grid-2">' +
-        '<label class="field"><span class="field-label">电台型号</span><input class="input" name="rig" maxlength="60" placeholder="例如 IC-7300、FT-991A"></label>' +
-        '<label class="field"><span class="field-label">常用功率 · 短波</span><input class="input mono" name="rig_pw" inputmode="decimal" maxlength="6" placeholder="W"></label>' +
-        '<label class="field"><span class="field-label">常用功率 · 超短波（V/U 段）</span><input class="input mono" name="rig_pw_v" inputmode="decimal" maxlength="6" placeholder="W"></label>' +
-        '<label class="field"><span class="field-label">我的网格</span><input class="input mono" name="grid" maxlength="8" placeholder="例如 OM89" value="' + esc(addr.grid || '') + '"></label>' +
-        '<label class="field"><span class="field-label">台址（省 市）</span><input class="input" name="place" maxlength="60" placeholder="例如 北京市 海淀区" value="' + esc([addr.province, addr.city, addr.district].filter(Boolean).join(' ')) + '"></label>' +
-        '</div><p class="hint-text onb-pw" data-onb-pw aria-live="polite"></p><p class="hint-text">不知道网格？电脑上搜索“Maidenhead grid locator”，在地图上点你的位置即可得到。</p></section>';
+        _('<label class="field"><span class="field-label">电台型号</span><input class="input" name="rig" maxlength="60" placeholder="例如 IC-7300、FT-991A"></label>') +
+        _('<label class="field"><span class="field-label">常用功率 · 短波</span><input class="input mono" name="rig_pw" inputmode="decimal" maxlength="6" placeholder="W"></label>') +
+        _('<label class="field"><span class="field-label">常用功率 · 超短波（V/U 段）</span><input class="input mono" name="rig_pw_v" inputmode="decimal" maxlength="6" placeholder="W"></label>') +
+        _('<label class="field"><span class="field-label">我的网格</span><input class="input mono" name="grid" maxlength="8" placeholder="例如 OM89" value="') + esc(addr.grid || '') + '"></label>' +
+        _('<label class="field"><span class="field-label">台址（省 市）</span><input class="input" name="place" maxlength="60" placeholder="例如 北京市 海淀区" value="') + esc([addr.province, addr.city, addr.district].filter(Boolean).join(' ')) + '"></label>' +
+        _('</div><p class="hint-text onb-pw" data-onb-pw aria-live="polite"></p><p class="hint-text">不知道网格？电脑上搜索“Maidenhead grid locator”，在地图上点你的位置即可得到。</p></section>');
     wireCert($('#onb-cert'));
     initControls($('#onb-body'));
     $$('[name=rig_pw],[name=rig_pw_v],[name=lic_hf],[name=lic_vhf]', box).forEach(function (el) { el.addEventListener('input', onbPowerHint); });
@@ -2508,10 +2516,10 @@
     var vIssue = g('rig_pw_v') ? powerCheck(145, '', g('rig_pw_v'), lic) : null;
     var cls = LICENSE_RULES[lic['class']];
     var hfLim = powerLimitText(14, '', lic).replace('上限 ', ''), vLim = powerLimitText(145, '', lic).replace('上限 ', '');
-    if (cls && cls.hf === null) hfLim = '不能发射';
-    var rule = hfLim || vLim ? '按你的操作证与执照：短波 ' + (hfLim || '不限') + '，超短波 ' + (vLim || '不限') + '。' : '';
-    var issue = [hfIssue && '短波' + hfIssue.replace(/^超出/, '超出'), vIssue && '超短波' + vIssue].filter(Boolean).join('；');
-    el.textContent = issue ? issue + '。请填实际常用的发射功率，否则每条记录都会提示。' : rule;
+    if (cls && cls.hf === null) hfLim = _('不能发射');
+    var rule = hfLim || vLim ? _('按你的操作证与执照：短波 {0}，超短波 {1}。', [hfLim || '不限', vLim || '不限']) : '';
+    var issue = [hfIssue && _('短波{0}', [hfIssue.replace(/^超出/, '超出')]), vIssue && _('超短波{0}', [vIssue])].filter(Boolean).join('；');
+    el.textContent = issue ? _('{0}。请填实际常用的发射功率，否则每条记录都会提示。', [issue]) : rule;
     el.classList.toggle('bad', !!issue);
   }
 
@@ -2519,10 +2527,10 @@
     var box = $('#onboard');
     $$('[data-step]', box).forEach(function (s) { s.hidden = +s.getAttribute('data-step') !== Onb.step; });
     $$('.onb-dots i', box).forEach(function (d, i) { d.classList.toggle('on', i <= Onb.step); });
-    $('#onb-title').textContent = ['欢迎使用 QSO Log', '电台执照', '设备与台站'][Onb.step];
+    $('#onb-title').textContent = [_('欢迎使用 QSO Log'), _('电台执照'), _('设备与台站')][Onb.step];
     $('#onb-back').hidden = Onb.step === 0;
-    $('#onb-skip').textContent = Onb.step === 1 ? '跳过这一步' : '以后再说';
-    $('#onb-next').textContent = Onb.step === 2 ? '完成' : '下一步';
+    $('#onb-skip').textContent = Onb.step === 1 ? _('跳过这一步') : _('以后再说');
+    $('#onb-next').textContent = Onb.step === 2 ? _('完成') : _('下一步');
     $('.form-error', box).textContent = '';
     if (Onb.step === 2) onbPowerHint();
   }
@@ -2545,7 +2553,7 @@
     var profiles = (S.profiles || []).map(function (p) { return JSON.parse(JSON.stringify(p)); });
     var prof = profiles[0] || { id: rid(), name: '' };
     prof.type = type;
-    prof.name = { fixed: '固定台', mobile: '车载', portable: '便携', field: '野外' }[type];
+    prof.name = { fixed: _('固定台'), mobile: _('车载'), portable: _('便携'), field: _('野外') }[type];
     if (g('rig')) {
       var pw = g('rig_pw'), pwv = g('rig_pw_v') || pw, power = {};
       ['SSB', 'CW', 'AM', 'FM', 'DIGI'].forEach(function (k) { power[k] = { hf: pw, vhf: pwv }; });
@@ -2557,7 +2565,7 @@
       var parts = g('place').split(/\s+/).filter(Boolean);
       var addrs = (S.addresses || []).map(function (a) { return JSON.parse(JSON.stringify(a)); });
       var home = addrs.filter(function (a) { return a.home; })[0];
-      if (!home) { home = { id: rid(), home: type === 'fixed', name: '家' }; addrs.push(home); }
+      if (!home) { home = { id: rid(), home: type === 'fixed', name: _('家') }; addrs.push(home); }
       var prov = parts[0] || home.province || '';
       if (prov && !/(省|市|自治区|特别行政区)$/.test(prov)) prov = ({ '北京': '北京市', '天津': '天津市', '上海': '上海市', '重庆': '重庆市' })[prov] || prov;
       var muni = /^(北京|天津|上海|重庆)市?$/.test(prov);
@@ -2574,7 +2582,7 @@
       App.settings = s; onSettingsChanged(); store('onboarded', true);
       box.hidden = true;
       if (Log.form) applyProfile(true);
-      toast('设置完成，开始记录吧');
+      toast(_('设置完成，开始记录吧'));
     }, function (err) { $('.form-error', box).textContent = err.message; });
   }
 
@@ -2584,7 +2592,7 @@
     $('#onb-next').addEventListener('click', function () {
       if (Onb.step === 0) {
         var c = $('[name=call]', box).value.trim().toUpperCase();
-        if (!/^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/.test(c) || !/\d/.test(c)) { markFieldError(box, $('[name=call]', box), '请填写有效的呼号'); return; }
+        if (!/^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/.test(c) || !/\d/.test(c)) { markFieldError(box, $('[name=call]', box), _('请填写有效的呼号')); return; }
       }
       if (Onb.step === 2) { finishOnboard(); return; }
       Onb.step++; showOnbStep();
@@ -2593,31 +2601,31 @@
     $('#onb-skip').addEventListener('click', function () {
       if (Onb.step === 1) { $('[name=lic_number]', box).value = ''; Onb.step++; showOnbStep(); return; }
       store('onboarded', true); box.hidden = true;
-      toast('可以随时在“设置 → 台站与人员”里补充');
+      toast(_('可以随时在“设置 → 台站与人员”里补充'));
     });
   }
 
   // ================================================================== 工具
-  var TOOL_GROUPS = [['calc', '计算'], ['ref', '速查'], ['prop', '传播'], ['cw', 'CW 电报'], ['data', '图像与数据']];
+  var TOOL_GROUPS = [['calc', _('计算')], ['ref', _('速查')], ['prop', _('传播')], ['cw', _('CW 电报')], ['data', _('图像与数据')]];
   var TOOLS = [
-    { id: 'grid', g: 'calc', icon: 'i-globe', name: '网格计算', desc: '经纬度与网格互转，距离和天线方位', kw: 'maidenhead locator 经纬度 距离 方位 qth 坐标' },
-    { id: 'antenna', g: 'calc', icon: 'i-tower', name: '天线计算', desc: '偶极子、垂直、八木与同轴线长度', kw: 'dipole yagi gp 波长 振子 同轴 馈线 巴伦' },
-    { id: 'swr', g: 'calc', icon: 'i-gauge', name: '驻波与功率', desc: '驻波、回波损耗、dBm、馈线损耗、S 表', kw: 'swr vswr dbm dbw mw 回波 衰减 s表 s meter' },
-    { id: 'link', g: 'calc', icon: 'i-link', name: '链路预算', desc: 'EIRP、路径损耗、接收电平与视距', kw: 'eirp erp fspl dbi 增益 视距 自由空间' },
-    { id: 'bands', g: 'ref', icon: 'i-wave', name: '波段速查', desc: '频率范围、各类证书可用功率、FT8 频率', kw: 'band plan 频段 ft4 ft8 频率 功率 操作证' },
-    { id: 'tones', g: 'ref', icon: 'i-tone', name: '亚音速查', desc: 'CTCSS 亚音频率与 DCS 数字码', kw: 'ctcss dcs 哑音 亚音频 中继' },
-    { id: 'q', g: 'ref', icon: 'i-book', name: 'Q 简语与缩语', desc: '常用 Q 简语、缩语与数字代码', kw: 'qso qth qsl qrz 73 88 cw 缩写' },
-    { id: 'gray', g: 'prop', icon: 'i-sun', name: '日月与灰线', desc: '昼夜分界线、日出日落；月亮方位仰角、EME 共同可见时段与多普勒', kw: 'greyline grayline 日出 日落 晨昏 月亮 eme 月面反射 moon 多普勒' },
-    { id: 'solar', g: 'prop', icon: 'i-spark', name: '太阳与传播', desc: '太阳通量、K 指数与短波传播估算', kw: 'sfi flux k a 指数 黑子 muf 电离层 传播' },
-    { id: 'cw', g: 'cw', icon: 'i-key', name: '电码与发报', desc: '电码表、文字转电码播放、速度换算', kw: 'cw morse 摩尔斯 莫尔斯 电码 wpm farnsworth 发报 勤务符号' },
-    { id: 'cwpractice', g: 'cw', icon: 'i-key', name: '发报与抄收练习', desc: '发报：手键 / 双桨、外接电键、节奏评估；抄收：Koch 法、呼号、报文', kw: 'cw morse koch 练习 抄收 发报 电键 手键 双桨 iambic 听力 考试 vail midi' },
-    { id: 'cwdec', g: 'cw', icon: 'i-wave', name: 'CW 解码', desc: '实时收听或录音文件转成文字', kw: 'cw morse decode 解码 抄报 自动' },
-    { id: 'sstv', g: 'data', icon: 'i-image', name: 'SSTV 解码', desc: '实时收听或录音文件解码慢扫描电视', kw: '慢扫描 接收 图像 robot martin scottie pd' },
-    { id: 'sstvtx', g: 'data', icon: 'i-send', name: 'SSTV 发图', desc: '生成 SSTV 图像音频，用电台发出', kw: '慢扫描 发射 发送 编码 图像' },
-    { id: 'fax', g: 'data', icon: 'i-fax', name: '气象传真', desc: 'JMH 等短波气象传真天气图', kw: 'wefax hf fax 天气图 jmh xsg' },
-    { id: 'apt', g: 'data', icon: 'i-sat', name: '气象卫星 APT', desc: '解码 NOAA APT 录音', kw: 'noaa 卫星 云图 137' },
-    { id: 'aprs', g: 'data', icon: 'i-aprs', name: 'APRS 解码', desc: '解析 APRS 数据包', kw: '数据包 信标 位置 mic-e beacon packet' },
-    { id: 'gallery', g: 'data', icon: 'i-gallery', name: '图片库', desc: 'SSTV 与卫星云图，可关联通联记录', kw: '图片 相册 图库 云图' }
+    { id: 'grid', g: 'calc', icon: 'i-globe', name: _('网格计算'), desc: _('经纬度与网格互转，距离和天线方位'), kw: _('maidenhead locator 经纬度 距离 方位 qth 坐标') },
+    { id: 'antenna', g: 'calc', icon: 'i-tower', name: _('天线计算'), desc: _('偶极子、垂直、八木与同轴线长度'), kw: _('dipole yagi gp 波长 振子 同轴 馈线 巴伦') },
+    { id: 'swr', g: 'calc', icon: 'i-gauge', name: _('驻波与功率'), desc: _('驻波、回波损耗、dBm、馈线损耗、S 表'), kw: _('swr vswr dbm dbw mw 回波 衰减 s表 s meter') },
+    { id: 'link', g: 'calc', icon: 'i-link', name: _('链路预算'), desc: _('EIRP、路径损耗、接收电平与视距'), kw: _('eirp erp fspl dbi 增益 视距 自由空间') },
+    { id: 'bands', g: 'ref', icon: 'i-wave', name: _('波段速查'), desc: _('频率范围、各类证书可用功率、FT8 频率'), kw: _('band plan 频段 ft4 ft8 频率 功率 操作证') },
+    { id: 'tones', g: 'ref', icon: 'i-tone', name: _('亚音速查'), desc: _('CTCSS 亚音频率与 DCS 数字码'), kw: _('ctcss dcs 哑音 亚音频 中继') },
+    { id: 'q', g: 'ref', icon: 'i-book', name: _('Q 简语与缩语'), desc: _('常用 Q 简语、缩语与数字代码'), kw: _('qso qth qsl qrz 73 88 cw 缩写') },
+    { id: 'gray', g: 'prop', icon: 'i-sun', name: _('日月与灰线'), desc: _('昼夜分界线、日出日落；月亮方位仰角、EME 共同可见时段与多普勒'), kw: _('greyline grayline 日出 日落 晨昏 月亮 eme 月面反射 moon 多普勒') },
+    { id: 'solar', g: 'prop', icon: 'i-spark', name: _('太阳与传播'), desc: _('太阳通量、K 指数与短波传播估算'), kw: _('sfi flux k a 指数 黑子 muf 电离层 传播') },
+    { id: 'cw', g: 'cw', icon: 'i-key', name: _('电码与发报'), desc: _('电码表、文字转电码播放、速度换算'), kw: _('cw morse 摩尔斯 莫尔斯 电码 wpm farnsworth 发报 勤务符号') },
+    { id: 'cwpractice', g: 'cw', icon: 'i-key', name: _('发报与抄收练习'), desc: _('发报：手键 / 双桨、外接电键、节奏评估；抄收：Koch 法、呼号、报文'), kw: _('cw morse koch 练习 抄收 发报 电键 手键 双桨 iambic 听力 考试 vail midi') },
+    { id: 'cwdec', g: 'cw', icon: 'i-wave', name: _('CW 解码'), desc: _('实时收听或录音文件转成文字'), kw: _('cw morse decode 解码 抄报 自动') },
+    { id: 'sstv', g: 'data', icon: 'i-image', name: _('SSTV 解码'), desc: _('实时收听或录音文件解码慢扫描电视'), kw: _('慢扫描 接收 图像 robot martin scottie pd') },
+    { id: 'sstvtx', g: 'data', icon: 'i-send', name: _('SSTV 发图'), desc: _('生成 SSTV 图像音频，用电台发出'), kw: _('慢扫描 发射 发送 编码 图像') },
+    { id: 'fax', g: 'data', icon: 'i-fax', name: _('气象传真'), desc: _('JMH 等短波气象传真天气图'), kw: _('wefax hf fax 天气图 jmh xsg') },
+    { id: 'apt', g: 'data', icon: 'i-sat', name: _('气象卫星 APT'), desc: _('解码 NOAA APT 录音'), kw: _('noaa 卫星 云图 137') },
+    { id: 'aprs', g: 'data', icon: 'i-aprs', name: _('APRS 解码'), desc: _('解析 APRS 数据包'), kw: _('数据包 信标 位置 mic-e beacon packet') },
+    { id: 'gallery', g: 'data', icon: 'i-gallery', name: _('图片库'), desc: _('SSTV 与卫星云图，可关联通联记录'), kw: _('图片 相册 图库 云图') }
   ];
   var Tools = { timer: null };
 
@@ -2636,7 +2644,7 @@
       if (call) { L.call.value = call; L.call.dispatchEvent(new Event('input', { bubbles: true })); }
       Log.linkImage = img && img.id ? img.id : null;
       L.call.focus();
-      toast(img ? '已填好模式和时间；保存后这幅图会关联到这条通联' : '已填好模式和时间，请补充对方呼号');
+      toast(img ? _('已填好模式和时间；保存后这幅图会关联到这条通联') : _('已填好模式和时间，请补充对方呼号'));
     }, 60);
   }
 
@@ -2721,26 +2729,26 @@
   function toolGrid(box) {
     var mine = myGrid();
     box.innerHTML =
-      '<section class="tl-sec"><h3>位置 → 网格</h3><div class="tl-grid">' +
-        toolNum('lat', '纬度', '北为正', { ph: '39.9042' }) + toolNum('lon', '经度', '东为正', { ph: '116.4074' }) +
-      '</div><div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-geo>' + icon('i-pin') + '使用当前位置</button><span class="hint-text" data-geo-msg></span></div>' +
+      _('<section class="tl-sec"><h3>位置 → 网格</h3><div class="tl-grid">') +
+        toolNum('lat', _('纬度'), _('北为正'), { ph: '39.9042' }) + toolNum('lon', _('经度'), _('东为正'), { ph: '116.4074' }) +
+      '</div><div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-geo>' + icon('i-pin') + _('使用当前位置</button><span class="hint-text" data-geo-msg></span></div>') +
       '<div class="tl-result" data-r="g1"></div></section>' +
-      '<section class="tl-sec"><h3>网格 → 位置</h3><div class="tl-grid">' + toolText('grid', '网格', { ph: 'OM89aw', v: mine, max: 8 }) + '</div><div class="tl-result" data-r="g2"></div></section>' +
-      '<section class="tl-sec"><h3>距离与天线方位</h3><div class="tl-grid">' +
-        toolText('from', '我的网格', { ph: 'OM89', v: mine, max: 8 }) + toolText('to', '对方网格或呼号', { ph: 'PM95 或 JA1XYZ', max: 20 }) +
+      _('<section class="tl-sec"><h3>网格 → 位置</h3><div class="tl-grid">') + toolText('grid', _('网格'), { ph: 'OM89aw', v: mine, max: 8 }) + '</div><div class="tl-result" data-r="g2"></div></section>' +
+      _('<section class="tl-sec"><h3>距离与天线方位</h3><div class="tl-grid">') +
+        toolText('from', _('我的网格'), { ph: 'OM89', v: mine, max: 8 }) + toolText('to', _('对方网格或呼号'), { ph: _('PM95 或 JA1XYZ'), max: 20 }) +
       '</div><div class="tl-result tl-path" data-r="g3"></div></section>';
     function calc() {
       var f = function (n) { return $('[name="' + n + '"]', box).value; };
       var lat = toolFloat(f('lat')), lon = toolFloat(f('lon')), r1 = $('[data-r="g1"]', box);
       var g = latLonToGrid(lat, lon, 8);
-      r1.innerHTML = g ? '<div class="tl-big mono">' + esc(g.slice(0, 6)) + '<button type="button" class="icon-btn" data-copy="' + esc(g.slice(0, 6)) + '" aria-label="复制网格">' + icon('i-copy') + '</button></div>' +
-        outRow('4 位', '<span class="mono">' + g.slice(0, 4) + '</span>') + outRow('8 位', '<span class="mono">' + g + '</span>')
-        : (f('lat') || f('lon') ? '<p class="tl-warn">纬度应在 −90 到 90 之间，经度在 −180 到 180 之间。</p>' : '<p class="tl-hint">输入经纬度，或在手机上用当前位置。</p>');
+      r1.innerHTML = g ? '<div class="tl-big mono">' + esc(g.slice(0, 6)) + '<button type="button" class="icon-btn" data-copy="' + esc(g.slice(0, 6)) + _('" aria-label="复制网格">') + icon('i-copy') + '</button></div>' +
+        outRow(_('4 位'), '<span class="mono">' + g.slice(0, 4) + '</span>') + outRow(_('8 位'), '<span class="mono">' + g + '</span>')
+        : (f('lat') || f('lon') ? _('<p class="tl-warn">纬度应在 −90 到 90 之间，经度在 −180 到 180 之间。</p>') : _('<p class="tl-hint">输入经纬度，或在手机上用当前位置。</p>'));
       var b = gridBox(f('grid')), r2 = $('[data-r="g2"]', box);
-      r2.innerHTML = b ? outRow('中心', '<span class="mono">' + fixed(b.lat, 4) + ', ' + fixed(b.lon, 4) + '</span>', (b.lat >= 0 ? '北纬 ' : '南纬 ') + fixed(Math.abs(b.lat), 4) + '° · ' + (b.lon >= 0 ? '东经 ' : '西经 ') + fixed(Math.abs(b.lon), 4) + '°') +
-        outRow('范围', '<span class="mono">' + fixed(b.s, 3) + '…' + fixed(b.n, 3) + ', ' + fixed(b.w, 3) + '…' + fixed(b.e, 3) + '</span>', '约 ' + Math.round((b.n - b.s) * 111) + ' × ' + Math.round((b.e - b.w) * 111 * Math.cos(rad(b.lat))) + ' km') +
-        outRow('地图', '<a href="https://www.openstreetmap.org/?mlat=' + fixed(b.lat, 4) + '&amp;mlon=' + fixed(b.lon, 4) + '#map=' + ((b.n - b.s) >= 1 ? 7 : 11) + '/' + fixed(b.lat, 4) + '/' + fixed(b.lon, 4) + '" target="_blank" rel="noopener noreferrer">在 OpenStreetMap 上看 ' + icon('i-ext') + '</a>', '新窗口打开，点了才会联网')
-        : (f('grid') ? '<p class="tl-warn">网格格式应为 2、4、6 或 8 位，例如 OM89、OM89aw。</p>' : '');
+      r2.innerHTML = b ? outRow(_('中心'), '<span class="mono">' + fixed(b.lat, 4) + ', ' + fixed(b.lon, 4) + '</span>', (b.lat >= 0 ? _('北纬 ') : _('南纬 ')) + fixed(Math.abs(b.lat), 4) + '° · ' + (b.lon >= 0 ? _('东经 ') : _('西经 ')) + fixed(Math.abs(b.lon), 4) + '°') +
+        outRow(_('范围'), '<span class="mono">' + fixed(b.s, 3) + '…' + fixed(b.n, 3) + ', ' + fixed(b.w, 3) + '…' + fixed(b.e, 3) + '</span>', _('约 {0} × {1} km', [Math.round((b.n - b.s) * 111), Math.round((b.e - b.w) * 111 * Math.cos(rad(b.lat)))])) +
+        outRow(_('地图'), '<a href="https://www.openstreetmap.org/?mlat=' + fixed(b.lat, 4) + '&amp;mlon=' + fixed(b.lon, 4) + '#map=' + ((b.n - b.s) >= 1 ? 7 : 11) + '/' + fixed(b.lat, 4) + '/' + fixed(b.lon, 4) + _('" target="_blank" rel="noopener noreferrer">在 OpenStreetMap 上看 ') + icon('i-ext') + '</a>', _('新窗口打开，点了才会联网'))
+        : (f('grid') ? _('<p class="tl-warn">网格格式应为 2、4、6 或 8 位，例如 OM89、OM89aw。</p>') : '');
       pathCalc();
     }
     var pathSeq = 0;
@@ -2749,12 +2757,12 @@
       var seq = ++pathSeq;
       function show(to, label) {
         if (seq !== pathSeq) return;
-        if (!from || !to) { r3.innerHTML = '<p class="tl-hint">' + (!from ? '先填写我的网格。' : label || '输入对方网格，或已联络过、填写过网格的呼号。') + '</p>'; return; }
+        if (!from || !to) { r3.innerHTML = '<p class="tl-hint">' + (!from ? _('先填写我的网格。') : label || _('输入对方网格，或已联络过、填写过网格的呼号。')) + '</p>'; return; }
         var p = pathInfo(from, to);
         r3.innerHTML = compassSvg(p.bearing, p.long_bearing) + '<div class="tl-outs">' +
-          outRow('距离', fixed(p.km, 0) + ' km', fixed(p.km * 0.621371, 0) + ' mi') +
-          outRow('短程方位', fixed(p.bearing, 0) + '°', compass(p.bearing)) +
-          outRow('长程方位', fixed(p.long_bearing, 0) + '°', fixed(p.long_km, 0) + ' km') + (label ? '<p class="tl-hint">' + esc(label) + '</p>' : '') + '</div>';
+          outRow(_('距离'), fixed(p.km, 0) + ' km', fixed(p.km * 0.621371, 0) + ' mi') +
+          outRow(_('短程方位'), fixed(p.bearing, 0) + '°', compass(p.bearing)) +
+          outRow(_('长程方位'), fixed(p.long_bearing, 0) + '°', fixed(p.long_km, 0) + ' km') + (label ? '<p class="tl-hint">' + esc(label) + '</p>' : '') + '</div>';
       }
       var tb = gridBox(raw);
       if (tb || !raw) { show(tb); return; }
@@ -2762,24 +2770,24 @@
       if (call.length < 3) { show(null); return; }
       api('GET', '/api/lookup?call=' + encodeURIComponent(call)).then(function (r) {
         var g = r.latest && r.latest.grid;
-        if (g) show(gridBox(g), call + ' 按日志里的网格 ' + g);
-        else show(null, call + '：日志里没有网格。可以直接输入对方网格。');
+        if (g) show(gridBox(g), _('{0} 按日志里的网格 {1}', [call, g]));
+        else show(null, _('{0}：日志里没有网格。可以直接输入对方网格。', [call]));
       }).catch(function () { show(null); });
     }
     box.addEventListener('input', debounce(calc, 150));
     $('[data-geo]', box).addEventListener('click', function () {
       var msg = $('[data-geo-msg]', box);
       if (!navigator.geolocation || !window.isSecureContext) {
-        msg.textContent = '浏览器只在 HTTPS 或本机访问时允许定位。可以在手机地图里长按位置获取经纬度后填入。';
+        msg.textContent = _('浏览器只在 HTTPS 或本机访问时允许定位。可以在手机地图里长按位置获取经纬度后填入。');
         return;
       }
-      msg.textContent = '正在定位…';
+      msg.textContent = _('正在定位…');
       navigator.geolocation.getCurrentPosition(function (pos) {
         $('[name=lat]', box).value = pos.coords.latitude.toFixed(5);
         $('[name=lon]', box).value = pos.coords.longitude.toFixed(5);
-        msg.textContent = '精度约 ' + Math.round(pos.coords.accuracy) + ' m';
+        msg.textContent = _('精度约 {0} m', [Math.round(pos.coords.accuracy)]);
         calc();
-      }, function (e) { msg.textContent = '定位失败：' + (e.code === 1 ? '没有定位权限' : e.message); }, { enableHighAccuracy: true, timeout: 15000 });
+      }, function (e) { msg.textContent = _('定位失败：{0}', [e.code === 1 ? '没有定位权限' : e.message]); }, { enableHighAccuracy: true, timeout: 15000 });
     });
     calc();
   }
@@ -2788,10 +2796,10 @@
   // 天线计算：先选波段和天线类型，再看尺寸（示意图标注）；修剪计算；进阶参数收起
   var ANT_BANDS = [['160m', 1.85], ['80m', 3.6], ['40m', 7.1], ['30m', 10.12], ['20m', 14.2], ['17m', 18.12], ['15m', 21.2], ['12m', 24.94], ['10m', 28.5], ['6m', 50.2], ['2m', 145], ['70cm', 435]];
   var ANT_TYPES = [
-    ['dipole', '偶极子', '水平半波，中心馈电，最基础'], ['invv', '倒 V', '一根杆子就能架，两臂下垂'], ['gp', '1/4λ 垂直', '地网天线，全向'],
-    ['58', '5/8λ 垂直', '低仰角增益更高，需匹配'], ['efhw', '端馈半波', '一端馈电，便携常用'], ['loop', '全波环', '方框 / 三角，安静、较低噪声'], ['yagi', '3 单元八木', '定向，前向增益约 7 dBi']
+    ['dipole', _('偶极子'), _('水平半波，中心馈电，最基础')], ['invv', _('倒 V'), _('一根杆子就能架，两臂下垂')], ['gp', _('1/4λ 垂直'), _('地网天线，全向')],
+    ['58', _('5/8λ 垂直'), _('低仰角增益更高，需匹配')], ['efhw', _('端馈半波'), _('一端馈电，便携常用')], ['loop', _('全波环'), _('方框 / 三角，安静、较低噪声')], ['yagi', _('3 单元八木'), _('定向，前向增益约 7 dBi')]
   ];
-  var ANT_MAT = [['bare', '裸导线', 0.95], ['ins', '带皮导线', 0.93], ['tube', '铝管', 0.94]];
+  var ANT_MAT = [['bare', _('裸导线'), 0.95], ['ins', _('带皮导线'), 0.93], ['tube', _('铝管'), 0.94]];
   function antLen(v) { return v >= 1 ? fixed(v, 2) + ' m' : fixed(v * 100, 1) + ' cm'; }
   // 示意图（简化，不按比例）
   function antSvg(t, L) {
@@ -2799,37 +2807,37 @@
     var feed = function (x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="4" class="feed"/>'; };
     var body = {
       dipole: '<line x1="20" y1="50" x2="150" y2="50"/><line x1="170" y1="50" x2="300" y2="50"/>' + feed(160, 50) + '<line x1="160" y1="54" x2="160" y2="110" class="coax"/>' +
-        g([85, 38, '每臂 ' + antLen(L.arm)]) + g([235, 38, '每臂 ' + antLen(L.arm)]) + g([160, 128, '中心馈电（可加 1:1 巴伦）']),
+        g([85, 38, _('每臂 {0}', [antLen(L.arm)])]) + g([235, 38, _('每臂 {0}', [antLen(L.arm)])]) + g([160, 128, _('中心馈电（可加 1:1 巴伦）')]),
       invv: '<line x1="160" y1="22" x2="40" y2="100"/><line x1="160" y1="22" x2="280" y2="100"/><line x1="160" y1="22" x2="160" y2="125" class="mast"/>' + feed(160, 22) +
-        g([75, 52, '每臂 ' + antLen(L.arm), 'middle']) + g([245, 52, '每臂 ' + antLen(L.arm)]) + g([160, 140, '顶角约 90°–120°，两端离地 ≥ 2 m']),
+        g([75, 52, _('每臂 {0}', [antLen(L.arm)]), 'middle']) + g([245, 52, _('每臂 {0}', [antLen(L.arm)])]) + g([160, 140, _('顶角约 90°–120°，两端离地 ≥ 2 m')]),
       gp: '<line x1="160" y1="10" x2="160" y2="90"/><line x1="160" y1="92" x2="70" y2="130"/><line x1="160" y1="92" x2="250" y2="130"/>' + feed(160, 92) +
-        g([172, 50, '辐射体 ' + antLen(L.main), 'start']) + g([160, 148, '地网每根 ' + antLen(L.rad) + '，2–4 根，下斜约 45°（阻抗接近 50 Ω）']),
+        g([172, 50, _('辐射体 {0}', [antLen(L.main)]), 'start']) + g([160, 148, _('地网每根 {0}，2–4 根，下斜约 45°（阻抗接近 50 Ω）', [antLen(L.rad)])]),
       '58': '<line x1="160" y1="6" x2="160" y2="96"/><rect x="152" y="98" width="16" height="16" rx="3" class="coil"/><line x1="160" y1="116" x2="70" y2="132"/><line x1="160" y1="116" x2="250" y2="132"/>' +
-        g([172, 50, '辐射体 ' + antLen(L.main), 'start']) + g([176, 110, '底部匹配线圈', 'start']) + g([160, 148, '地网 4 根，每根约 1/4λ']),
+        g([172, 50, _('辐射体 {0}', [antLen(L.main)]), 'start']) + g([176, 110, _('底部匹配线圈'), 'start']) + g([160, 148, _('地网 4 根，每根约 1/4λ')]),
       efhw: '<rect x="26" y="40" width="22" height="22" rx="3" class="coil"/><line x1="48" y1="51" x2="300" y2="30"/><line x1="37" y1="62" x2="37" y2="110" class="coax"/><line x1="26" y1="62" x2="10" y2="96" class="coax"/>' +
-        g([175, 28, '辐射体 ' + antLen(L.main)]) + g([56, 82, '49:1 变压器', 'start']) + g([160, 128, '平衡线 / 地线约 ' + antLen(L.cp) + '，馈线外皮加扼流']),
+        g([175, 28, _('辐射体 {0}', [antLen(L.main)])]) + g([56, 82, _('49:1 变压器'), 'start']) + g([160, 128, _('平衡线 / 地线约 {0}，馈线外皮加扼流', [antLen(L.cp)])]),
       loop: '<rect x="100" y="14" width="120" height="100"/>' + feed(160, 114) + '<line x1="160" y1="118" x2="160" y2="140" class="coax"/>' +
-        g([160, 8, '方框每边 ' + antLen(L.main / 4)]) + g([232, 68, '周长 ' + antLen(L.main), 'start']) + g([160, 152, '三角形每边 ' + antLen(L.main / 3) + '；阻抗约 100–120 Ω，用 1/4λ 75 Ω 线匹配']),
+        g([160, 8, _('方框每边 {0}', [antLen(L.main / 4)])]) + g([232, 68, _('周长 {0}', [antLen(L.main)]), 'start']) + g([160, 152, _('三角形每边 {0}；阻抗约 100–120 Ω，用 1/4λ 75 Ω 线匹配', [antLen(L.main / 3)])]),
       yagi: '<line x1="40" y1="70" x2="280" y2="70" class="mast"/><line x1="70" y1="16" x2="70" y2="124"/><line x1="150" y1="20" x2="150" y2="120"/><line x1="240" y1="26" x2="240" y2="114"/>' + feed(150, 70) +
-        g([70, 10, '反射器 ' + antLen(L.yr)]) + g([150, 14, '振子 ' + antLen(L.yd)]) + g([240, 20, '引向器 ' + antLen(L.yi)]) +
-        g([110, 86, antLen(L.s1)]) + g([195, 86, antLen(L.s2)]) + g([160, 146, '→ 主瓣方向（引向器一侧）'])
+        g([70, 10, _('反射器 {0}', [antLen(L.yr)])]) + g([150, 14, _('振子 {0}', [antLen(L.yd)])]) + g([240, 20, _('引向器 {0}', [antLen(L.yi)])]) +
+        g([110, 86, antLen(L.s1)]) + g([195, 86, antLen(L.s2)]) + g([160, 146, _('→ 主瓣方向（引向器一侧）')])
     }[t];
-    return '<svg class="ant-svg" viewBox="0 0 320 156" role="img" aria-label="天线示意图（不按比例）">' + body + '</svg>';
+    return _('<svg class="ant-svg" viewBox="0 0 320 156" role="img" aria-label="天线示意图（不按比例）">') + body + '</svg>';
   }
   function toolAntenna(box) {
     var st = Object.assign({ t: 'dipole', m: 'bare' }, store('antTool') || {}), f0 = Log.form && toolFloat(Log.form.elements.freq.value);
     box.innerHTML =
-      '<div class="ant-bands" role="group" aria-label="波段">' + ANT_BANDS.map(function (b) { return '<button type="button" class="chip" data-ab="' + b[1] + '">' + b[0] + '</button>'; }).join('') + '</div>' +
-      '<div class="tl-grid ant-top">' + toolNum('f', '频率', 'MHz', { v: f0 || 14.2 }) +
-        '<div class="field tl-field"><span class="field-label">材料</span><div class="seg seg-sm" data-am>' + ANT_MAT.map(function (x) { return '<button type="button" role="radio" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div></div>' +
-      '<div class="ant-types" role="radiogroup" aria-label="天线类型">' + ANT_TYPES.map(function (x) {
+      _('<div class="ant-bands" role="group" aria-label="波段">') + ANT_BANDS.map(function (b) { return '<button type="button" class="chip" data-ab="' + b[1] + '">' + b[0] + '</button>'; }).join('') + '</div>' +
+      '<div class="tl-grid ant-top">' + toolNum('f', _('频率'), 'MHz', { v: f0 || 14.2 }) +
+        _('<div class="field tl-field"><span class="field-label">材料</span><div class="seg seg-sm" data-am>') + ANT_MAT.map(function (x) { return '<button type="button" role="radio" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div></div>' +
+      _('<div class="ant-types" role="radiogroup" aria-label="天线类型">') + ANT_TYPES.map(function (x) {
         return '<button type="button" role="radio" class="ant-type" data-at="' + x[0] + '"><b>' + x[1] + '</b><span>' + x[2] + '</span></button>';
       }).join('') + '</div>' +
       '<div class="ant-out" data-r="ant"></div>' +
-      '<section class="tl-sec ant-trim"><h3 class="sol-h">修剪<em>天线架好后用驻波表 / 分析仪找到驻波最低的频率</em></h3><div class="tl-grid">' + toolNum('fm', '实测谐振在', 'MHz', { ph: '例如 13.95' }) + '</div><div data-r="trim"></div></section>' +
-      '<details class="tl-more"><summary>波长表、同轴线电长度、缩短系数</summary><div class="tl-grid">' +
-        toolNum('k', '缩短系数', '按材料自动', {}) + toolNum('vf', '同轴线速度因子', '', { v: 0.66 }) + '</div><p class="tl-hint">速度因子：实心 PE 约 0.66，发泡约 0.82，以电缆规格为准。</p><div class="tl-cards" data-r="more"></div></details>' +
-      '<p class="tl-note">按经典公式算出的起始尺寸，实际长度受线径、架设高度和周围物体影响：先留几厘米余量，再按“修剪”结果逐步剪短。</p>';
+      _('<section class="tl-sec ant-trim"><h3 class="sol-h">修剪<em>天线架好后用驻波表 / 分析仪找到驻波最低的频率</em></h3><div class="tl-grid">') + toolNum('fm', _('实测谐振在'), 'MHz', { ph: _('例如 13.95') }) + '</div><div data-r="trim"></div></section>' +
+      _('<details class="tl-more"><summary>波长表、同轴线电长度、缩短系数</summary><div class="tl-grid">') +
+        toolNum('k', _('缩短系数'), _('按材料自动'), {}) + toolNum('vf', _('同轴线速度因子'), '', { v: 0.66 }) + _('</div><p class="tl-hint">速度因子：实心 PE 约 0.66，发泡约 0.82，以电缆规格为准。</p><div class="tl-cards" data-r="more"></div></details>') +
+      _('<p class="tl-note">按经典公式算出的起始尺寸，实际长度受线径、架设高度和周围物体影响：先留几厘米余量，再按“修剪”结果逐步剪短。</p>');
     var q = function (n) { return $('[name="' + n + '"]', box); };
     function kVal() { var v = toolFloat(q('k').value); return v > 0 && v <= 1.2 ? v : ANT_MAT.filter(function (x) { return x[0] === st.m; })[0][2]; }
     function dims(f) {
@@ -2845,24 +2853,24 @@
       var f = toolFloat(q('f').value), out = $('[data-r="ant"]', box);
       $$('[data-ab]', box).forEach(function (b) { b.classList.toggle('on', f != null && Math.abs(+b.getAttribute('data-ab') - f) < 1e-6); });
       q('k').placeholder = String(ANT_MAT.filter(function (x) { return x[0] === st.m; })[0][2]);
-      if (!f || f <= 0 || f > 3000) { out.innerHTML = '<p class="tl-warn">请输入有效的频率（MHz）。</p>'; $('[data-r="trim"]', box).innerHTML = ''; return; }
+      if (!f || f <= 0 || f > 3000) { out.innerHTML = _('<p class="tl-warn">请输入有效的频率（MHz）。</p>'); $('[data-r="trim"]', box).innerHTML = ''; return; }
       var d = dims(f), L = d.L, A = d.A, name = ANT_TYPES.filter(function (x) { return x[0] === st.t; })[0][1];
-      var key = { dipole: ['总长', L.main], invv: ['总长', L.main], gp: ['辐射体', L.main], '58': ['辐射体', L.main], efhw: ['辐射体', L.main], loop: ['周长', L.main], yagi: ['振子', L.main] }[st.t];
+      var key = { dipole: [_('总长'), L.main], invv: [_('总长'), L.main], gp: [_('辐射体'), L.main], '58': [_('辐射体'), L.main], efhw: [_('辐射体'), L.main], loop: [_('周长'), L.main], yagi: [_('振子'), L.main] }[st.t];
       out.innerHTML = '<div class="ant-main"><div class="ant-big"><span>' + name + ' · ' + fixed(f, f < 100 ? 3 : 1) + ' MHz</span><b>' + antLen(key[1]) + '</b><em>' + key[0] + '</em></div>' + antSvg(st.t, L) + '</div>';
       trim();
       $('[data-r="more"]', box).innerHTML =
-        '<div class="tl-card"><h3 class="tl-card-h">波长</h3>' + [['全波长 λ', A.lambda], ['3/4 λ', A.l34], ['5/8 λ', A.l58], ['1/2 λ', A.l12], ['1/4 λ', A.l14]].map(function (x) { return outRow(x[0], antLen(x[1])); }).join('') + '<p class="tl-hint">自由空间波长，未乘缩短系数。</p></div>' +
-        '<div class="tl-card"><h3 class="tl-card-h">同轴线电长度</h3>' + outRow('λ/4 段', antLen(A.coaxQuarter)) + outRow('λ/2 段', antLen(A.coaxHalf)) + '<p class="tl-hint">用于 1/4 波长阻抗变换、短截线和巴伦，已乘速度因子。</p></div>';
+        _('<div class="tl-card"><h3 class="tl-card-h">波长</h3>') + [[_('全波长 λ'), A.lambda], ['3/4 λ', A.l34], ['5/8 λ', A.l58], ['1/2 λ', A.l12], ['1/4 λ', A.l14]].map(function (x) { return outRow(x[0], antLen(x[1])); }).join('') + _('<p class="tl-hint">自由空间波长，未乘缩短系数。</p></div>') +
+        _('<div class="tl-card"><h3 class="tl-card-h">同轴线电长度</h3>') + outRow(_('λ/4 段'), antLen(A.coaxQuarter)) + outRow(_('λ/2 段'), antLen(A.coaxHalf)) + _('<p class="tl-hint">用于 1/4 波长阻抗变换、短截线和巴伦，已乘速度因子。</p></div>');
     }
     function trim() {
       var f = toolFloat(q('f').value), fm = toolFloat(q('fm').value), r = $('[data-r="trim"]', box);
-      if (!f || !fm || fm <= 0) { r.innerHTML = '<p class="tl-hint">填上实测谐振频率，就能算出要剪短还是加长多少。</p>'; return; }
+      if (!f || !fm || fm <= 0) { r.innerHTML = _('<p class="tl-hint">填上实测谐振频率，就能算出要剪短还是加长多少。</p>'); return; }
       var L = dims(f).L.main, nl = QSOCalc.trim(L, fm, f), dl = nl - L, per = st.t === 'dipole' || st.t === 'invv';
       var cm = function (v) { return fixed(Math.abs(v) * 100, 1) + ' cm'; };
-      r.innerHTML = '<p class="ant-trim-res">' + (Math.abs(dl) < 0.001 ? '已经在目标频率上，不用调。' :
-        (dl < 0 ? '谐振偏低（天线偏长），' : '谐振偏高（天线偏短），') + (per ? '每臂' : '') + '<b>' + (dl < 0 ? '剪短 ' : '加长 ') + cm(per ? dl / 2 : dl) + '</b>' +
-        (per ? '（总共 ' + cm(dl) + '）' : '') + '，改到约 ' + antLen(nl) + '。') + (st.t === 'yagi' ? '八木的三个单元按同样比例调整。' : '') + '</p>' +
-        '<p class="tl-hint">一次剪掉算出来的七八成，再测一次，避免剪过头。</p>';
+      r.innerHTML = '<p class="ant-trim-res">' + (Math.abs(dl) < 0.001 ? _('已经在目标频率上，不用调。') :
+        (dl < 0 ? _('谐振偏低（天线偏长），') : _('谐振偏高（天线偏短），')) + (per ? _('每臂') : '') + '<b>' + (dl < 0 ? _('剪短 ') : _('加长 ')) + cm(per ? dl / 2 : dl) + '</b>' +
+        (per ? _('（总共 {0}）', [cm(dl)]) : '') + _('，改到约 ') + antLen(nl) + '。') + (st.t === 'yagi' ? _('八木的三个单元按同样比例调整。') : '') + '</p>' +
+        _('<p class="tl-hint">一次剪掉算出来的七八成，再测一次，避免剪过头。</p>');
     }
     box.addEventListener('click', function (e) {
       var t;
@@ -2878,11 +2886,11 @@
   var CABLES = QSOCalc.CABLES;   // 典型衰减（dB/100m），以厂家数据为准
   // 驻波与功率：三个标签页（驻波 / 馈线 / 功率与 S 表），每页只有几个输入，结果配一句白话结论
   function swrVerdict(swr) {
-    if (!isFinite(swr)) return ['bad', '全反射：天线断路或短路，不要发射'];
-    if (swr <= 1.5) return ['good', '很好，可以放心发射'];
-    if (swr <= 2) return ['ok', '可以用；多数电台满功率无压力，有条件再调一调'];
-    if (swr <= 3) return ['warn', '偏高：电台可能自动降功率，建议调天线或用天调'];
-    return ['bad', '太高：先检查天线、馈线和接头，别大功率发射'];
+    if (!isFinite(swr)) return ['bad', _('全反射：天线断路或短路，不要发射')];
+    if (swr <= 1.5) return ['good', _('很好，可以放心发射')];
+    if (swr <= 2) return ['ok', _('可以用；多数电台满功率无压力，有条件再调一调')];
+    if (swr <= 3) return ['warn', _('偏高：电台可能自动降功率，建议调天线或用天调')];
+    return ['bad', _('太高：先检查天线、馈线和接头，别大功率发射')];
   }
   function swrScale(swr) {
     var pos = !isFinite(swr) ? 100 : Math.min(100, Math.max(0, (swr - 1) / 2 * 100));
@@ -2893,29 +2901,29 @@
     var groups = [];
     CABLES.forEach(function (c, i) { var g = groups.filter(function (x) { return x.name === c.g; })[0]; if (!g) groups.push(g = { name: c.g, items: [] }); g.items.push(i); });
     box.innerHTML =
-      '<div class="seg tl-tabs" role="tablist" data-tabs>' + [['swr', '驻波'], ['feed', '馈线损耗'], ['pwr', '功率与 S 表']].map(function (t) {
+      '<div class="seg tl-tabs" role="tablist" data-tabs>' + [['swr', _('驻波')], ['feed', _('馈线损耗')], ['pwr', _('功率与 S 表')]].map(function (t) {
         return '<button type="button" role="tab" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       // ---- 驻波
       '<div class="tl-pane" data-pane="swr">' +
-        '<div class="field tl-field"><span class="field-label">我知道的是</span><div class="seg seg-sm" data-inp>' + [['swr', '驻波比'], ['pwr', '正向 / 反向功率'], ['rl', '回波损耗']].map(function (x) {
+        _('<div class="field tl-field"><span class="field-label">我知道的是</span><div class="seg seg-sm" data-inp>') + [['swr', _('驻波比')], ['pwr', _('正向 / 反向功率')], ['rl', _('回波损耗')]].map(function (x) {
           return '<button type="button" role="radio" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
-        '<div class="tl-grid" data-inp-f="swr">' + toolNum('swr', '驻波比 SWR', ': 1', { v: '1.5' }) + toolNum('pw', '发射功率（可选）', 'W', { v: 100 }) + '</div>' +
-        '<div class="tl-grid" data-inp-f="pwr">' + toolNum('pf', '正向功率', 'W', { v: 100 }) + toolNum('pr', '反向功率', 'W', { v: 4 }) + '</div>' +
-        '<div class="tl-grid" data-inp-f="rl">' + toolNum('rl', '回波损耗', 'dB', { v: 14 }) + toolNum('pw2', '发射功率（可选）', 'W', { v: 100 }) + '</div>' +
+        '<div class="tl-grid" data-inp-f="swr">' + toolNum('swr', _('驻波比 SWR'), ': 1', { v: '1.5' }) + toolNum('pw', _('发射功率（可选）'), 'W', { v: 100 }) + '</div>' +
+        '<div class="tl-grid" data-inp-f="pwr">' + toolNum('pf', _('正向功率'), 'W', { v: 100 }) + toolNum('pr', _('反向功率'), 'W', { v: 4 }) + '</div>' +
+        '<div class="tl-grid" data-inp-f="rl">' + toolNum('rl', _('回波损耗'), 'dB', { v: 14 }) + toolNum('pw2', _('发射功率（可选）'), 'W', { v: 100 }) + '</div>' +
         '<div data-r="swr"></div></div>' +
       // ---- 馈线
       '<div class="tl-pane" data-pane="feed">' +
-        '<div class="tl-grid"><label class="field tl-field span-2"><span class="field-label">电缆</span><select class="input select" name="cable">' +
+        _('<div class="tl-grid"><label class="field tl-field span-2"><span class="field-label">电缆</span><select class="input select" name="cable">') +
           groups.map(function (g) { return '<optgroup label="' + esc(g.name) + '">' + g.items.map(function (i) { return '<option value="' + i + '">' + esc(CABLES[i].n) + '</option>'; }).join('') + '</optgroup>'; }).join('') +
-        '</select></label>' + toolNum('len', '长度', 'm', { v: 20 }) + toolNum('cf', '频率', 'MHz', { v: f0 || 145 }) + toolNum('pin', '发射功率', 'W', { v: 50 }) + toolNum('cswr', '天线端驻波（可选）', ': 1', { ph: '例如 1.8' }) + '</div>' +
+        '</select></label>' + toolNum('len', _('长度'), 'm', { v: 20 }) + toolNum('cf', _('频率'), 'MHz', { v: f0 || 145 }) + toolNum('pin', _('发射功率'), 'W', { v: 50 }) + toolNum('cswr', _('天线端驻波（可选）'), ': 1', { ph: _('例如 1.8') }) + '</div>' +
         '<div data-r="feed"></div>' +
-        '<details class="tl-more" data-cmp><summary>同样长度、频率下各种电缆对比</summary><div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table" data-r="cmp"></table></div></details>' +
-        '<p class="tl-note">衰减按厂家典型数据估算，未计入接头；国产型号对应关系大致如此，以实际规格书为准。驻波会让馈线额外损耗一些，而且馈线越长越“美化”驻波：电台那头看到的比天线端低。</p></div>' +
+        _('<details class="tl-more" data-cmp><summary>同样长度、频率下各种电缆对比</summary><div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table" data-r="cmp"></table></div></details>') +
+        _('<p class="tl-note">衰减按厂家典型数据估算，未计入接头；国产型号对应关系大致如此，以实际规格书为准。驻波会让馈线额外损耗一些，而且馈线越长越“美化”驻波：电台那头看到的比天线端低。</p></div>') +
       // ---- 功率与 S 表
       '<div class="tl-pane" data-pane="pwr">' +
-        '<h3 class="sol-h">功率单位<em>任填一项，其余自动换算</em></h3><div class="tl-grid tl-4">' + toolNum('w', '功率', 'W', { v: 100 }) + toolNum('mw', '功率', 'mW') + toolNum('dbm', '功率', 'dBm') + toolNum('dbw', '功率', 'dBW') + '</div>' +
-        '<h3 class="sol-h">S 表</h3><div class="tl-grid">' + toolNum('sdbm', '信号电平', 'dBm', { v: -73 }) +
-          '<div class="field tl-field"><span class="field-label">频段</span><div class="seg seg-sm" data-sband><button type="button" role="radio" data-v="hf" aria-checked="true">短波</button><button type="button" role="radio" data-v="vhf" aria-checked="false">超短波</button></div></div>' +
+        _('<h3 class="sol-h">功率单位<em>任填一项，其余自动换算</em></h3><div class="tl-grid tl-4">') + toolNum('w', _('功率'), 'W', { v: 100 }) + toolNum('mw', _('功率'), 'mW') + toolNum('dbm', _('功率'), 'dBm') + toolNum('dbw', _('功率'), 'dBW') + '</div>' +
+        _('<h3 class="sol-h">S 表</h3><div class="tl-grid">') + toolNum('sdbm', _('信号电平'), 'dBm', { v: -73 }) +
+          _('<div class="field tl-field"><span class="field-label">频段</span><div class="seg seg-sm" data-sband><button type="button" role="radio" data-v="hf" aria-checked="true">短波</button><button type="button" role="radio" data-v="vhf" aria-checked="false">超短波</button></div></div>') +
         '</div><div data-r="s5"></div></div>';
     var q = function (n) { return $('[name="' + n + '"]', box); };
     function show() {
@@ -2930,23 +2938,23 @@
       if (st.inp === 'swr') { var v = toolFloat(q('swr').value); if (v >= 1) g = QSOCalc.swrToGamma(v); pw = toolFloat(q('pw').value); }
       if (st.inp === 'rl') { var l = toolFloat(q('rl').value); if (l >= 0) g = QSOCalc.rlToGamma(l); pw = toolFloat(q('pw2').value); }
       if (st.inp === 'pwr') { var pf = toolFloat(q('pf').value), pr = toolFloat(q('pr').value); if (pf > 0 && pr >= 0 && pr < pf) { g = Math.sqrt(pr / pf); pw = pf; } else if (pf > 0 && pr >= pf) g = 1; }
-      if (g == null) { r.innerHTML = '<p class="tl-hint">' + (st.inp === 'pwr' ? '反向功率应小于正向功率。' : '请输入有效数值（驻波比 ≥ 1）。') + '</p>'; return; }
+      if (g == null) { r.innerHTML = '<p class="tl-hint">' + (st.inp === 'pwr' ? _('反向功率应小于正向功率。') : _('请输入有效数值（驻波比 ≥ 1）。')) + '</p>'; return; }
       var R = QSOCalc.fromGamma(g), v2 = swrVerdict(R.swr), inf = function (v, d) { return isFinite(v) ? fixed(v, d) : '∞'; };
       r.innerHTML = '<div class="swr-big ' + v2[0] + '"><b>' + (isFinite(R.swr) ? fixed(R.swr, 2) : '∞') + ' : 1</b><span>' + v2[1] + '</span></div>' + swrScale(R.swr) +
-        '<div class="tl-result">' + outRow('回波损耗', inf(R.rl, 1) + ' dB') + outRow('反射系数 |Γ|', fixed(g, 3)) + outRow('反射功率', fixed(R.refl, 1) + '%', pw > 0 ? '约 ' + fixed(pw * R.refl / 100, 1) + ' W' : '') +
-        outRow('失配损耗', isFinite(R.mismatch) ? fixed(R.mismatch, 2) + ' dB' : '—', pw > 0 && isFinite(R.mismatch) ? '约 ' + fixed(pw * R.delivered / 100, 1) + ' W 进入天线（不计馈线损耗）' : '') + '</div>';
+        '<div class="tl-result">' + outRow(_('回波损耗'), inf(R.rl, 1) + ' dB') + outRow(_('反射系数 |Γ|'), fixed(g, 3)) + outRow(_('反射功率'), fixed(R.refl, 1) + '%', pw > 0 ? _('约 {0} W', [fixed(pw * R.refl / 100, 1)]) : '') +
+        outRow(_('失配损耗'), isFinite(R.mismatch) ? fixed(R.mismatch, 2) + ' dB' : '—', pw > 0 && isFinite(R.mismatch) ? _('约 {0} W 进入天线（不计馈线损耗）', [fixed(pw * R.delivered / 100, 1)]) : '') + '</div>';
     }
     function feed() {
       var c = CABLES[+q('cable').value] || CABLES[0], len = toolFloat(q('len').value), f = toolFloat(q('cf').value), pin = toolFloat(q('pin').value), sw = toolFloat(q('cswr').value), r = $('[data-r="feed"]', box);
-      if (!len || len <= 0 || !f || f <= 0) { r.innerHTML = '<p class="tl-hint">输入长度与频率。</p>'; return; }
+      if (!len || len <= 0 || !f || f <= 0) { r.innerHTML = _('<p class="tl-hint">输入长度与频率。</p>'); return; }
       var R = QSOCalc.cableLoss(c, len, f, pin, sw > 1 ? sw : null);
       r.innerHTML = '<div class="swr-big ' + (R.total < 1 ? 'good' : R.total < 3 ? 'ok' : 'warn') + '"><b>' + fixed(R.total, 2) + ' dB</b><span>' +
-        (R.out != null ? '发 ' + fixed(pin, 0) + ' W，到天线约 ' + fixed(R.out, 1) + ' W（损失 ' + fixed(R.lostPct, 0) + '%）' : '损失 ' + fixed(R.lostPct, 0) + '% 功率') + '</span></div>' +
-        '<div class="tl-result">' + outRow('每 100 m', fixed(R.per100, 2) + ' dB', c.z + ' Ω · 速度因子 ' + c.vf) +
-        (R.swrRig ? outRow('驻波额外损耗', fixed(R.extra, 2) + ' dB') + outRow('电台端看到的驻波', fixed(R.swrRig, 2) + ' : 1', '天线端是 ' + fixed(sw, 2) + ' : 1') : '') +
-        (c.z !== 50 ? '<p class="tl-warn">这是 ' + c.z + ' Ω 线，接 50 Ω 电台和天线需要匹配（或用作阻抗变换段）。</p>' : '') + '</div>';
+        (R.out != null ? _('发 {0} W，到天线约 {1} W（损失 {2}%）', [fixed(pin, 0), fixed(R.out, 1), fixed(R.lostPct, 0)]) : _('损失 {0}% 功率', [fixed(R.lostPct, 0)])) + '</span></div>' +
+        '<div class="tl-result">' + outRow(_('每 100 m'), fixed(R.per100, 2) + ' dB', _('{0} Ω · 速度因子 {1}', [c.z, c.vf])) +
+        (R.swrRig ? outRow(_('驻波额外损耗'), fixed(R.extra, 2) + ' dB') + outRow(_('电台端看到的驻波'), fixed(R.swrRig, 2) + ' : 1', _('天线端是 {0} : 1', [fixed(sw, 2)])) : '') +
+        (c.z !== 50 ? _('<p class="tl-warn">这是 ') + c.z + _(' Ω 线，接 50 Ω 电台和天线需要匹配（或用作阻抗变换段）。</p>') : '') + '</div>';
       var rows = CABLES.map(function (x, i) { return { i: i, x: x, R: QSOCalc.cableLoss(x, len, f, pin) }; }).filter(function (o) { return o.x.z === 50; }).sort(function (a, b) { return a.R.loss - b.R.loss; });
-      $('[data-r="cmp"]', box).innerHTML = '<thead><tr><th>电缆</th><th>损耗</th><th>到天线</th></tr></thead><tbody>' + rows.map(function (o) {
+      $('[data-r="cmp"]', box).innerHTML = _('<thead><tr><th>电缆</th><th>损耗</th><th>到天线</th></tr></thead><tbody>') + rows.map(function (o) {
         return '<tr' + (o.i === +q('cable').value ? ' class="hit"' : '') + '><td>' + esc(o.x.n) + '</td><td class="num">' + fixed(o.R.loss, 2) + ' dB</td><td class="num">' + (o.R.out != null ? fixed(o.R.out, 1) + ' W' : fixed(100 - o.R.lostPct, 0) + '%') + '</td></tr>';
       }).join('') + '</tbody>';
     }
@@ -2967,7 +2975,7 @@
       var v = toolFloat(q('sdbm').value), hf = $('[data-sband] [aria-checked="true"]', box).getAttribute('data-v') === 'hf', r = $('[data-r="s5"]', box);
       if (v == null) { r.innerHTML = ''; return; }
       var R = QSOCalc.sMeter(v, hf), uv = R.microvolts;
-      r.innerHTML = '<div class="tl-result">' + outRow('S 表读数', R.text, (hf ? '短波' : '超短波') + ' S9 = ' + R.s9 + ' dBm，每级 6 dB') + outRow('50 Ω 电压', uv >= 1 ? fixed(uv, 2) + ' µV' : fixed(uv * 1000, 1) + ' nV') + '</div>';
+      r.innerHTML = '<div class="tl-result">' + outRow(_('S 表读数'), R.text, _('{0} S9 = {1} dBm，每级 6 dB', [hf ? '短波' : '超短波', R.s9])) + outRow(_('50 Ω 电压'), uv >= 1 ? fixed(uv, 2) + ' µV' : fixed(uv * 1000, 1) + ' nV') + '</div>';
     }
     box.addEventListener('click', function (e) {
       var t;
@@ -2991,12 +2999,12 @@
   // ---------------------------------------------------------------- 波段速查
   // 范围按国际业余业务划分与国内常见执照核定频率整理；国内以主管部门规定和执照为准
   var BANDPLAN = [
-    ['160m', 1.8, 2.0, '1.840', '', ''], ['80m', 3.5, 3.9, '3.573', '3.575', '国际划分到 4.0 MHz，国内常见为 3.5–3.9 MHz'],
-    ['60m', 5.3515, 5.3665, '5.357', '', '部分国家开放，国内请以规定为准'], ['40m', 7.0, 7.2, '7.074', '7.0475', '国际划分 7.0–7.3 MHz（各区不同）'],
-    ['30m', 10.1, 10.15, '10.136', '10.140', '只用于 CW 和窄带数字模式'], ['20m', 14.0, 14.35, '14.074', '14.080', ''],
+    ['160m', 1.8, 2.0, '1.840', '', ''], ['80m', 3.5, 3.9, '3.573', '3.575', _('国际划分到 4.0 MHz，国内常见为 3.5–3.9 MHz')],
+    ['60m', 5.3515, 5.3665, '5.357', '', _('部分国家开放，国内请以规定为准')], ['40m', 7.0, 7.2, '7.074', '7.0475', _('国际划分 7.0–7.3 MHz（各区不同）')],
+    ['30m', 10.1, 10.15, '10.136', '10.140', _('只用于 CW 和窄带数字模式')], ['20m', 14.0, 14.35, '14.074', '14.080', ''],
     ['17m', 18.068, 18.168, '18.100', '18.104', ''], ['15m', 21.0, 21.45, '21.074', '21.140', ''], ['12m', 24.89, 24.99, '24.915', '24.919', ''],
-    ['10m', 28.0, 29.7, '28.074', '28.180', '29.3–29.51 MHz 常用于卫星下行'], ['6m', 50.0, 54.0, '50.313', '50.318', ''],
-    ['2m', 144.0, 148.0, '144.174', '', '145.8–146.0 MHz 为卫星业务段'], ['70cm', 430.0, 440.0, '', '', '435–438 MHz 为卫星业务段；国际划分为 420–450 MHz'],
+    ['10m', 28.0, 29.7, '28.074', '28.180', _('29.3–29.51 MHz 常用于卫星下行')], ['6m', 50.0, 54.0, '50.313', '50.318', ''],
+    ['2m', 144.0, 148.0, '144.174', '', _('145.8–146.0 MHz 为卫星业务段')], ['70cm', 430.0, 440.0, '', '', _('435–438 MHz 为卫星业务段；国际划分为 420–450 MHz')],
     ['23cm', 1240.0, 1300.0, '', '', ''], ['13cm', 2300.0, 2450.0, '', '', ''], ['6cm', 5650.0, 5850.0, '', '', ''], ['3cm', 10000.0, 10500.0, '', '', '']
   ];
   function classLimit(cls, f) {
@@ -3010,25 +3018,25 @@
   function toolBands(box) {
     var my = ((App.settings.me || {}).license || {});
     var mine = my.minor ? 'MINOR' : my['class'] || '';
-    var cols = [['A', 'A 类'], ['B', 'B 类'], ['B_OLD', 'B 类（旧）'], ['C', 'C 类']];
-    box.innerHTML = '<section class="tl-sec"><div class="tl-grid">' + toolNum('qf', '按频率查询', 'MHz', { ph: '例如 14.074、439.46' }) + '</div><div class="tl-result" data-r="bq"></div></section>' +
-      '<div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table bandplan"><thead><tr><th>波段</th><th>频率范围 MHz</th>' +
-      cols.map(function (c) { return '<th class="lim' + (c[0] === mine ? ' mine' : '') + '">' + c[1] + (c[0] === mine ? '<em>你</em>' : '') + '</th>'; }).join('') +
-      '<th>FT8 / FT4</th><th>说明</th></tr></thead><tbody>' + BANDPLAN.map(function (b) {
+    var cols = [['A', _('A 类')], ['B', _('B 类')], ['B_OLD', _('B 类（旧）')], ['C', _('C 类')]];
+    box.innerHTML = '<section class="tl-sec"><div class="tl-grid">' + toolNum('qf', _('按频率查询'), 'MHz', { ph: _('例如 14.074、439.46') }) + '</div><div class="tl-result" data-r="bq"></div></section>' +
+      _('<div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table bandplan"><thead><tr><th>波段</th><th>频率范围 MHz</th>') +
+      cols.map(function (c) { return '<th class="lim' + (c[0] === mine ? ' mine' : '') + '">' + c[1] + (c[0] === mine ? _('<em>你</em>') : '') + '</th>'; }).join('') +
+      _('<th>FT8 / FT4</th><th>说明</th></tr></thead><tbody>') + BANDPLAN.map(function (b) {
         return '<tr data-band="' + b[0] + '"><th scope="row" class="mono">' + b[0] + '</th><td class="mono">' + b[1] + ' – ' + b[2] + '</td>' +
-          cols.map(function (c) { var l = classLimit(c[0], b[1]); return '<td class="lim' + (l ? '' : ' no') + (c[0] === mine ? ' mine' : '') + '">' + (l || '不可发射') + '</td>'; }).join('') +
+          cols.map(function (c) { var l = classLimit(c[0], b[1]); return '<td class="lim' + (l ? '' : ' no') + (c[0] === mine ? ' mine' : '') + '">' + (l || _('不可发射')) + '</td>'; }).join('') +
           '<td class="mono">' + (b[3] || '—') + (b[4] ? ' / ' + b[4] : '') + '</td><td class="note">' + esc(b[5]) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
-      '<p class="tl-note">功率上限按《业余无线电台管理办法》（工信部令第 67 号）：A 类只能在 30–3000 MHz 发射，不大于 25 W；B 类 30 MHz 以下小于 15 W（2024-03-01 前取得的 B 类不大于 100 W）；C 类 30 MHz 以下不大于 1000 W；30 MHz 以上均不大于 25 W；未成年人按 A 类范围。频率范围为常见划分，国内具体频段以《中华人民共和国无线电频率划分规定》和你的电台执照核定为准。FT8 / FT4 为 WSJT-X 默认拨号频率（USB）。</p>';
+      _('<p class="tl-note">功率上限按《业余无线电台管理办法》（工信部令第 67 号）：A 类只能在 30–3000 MHz 发射，不大于 25 W；B 类 30 MHz 以下小于 15 W（2024-03-01 前取得的 B 类不大于 100 W）；C 类 30 MHz 以下不大于 1000 W；30 MHz 以上均不大于 25 W；未成年人按 A 类范围。频率范围为常见划分，国内具体频段以《中华人民共和国无线电频率划分规定》和你的电台执照核定为准。FT8 / FT4 为 WSJT-X 默认拨号频率（USB）。</p>');
     $('[name=qf]', box).addEventListener('input', debounce(function () {
       var f = toolFloat(this.value), r = $('[data-r="bq"]', box);
       $$('tr.hit', box).forEach(function (t) { t.classList.remove('hit'); });
       if (f == null) { r.innerHTML = ''; return; }
       var b = BANDPLAN.filter(function (x) { return f >= x[1] && f <= x[2]; })[0];
-      if (!b) { r.innerHTML = '<p class="tl-warn">' + esc(String(f)) + ' MHz 不在常见业余波段内。</p>'; return; }
+      if (!b) { r.innerHTML = '<p class="tl-warn">' + esc(String(f)) + _(' MHz 不在常见业余波段内。</p>'); return; }
       var row = $('[data-band="' + b[0] + '"]', box); row.classList.add('hit'); scrollIntoViewSoft(row, 'nearest');
-      r.innerHTML = '<div class="tl-big mono">' + b[0] + '</div>' + cols.map(function (c) { return outRow(c[1], classLimit(c[0], f) || '不可发射'); }).join('') +
-        (mine ? outRow('你的证书', '<b>' + (classLimit(mine, f) || '不可发射') + '</b>') : '');
+      r.innerHTML = '<div class="tl-big mono">' + b[0] + '</div>' + cols.map(function (c) { return outRow(c[1], classLimit(c[0], f) || _('不可发射')); }).join('') +
+        (mine ? outRow(_('你的证书'), '<b>' + (classLimit(mine, f) || _('不可发射')) + '</b>') : '');
     }, 150));
   }
 
@@ -3074,14 +3082,14 @@
   function toolGray(box) {
     var mine = myGrid();
     box.innerHTML = '<div class="map-wrap gray-map" data-r="gmap"></div>' +
-      '<div class="gray-legend"><span><i class="lg day"></i>白天</span><span><i class="lg tw"></i>晨昏（灰线）</span><span><i class="lg nt"></i>夜间</span><span><i class="lg sun"></i>太阳直射点</span><span><i class="lg moon"></i>月下点</span><span class="gray-time" data-r="gtime"></span></div>' +
-      '<section class="tl-sec"><div class="tl-grid">' + toolText('ga', '我的网格', { v: mine, ph: 'OM89', max: 8 }) + toolText('gb', '对方网格（可选）', { ph: 'JO62', max: 8 }) + '</div>' +
+      _('<div class="gray-legend"><span><i class="lg day"></i>白天</span><span><i class="lg tw"></i>晨昏（灰线）</span><span><i class="lg nt"></i>夜间</span><span><i class="lg sun"></i>太阳直射点</span><span><i class="lg moon"></i>月下点</span><span class="gray-time" data-r="gtime"></span></div>') +
+      '<section class="tl-sec"><div class="tl-grid">' + toolText('ga', _('我的网格'), { v: mine, ph: 'OM89', max: 8 }) + toolText('gb', _('对方网格（可选）'), { ph: 'JO62', max: 8 }) + '</div>' +
       '<div class="tl-cards" data-r="gsun"></div></section>' +
-      '<p class="tl-note">灰线（晨昏线）附近 D 层吸收弱，低波段（160 / 80 / 40 m）远距离通联的机会更好。双方同时处在日出或日落前后时最理想。示意图，只画陆地轮廓，不含国界。</p>' +
-      '<section class="tl-sec"><h3 class="sol-h">月亮与 EME（月面反射）</h3><div class="tl-grid">' + toolNum('gf', '频率', 'MHz', { v: emeFreq(), ph: '144.1' }) + toolNum('gm', '最低仰角', '°', { v: '10', ph: '10' }) + '</div>' +
+      _('<p class="tl-note">灰线（晨昏线）附近 D 层吸收弱，低波段（160 / 80 / 40 m）远距离通联的机会更好。双方同时处在日出或日落前后时最理想。示意图，只画陆地轮廓，不含国界。</p>') +
+      _('<section class="tl-sec"><h3 class="sol-h">月亮与 EME（月面反射）</h3><div class="tl-grid">') + toolNum('gf', _('频率'), 'MHz', { v: emeFreq(), ph: '144.1' }) + toolNum('gm', _('最低仰角'), '°', { v: '10', ph: '10' }) + '</div>' +
       '<div class="tl-cards" data-r="gmoon"></div><div data-r="gwin"></div></section>' +
-      '<details class="tl-note tl-fold"><summary>EME 怎么约、怎么发</summary><p>EME 常见做法：双方约好先后发射（例如 144 MHz 常按约定由东边的台先发 2 分钟、430 MHz 由西边的台先发 2.5 分钟，具体以对方或网上约定为准）；报告用 T（能听出信号）、M（抄到部分呼号）、O（双方呼号都抄到）、RO、RRR；144 MHz 的 JT65 / Q65 等数字模式多在 144.100–144.160 MHz。' +
-      '月亮位置为低精度计算（误差约 0.2° 以内），劣化、天空噪声为粗估，只作安排时间参考。</p></details>';
+      _('<details class="tl-note tl-fold"><summary>EME 怎么约、怎么发</summary><p>EME 常见做法：双方约好先后发射（例如 144 MHz 常按约定由东边的台先发 2 分钟、430 MHz 由西边的台先发 2.5 分钟，具体以对方或网上约定为准）；报告用 T（能听出信号）、M（抄到部分呼号）、O（双方呼号都抄到）、RO、RRR；144 MHz 的 JT65 / Q65 等数字模式多在 144.100–144.160 MHz。') +
+      _('月亮位置为低精度计算（误差约 0.2° 以内），劣化、天空噪声为粗估，只作安排时间参考。</p></details>');
     function emeFreq() {
       var f = parseFloat(Log.form && Log.form.elements.freq ? Log.form.elements.freq.value : '');
       return f >= 50 ? String(f) : '144.1';   // 记录页的频率在 VHF 以上就直接用
@@ -3094,60 +3102,60 @@
       if (w) {
         var a = gridBox($('[name=ga]', box).value), b = gridBox($('[name=gb]', box).value);
         var marks = [a, b].map(function (p, i) { return p ? '<g transform="translate(' + p.lon + ' ' + (-p.lat) + ')" class="gm ' + (i ? 'other' : 'me') + '"><circle r="2.6"/><circle r="1.1" class="c"/></g>' : ''; }).join('');
-        map.innerHTML = '<svg viewBox="-180 -84 360 144" role="img" aria-label="昼夜分布图">' +
+        map.innerHTML = _('<svg viewBox="-180 -84 360 144" role="img" aria-label="昼夜分布图">') +
           '<rect x="-180" y="-90" width="360" height="180" class="sea"/>' +
           '<path class="land" id="gland" d="' + w.land + '" stroke-width=".25"/><use href="#gland" xlink:href="#gland" class="land" x="-360"/><use href="#gland" xlink:href="#gland" class="land" x="360"/>' +
           '<path class="night n1" d="' + nightPath(sun, 0) + '"/><path class="night n2" d="' + nightPath(sun, -6) + '"/><path class="night n3" d="' + nightPath(sun, -12) + '"/>' +
           '<path class="term" d="' + nightPath(sun, 0).replace(/^M-180 -?\d+L/, 'M').replace(/L180 -?\d+Z$/, '') + '" stroke-width=".5"/>' +
           '<g transform="translate(' + sun.lon.toFixed(2) + ' ' + (-sun.dec).toFixed(2) + ')" class="sunmark"><circle r="4.2"/><circle r="2"/></g>' +
           '<g transform="translate(' + moonLon.toFixed(2) + ' ' + (-mg.dec).toFixed(2) + ')" class="moonmark"><circle r="3.4"/></g>' + marks + '</svg>';
-      } else map.innerHTML = '<p class="tl-hint">地图加载中…</p>';
-      $('[data-r="gtime"]', box).textContent = 'UTC ' + hm(now) + ' · 直射点 ' + (sun.dec >= 0 ? '北纬 ' : '南纬 ') + fixed(Math.abs(sun.dec), 1) + '°';
-      var cards = [['我的位置', $('[name=ga]', box).value], ['对方', $('[name=gb]', box).value]].map(function (x) {
+      } else map.innerHTML = _('<p class="tl-hint">地图加载中…</p>');
+      $('[data-r="gtime"]', box).textContent = _('UTC {0} · 直射点 {1}{2}°', [hm(now), sun.dec >= 0 ? '北纬 ' : '南纬 ', fixed(Math.abs(sun.dec), 1)]);
+      var cards = [[_('我的位置'), $('[name=ga]', box).value], [_('对方'), $('[name=gb]', box).value]].map(function (x) {
         var p = gridBox(x[1]);
         if (!p) return '';
         var t = sunTimes(now, p.lat, p.lon), rows;
-        if (t.polar) rows = [outRow('全天', t.polar === 'day' ? '极昼' : '极夜')];
+        if (t.polar) rows = [outRow(_('全天'), t.polar === 'day' ? _('极昼') : _('极夜'))];
         else {
           var gl = [t.rise, t.set].some(function (d) { return Math.abs(now - d) < 40 * 60000; });
-          rows = [outRow('日出', hm(t.rise) + ' UTC', '本机 ' + hm(t.rise, true)), outRow('日落', hm(t.set) + ' UTC', '本机 ' + hm(t.set, true)),
-            outRow('现在', gl ? '<b class="good">处于灰线时段</b>' : (now > t.rise && now < t.set ? '白天' : '夜间'))];
+          rows = [outRow(_('日出'), hm(t.rise) + ' UTC', _('本机 {0}', [hm(t.rise, true)])), outRow(_('日落'), hm(t.set) + ' UTC', _('本机 {0}', [hm(t.set, true)])),
+            outRow(_('现在'), gl ? _('<b class="good">处于灰线时段</b>') : (now > t.rise && now < t.set ? _('白天') : _('夜间')))];
         }
         return '<div class="tl-card"><h3 class="tl-card-h">' + x[0] + ' · <span class="mono">' + esc(x[1].toUpperCase()) + '</span></h3>' + rows.join('') + '</div>';
       }).join('');
-      $('[data-r="gsun"]', box).innerHTML = cards || '<p class="tl-hint">填写网格后显示当地日出日落时间。</p>';
+      $('[data-r="gsun"]', box).innerHTML = cards || _('<p class="tl-hint">填写网格后显示当地日出日落时间。</p>');
       drawMoon(now);
     }
     function drawMoon(now) {
       var a = gridBox($('[name=ga]', box).value), b = gridBox($('[name=gb]', box).value), mhz = parseFloat($('[name=gf]', box).value) || 144;
       var minEl = parseFloat($('[name=gm]', box).value); if (!(minEl >= -2 && minEl <= 60)) minEl = 10;
       var mc = $('[data-r="gmoon"]', box), wc = $('[data-r="gwin"]', box);
-      if (!a) { mc.innerHTML = '<p class="tl-hint">填写我的网格后显示月亮方位、仰角和 EME 条件。</p>'; wc.innerHTML = ''; return; }
+      if (!a) { mc.innerHTML = _('<p class="tl-hint">填写我的网格后显示月亮方位、仰角和 EME 条件。</p>'); wc.innerHTML = ''; return; }
       var st = QSOCalc.emeState(now, mhz, a, b || null);
       function side(m, title, g) {
-        var up = m.el > 0, rows = [outRow('方位', fixed(m.az, 1) + '°'), outRow('仰角', fixed(m.el, 1) + '°', up ? '' : '在地平线下')];
-        if (up && m.el >= 3 && m.el <= 10) rows.push(outRow('低仰角', '<b class="good">地面增益</b>', '最多约 +6 dB'));
-        rows.push(outRow('距离', Math.round(m.km).toLocaleString() + ' km'));
-        return '<div class="tl-card"><h3 class="tl-card-h">月亮 · ' + title + ' <span class="mono">' + esc(g.toUpperCase()) + '</span></h3>' + rows.join('') + '</div>';
+        var up = m.el > 0, rows = [outRow(_('方位'), fixed(m.az, 1) + '°'), outRow(_('仰角'), fixed(m.el, 1) + '°', up ? '' : _('在地平线下'))];
+        if (up && m.el >= 3 && m.el <= 10) rows.push(outRow(_('低仰角'), _('<b class="good">地面增益</b>'), _('最多约 +6 dB')));
+        rows.push(outRow(_('距离'), Math.round(m.km).toLocaleString() + ' km'));
+        return _('<div class="tl-card"><h3 class="tl-card-h">月亮 · ') + title + ' <span class="mono">' + esc(g.toUpperCase()) + '</span></h3>' + rows.join('') + '</div>';
       }
       var hz = function (v) { var a2 = Math.abs(v); return (v >= 0 ? '+' : '−') + (a2 >= 1000 ? fixed(a2 / 1000, 2) + ' kHz' : Math.round(a2) + ' Hz'); };
-      var dg = st.degrade, dgTxt = dg < 1.5 ? '很好' : dg < 3 ? '好' : dg < 5 ? '一般' : '较差';
-      var path = [outRow('路径损耗', fixed(st.loss, 1) + ' dB', fixed(mhz, mhz < 1000 ? 1 : 0) + ' MHz'),
-        outRow('近地点差', '+' + fixed(st.perigeeDb, 1) + ' dB', '比最近时多的损耗'),
-        outRow('自己的回波', hz(st.echoDoppler), '多普勒')];
-      if (b) path.push(outRow('收对方', hz(st.doppler), '多普勒'));
-      path.push(outRow('天空噪声', '约 ' + Math.round(st.sky.k) + ' K', Math.abs(st.sky.b) < 10 ? '月亮在银河附近，背景噪声大' : '银纬 ' + fixed(st.sky.b, 0) + '°'));
-      path.push(outRow('日月角距', fixed(st.sunSep, 0) + '°', st.sunSep < 15 ? '<span class="bad">离太阳太近，太阳噪声很大</span>' : ''));
-      path.push(outRow('劣化', fixed(dg, 1) + ' dB', dgTxt));
-      mc.innerHTML = side(st.a, '我方', $('[name=ga]', box).value) + (b ? side(st.b, '对方', $('[name=gb]', box).value) : '') +
-        '<div class="tl-card"><h3 class="tl-card-h">EME 路径</h3>' + path.join('') + '</div>';
+      var dg = st.degrade, dgTxt = dg < 1.5 ? _('很好') : dg < 3 ? _('好') : dg < 5 ? _('一般') : _('较差');
+      var path = [outRow(_('路径损耗'), fixed(st.loss, 1) + ' dB', fixed(mhz, mhz < 1000 ? 1 : 0) + ' MHz'),
+        outRow(_('近地点差'), '+' + fixed(st.perigeeDb, 1) + ' dB', _('比最近时多的损耗')),
+        outRow(_('自己的回波'), hz(st.echoDoppler), _('多普勒'))];
+      if (b) path.push(outRow(_('收对方'), hz(st.doppler), _('多普勒')));
+      path.push(outRow(_('天空噪声'), _('约 {0} K', [Math.round(st.sky.k)]), Math.abs(st.sky.b) < 10 ? _('月亮在银河附近，背景噪声大') : _('银纬 {0}°', [fixed(st.sky.b, 0)])));
+      path.push(outRow(_('日月角距'), fixed(st.sunSep, 0) + '°', st.sunSep < 15 ? _('<span class="bad">离太阳太近，太阳噪声很大</span>') : ''));
+      path.push(outRow(_('劣化'), fixed(dg, 1) + ' dB', dgTxt));
+      mc.innerHTML = side(st.a, _('我方'), $('[name=ga]', box).value) + (b ? side(st.b, _('对方'), $('[name=gb]', box).value) : '') +
+        _('<div class="tl-card"><h3 class="tl-card-h">EME 路径</h3>') + path.join('') + '</div>';
       var win = QSOCalc.moonWindows(now, 24, a, b || null, minEl, 5);
-      wc.innerHTML = '<h3 class="sol-h">未来 24 小时' + (b ? '双方都能看到月亮' : '月亮在仰角 ' + minEl + '° 以上') + '的时段</h3>' +
-        (win.length ? '<div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table"><thead><tr><th>开始（UTC）</th><th>结束（UTC）</th><th>时长</th><th>最佳时刻</th><th>' + (b ? '较低一方仰角' : '最高仰角') + '</th></tr></thead><tbody>' +
+      wc.innerHTML = _('<h3 class="sol-h">未来 24 小时') + (b ? _('双方都能看到月亮') : _('月亮在仰角 {0}° 以上', [minEl])) + _('的时段</h3>') +
+        (win.length ? _('<div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table"><thead><tr><th>开始（UTC）</th><th>结束（UTC）</th><th>时长</th><th>最佳时刻</th><th>') + (b ? _('较低一方仰角') : _('最高仰角')) + '</th></tr></thead><tbody>' +
           win.map(function (x) {
             var mins = Math.round((x.end - x.start) / 60000);
-            return '<tr><td class="mono">' + hm(x.start) + '</td><td class="mono">' + hm(x.end) + '</td><td>' + (mins >= 60 ? Math.floor(mins / 60) + ' 小时 ' : '') + (mins % 60) + ' 分</td><td class="mono">' + hm(x.best) + '</td><td>' + fixed(x.bestEl, 0) + '°</td></tr>';
-          }).join('') + '</tbody></table></div>' : '<p class="tl-hint">未来 24 小时没有' + (b ? '共同可见' : '') + '的时段。</p>');
+            return '<tr><td class="mono">' + hm(x.start) + '</td><td class="mono">' + hm(x.end) + '</td><td>' + (mins >= 60 ? _('{0} 小时 ', [Math.floor(mins / 60)]) : '') + (mins % 60) + _(' 分</td><td class="mono">') + hm(x.best) + '</td><td>' + fixed(x.bestEl, 0) + '°</td></tr>';
+          }).join('') + '</tbody></table></div>' : _('<p class="tl-hint">未来 24 小时没有') + (b ? _('共同可见') : '') + _('的时段。</p>'));
     }
     if (!App.world) api('GET', '/static/world.json').then(function (w) { App.world = w; draw(); }).catch(function () {});
     box.addEventListener('input', debounce(draw, 200));
@@ -3158,42 +3166,42 @@
   // ---------------------------------------------------------------- 太阳与传播
   function bandCond(sfi, k, band, night) { return QSOCalc.bandCond(sfi, k, band, night); }
   function toolSolar(box) {
-    box.innerHTML = '<div data-r="sol"><p class="tl-hint">读取中…</p></div>';
+    box.innerHTML = _('<div data-r="sol"><p class="tl-hint">读取中…</p></div>');
     function render(r, local) {
       var el = $('[data-r="sol"]', box);
       if (!el) return;
       if (!r.enabled && !local) {
-        el.innerHTML = '<div class="tl-empty">' + icon('i-spark') + '<h3>需要联网获取</h3><p>开启后由服务器从 NOAA 空间天气预报中心（SWPC）获取太阳通量、K 指数等公开数据，每 30 分钟最多更新一次。服务器需要能访问外网。</p>' +
-          '<button type="button" class="btn btn-primary" data-solar-on>开启</button></div>';
+        el.innerHTML = '<div class="tl-empty">' + icon('i-spark') + _('<h3>需要联网获取</h3><p>开启后由服务器从 NOAA 空间天气预报中心（SWPC）获取太阳通量、K 指数等公开数据，每 30 分钟最多更新一次。服务器需要能访问外网。</p>') +
+          _('<button type="button" class="btn btn-primary" data-solar-on>开启</button></div>');
         return;
       }
       var d = r.data || {}, k = d.kp, sfi = d.sfi;
-      var kTxt = k == null ? '—' : k >= 5 ? '地磁暴' : k >= 4 ? '活跃' : k >= 3 ? '不稳定' : '平静';
-      var lvTxt = ['差', '一般', '好'];
+      var kTxt = k == null ? '—' : k >= 5 ? _('地磁暴') : k >= 4 ? _('活跃') : k >= 3 ? _('不稳定') : _('平静');
+      var lvTxt = [_('差'), _('一般'), _('好')];
       var bands = [['low', '80–40 m'], ['mid', '30–20 m'], ['high', '17–15 m'], ['top', '12–10 m']];
       var kbars = (d.kp_recent || []).map(function (x) {
         return '<i class="kb ' + (x.kp >= 5 ? 'storm' : x.kp >= 4 ? 'act' : '') + '" data-h="' + Math.max(4, x.kp / 9 * 100) + '" title="' + esc(x.t + ' UTC · Kp ' + x.kp) + '"></i>';
       }).join('');
       var ageH = d.fetched_at ? (Date.now() / 1000 - d.fetched_at) / 3600 : 0;
-      var age = ageH < 1 ? Math.max(1, Math.round(ageH * 60)) + ' 分钟前' : ageH < 48 ? Math.round(ageH) + ' 小时前' : Math.round(ageH / 24) + ' 天前';
-      el.innerHTML = (local ? '<p class="tl-warn">连不上服务器，下面是这台设备上次看到的数据（' + age + '获取）。</p>' :
-          r.error ? '<p class="tl-warn">' + (r.offline ? '暂时无法联网更新' : '更新失败') + '：' + esc(r.error) + (d.fetched_at ? '。下面是 ' + age + '获取的数据' + (ageH > 6 ? '，已经比较旧，只作参考' : '') + '。' : '') + '</p>' : '') +
+      var age = ageH < 1 ? _('{0} 分钟前', [Math.max(1, Math.round(ageH * 60))]) : ageH < 48 ? _('{0} 小时前', [Math.round(ageH)]) : _('{0} 天前', [Math.round(ageH / 24)]);
+      el.innerHTML = (local ? _('<p class="tl-warn">连不上服务器，下面是这台设备上次看到的数据（') + age + _('获取）。</p>') :
+          r.error ? '<p class="tl-warn">' + (r.offline ? _('暂时无法联网更新') : _('更新失败')) + '：' + esc(r.error) + (d.fetched_at ? _('。下面是 {0}获取的数据{1}。', [age, ageH > 6 ? '，已经比较旧，只作参考' : '']) : '') + '</p>' : '') +
         (d.fetched_at ? '<div class="sol-kpis">' +
-          '<div class="sol-kpi"><span>太阳通量 SFI</span><b>' + (sfi == null ? '—' : sfi) + '</b><em>' + (sfi == null ? '' : sfi >= 150 ? '很高' : sfi >= 120 ? '较高' : sfi >= 90 ? '中等' : '偏低') + '</em></div>' +
-          '<div class="sol-kpi"><span>K 指数（Kp）</span><b>' + (k == null ? '—' : fixed(k, 1)) + '</b><em>' + kTxt + '</em></div>' +
-          '<div class="sol-kpi"><span>A 指数</span><b>' + (d.a == null ? '—' : d.a) + '</b><em>当日累计</em></div>' +
-          '<div class="sol-kpi"><span>太阳黑子数</span><b>' + (d.ssn == null ? '—' : d.ssn) + '</b><em>' + esc(d.ssn_month || '') + ' 月均</em></div>' +
-          '<div class="sol-kpi"><span>X 射线</span><b>' + esc(d.xray || '—') + '</b><em>' + (d.xray && /^[MX]/.test(d.xray) ? '有耀斑，日侧可能短波中断' : '') + '</em></div></div>' +
-          (kbars ? '<div class="kp-chart" aria-label="最近 Kp 变化">' + kbars + '</div><p class="tl-hint">最近约 2 天的 Kp（每 3 小时）。≥4 活跃，≥5 为地磁暴。</p>' : '') +
-          '<h3 class="sol-h">短波传播估算</h3><div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table cond"><thead><tr><th>波段</th><th>白天</th><th>夜间</th></tr></thead><tbody>' +
+          _('<div class="sol-kpi"><span>太阳通量 SFI</span><b>') + (sfi == null ? '—' : sfi) + '</b><em>' + (sfi == null ? '' : sfi >= 150 ? _('很高') : sfi >= 120 ? _('较高') : sfi >= 90 ? _('中等') : _('偏低')) + '</em></div>' +
+          _('<div class="sol-kpi"><span>K 指数（Kp）</span><b>') + (k == null ? '—' : fixed(k, 1)) + '</b><em>' + kTxt + '</em></div>' +
+          _('<div class="sol-kpi"><span>A 指数</span><b>') + (d.a == null ? '—' : d.a) + _('</b><em>当日累计</em></div>') +
+          _('<div class="sol-kpi"><span>太阳黑子数</span><b>') + (d.ssn == null ? '—' : d.ssn) + '</b><em>' + esc(d.ssn_month || '') + _(' 月均</em></div>') +
+          _('<div class="sol-kpi"><span>X 射线</span><b>') + esc(d.xray || '—') + '</b><em>' + (d.xray && /^[MX]/.test(d.xray) ? _('有耀斑，日侧可能短波中断') : '') + '</em></div></div>' +
+          (kbars ? _('<div class="kp-chart" aria-label="最近 Kp 变化">') + kbars + _('</div><p class="tl-hint">最近约 2 天的 Kp（每 3 小时）。≥4 活跃，≥5 为地磁暴。</p>') : '') +
+          _('<h3 class="sol-h">短波传播估算</h3><div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table cond"><thead><tr><th>波段</th><th>白天</th><th>夜间</th></tr></thead><tbody>') +
           bands.map(function (b) {
             var dd = bandCond(sfi, k, b[0], false), nn = bandCond(sfi, k, b[0], true);
             var cell = function (v) { return '<td class="lv' + v + '">' + (v == null ? '—' : '<span class="lvb">' + lvTxt[v] + '</span>') + '</td>'; };
             return '<tr><th scope="row" class="mono">' + b[1] + '</th>' + cell(dd) + cell(nn) + '</tr>';
           }).join('') + '</tbody></table></div>' +
-          '<p class="tl-note">传播估算按太阳通量和 K 指数的经验规律粗略推断，只作参考，实际以收听为准。数据来源：' + esc(d.source || 'NOAA SWPC') + '，更新于 ' + esc(fmtLocal(new Date(d.fetched_at * 1000).toISOString())) + '。</p>' +
-          '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-solar-refresh>立即更新</button><button type="button" class="link-btn" data-solar-off>停止联网获取</button></div>'
-          : '<p class="tl-hint">还没有数据。</p><div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-solar-refresh>立即获取</button><button type="button" class="link-btn" data-solar-off>停止联网获取</button></div>');
+          _('<p class="tl-note">传播估算按太阳通量和 K 指数的经验规律粗略推断，只作参考，实际以收听为准。数据来源：') + esc(d.source || 'NOAA SWPC') + _('，更新于 ') + esc(fmtLocal(new Date(d.fetched_at * 1000).toISOString())) + '。</p>' +
+          _('<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-solar-refresh>立即更新</button><button type="button" class="link-btn" data-solar-off>停止联网获取</button></div>')
+          : _('<p class="tl-hint">还没有数据。</p><div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-solar-refresh>立即获取</button><button type="button" class="link-btn" data-solar-off>停止联网获取</button></div>'));
       $$('[data-h]', el).forEach(function (b) { b.style.height = b.getAttribute('data-h') + '%'; });
     }
     function load(refresh) {
@@ -3207,7 +3215,7 @@
       });
     }
     box.addEventListener('click', function (e) {
-      if (e.target.closest('[data-solar-on]')) { api('PUT', '/api/solar', { enabled: true }).then(function () { box.querySelector('[data-r="sol"]').innerHTML = '<p class="tl-hint">正在获取…</p>'; load(true); }); }
+      if (e.target.closest('[data-solar-on]')) { api('PUT', '/api/solar', { enabled: true }).then(function () { box.querySelector('[data-r="sol"]').innerHTML = _('<p class="tl-hint">正在获取…</p>'); load(true); }); }
       if (e.target.closest('[data-solar-off]')) { api('PUT', '/api/solar', { enabled: false }).then(function () { load(); }); }
       if (e.target.closest('[data-solar-refresh]')) { e.target.closest('button').disabled = true; load(true); }
     });
@@ -3216,39 +3224,39 @@
 
   // ---------------------------------------------------------------- Q 简语与缩语
   var QCODES = [
-    ['QRA', '你的电台名称是什么？', '我的电台名称是……'], ['QRG', '我的准确频率是多少？', '你的准确频率是……'],
-    ['QRH', '我的频率有变化吗？', '你的频率有变化'], ['QRI', '我的音调怎么样？', '你的音调是……（1 好 2 一般 3 差）'],
-    ['QRK', '我的信号可辨度如何？', '你的信号可辨度是……（1–5）'], ['QRL', '你忙吗？这个频率有人用吗？', '我正忙 / 这个频率有人在用'],
-    ['QRM', '你受到人为干扰吗？', '我受到人为干扰'], ['QRN', '你受到天电干扰吗？', '我受到天电（静电）干扰'],
-    ['QRO', '要我增加发射功率吗？', '请增加发射功率'], ['QRP', '要我降低发射功率吗？', '请降低发射功率；也指小功率（CW ≤ 5 W）'],
-    ['QRQ', '要我发快一点吗？', '请发快一点'], ['QRS', '要我发慢一点吗？', '请发慢一点'],
-    ['QRT', '要我停止发射吗？', '请停止发射 / 我要关机了'], ['QRU', '你有给我的信息吗？', '我没有给你的信息'],
-    ['QRV', '你准备好了吗？', '我准备好了'], ['QRX', '你什么时候再呼叫我？', '请稍等，我会在……再呼叫你'],
-    ['QRZ', '谁在呼叫我？', '你被……呼叫'], ['QSA', '我的信号强度如何？', '你的信号强度是……（1–5）'],
-    ['QSB', '我的信号有衰落吗？', '你的信号有衰落'], ['QSD', '我的拍发有问题吗？', '你的拍发有问题'],
-    ['QSK', '你能在发报间隙收听吗？', '我能插入收听（全插入）'], ['QSL', '你能确认收到吗？', '我确认收到；也指通联确认卡'],
-    ['QSO', '你能直接和……联络吗？', '我能直接和……联络；也指一次通联'], ['QSP', '你能替我转告……吗？', '我会替你转告……'],
-    ['QST', '', '致所有业余电台的通告'], ['QSX', '你在收听……吗？', '我在收听……频率'],
-    ['QSY', '要我改到别的频率吗？', '请改到……频率'], ['QTC', '你有几份电报要发？', '我有……份电报'],
-    ['QTH', '你的位置在哪里？', '我的位置是……'], ['QTR', '现在准确时间是几点？', '准确时间是……']
+    ['QRA', _('你的电台名称是什么？'), _('我的电台名称是……')], ['QRG', _('我的准确频率是多少？'), _('你的准确频率是……')],
+    ['QRH', _('我的频率有变化吗？'), _('你的频率有变化')], ['QRI', _('我的音调怎么样？'), _('你的音调是……（1 好 2 一般 3 差）')],
+    ['QRK', _('我的信号可辨度如何？'), _('你的信号可辨度是……（1–5）')], ['QRL', _('你忙吗？这个频率有人用吗？'), _('我正忙 / 这个频率有人在用')],
+    ['QRM', _('你受到人为干扰吗？'), _('我受到人为干扰')], ['QRN', _('你受到天电干扰吗？'), _('我受到天电（静电）干扰')],
+    ['QRO', _('要我增加发射功率吗？'), _('请增加发射功率')], ['QRP', _('要我降低发射功率吗？'), _('请降低发射功率；也指小功率（CW ≤ 5 W）')],
+    ['QRQ', _('要我发快一点吗？'), _('请发快一点')], ['QRS', _('要我发慢一点吗？'), _('请发慢一点')],
+    ['QRT', _('要我停止发射吗？'), _('请停止发射 / 我要关机了')], ['QRU', _('你有给我的信息吗？'), _('我没有给你的信息')],
+    ['QRV', _('你准备好了吗？'), _('我准备好了')], ['QRX', _('你什么时候再呼叫我？'), _('请稍等，我会在……再呼叫你')],
+    ['QRZ', _('谁在呼叫我？'), _('你被……呼叫')], ['QSA', _('我的信号强度如何？'), _('你的信号强度是……（1–5）')],
+    ['QSB', _('我的信号有衰落吗？'), _('你的信号有衰落')], ['QSD', _('我的拍发有问题吗？'), _('你的拍发有问题')],
+    ['QSK', _('你能在发报间隙收听吗？'), _('我能插入收听（全插入）')], ['QSL', _('你能确认收到吗？'), _('我确认收到；也指通联确认卡')],
+    ['QSO', _('你能直接和……联络吗？'), _('我能直接和……联络；也指一次通联')], ['QSP', _('你能替我转告……吗？'), _('我会替你转告……')],
+    ['QST', '', _('致所有业余电台的通告')], ['QSX', _('你在收听……吗？'), _('我在收听……频率')],
+    ['QSY', _('要我改到别的频率吗？'), _('请改到……频率')], ['QTC', _('你有几份电报要发？'), _('我有……份电报')],
+    ['QTH', _('你的位置在哪里？'), _('我的位置是……')], ['QTR', _('现在准确时间是几点？'), _('准确时间是……')]
   ];
   var ABBRS = [
-    ['73', '致以良好祝愿（通联结束常用）'], ['88', '爱与吻（多用于对女性业余家）'], ['55', '祝你成功'], ['CQ', '普遍呼叫，任何电台请回答'],
-    ['DE', '这是……（呼号前）'], ['K', '请发（邀请任何电台回答）'], ['KN', '请指定的电台发，其他电台勿插入'], ['BK', '打断 / 交给你'],
-    ['AR', '本次发报结束'], ['SK', '通联结束'], ['CL', '关闭电台'], ['R', '收到'], ['RR', '全部收到'], ['TU', '谢谢'], ['TNX', '谢谢'], ['TKS', '谢谢'],
-    ['FB', '很好'], ['GM', '早上好'], ['GA', '下午好'], ['GE', '晚上好'], ['GN', '晚安'], ['GL', '祝好运'], ['GD', '好 / 日安'],
-    ['OM', '老朋友（对男性业余家的称呼）'], ['YL', '女性业余家'], ['XYL', '妻子'], ['HI', '笑声'], ['ES', '和'], ['UR', '你的'], ['HR', '这里'],
-    ['NAME', '名字'], ['OP', '操作员'], ['RIG', '电台设备'], ['ANT', '天线'], ['PWR', '功率'], ['WX', '天气'], ['TEMP', '温度'],
-    ['RST', '信号报告（可读度、强度、音调）'], ['RPT', '报告；也指中继'], ['PSE', '请'], ['AGN', '再一次'], ['NR', '编号'], ['SRI', '对不起'],
-    ['CFM', '确认'], ['CUL', '再见（See you later）'], ['CUAGN', '再会'], ['DX', '远距离通联 / 远方电台'], ['ABT', '大约'], ['ALL', '全部'],
-    ['B4', '之前'], ['BURO', '卡片局（QSL 卡转发机构）'], ['DR', '亲爱的'], ['FER', '为了'], ['HPE', '希望'], ['HW', '怎么样'], ['LID', '操作不熟练的电台'],
-    ['MNI', '很多'], ['MSG', '信息'], ['NIL', '没有'], ['OK', '好的'], ['PSE QSL', '请寄 QSL 卡'], ['QSL VIA', 'QSL 卡经由……寄送'], ['SIG', '信号'],
-    ['SOTA', '山顶通联活动'], ['POTA', '公园通联活动'], ['IOTA', '海岛通联活动'], ['TX', '发射机'], ['RX', '接收机'], ['TRX', '收发信机'],
-    ['UTC', '世界协调时'], ['VY', '非常'], ['WKD', '已联络'], ['WPM', '每分钟字数（CW 速度）'], ['5NN', 'CW 中 599 的简写（N = 9）']
+    ['73', _('致以良好祝愿（通联结束常用）')], ['88', _('爱与吻（多用于对女性业余家）')], ['55', _('祝你成功')], ['CQ', _('普遍呼叫，任何电台请回答')],
+    ['DE', _('这是……（呼号前）')], ['K', _('请发（邀请任何电台回答）')], ['KN', _('请指定的电台发，其他电台勿插入')], ['BK', _('打断 / 交给你')],
+    ['AR', _('本次发报结束')], ['SK', _('通联结束')], ['CL', _('关闭电台')], ['R', _('收到')], ['RR', _('全部收到')], ['TU', _('谢谢')], ['TNX', _('谢谢')], ['TKS', _('谢谢')],
+    ['FB', _('很好')], ['GM', _('早上好')], ['GA', _('下午好')], ['GE', _('晚上好')], ['GN', _('晚安')], ['GL', _('祝好运')], ['GD', _('好 / 日安')],
+    ['OM', _('老朋友（对男性业余家的称呼）')], ['YL', _('女性业余家')], ['XYL', _('妻子')], ['HI', _('笑声')], ['ES', _('和')], ['UR', _('你的')], ['HR', _('这里')],
+    ['NAME', _('名字')], ['OP', _('操作员')], ['RIG', _('电台设备')], ['ANT', _('天线')], ['PWR', _('功率')], ['WX', _('天气')], ['TEMP', _('温度')],
+    ['RST', _('信号报告（可读度、强度、音调）')], ['RPT', _('报告；也指中继')], ['PSE', _('请')], ['AGN', _('再一次')], ['NR', _('编号')], ['SRI', _('对不起')],
+    ['CFM', _('确认')], ['CUL', _('再见（See you later）')], ['CUAGN', _('再会')], ['DX', _('远距离通联 / 远方电台')], ['ABT', _('大约')], ['ALL', _('全部')],
+    ['B4', _('之前')], ['BURO', _('卡片局（QSL 卡转发机构）')], ['DR', _('亲爱的')], ['FER', _('为了')], ['HPE', _('希望')], ['HW', _('怎么样')], ['LID', _('操作不熟练的电台')],
+    ['MNI', _('很多')], ['MSG', _('信息')], ['NIL', _('没有')], ['OK', _('好的')], ['PSE QSL', _('请寄 QSL 卡')], ['QSL VIA', _('QSL 卡经由……寄送')], ['SIG', _('信号')],
+    ['SOTA', _('山顶通联活动')], ['POTA', _('公园通联活动')], ['IOTA', _('海岛通联活动')], ['TX', _('发射机')], ['RX', _('接收机')], ['TRX', _('收发信机')],
+    ['UTC', _('世界协调时')], ['VY', _('非常')], ['WKD', _('已联络')], ['WPM', _('每分钟字数（CW 速度）')], ['5NN', _('CW 中 599 的简写（N = 9）')]
   ];
   var PHONETIC_TABLE = 'Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu'.split(' ');
   function toolQ(box) {
-    box.innerHTML = '<div class="tl-search"><input class="input" type="search" data-qs placeholder="搜索：QSL、天气、73、谢谢…" aria-label="搜索 Q 简语与缩语" autocomplete="off"></div>' +
+    box.innerHTML = _('<div class="tl-search"><input class="input" type="search" data-qs placeholder="搜索：QSL、天气、73、谢谢…" aria-label="搜索 Q 简语与缩语" autocomplete="off"></div>') +
       '<div data-r="qlist"></div>';
     function render(f) {
       f = (f || '').trim().toLowerCase();
@@ -3256,13 +3264,13 @@
       var q = QCODES.filter(function (x) { return hit(x[0], x[1], x[2]); }), a = ABBRS.filter(function (x) { return hit(x[0], x[1]); });
       var ph = PHONETIC_TABLE.filter(function (w) { return hit(w, w[0]); });
       $('[data-r="qlist"]', box).innerHTML =
-        (q.length ? '<h3 class="sol-h">Q 简语 <em>加问号为询问，不加为陈述</em></h3><dl class="qlist">' + q.map(function (x) {
+        (q.length ? _('<h3 class="sol-h">Q 简语 <em>加问号为询问，不加为陈述</em></h3><dl class="qlist">') + q.map(function (x) {
           return '<div><dt class="mono">' + x[0] + '</dt><dd>' + (x[1] ? '<span class="qq">' + esc(x[0]) + '?</span> ' + esc(x[1]) + '<br>' : '') + esc(x[2]) + '</dd></div>';
         }).join('') + '</dl>' : '') +
-        (a.length ? '<h3 class="sol-h">常用缩语</h3><dl class="qlist abbr">' + a.map(function (x) { return '<div><dt class="mono">' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
-        (ph.length ? '<h3 class="sol-h">字母解释法（ICAO）</h3><div class="phon-grid">' + ph.map(function (w) { return '<span><b>' + w[0] + '</b>' + w + '</span>'; }).join('') +
+        (a.length ? _('<h3 class="sol-h">常用缩语</h3><dl class="qlist abbr">') + a.map(function (x) { return '<div><dt class="mono">' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
+        (ph.length ? _('<h3 class="sol-h">字母解释法（ICAO）</h3><div class="phon-grid">') + ph.map(function (w) { return '<span><b>' + w[0] + '</b>' + w + '</span>'; }).join('') +
           (!f ? '<span><b>0</b>Zero</span><span><b>1</b>One</span><span><b>2</b>Two</span><span><b>3</b>Tree</span><span><b>4</b>Fower</span><span><b>5</b>Fife</span><span><b>6</b>Six</span><span><b>7</b>Seven</span><span><b>8</b>Eight</span><span><b>9</b>Niner</span><span><b>/</b>Stroke</span>' : '') + '</div>' : '') +
-        (!q.length && !a.length && !ph.length ? '<p class="tl-hint">没有找到“' + esc(f) + '”。</p>' : '');
+        (!q.length && !a.length && !ph.length ? _('<p class="tl-hint">没有找到“') + esc(f) + '”。</p>' : '');
     }
     $('[data-qs]', box).addEventListener('input', debounce(function () { render(this.value); }, 120));
     render('');
@@ -3272,27 +3280,27 @@
   function toolLink(box) {
     var f0 = Log.form && toolFloat(Log.form.elements.freq.value);
     box.innerHTML =
-      '<section class="tl-sec"><h3>链路</h3><div class="tl-grid tl-4">' +
-        toolNum('f', '频率', 'MHz', { v: f0 || 145 }) + toolNum('d', '距离', 'km', { v: 30 }) + toolNum('p', '发射功率', 'W', { v: 5 }) + toolNum('lt', '发射端馈线损耗', 'dB', { v: 1 }) +
-        toolNum('gt', '发射天线增益', 'dBi', { v: 2.15 }) + toolNum('gr', '接收天线增益', 'dBi', { v: 2.15 }) + toolNum('lr', '接收端馈线损耗', 'dB', { v: 1 }) + toolNum('sens', '接收灵敏度', 'dBm', { v: -120 }) +
+      _('<section class="tl-sec"><h3>链路</h3><div class="tl-grid tl-4">') +
+        toolNum('f', _('频率'), 'MHz', { v: f0 || 145 }) + toolNum('d', _('距离'), 'km', { v: 30 }) + toolNum('p', _('发射功率'), 'W', { v: 5 }) + toolNum('lt', _('发射端馈线损耗'), 'dB', { v: 1 }) +
+        toolNum('gt', _('发射天线增益'), 'dBi', { v: 2.15 }) + toolNum('gr', _('接收天线增益'), 'dBi', { v: 2.15 }) + toolNum('lr', _('接收端馈线损耗'), 'dB', { v: 1 }) + toolNum('sens', _('接收灵敏度'), 'dBm', { v: -120 }) +
       '</div><div class="tl-cards" data-r="lk"></div></section>' +
-      '<section class="tl-sec"><h3>天线增益换算</h3><div class="tl-grid">' + toolNum('dbi', '增益', 'dBi', { v: 2.15 }) + toolNum('dbd', '增益', 'dBd') + '</div>' +
-        '<p class="tl-hint">半波偶极子相对理想点源的增益为 2.15 dB：dBi = dBd + 2.15。比较天线时先统一单位。</p></section>' +
-      '<section class="tl-sec"><h3>视距</h3><div class="tl-grid">' + toolNum('h1', '我方天线高度', 'm（海拔差）', { v: 30 }) + toolNum('h2', '对方天线高度', 'm', { v: 10 }) + '</div><div class="tl-result" data-r="los"></div></section>' +
-      '<p class="tl-note">自由空间路径损耗 FSPL = 20·lg d(km) + 20·lg f(MHz) + 32.45，只适用于无遮挡的视距传播；短波靠电离层反射，不能用它估算。视距按地球半径算出的是光学视距（3.57·(√h₁+√h₂)），考虑大气折射（等效地球半径 4/3）的无线电视距要远约 15%（4.12·(√h₁+√h₂)）。月面反射（EME）的路径损耗、月亮位置和共同可见时段见 <a href="#tools/gray">日月与灰线</a>。</p>';
+      _('<section class="tl-sec"><h3>天线增益换算</h3><div class="tl-grid">') + toolNum('dbi', _('增益'), 'dBi', { v: 2.15 }) + toolNum('dbd', _('增益'), 'dBd') + '</div>' +
+        _('<p class="tl-hint">半波偶极子相对理想点源的增益为 2.15 dB：dBi = dBd + 2.15。比较天线时先统一单位。</p></section>') +
+      _('<section class="tl-sec"><h3>视距</h3><div class="tl-grid">') + toolNum('h1', _('我方天线高度'), _('m（海拔差）'), { v: 30 }) + toolNum('h2', _('对方天线高度'), 'm', { v: 10 }) + '</div><div class="tl-result" data-r="los"></div></section>' +
+      _('<p class="tl-note">自由空间路径损耗 FSPL = 20·lg d(km) + 20·lg f(MHz) + 32.45，只适用于无遮挡的视距传播；短波靠电离层反射，不能用它估算。视距按地球半径算出的是光学视距（3.57·(√h₁+√h₂)），考虑大气折射（等效地球半径 4/3）的无线电视距要远约 15%（4.12·(√h₁+√h₂)）。月面反射（EME）的路径损耗、月亮位置和共同可见时段见 <a href="#tools/gray">日月与灰线</a>。</p>');
     var q = function (n) { return toolFloat($('[name="' + n + '"]', box).value); };
     function link() {
       var f = q('f'), d = q('d'), p = q('p'), lt = q('lt') || 0, gt = q('gt') || 0, gr = q('gr') || 0, lr = q('lr') || 0, sens = q('sens');
       var out = $('[data-r="lk"]', box);
-      if (!f || f <= 0 || !d || d <= 0 || !p || p <= 0) { out.innerHTML = '<p class="tl-hint">输入频率、距离和发射功率。</p>'; return; }
+      if (!f || f <= 0 || !d || d <= 0 || !p || p <= 0) { out.innerHTML = _('<p class="tl-hint">输入频率、距离和发射功率。</p>'); return; }
       var L = QSOCalc.linkBudget({ f: f, d: d, p: p, lt: lt, gt: gt, gr: gr, lr: lr, sens: sens });
       var pdbm = L.pdbm, eirp = L.eirp, erp = L.erp, fspl = L.fspl, rx = L.rx, s = L.s.s;
-      var stxt = s > 9 ? L.s.text : s < 1 ? '低于 S1' : 'S' + Math.round(s);
+      var stxt = s > 9 ? L.s.text : s < 1 ? _('低于 S1') : 'S' + Math.round(s);
       var wFmt = function (dbm) { var w = Math.pow(10, dbm / 10) / 1000; return w >= 1 ? fixed(w, 1) + ' W' : fixed(w * 1000, 1) + ' mW'; };
       out.innerHTML =
-        '<div class="tl-card"><h3 class="tl-card-h">发射</h3>' + outRow('发射功率', fixed(pdbm, 1) + ' dBm') + outRow('EIRP', fixed(eirp, 1) + ' dBm', wFmt(eirp)) + outRow('ERP', fixed(erp, 1) + ' dBm', wFmt(erp)) + '</div>' +
-        '<div class="tl-card"><h3 class="tl-card-h">传播</h3>' + outRow('自由空间损耗', fixed(fspl, 1) + ' dB') + outRow('接收电平', fixed(rx, 1) + ' dBm', stxt) +
-          (sens != null ? outRow('链路余量', '<b class="' + (rx - sens >= 10 ? 'good' : rx - sens >= 0 ? 'warnc' : 'badc') + '">' + fixed(rx - sens, 1) + ' dB</b>', rx - sens >= 10 ? '充足' : rx - sens >= 0 ? '勉强' : '不足') : '') + '</div>';
+        _('<div class="tl-card"><h3 class="tl-card-h">发射</h3>') + outRow(_('发射功率'), fixed(pdbm, 1) + ' dBm') + outRow('EIRP', fixed(eirp, 1) + ' dBm', wFmt(eirp)) + outRow('ERP', fixed(erp, 1) + ' dBm', wFmt(erp)) + '</div>' +
+        _('<div class="tl-card"><h3 class="tl-card-h">传播</h3>') + outRow(_('自由空间损耗'), fixed(fspl, 1) + ' dB') + outRow(_('接收电平'), fixed(rx, 1) + ' dBm', stxt) +
+          (sens != null ? outRow(_('链路余量'), '<b class="' + (rx - sens >= 10 ? 'good' : rx - sens >= 0 ? 'warnc' : 'badc') + '">' + fixed(rx - sens, 1) + ' dB</b>', rx - sens >= 10 ? _('充足') : rx - sens >= 0 ? _('勉强') : _('不足')) : '') + '</div>';
     }
     function gain(src) {
       var v = q(src);
@@ -3303,8 +3311,8 @@
       var h1 = q('h1'), h2 = q('h2'), r = $('[data-r="los"]', box), d = q('d');
       if (h1 == null || h2 == null || h1 < 0 || h2 < 0) { r.innerHTML = ''; return; }
       var H = QSOCalc.horizon(h1, h2), opt = H.optical, radio = H.radio;
-      r.innerHTML = outRow('光学视距', fixed(opt, 1) + ' km') + outRow('无线电视距', fixed(radio, 1) + ' km', '等效地球半径 4/3') +
-        (d ? outRow('上面的距离', fixed(d, 1) + ' km', d <= radio ? '在视距内' : '超出视距，需要中继、反射或其他传播方式') : '');
+      r.innerHTML = outRow(_('光学视距'), fixed(opt, 1) + ' km') + outRow(_('无线电视距'), fixed(radio, 1) + ' km', _('等效地球半径 4/3')) +
+        (d ? outRow(_('上面的距离'), fixed(d, 1) + ' km', d <= radio ? _('在视距内') : _('超出视距，需要中继、反射或其他传播方式')) : '');
     }
     box.addEventListener('input', debounce(function (e) {
       var n = e.target.name;
@@ -3324,11 +3332,11 @@
   }
   function cwSettingsHtml(o) {
     return '<div class="tl-grid tl-4">' +
-      '<label class="field tl-field"><span class="field-label">速度<em>WPM</em></span><input class="input mono" data-cw="wpm" inputmode="numeric" maxlength="2" value="' + o.wpm + '"></label>' +
-      '<label class="field tl-field" title="Farnsworth：字符按设定的速度发，字符和词之间按较慢的整体速度拉长"><span class="field-label">间隔放慢（Farnsworth）</span><select class="input select" data-cw="eff"><option value="0">不放慢</option>' +
-        [5, 8, 10, 12, 15, 18].map(function (v) { return '<option value="' + v + '"' + (o.eff === v ? ' selected' : '') + '>整体 ' + v + ' WPM</option>'; }).join('') + '</select></label>' +
-      '<label class="field tl-field"><span class="field-label">音调<em>Hz</em></span><input class="input mono" data-cw="hz" inputmode="numeric" maxlength="4" value="' + o.hz + '"></label>' +
-      '<label class="field tl-field"><span class="field-label">音量<em data-cw-lv>' + o.level + '%</em></span><input type="range" data-cw="level" min="5" max="100" value="' + o.level + '"></label>' +
+      _('<label class="field tl-field"><span class="field-label">速度<em>WPM</em></span><input class="input mono" data-cw="wpm" inputmode="numeric" maxlength="2" value="') + o.wpm + '"></label>' +
+      _('<label class="field tl-field" title="Farnsworth：字符按设定的速度发，字符和词之间按较慢的整体速度拉长"><span class="field-label">间隔放慢（Farnsworth）</span><select class="input select" data-cw="eff"><option value="0">不放慢</option>') +
+        [5, 8, 10, 12, 15, 18].map(function (v) { return '<option value="' + v + '"' + (o.eff === v ? ' selected' : '') + _('>整体 ') + v + ' WPM</option>'; }).join('') + '</select></label>' +
+      _('<label class="field tl-field"><span class="field-label">音调<em>Hz</em></span><input class="input mono" data-cw="hz" inputmode="numeric" maxlength="4" value="') + o.hz + '"></label>' +
+      _('<label class="field tl-field"><span class="field-label">音量<em data-cw-lv>') + o.level + '%</em></span><input type="range" data-cw="level" min="5" max="100" value="' + o.level + '"></label>' +
     '</div>';
   }
   function cwReadOpts(box) {
@@ -3341,7 +3349,7 @@
   // 播放一段采样；返回停止函数。onTick(秒) 用于同步显示当前字符
   function cwPlay(samples, rate, level, onTick, onEnd) {
     var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) { toast('这个浏览器不能播放音频', 'err'); return function () {}; }
+    if (!AC) { toast(_('这个浏览器不能播放音频'), 'err'); return function () {}; }
     var ctx = new AC(), buf = ctx.createBuffer(1, samples.length, rate), src = ctx.createBufferSource(), gain = ctx.createGain(), timer = null, done = false;
     buf.getChannelData(0).set(samples);
     gain.gain.value = level / 100;
@@ -3367,30 +3375,30 @@
     var group = function (title, list) {
       return '<h3 class="sol-h">' + title + '</h3><div class="cw-table">' + list.map(function (c) {
         var code = c.charAt(0) === '<' ? QSODSP.PROSIGNS[c.slice(1, -1)] : QSODSP.MORSE[c];
-        return '<button type="button" class="cw-key" data-cw-char="' + esc(c) + '" title="点按播放"><b>' + esc(c) + '</b><span>' + morseText(code) + '</span></button>';
+        return '<button type="button" class="cw-key" data-cw-char="' + esc(c) + _('" title="点按播放"><b>') + esc(c) + '</b><span>' + morseText(code) + '</span></button>';
       }).join('') + '</div>';
     };
     box.innerHTML =
-      '<section class="tl-sec"><h3>发报</h3>' +
-        '<label class="field tl-field"><span class="field-label">要发的内容<em>勤务符号写成 &lt;SK&gt;、&lt;AR&gt;、&lt;KN&gt;、&lt;BT&gt;；中文报头 &lt;CH&gt;，和文 &lt;DO&gt; … &lt;SN&gt;，假名直接写</em></span>' +
+      _('<section class="tl-sec"><h3>发报</h3>') +
+        _('<label class="field tl-field"><span class="field-label">要发的内容<em>勤务符号写成 &lt;SK&gt;、&lt;AR&gt;、&lt;KN&gt;、&lt;BT&gt;；中文报头 &lt;CH&gt;，和文 &lt;DO&gt; … &lt;SN&gt;，假名直接写</em></span>') +
           '<textarea class="input mono upper cw-text" data-cw-text rows="2" maxlength="500" spellcheck="false" autocapitalize="characters">' + esc('CQ CQ DE ' + (me.call || 'BG1ABC') + ' ' + (me.call || 'BG1ABC') + ' K') + '</textarea></label>' +
         cwSettingsHtml(o) +
-        '<div class="tl-actions cw-tpl"><span class="hint-text">范例：</span><button type="button" class="link-btn" data-cw-tpl="py">中文拼音报文</button><button type="button" class="link-btn" data-cw-tpl="wb">日文和文</button>' +
-          '<button type="button" class="link-btn" data-cw-tpl="hz">把框里的汉字转成拼音报文</button></div>' +
-        '<div class="tl-actions"><button type="button" class="btn btn-primary" data-cw-play>' + icon('i-wave') + '播放</button>' +
-          '<button type="button" class="btn btn-ghost" data-cw-stop>停止</button>' +
-          '<button type="button" class="btn btn-ghost" data-cw-wav>' + icon('i-down') + '下载 WAV</button><span class="tl-hint" data-cw-dur></span></div>' +
+        _('<div class="tl-actions cw-tpl"><span class="hint-text">范例：</span><button type="button" class="link-btn" data-cw-tpl="py">中文拼音报文</button><button type="button" class="link-btn" data-cw-tpl="wb">日文和文</button>') +
+          _('<button type="button" class="link-btn" data-cw-tpl="hz">把框里的汉字转成拼音报文</button></div>') +
+        '<div class="tl-actions"><button type="button" class="btn btn-primary" data-cw-play>' + icon('i-wave') + _('播放</button>') +
+          _('<button type="button" class="btn btn-ghost" data-cw-stop>停止</button>') +
+          '<button type="button" class="btn btn-ghost" data-cw-wav>' + icon('i-down') + _('下载 WAV</button><span class="tl-hint" data-cw-dur></span></div>') +
         '<div class="cw-show mono" data-cw-show aria-live="off"></div>' +
       '</section>' +
-      '<section class="tl-sec"><h3>速度换算</h3><div class="tl-result" data-cw-calc></div></section>' +
+      _('<section class="tl-sec"><h3>速度换算</h3><div class="tl-result" data-cw-calc></div></section>') +
       '<section class="tl-sec">' +
-        group('字母', chars.filter(function (c) { return /[A-Z]/.test(c); })) +
-        group('数字', chars.filter(function (c) { return /[0-9]/.test(c); })) +
-        group('标点', chars.filter(function (c) { return !/[A-Z0-9]/.test(c); })) +
-        group('勤务符号（连发，中间不留字间隔）', Object.keys(QSODSP.PROSIGNS).map(function (k) { return '<' + k + '>'; })) +
+        group(_('字母'), chars.filter(function (c) { return /[A-Z]/.test(c); })) +
+        group(_('数字'), chars.filter(function (c) { return /[0-9]/.test(c); })) +
+        group(_('标点'), chars.filter(function (c) { return !/[A-Z0-9]/.test(c); })) +
+        group(_('勤务符号（连发，中间不留字间隔）'), Object.keys(QSODSP.PROSIGNS).map(function (k) { return '<' + k + '>'; })) +
       '</section>' +
-      '<p class="tl-note">时间按 PARIS 标准：点长 = 1200 ÷ WPM 毫秒，划 = 3 个点长，点划之间 1 个点长，字符之间 3 个，词之间 7 个。' +
-        'Farnsworth：字符按设定的速度发，字符和词之间的间隔按较慢的“整体速度”拉长，适合初学时先记住每个字符的节奏。声音的起落各有 5 毫秒的渐变，听起来不会“咔嗒”响。</p>';
+      _('<p class="tl-note">时间按 PARIS 标准：点长 = 1200 ÷ WPM 毫秒，划 = 3 个点长，点划之间 1 个点长，字符之间 3 个，词之间 7 个。') +
+        _('Farnsworth：字符按设定的速度发，字符和词之间的间隔按较慢的“整体速度”拉长，适合初学时先记住每个字符的节奏。声音的起落各有 5 毫秒的渐变，听起来不会“咔嗒”响。</p>');
     initControls(box);
     var stopFn = null, text = $('[data-cw-text]', box), show = $('[data-cw-show]', box);
     function build() {
@@ -3400,9 +3408,9 @@
     function calc() {
       var p = cwReadOpts(box), T = QSODSP.cwTiming(p.wpm, p.eff), u = QSODSP.cwUnits(text.value);
       $('[data-cw-calc]', box).innerHTML =
-        outRow('点长', fixed(T.dit, 0) + ' ms', '划 ' + fixed(T.dah, 0) + ' ms') +
-        outRow('字符间隔', fixed(T.charGap, 0) + ' ms', '词间隔 ' + fixed(T.wordGap, 0) + ' ms') +
-        outRow('每分钟', '约 ' + p.wpm * 5 + ' 个字符', (p.eff ? '整体约 ' + p.eff * 5 + ' 个' : '按平均 5 个字符一个词'));
+        outRow(_('点长'), fixed(T.dit, 0) + ' ms', _('划 {0} ms', [fixed(T.dah, 0)])) +
+        outRow(_('字符间隔'), fixed(T.charGap, 0) + ' ms', _('词间隔 {0} ms', [fixed(T.wordGap, 0)])) +
+        outRow(_('每分钟'), _('约 {0} 个字符', [p.wpm * 5]), (p.eff ? _('整体约 {0} 个', [p.eff * 5]) : _('按平均 5 个字符一个词')));
       show.innerHTML = u.map(function (x, i) {
         return x.ch === ' ' ? '<span class="cw-sp"></span>' : '<span class="cw-u" data-i="' + i + '"><b>' + esc(x.ch) + '</b><i>' + morseText(x.code) + '</i></span>';
       }).join('');
@@ -3424,11 +3432,11 @@
       var tp = e.target.closest('[data-cw-tpl]');
       if (tp && tp.getAttribute('data-cw-tpl') === 'hz') {
         // 汉字 → 拼音报文：按常用词定多音字的读音，轻声不写数字，数字字母放进括号，句号处断开
-        if (!/[\u4e00-\u9fff]/.test(text.value)) { toast('先在“要发的内容”里输入汉字', 'err'); return; }
+        if (!/[\u4e00-\u9fff]/.test(text.value)) { toast(_('先在“要发的内容”里输入汉字'), 'err'); return; }
         var hzSrc = text.value;
         (toolCw.pyDict ? Promise.resolve(toolCw.pyDict) : fetch('/static/cw_py.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
           .then(function (j) { return (toolCw.pyDict = new QSOCWLang.PyDict(j)); }))
-          .then(function (P) { text.value = P.toPinyin(hzSrc); calc(); toast('已转成拼音报文，请核对多音字的读音', 'ok'); }, function (e) { toast('拼音词典下载失败：' + e.message, 'err'); });
+          .then(function (P) { text.value = P.toPinyin(hzSrc); calc(); toast(_('已转成拼音报文，请核对多音字的读音'), 'ok'); }, function (e) { toast(_('拼音词典下载失败：{0}', [e.message]), 'err'); });
         return;
       }
       if (tp) {
@@ -3439,8 +3447,8 @@
       if (e.target.closest('[data-cw-play]')) {
         stop();
         var b = build(), units = $$('.cw-u', show), marks = b.enc.marks, idx = -1;
-        if (!marks.length) { toast('没有可以发的字符', 'err'); return; }
-        $('[data-cw-dur]', box).textContent = '时长 ' + sstvDur(b.enc.seconds);
+        if (!marks.length) { toast(_('没有可以发的字符'), 'err'); return; }
+        $('[data-cw-dur]', box).textContent = _('时长 {0}', [sstvDur(b.enc.seconds)]);
         stopFn = cwPlay(b.enc.samples, CW_RATE, b.p.level, function (t) {
           var i = 0; while (i + 1 < marks.length && marks[i + 1].t <= t) i++;
           if (i !== idx && t >= marks[0].t) { units.forEach(function (u, j) { u.classList.toggle('on', j === i); }); idx = i; }
@@ -3449,7 +3457,7 @@
       }
       if (e.target.closest('[data-cw-wav]')) {
         var w = build();
-        if (!w.enc.marks.length) { toast('没有可以发的字符', 'err'); return; }
+        if (!w.enc.marks.length) { toast(_('没有可以发的字符'), 'err'); return; }
         var a = document.createElement('a');
         a.href = URL.createObjectURL(wavBlob(w.enc.samples, CW_RATE, w.p.level / 100));
         a.download = 'cw-' + w.p.wpm + 'wpm.wav';
@@ -3510,7 +3518,7 @@
   // 发报与抄收练习：两个标签页
   function toolCwPractice(box) {
     var tab = store('cwPracticeTab') || 'send';
-    box.innerHTML = '<div class="seg tl-tabs" role="tablist">' + [['send', '发报'], ['copy', '抄收']].map(function (t) {
+    box.innerHTML = '<div class="seg tl-tabs" role="tablist">' + [['send', _('发报')], ['copy', _('抄收')]].map(function (t) {
       return '<button type="button" role="tab" data-ptab="' + t[0] + '" aria-selected="' + String(tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div data-ppane></div>';
     function show() {
       if (Tools.cleanup) { var c = Tools.cleanup; Tools.cleanup = null; c(); }
@@ -3527,38 +3535,38 @@
 
   // ---- 发报练习：手键 / 双桨（Iambic A、B），鼠标触屏、键盘或 USB 电键、MIDI、声音输入；灯泡 + 侧音、时间条、译码、节奏评估
   var KEY_DEFAULTS = { straight: ['Space'], dit: ['ControlLeft', 'BracketLeft'], dah: ['ControlRight', 'BracketRight'] };
-  var KEY_NAMES = { Space: '空格', ControlLeft: '左 Ctrl', ControlRight: '右 Ctrl', BracketLeft: '[', BracketRight: ']', ShiftLeft: '左 Shift', ShiftRight: '右 Shift', AltLeft: '左 Alt', AltRight: '右 Alt', Enter: '回车' };
+  var KEY_NAMES = { Space: _('空格'), ControlLeft: _('左 Ctrl'), ControlRight: _('右 Ctrl'), BracketLeft: '[', BracketRight: ']', ShiftLeft: _('左 Shift'), ShiftRight: _('右 Shift'), AltLeft: _('左 Alt'), AltRight: _('右 Alt'), Enter: _('回车') };
   function keyName(c) { return KEY_NAMES[c] || c.replace(/^Key/, '').replace(/^Digit/, ''); }
   function cwSendPractice(box) {
     var st = Object.assign({ type: 'straight', wpm: 18, hz: 650, vol: 0.5, what: 'free', keys: null, hint: true, auto: true }, store('cwSend') || {});
     var errs = store('cwSendErr') || {}, sess = { n: 0, right: 0, total: 0 };   // 每个字符：[发过几次, 错几次]；本次练习的累计
     var keys = st.keys || JSON.parse(JSON.stringify(KEY_DEFAULTS));
     box.innerHTML =
-      '<div class="field tl-field ks-type"><span class="field-label">电键</span><div class="seg seg-sm" data-ks="type">' +
-        [['straight', '手键'], ['B', '双桨 Iambic B'], ['A', '双桨 Iambic A']].map(function (x) { return '<button type="button" role="radio" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      _('<div class="field tl-field ks-type"><span class="field-label">电键</span><div class="seg seg-sm" data-ks="type">') +
+        [['straight', _('手键')], ['B', _('双桨 Iambic B')], ['A', _('双桨 Iambic A')]].map(function (x) { return '<button type="button" role="radio" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="tl-grid tl-3 ks-opts">' +
-        '<label class="field tl-field"><span class="field-label" data-ks-wl>速度<em>WPM</em></span><input class="input mono" data-ks="wpm" inputmode="numeric" maxlength="2" value="' + st.wpm + '"></label>' +
-        '<label class="field tl-field"><span class="field-label">侧音<em>Hz</em></span><input class="input mono" data-ks="hz" inputmode="numeric" maxlength="4" value="' + st.hz + '"></label>' +
-        '<label class="field tl-field"><span class="field-label">音量<em data-ks-volv>' + Math.round(st.vol * 100) + '%</em></span><input type="range" data-ks="vol" min="0" max="100" value="' + Math.round(st.vol * 100) + '"></label>' +
+        _('<label class="field tl-field"><span class="field-label" data-ks-wl>速度<em>WPM</em></span><input class="input mono" data-ks="wpm" inputmode="numeric" maxlength="2" value="') + st.wpm + '"></label>' +
+        _('<label class="field tl-field"><span class="field-label">侧音<em>Hz</em></span><input class="input mono" data-ks="hz" inputmode="numeric" maxlength="4" value="') + st.hz + '"></label>' +
+        _('<label class="field tl-field"><span class="field-label">音量<em data-ks-volv>') + Math.round(st.vol * 100) + '%</em></span><input type="range" data-ks="vol" min="0" max="100" value="' + Math.round(st.vol * 100) + '"></label>' +
       '</div>' +
       '<div class="ks-inputs" data-ks-inputs></div>' +
       '<div class="ks-stage">' +
         '<div class="ks-pads" data-ks-pads></div>' +
-        '<div class="ks-bulb-wrap"><div class="ks-bulb" data-ks-bulb aria-hidden="true"></div><span class="ks-state" data-ks-state>断开</span></div>' +
+        _('<div class="ks-bulb-wrap"><div class="ks-bulb" data-ks-bulb aria-hidden="true"></div><span class="ks-state" data-ks-state>断开</span></div>') +
       '</div>' +
-      '<canvas class="ks-tl" data-ks-tl height="60" role="img" aria-label="最近几秒的点划时间条（节奏评价见下方统计）"></canvas><p class="hint-text ks-tl-hint">最近 6 秒：下面的细灰条是标准长度，长短偏差超过 30% 的点划标成橙色</p>' +
-      '<div class="tl-grid ks-what"><label class="field tl-field"><span class="field-label">练习内容</span><select class="input select" data-ks="what">' +
-        [['free', '自由发报'], ['koch', '跟着发：Koch 字符组'], ['letters', '跟着发：字母组'], ['digits', '跟着发：数字组'], ['calls', '跟着发：呼号'], ['q', '跟着发：Q 简语与缩语'], ['qso', '跟着发：一段通联'], ['weak', '跟着发：我的易错字']]
+      _('<canvas class="ks-tl" data-ks-tl height="60" role="img" aria-label="最近几秒的点划时间条（节奏评价见下方统计）"></canvas><p class="hint-text ks-tl-hint">最近 6 秒：下面的细灰条是标准长度，长短偏差超过 30% 的点划标成橙色</p>') +
+      _('<div class="tl-grid ks-what"><label class="field tl-field"><span class="field-label">练习内容</span><select class="input select" data-ks="what">') +
+        [['free', _('自由发报')], ['koch', _('跟着发：Koch 字符组')], ['letters', _('跟着发：字母组')], ['digits', _('跟着发：数字组')], ['calls', _('跟着发：呼号')], ['q', _('跟着发：Q 简语与缩语')], ['qso', _('跟着发：一段通联')], ['weak', _('跟着发：我的易错字')]]
           .map(function (x) { return '<option value="' + x[0] + '"' + (st.what === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' +
-        '<label class="switch" data-ks-follow><input type="checkbox" data-ks="hint"' + (st.hint ? ' checked' : '') + '><span class="switch-ui"></span><span>显示电码提示<em>当前要发的字符的点划</em></span></label>' +
-        '<label class="switch" data-ks-follow><input type="checkbox" data-ks="auto"' + (st.auto ? ' checked' : '') + '><span class="switch-ui"></span><span>发完自动换题<em>停顿 1.5 秒后出下一题</em></span></label></div>' +
+        '<label class="switch" data-ks-follow><input type="checkbox" data-ks="hint"' + (st.hint ? ' checked' : '') + _('><span class="switch-ui"></span><span>显示电码提示<em>当前要发的字符的点划</em></span></label>') +
+        '<label class="switch" data-ks-follow><input type="checkbox" data-ks="auto"' + (st.auto ? ' checked' : '') + _('><span class="switch-ui"></span><span>发完自动换题<em>停顿 1.5 秒后出下一题</em></span></label></div>') +
       '<div class="ks-follow" data-ks-follow-box hidden><div class="ks-target mono" data-ks-target></div><div class="ks-hint" data-ks-hint aria-live="polite"></div></div>' +
       '<div class="ks-weak" data-ks-weak></div>' +
-      '<div class="cw-out mono ks-out" data-ks-out role="log" aria-live="polite" aria-label="译出的文字"></div>' +
-      '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-ks-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-ks-next hidden>换一题</button><span class="hint-text" data-ks-score></span></div>' +
+      _('<div class="cw-out mono ks-out" data-ks-out role="log" aria-live="polite" aria-label="译出的文字"></div>') +
+      _('<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-ks-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-ks-next hidden>换一题</button><span class="hint-text" data-ks-score></span></div>') +
       '<div class="ks-stats" data-ks-stats></div>' +
-      '<details class="tl-note tl-fold"><summary>手法要点与外接电键</summary><p>手键：按住就是发，松开就停，点约 1 个单位、划约 3 个，点划之间停 1 个，字与字之间停 3 个，词之间停 7 个。双桨：左桨（点）、右桨（划）由程序按设定速度自动出点划，两桨同时按会点划交替；Iambic B 在挤压后松开时还会补一个相反的点划，A 不补。' +
-        '外接电键：USB 电键转接器多数模拟键盘（例如 Vail 转接器默认左 Ctrl 发点、右 Ctrl 发划），点“改键”按一下电键就记住；也支持 MIDI 方式。3.5 mm 插头的电键不能直接插电脑：可以用 USB 转接器，或者把练习振荡器 / 电台侧音的声音接进麦克风，用“声音输入”检测。</p></details>';
+      _('<details class="tl-note tl-fold"><summary>手法要点与外接电键</summary><p>手键：按住就是发，松开就停，点约 1 个单位、划约 3 个，点划之间停 1 个，字与字之间停 3 个，词之间停 7 个。双桨：左桨（点）、右桨（划）由程序按设定速度自动出点划，两桨同时按会点划交替；Iambic B 在挤压后松开时还会补一个相反的点划，A 不补。') +
+        _('外接电键：USB 电键转接器多数模拟键盘（例如 Vail 转接器默认左 Ctrl 发点、右 Ctrl 发划），点“改键”按一下电键就记住；也支持 MIDI 方式。3.5 mm 插头的电键不能直接插电脑：可以用 USB 转接器，或者把练习振荡器 / 电台侧音的声音接进麦克风，用“声音输入”检测。</p></details>');
     var q = function (k) { return $('[data-ks="' + k + '"]', box); };
     var paddle = function () { return st.type !== 'straight'; };
     // ---- 侧音
@@ -3581,7 +3589,7 @@
     function setKey(down, t) {
       keyDown = down;
       $('[data-ks-bulb]', box).classList.toggle('on', down);
-      $('[data-ks-state]', box).textContent = down ? '闭合' : '断开';
+      $('[data-ks-state]', box).textContent = down ? _('闭合') : _('断开');
       sidetone(down);
       if (down) { dec.down(t); marks.push([t, null]); } else { dec.up(t); if (marks.length && marks[marks.length - 1][1] == null) marks[marks.length - 1][1] = t; }
       if (marks.length > 80) marks.splice(0, marks.length - 80);
@@ -3589,10 +3597,10 @@
     function build() {
       dec = new QSOCWKey.KeyDecoder({ wpm: st.wpm, fixed: paddle(), onChar: onChar });
       keyer = paddle() ? new QSOCWKey.Iambic({ mode: st.type, wpm: st.wpm, onKey: setKey }) : null;
-      $('[data-ks-wl]', box).innerHTML = (paddle() ? '自动键速度' : '目标速度') + '<em>WPM</em>';
+      $('[data-ks-wl]', box).innerHTML = (paddle() ? _('自动键速度') : _('目标速度')) + '<em>WPM</em>';
       $('[data-ks-pads]', box).innerHTML = paddle()
-        ? '<button type="button" class="ks-pad" data-pad="dit">点<em>左桨</em></button><button type="button" class="ks-pad" data-pad="dah">划<em>右桨</em></button>'
-        : '<button type="button" class="ks-pad ks-straight" data-pad="straight">按住发报<em>鼠标、触屏，或键盘 / USB 电键</em></button>';
+        ? _('<button type="button" class="ks-pad" data-pad="dit">点<em>左桨</em></button><button type="button" class="ks-pad" data-pad="dah">划<em>右桨</em></button>')
+        : _('<button type="button" class="ks-pad ks-straight" data-pad="straight">按住发报<em>鼠标、触屏，或键盘 / USB 电键</em></button>');
       $$('[data-ks="type"] [data-v]', box).forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === st.type)); });
       inputs();
     }
@@ -3618,8 +3626,8 @@
     }
     function showWeak() {
       var w = weakChars(), el = $('[data-ks-weak]', box);
-      el.innerHTML = w.length ? '<span class="muted">容易发错：</span>' + w.map(function (c) { return '<span class="ks-wc mono" title="发过 ' + errs[c][0] + ' 次，错 ' + errs[c][1] + ' 次"><b>' + esc(c) + '</b><i>' + Math.round(errs[c][1] / errs[c][0] * 100) + '%</i></span>'; }).join('') +
-        ' <button type="button" class="link-btn" data-ks-weak-go>专练这些</button> <button type="button" class="link-btn" data-ks-weak-reset>清空记录</button>' : '';
+      el.innerHTML = w.length ? _('<span class="muted">容易发错：</span>') + w.map(function (c) { return _('<span class="ks-wc mono" title="发过 ') + errs[c][0] + _(' 次，错 ') + errs[c][1] + _(' 次"><b>') + esc(c) + '</b><i>' + Math.round(errs[c][1] / errs[c][0] * 100) + '%</i></span>'; }).join('') +
+        _(' <button type="button" class="link-btn" data-ks-weak-go>专练这些</button> <button type="button" class="link-btn" data-ks-weak-reset>清空记录</button>') : '';
     }
     var tallied = false, autoT = null;
     function tally() {   // 一题结束（发完或换题）时，把已发到的字符计入易错统计
@@ -3658,12 +3666,12 @@
       var hint = $('[data-ks-hint]', box);
       hint.hidden = !st.hint || !cur;
       if (st.hint && cur) hint.innerHTML = '<b class="mono">' + esc(cur) + '</b>' + codeHtml(cur);
-      var sc = sent.trim() ? '已发 ' + done + ' 字，对 ' + r.right + ' / ' + r.total : '';
-      if (sess.total) sc += (sc ? ' · ' : '') + '本次 ' + sess.n + ' 题，正确率 ' + Math.round(sess.right / sess.total * 100) + '%';
+      var sc = sent.trim() ? _('已发 {0} 字，对 {1} / {2}', [done, r.right, r.total]) : '';
+      if (sess.total) sc += _('{0}本次 {1} 题，正确率 {2}%', [sc ? ' · ' : '', sess.n, Math.round(sess.right / sess.total * 100)]);
       $('[data-ks-score]', box).textContent = sc;
       if (!cur && sent.trim()) {   // 这一题发完了
         tally(); var r2 = sess.total ? Math.round(sess.right / sess.total * 100) : 0;
-        $('[data-ks-score]', box).textContent = '这题对 ' + r.right + ' / ' + r.total + ' · 本次 ' + sess.n + ' 题，正确率 ' + r2 + '%';
+        $('[data-ks-score]', box).textContent = _('这题对 ') + r.right + ' / ' + r.total + _(' · 本次 ') + sess.n + _(' 题，正确率 ') + r2 + '%';
         clearTimeout(autoT); if (st.auto) autoT = setTimeout(function () { if (document.body.contains(box)) newTarget(); }, 1500);
       }
     }
@@ -3671,10 +3679,10 @@
       var r = dec.stats(), el = $('[data-ks-stats]', box);
       if (!r.ready) { el.innerHTML = '<p class="tl-hint">' + r.advice + '</p>'; return; }
       var cell = function (k, v, good) { return '<div class="ks-stat' + (good === false ? ' off' : '') + '"><span>' + k + '</span><b>' + v + '</b></div>'; };
-      el.innerHTML = '<div class="ks-stat-row">' + cell('实测速度', fixed(r.wpm, 0) + ' WPM') + cell('点划比', '1 : ' + fixed(r.ratio, 1), r.ratio >= 2.5 && r.ratio <= 3.6) +
-        (r.intra != null ? cell('点划之间', fixed(r.intra, 1) + ' 点长', r.intra >= 0.65 && r.intra <= 1.6) : '') +
-        (r.charGap != null ? cell('字间隔', fixed(r.charGap, 1) + ' 单位', r.charGap >= 2.4 && r.charGap <= 4.5) : '') +
-        cell('稳定度', Math.round(r.steady * 100) + '%', r.steady >= 0.75) + '</div><p class="ks-advice">' + esc(r.advice) + '</p>';
+      el.innerHTML = '<div class="ks-stat-row">' + cell(_('实测速度'), fixed(r.wpm, 0) + ' WPM') + cell(_('点划比'), '1 : ' + fixed(r.ratio, 1), r.ratio >= 2.5 && r.ratio <= 3.6) +
+        (r.intra != null ? cell(_('点划之间'), _('{0} 点长', [fixed(r.intra, 1)]), r.intra >= 0.65 && r.intra <= 1.6) : '') +
+        (r.charGap != null ? cell(_('字间隔'), _('{0} 单位', [fixed(r.charGap, 1)]), r.charGap >= 2.4 && r.charGap <= 4.5) : '') +
+        cell(_('稳定度'), Math.round(r.steady * 100) + '%', r.steady >= 0.75) + '</div><p class="ks-advice">' + esc(r.advice) + '</p>';
     }
     // ---- 时间条：最近约 6 秒，标准长度画成刻度
     function draw() {
@@ -3723,7 +3731,7 @@
     function roleOf(code) { var r = null; ['straight', 'dit', 'dah'].forEach(function (k) { if (keys[k].indexOf(code) >= 0 && !r) r = k; }); return r; }
     function onKey(e) {
       if (!document.body.contains(box)) return;
-      if (learning) { e.preventDefault(); keys[learning] = [e.code]; st.keys = keys; store('cwSend', st); learning = null; inputs(); toast('已记住：' + keyName(e.code)); return; }
+      if (learning) { e.preventDefault(); keys[learning] = [e.code]; st.keys = keys; store('cwSend', st); learning = null; inputs(); toast(_('已记住：{0}', [keyName(e.code)])); return; }
       var tag = (e.target.tagName || '').toLowerCase(); if ((tag === 'input' || tag === 'textarea' || tag === 'select') && e.code === 'Space') return;
       // 焦点在按钮、链接、开关等控件上时，空格 / 回车留给控件本身（键盘和读屏用户要能按按钮），只有按键区本身例外
       if ((e.code === 'Space' || e.code === 'Enter') && e.target.closest && e.target.closest('button, a[href], summary, [role=radio], [role=tab], [role=button], label') && !e.target.closest('[data-pad]') && focusVisible(e.target)) return;
@@ -3737,12 +3745,12 @@
     // ---- 输入：MIDI（Vail 等转接器的 MIDI 方式）
     var midi = { on: false, notes: {} };
     function startMidi() {
-      if (!navigator.requestMIDIAccess) { toast('这个浏览器不支持 MIDI（可以用 Chrome 或 Edge）', 'warn'); return; }
+      if (!navigator.requestMIDIAccess) { toast(_('这个浏览器不支持 MIDI（可以用 Chrome 或 Edge）'), 'warn'); return; }
       navigator.requestMIDIAccess().then(function (acc) {
         midi.on = true; midi.acc = acc;
         var hook = function () { acc.inputs.forEach(function (inp) { inp.onmidimessage = onMidi; }); midi.names = []; acc.inputs.forEach(function (inp) { midi.names.push(inp.name); }); inputs(); };
         acc.onstatechange = hook; hook();
-      }, function () { toast('没有得到 MIDI 权限', 'err'); });
+      }, function () { toast(_('没有得到 MIDI 权限'), 'err'); });
     }
     function onMidi(m) {
       var d = m.data, cmd = d[0] & 0xf0, note = d[1], on = cmd === 0x90 && d[2] > 0, off = cmd === 0x80 || (cmd === 0x90 && d[2] === 0);
@@ -3755,7 +3763,7 @@
     // ---- 输入：声音（3.5 mm 电键接练习器 / 电台侧音 → 麦克风或声卡）
     var mic = null;
     function startMic() {
-      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { toast('需要用 HTTPS 打开本页才能使用麦克风', 'warn'); return; }
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { toast(_('需要用 HTTPS 打开本页才能使用麦克风'), 'warn'); return; }
       navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
         var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(256, 1, 1);
         var noise = 0.002, peak = 0.02, on = false;
@@ -3768,18 +3776,18 @@
         };
         src.connect(proc); proc.connect(ctx.destination);
         mic = { ctx: ctx, stream: stream, proc: proc }; inputs();
-      }, function (e) { toast('无法使用麦克风：' + e.message, 'err'); });
+      }, function (e) { toast(_('无法使用麦克风：{0}', [e.message]), 'err'); });
     }
     function stopMic() { if (!mic) return; try { mic.proc.disconnect(); mic.stream.getTracks().forEach(function (t) { t.stop(); }); mic.ctx.close(); } catch (e) { /* ignore */ } mic = null; }
     function inputs() {
-      var kd = paddle() ? '点 ' + keys.dit.map(keyName).join(' / ') + ' · 划 ' + keys.dah.map(keyName).join(' / ') : keys.straight.map(keyName).join(' / ');
+      var kd = paddle() ? _('点 {0} · 划 {1}', [keys.dit.map(keyName).join(' / '), keys.dah.map(keyName).join(' / ')]) : keys.straight.map(keyName).join(' / ');
       $('[data-ks-inputs]', box).innerHTML =
-        '<span class="ks-in">' + icon('i-key') + '键盘 / USB 电键：<b>' + esc(kd) + '</b> ' + (paddle()
-          ? '<button type="button" class="link-btn" data-learn="dit">改点</button><button type="button" class="link-btn" data-learn="dah">改划</button>'
-          : '<button type="button" class="link-btn" data-learn="straight">改键</button>') + '</span>' +
-        '<span class="ks-in">MIDI：' + (midi.on ? '<b>' + esc((midi.names || []).join('、') || '已开启，未发现设备') + '</b>' + (Object.keys(midi.notes).length ? ' <button type="button" class="link-btn" data-midi-reset>重新识别</button>' : '') : '<button type="button" class="link-btn" data-midi>连接</button>') + '</span>' +
-        '<span class="ks-in">声音输入：' + (mic ? '<b>检测中</b> <button type="button" class="link-btn" data-mic-off>关闭</button>' : '<button type="button" class="link-btn" data-mic>开启</button>') + '</span>' +
-        (learning ? '<span class="ks-in ks-learn">请按一下要用的键（或电键）…</span>' : '');
+        '<span class="ks-in">' + icon('i-key') + _('键盘 / USB 电键：<b>') + esc(kd) + '</b> ' + (paddle()
+          ? _('<button type="button" class="link-btn" data-learn="dit">改点</button><button type="button" class="link-btn" data-learn="dah">改划</button>')
+          : _('<button type="button" class="link-btn" data-learn="straight">改键</button>')) + '</span>' +
+        '<span class="ks-in">MIDI：' + (midi.on ? '<b>' + esc((midi.names || []).join('、') || _('已开启，未发现设备')) + '</b>' + (Object.keys(midi.notes).length ? _(' <button type="button" class="link-btn" data-midi-reset>重新识别</button>') : '') : _('<button type="button" class="link-btn" data-midi>连接</button>')) + '</span>' +
+        _('<span class="ks-in">声音输入：') + (mic ? _('<b>检测中</b> <button type="button" class="link-btn" data-mic-off>关闭</button>') : _('<button type="button" class="link-btn" data-mic>开启</button>')) + '</span>' +
+        (learning ? _('<span class="ks-in ks-learn">请按一下要用的键（或电键）…</span>') : '');
     }
     // ---- 设置与按钮
     box.addEventListener('click', function (e) {
@@ -3787,13 +3795,13 @@
       if ((t = e.target.closest('[data-ks="type"] [data-v]'))) { st.type = t.getAttribute('data-v'); store('cwSend', st); build(); return; }
       if ((t = e.target.closest('[data-learn]'))) { learning = t.getAttribute('data-learn'); inputs(); return; }
       if (e.target.closest('[data-midi]')) { startMidi(); return; }
-      if (e.target.closest('[data-midi-reset]')) { midi.notes = {}; inputs(); toast('下一次按下的键当点，再下一个当划'); return; }
+      if (e.target.closest('[data-midi-reset]')) { midi.notes = {}; inputs(); toast(_('下一次按下的键当点，再下一个当划')); return; }
       if (e.target.closest('[data-mic]')) { startMic(); return; }
       if (e.target.closest('[data-mic-off]')) { stopMic(); inputs(); return; }
       if (e.target.closest('[data-ks-clear]')) { clearTimeout(autoT); tallied = false; sent = ''; $('[data-ks-out]', box).textContent = ''; dec.reset(st.wpm, paddle()); marks = []; stats(); if (target) check(); return; }
       if (e.target.closest('[data-ks-next]')) { newTarget(); return; }
       if (e.target.closest('[data-ks-weak-go]')) { st.what = 'weak'; q('what').value = 'weak'; store('cwSend', st); newTarget(); return; }
-      if (e.target.closest('[data-ks-weak-reset]')) { errs = {}; store('cwSendErr', errs); showWeak(); toast('已清空易错字记录'); return; }
+      if (e.target.closest('[data-ks-weak-reset]')) { errs = {}; store('cwSendErr', errs); showWeak(); toast(_('已清空易错字记录')); return; }
     });
     box.addEventListener('change', function (e) {
       var k = e.target.getAttribute('data-ks');
@@ -3821,20 +3829,20 @@
     var o = cwOpts(), st = store('cwPractice') || {};
     box.innerHTML =
       '<section class="tl-sec"><div class="tl-grid tl-3">' +
-        '<label class="field tl-field"><span class="field-label">练习内容</span><select class="input select" data-p="kind">' +
-          [['koch', 'Koch 法（逐步加字符）'], ['letters', '字母，5 个一组'], ['digits', '数字，5 个一组'], ['mixed', '字母数字混合'], ['calls', '呼号'], ['q', 'Q 简语与缩语'], ['qso', '常用报文（一次通联）']]
+        _('<label class="field tl-field"><span class="field-label">练习内容</span><select class="input select" data-p="kind">') +
+          [['koch', _('Koch 法（逐步加字符）')], ['letters', _('字母，5 个一组')], ['digits', _('数字，5 个一组')], ['mixed', _('字母数字混合')], ['calls', _('呼号')], ['q', _('Q 简语与缩语')], ['qso', _('常用报文（一次通联）')]]
             .map(function (k) { return '<option value="' + k[0] + '"' + (st.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>' +
-        '<label class="field tl-field" data-p-koch><span class="field-label">Koch 级别<em data-p-kset></em></span><input class="input mono" data-p="koch" type="number" min="2" max="' + KOCH.length + '" value="' + (st.koch || 2) + '"></label>' +
-        '<label class="field tl-field"><span class="field-label">数量<em>组 / 个</em></span><input class="input mono" data-p="n" type="number" min="1" max="50" value="' + (st.n || 10) + '"></label>' +
+        _('<label class="field tl-field" data-p-koch><span class="field-label">Koch 级别<em data-p-kset></em></span><input class="input mono" data-p="koch" type="number" min="2" max="') + KOCH.length + '" value="' + (st.koch || 2) + '"></label>' +
+        _('<label class="field tl-field"><span class="field-label">数量<em>组 / 个</em></span><input class="input mono" data-p="n" type="number" min="1" max="50" value="') + (st.n || 10) + '"></label>' +
       '</div>' + cwSettingsHtml(o) +
-      '<div class="tl-actions"><button type="button" class="btn btn-primary" data-p-new>' + icon('i-wave') + '出题并播放</button>' +
-        '<button type="button" class="btn btn-ghost" data-p-again disabled>再听一遍</button><button type="button" class="btn btn-ghost" data-p-stop>停止</button></div></section>' +
-      '<section class="tl-sec"><label class="field tl-field"><span class="field-label">抄下来的内容<em>用空格分组，抄不出的字可以留空</em></span>' +
-        '<textarea class="input mono upper cw-text" data-p-ans rows="3" maxlength="800" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="边听边写，播完再核对"></textarea></label>' +
-        '<div class="tl-actions"><button type="button" class="btn btn-primary" data-p-check disabled>' + icon('i-check') + '核对</button><span class="tl-hint" data-p-msg></span></div>' +
+      '<div class="tl-actions"><button type="button" class="btn btn-primary" data-p-new>' + icon('i-wave') + _('出题并播放</button>') +
+        _('<button type="button" class="btn btn-ghost" data-p-again disabled>再听一遍</button><button type="button" class="btn btn-ghost" data-p-stop>停止</button></div></section>') +
+      _('<section class="tl-sec"><label class="field tl-field"><span class="field-label">抄下来的内容<em>用空格分组，抄不出的字可以留空</em></span>') +
+        _('<textarea class="input mono upper cw-text" data-p-ans rows="3" maxlength="800" spellcheck="false" autocapitalize="characters" autocomplete="off" placeholder="边听边写，播完再核对"></textarea></label>') +
+        '<div class="tl-actions"><button type="button" class="btn btn-primary" data-p-check disabled>' + icon('i-check') + _('核对</button><span class="tl-hint" data-p-msg></span></div>') +
         '<div class="cw-diff mono" data-p-diff></div></section>' +
-      '<section class="tl-sec"><h3>最近的成绩</h3><div data-p-hist></div></section>' +
-      '<p class="tl-note">Koch 法：一开始就用目标速度（建议 20 WPM 以上）听两个字符，正确率稳定在 90% 以上再升一级、加一个新字符。速度不变、间隔拉长可以配合 Farnsworth 使用。正确率按字符计（不含空格）。</p>';
+      _('<section class="tl-sec"><h3>最近的成绩</h3><div data-p-hist></div></section>') +
+      _('<p class="tl-note">Koch 法：一开始就用目标速度（建议 20 WPM 以上）听两个字符，正确率稳定在 90% 以上再升一级、加一个新字符。速度不变、间隔拉长可以配合 Farnsworth 使用。正确率按字符计（不含空格）。</p>');
     initControls(box);
     var q = function (k) { return $('[data-p="' + k + '"]', box); }, cur = null, stopFn = null;
     function stop() { if (stopFn) { var f = stopFn; stopFn = null; f(); } }
@@ -3847,17 +3855,17 @@
     }
     function hist() {
       var h = store('cwHistory') || [];
-      $('[data-p-hist]', box).innerHTML = h.length ? '<div class="tl-table-wrap" tabindex="0" role="region" aria-label="最近的成绩"><table class="tl-table"><thead><tr><th>时间</th><th>内容</th><th>速度</th><th>正确率</th></tr></thead><tbody>' +
+      $('[data-p-hist]', box).innerHTML = h.length ? _('<div class="tl-table-wrap" tabindex="0" role="region" aria-label="最近的成绩"><table class="tl-table"><thead><tr><th>时间</th><th>内容</th><th>速度</th><th>正确率</th></tr></thead><tbody>') +
         h.slice().reverse().map(function (r) { return '<tr><td class="mono">' + esc(r.t) + '</td><td>' + esc(r.k) + '</td><td class="mono">' + esc(r.s) + '</td><td class="mono ' + (r.p >= 90 ? 'good-text' : r.p < 60 ? 'bad-text' : '') + '">' + r.p + '%</td></tr>'; }).join('') +
-        '</tbody></table></div><div class="tl-actions"><button type="button" class="linklike" data-p-clear>清空成绩</button></div>' : '<p class="tl-hint">还没有练习记录。</p>';
+        _('</tbody></table></div><div class="tl-actions"><button type="button" class="linklike" data-p-clear>清空成绩</button></div>') : _('<p class="tl-hint">还没有练习记录。</p>');
     }
     function play() {
       stop();
       var p = cwReadOpts(box);
       stopFn = cwPlay(QSODSP.encodeCW(cur.text, { fs: CW_RATE, wpm: p.wpm, eff: p.eff, hz: p.hz, level: 0.9, leadMs: 400 }).samples, CW_RATE, p.level, null, function () {
-        $('[data-p-msg]', box).textContent = '播完了，写好后点“核对”';
+        $('[data-p-msg]', box).textContent = _('播完了，写好后点“核对”');
       });
-      $('[data-p-msg]', box).textContent = '正在播放…';
+      $('[data-p-msg]', box).textContent = _('正在播放…');
     }
     box.addEventListener('change', sync);
     box.addEventListener('input', function (e) { if (e.target.getAttribute('data-p')) sync(); });
@@ -3865,7 +3873,7 @@
       if (e.target.closest('[data-p-new]')) {
         sync();
         var s = store('cwPractice'), p = cwReadOpts(box);
-        cur = { text: cwPractice(s.kind, s.n, s.koch), kind: q('kind').options[q('kind').selectedIndex].text + (s.kind === 'koch' ? ' ' + s.koch + ' 级' : ''), wpm: p.wpm, eff: p.eff };
+        cur = { text: cwPractice(s.kind, s.n, s.koch), kind: q('kind').options[q('kind').selectedIndex].text + (s.kind === 'koch' ? _(' {0} 级', [s.koch]) : ''), wpm: p.wpm, eff: p.eff };
         $('[data-p-ans]', box).value = ''; $('[data-p-diff]', box).innerHTML = '';
         $('[data-p-again]', box).disabled = false; $('[data-p-check]', box).disabled = false;
         play();
@@ -3878,13 +3886,13 @@
       if (e.target.closest('[data-p-check]') && cur) {
         stop();
         var r = cwCompare(cur.text, $('[data-p-ans]', box).value);
-        $('[data-p-diff]', box).innerHTML = '<div class="cw-row"><span class="cw-lab">原文</span>' + r.ops.map(function (op) {
+        $('[data-p-diff]', box).innerHTML = _('<div class="cw-row"><span class="cw-lab">原文</span>') + r.ops.map(function (op) {
           return op[1] === ' ' ? '<span class="cw-sp"></span>' : op[0] === 'extra' ? '' : '<span class="cw-c ' + op[0] + '">' + esc(op[1]) + '</span>';
-        }).join('') + '</div><div class="cw-row"><span class="cw-lab">你抄的</span>' + r.ops.map(function (op) {
+        }).join('') + _('</div><div class="cw-row"><span class="cw-lab">你抄的</span>') + r.ops.map(function (op) {
           return op[2] === ' ' ? '<span class="cw-sp"></span>' : op[0] === 'miss' ? '<span class="cw-c miss">_</span>' : '<span class="cw-c ' + op[0] + '">' + esc(op[2]) + '</span>';
         }).join('') + '</div>';
-        $('[data-p-msg]', box).innerHTML = '正确 <b>' + r.right + ' / ' + r.total + '</b>，<b class="' + (r.pct >= 90 ? 'good-text' : r.pct < 60 ? 'bad-text' : '') + '">' + r.pct + '%</b>' +
-          (r.pct >= 90 && q('kind').value === 'koch' ? '，可以升一级了' : '');
+        $('[data-p-msg]', box).innerHTML = _('正确 <b>') + r.right + ' / ' + r.total + '</b>，<b class="' + (r.pct >= 90 ? 'good-text' : r.pct < 60 ? 'bad-text' : '') + '">' + r.pct + '%</b>' +
+          (r.pct >= 90 && q('kind').value === 'koch' ? _('，可以升一级了') : '');
         var h = store('cwHistory') || [];
         h.push({ t: nowUtcInput(), k: cur.kind, s: cur.wpm + (cur.eff ? '/' + cur.eff : '') + ' WPM', p: r.pct });
         store('cwHistory', h.slice(-30));
@@ -3899,40 +3907,40 @@
   function toolCwDec(box) {
     var secure = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
     box.innerHTML =
-      '<div class="segmented dec-mode" role="radiogroup" aria-label="来源"><button type="button" role="radio" data-src="live" aria-checked="true">实时收听</button><button type="button" role="radio" data-src="file" aria-checked="false">录音文件</button></div>' +
-      '<div class="dec-src" data-pane="live">' + (secure ? '<div class="tl-actions"><button type="button" class="btn btn-primary" data-live>' + icon('i-wave') + '开始收听</button>' +
-          '<span class="hint-text">电台音频接到电脑 / 手机的麦克风输入，或对着扬声器；收 CW 时滤波器开窄一些（500 Hz 左右）效果更好</span></div>'
-        : '<p class="tl-warn">实时收听需要用 HTTPS 打开本页（浏览器只在安全连接下允许使用麦克风）。可以先用“录音文件”。</p>') + '</div>' +
-      '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div></div>' +
+      _('<div class="segmented dec-mode" role="radiogroup" aria-label="来源"><button type="button" role="radio" data-src="live" aria-checked="true">实时收听</button><button type="button" role="radio" data-src="file" aria-checked="false">录音文件</button></div>') +
+      '<div class="dec-src" data-pane="live">' + (secure ? '<div class="tl-actions"><button type="button" class="btn btn-primary" data-live>' + icon('i-wave') + _('开始收听</button>') +
+          _('<span class="hint-text">电台音频接到电脑 / 手机的麦克风输入，或对着扬声器；收 CW 时滤波器开窄一些（500 Hz 左右）效果更好</span></div>')
+        : _('<p class="tl-warn">实时收听需要用 HTTPS 打开本页（浏览器只在安全连接下允许使用麦克风）。可以先用“录音文件”。</p>')) + '</div>' +
+      '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + _('选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div></div>') +
       '<div class="tl-grid tl-3 cw-dec-opts">' +
-        '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2500 Hz）</option>' +
-          [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + '">固定 ' + v + ' Hz</option>'; }).join('') + '</select></label>' +
-        '<label class="field tl-field"><span class="field-label">语种<em>另出译文</em></span><select class="input select" data-d="lang">' +
-          [['auto', '自动（按报头切换）'], ['en', '只看英文'], ['py', '中文拼音报文'], ['wb', '日文和文'], ['ctc', '四位中文电码']].map(function (k) { return '<option value="' + k[0] + '"' + ((store('cwLang') || 'auto') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>' +
-        '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + '><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>' +
-        '<label class="switch cw-fix-sw"><input type="checkbox" data-d-prob' + (store('cwProb') ? ' checked' : '') + '><span class="switch-ui"></span><span>概率解码<em class="muted">实验：手键节奏乱、信号弱时更准，强衰落时可能稍差</em></span></label>' +
+        _('<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2500 Hz）</option>') +
+          [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + _('">固定 ') + v + ' Hz</option>'; }).join('') + '</select></label>' +
+        _('<label class="field tl-field"><span class="field-label">语种<em>另出译文</em></span><select class="input select" data-d="lang">') +
+          [['auto', _('自动（按报头切换）')], ['en', _('只看英文')], ['py', _('中文拼音报文')], ['wb', _('日文和文')], ['ctc', _('四位中文电码')]].map(function (k) { return '<option value="' + k[0] + '"' + ((store('cwLang') || 'auto') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + _('><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>') +
+        '<label class="switch cw-fix-sw"><input type="checkbox" data-d-prob' + (store('cwProb') ? ' checked' : '') + _('><span class="switch-ui"></span><span>概率解码<em class="muted">实验：手键节奏乱、信号弱时更准，强衰落时可能稍差</em></span></label>') +
       '</div>' +
-      '<div class="cw-meter"><span class="lsn" data-d-led data-st="idle">未开始</span><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span></div>' +
+      _('<div class="cw-meter"><span class="lsn" data-d-led data-st="idle">未开始</span><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span></div>') +
       '<div class="cw-wf-wrap" data-d-wfwrap hidden>' +
-        '<div class="wf-box cw-wf"><canvas class="dec-wf cw-wfc" data-d-wf role="img" aria-label="音频瀑布图（300–2500 Hz）：点一个信号只解那一路"></canvas>' +
+        _('<div class="wf-box cw-wf"><canvas class="dec-wf cw-wfc" data-d-wf role="img" aria-label="音频瀑布图（300–2500 Hz）：点一个信号只解那一路"></canvas>') +
           '<div class="wf-scale" aria-hidden="true">' + [500, 1000, 1500, 2000].map(function (f) { return '<span data-style="left:' + ((f - 300) / 2200 * 100).toFixed(1) + '%">' + f + '</span>'; }).join('') + '<span data-style="left:97%">Hz</span></div></div>' +
-        '<div class="cw-pick"><span class="hint-text" data-d-pickhint>点瀑布图上的信号，只解那一路</span><button type="button" class="btn btn-ghost btn-sm" data-d-auto hidden>改回自动</button>' +
-          '<label class="switch"><input type="checkbox" data-d-multi' + (store('cwMulti') ? ' checked' : '') + '><span class="switch-ui"></span><span>同时解其他信号<em>最多 3 路，点一行换成主解码</em></span></label></div>' +
+        _('<div class="cw-pick"><span class="hint-text" data-d-pickhint>点瀑布图上的信号，只解那一路</span><button type="button" class="btn btn-ghost btn-sm" data-d-auto hidden>改回自动</button>') +
+          '<label class="switch"><input type="checkbox" data-d-multi' + (store('cwMulti') ? ' checked' : '') + _('><span class="switch-ui"></span><span>同时解其他信号<em>最多 3 路，点一行换成主解码</em></span></label></div>') +
       '</div>' +
       '<div class="cw-multi" data-d-multiout hidden></div>' +
       // 显示区每来一个字都整段重画（智能校正会回头改字），不能做 live 区，否则读屏会反复整段重读；
       // 新内容由下面隐藏的播报区每隔两三秒念一次“刚收完的词”
-      '<div class="cw-out mono" data-d-out tabindex="0" role="region" aria-label="解码结果"></div>' +
-      '<div class="cw-trans" data-d-trans hidden tabindex="0" role="region" aria-label="译文（拼音 / 和文 / 电码）"></div>' +
+      _('<div class="cw-out mono" data-d-out tabindex="0" role="region" aria-label="解码结果"></div>') +
+      _('<div class="cw-trans" data-d-trans hidden tabindex="0" role="region" aria-label="译文（拼音 / 和文 / 电码）"></div>') +
       '<p class="sr-only" data-d-say aria-live="polite"></p>' +
-      '<div class="tl-actions cw-acts"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span class="cw-calls" data-d-calls></span>' +
-        '<label class="switch cw-say-sw"><input type="checkbox" data-d-say-on' + (store('cwSay') === false ? '' : ' checked') + '><span class="switch-ui"></span><span>读屏播报新词</span></label></div>' +
-      '<details class="tl-note tl-fold"><summary>使用说明</summary><ul>' +
-        '<li>自动找最强的单音，跟踪 5–50 WPM；听不清的字显示为 *，结果只作参考。“DE”后面的呼号点一下就填进记录。</li>' +
-        '<li><b>智能校正</b>：只改本来就听不准的地方，改过的有底色，点一下看原文。</li>' +
-        '<li><b>语种</b>：收到 CH + = 按中文拼音转写并转成汉字，收到 DO 转成日文假名；原文不改。没有报头但很像时只提示，点了才转。</li>' +
-        '<li><b>读屏</b>：打开“读屏播报新词”，每隔两三秒念一次新收完的词。</li>' +
-        '<li>拼音词典、电码表第一次用到时下载，之后断网也能用。</li></ul></details>';
+      _('<div class="tl-actions cw-acts"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span class="cw-calls" data-d-calls></span>') +
+        '<label class="switch cw-say-sw"><input type="checkbox" data-d-say-on' + (store('cwSay') === false ? '' : ' checked') + _('><span class="switch-ui"></span><span>读屏播报新词</span></label></div>') +
+      _('<details class="tl-note tl-fold"><summary>使用说明</summary><ul>') +
+        _('<li>自动找最强的单音，跟踪 5–50 WPM；听不清的字显示为 *，结果只作参考。“DE”后面的呼号点一下就填进记录。</li>') +
+        _('<li><b>智能校正</b>：只改本来就听不准的地方，改过的有底色，点一下看原文。</li>') +
+        _('<li><b>语种</b>：收到 CH + = 按中文拼音转写并转成汉字，收到 DO 转成日文假名；原文不改。没有报头但很像时只提示，点了才转。</li>') +
+        _('<li><b>读屏</b>：打开“读屏播报新词”，每隔两三秒念一次新收完的词。</li>') +
+        _('<li>拼音词典、电码表第一次用到时下载，之后断网也能用。</li></ul></details>');
     initControls(box);
     var out = $('[data-d-out]', box), live = null;
     // 文字拼装（原文 + 智能校正后的词）在 cwview.js 里，不依赖页面，可单独测试
@@ -3946,7 +3954,7 @@
         if (dictBusy[k] || dictFail[k]) return;
         dictBusy[k] = true;
         fetch('/static/cw_' + k + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-          .then(function (t) { lang.setDict(k, t); render(); }, function (e) { dictFail[k] = true; toast({ py: '拼音词典', wb: '和文词典', ctc: '电码表' }[k] + '下载失败：' + e.message, 'err'); })
+          .then(function (t) { lang.setDict(k, t); render(); }, function (e) { dictFail[k] = true; toast(_('{0}下载失败：{1}', [{ py: '拼音词典', wb: '和文词典', ctc: '电码表' }[k], e.message]), 'err'); })
           .then(function () { dictBusy[k] = false; });
       });
     }
@@ -3980,9 +3988,9 @@
       if (hasT) {
         loadDicts();
         var th = (lang.has() ? '<div class="cw-l-line">' + lang.html() + '</div>' : '') + (hint ? '<div class="cw-l-hint">' + icon('i-spark') +
-          '<span>' + { py: '这一段像是中文拼音报文（没收到 CH 报头）', wb: '这一段像是日文和文（没收到 DO）', ctc: '这一段像是四位中文电码' }[hint.kind] + '</span>' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-d-hint-ok>' + { py: '按拼音显示', wb: '按和文显示', ctc: '按电码显示' }[hint.kind] + '</button>' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-d-hint-no>不是</button></div>' : '');
+          '<span>' + { py: _('这一段像是中文拼音报文（没收到 CH 报头）'), wb: _('这一段像是日文和文（没收到 DO）'), ctc: _('这一段像是四位中文电码') }[hint.kind] + '</span>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-d-hint-ok>' + { py: _('按拼音显示'), wb: _('按和文显示'), ctc: _('按电码显示') }[hint.kind] + '</button>' +
+          _('<button type="button" class="btn btn-ghost btn-sm" data-d-hint-no>不是</button></div>') : '');
         if (trans.getAttribute('data-h') !== th) { trans.innerHTML = th; trans.setAttribute('data-h', th); trans.scrollTop = trans.scrollHeight; }
       }
       if (st) {
@@ -3991,7 +3999,7 @@
         $('[data-d-snr]', box).textContent = st.snr ? Math.round(st.snr) + ' dB' : '—';
       }
       // DE 后面的呼号（没变就不重画：键盘焦点停在“记录”按钮上时不会被冲掉）
-      var ch = view.calls(fx.on).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
+      var ch = view.calls(fx.on).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + _('">记录 ') + esc(c) + '</button>'; }).join('');
       if (ch !== lastCalls) { lastCalls = ch; $('[data-d-calls]', box).innerHTML = ch; }
       sayHint();
     }
@@ -4010,7 +4018,7 @@
       var h = lang && lang.hint, k = h ? h.kind : null;
       if (k === saidHint) return;
       saidHint = k;
-      if (k) sayNow({ py: '这一段像是中文拼音报文', wb: '这一段像是日文和文', ctc: '这一段像是四位中文电码' }[k] + '，可以在译文区按它显示');
+      if (k) sayNow(_('{0}，可以在译文区按它显示', [{ py: '这一段像是中文拼音报文', wb: '这一段像是日文和文', ctc: '这一段像是四位中文电码' }[k]]));
     }
     var sayTimer = setInterval(function () { if (!document.body.contains(box)) { clearInterval(sayTimer); return; } if (live) sayWords(); }, 2500);
     $('[data-d-say-on]', box).addEventListener('change', function () { sayOn = this.checked; store('cwSay', sayOn); saidAt = view.text.length; });
@@ -4032,8 +4040,8 @@
       live.multi.forEach(function (m) { m.dec.finish(); });
       live = null;
       $('[data-d-wfwrap]', box).hidden = true; $('[data-d-multiout]', box).hidden = true;
-      var b = $('[data-live]', box); if (b) { b.innerHTML = icon('i-wave') + '开始收听'; b.classList.remove('btn-danger'); }
-      stSet($('[data-d-led]', box), 'idle', '已停止', true);
+      var b = $('[data-live]', box); if (b) { b.innerHTML = _('{0}开始收听', [icon('i-wave')]); b.classList.remove('btn-danger'); }
+      stSet($('[data-d-led]', box), 'idle', _('已停止'), true);
       Tools.cleanup = null;
     }
     $$('[data-src]', box).forEach(function (b) {
@@ -4063,32 +4071,32 @@
           var st = live.dec.status(), led = $('[data-d-led]', box), now = Date.now();
           if (st.on) live.lastOn = now;
           var want = live.lastOn && now - live.lastOn < 3000 ? 'live' : 'wait';
-          if (led.getAttribute('data-st') !== want) stSet(led, want, want === 'live' ? '正在接收' : '等待信号', true);
+          if (led.getAttribute('data-st') !== want) stSet(led, want, want === 'live' ? _('正在接收') : _('等待信号'), true);
           render(st);
           multiTick(now);
           // 自动寻找时通带里还有别的键控信号：提示可以点瀑布图只解一路
           if (!live.dec.fixedHz) {
             var others = multiOn ? [] : live.dec.peaks(3).filter(function (p) { return !st.hz || Math.abs(p.hz - st.hz) >= 60; });
-            var ph = others.length ? '附近还有 ' + others.map(function (p) { return p.hz; }).join('、') + ' Hz 的信号，点瀑布图上的信号可以只解那一路' : '点瀑布图上的信号，只解那一路';
+            var ph = others.length ? _('附近还有 {0} Hz 的信号，点瀑布图上的信号可以只解那一路', [others.map(function (p) { return p.hz; }).join('、')]) : _('点瀑布图上的信号，只解那一路');
             var phEl = $('[data-d-pickhint]', box); if (phEl.textContent !== ph) phEl.textContent = ph;
           }
           live.wf.setMarks([st.hz].concat(live.multi.map(function (m) { return m.hz; })).filter(Boolean));
         }, 150);
         src.connect(proc); proc.connect(actx.destination);
-        lb.innerHTML = icon('i-x') + '停止收听'; lb.classList.add('btn-danger');
-        stSet($('[data-d-led]', box), 'wait', '等待信号', true);
+        lb.innerHTML = _('{0}停止收听', [icon('i-x')]); lb.classList.add('btn-danger');
+        stSet($('[data-d-led]', box), 'wait', _('等待信号'), true);
         Tools.cleanup = stopLive;
-      }, function (e) { stSet($('[data-d-led]', box), 'bad', '无法使用麦克风', true); toast('无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), 'err'); });
+      }, function (e) { stSet($('[data-d-led]', box), 'bad', _('无法使用麦克风'), true); toast(_('无法使用麦克风：{0}', [e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message]), 'err'); });
     });
     var fileIn = $('[data-file]', box);
     $('[data-pick]', box).addEventListener('click', function () { fileIn.click(); });
     fileIn.addEventListener('change', function () {
       var f = fileIn.files[0]; fileIn.value = '';
       if (!f) return;
-      if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
+      if (f.size > 200 * 1024 * 1024) { toast(_('文件过大（上限 200 MB）'), 'err'); return; }
       view.clear(); saidAt = 0; render();
-      out.textContent = '正在读取 ' + f.name + ' …'; lastOut = null;
-      var led = $('[data-d-led]', box); stSet(led, 'wait', '正在解码', true);
+      out.textContent = _('正在读取 {0} …', [f.name]); lastOut = null;
+      var led = $('[data-d-led]', box); stSet(led, 'wait', _('正在解码'), true);
       readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
         var d = makeDec(), pos = 0;
         (function step() {
@@ -4098,14 +4106,14 @@
           if (pos < a.samples.length) { setTimeout(step, 0); return; }
           d.finish(); render(d.status());
           var got = view.text.trim();
-          stSet(led, got ? 'ok' : 'bad', got ? '解码完成' : '没有解出电码', true);
-          if (!got) { lastOut = null; out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。'; }
+          stSet(led, got ? 'ok' : 'bad', got ? _('解码完成') : _('没有解出电码'), true);
+          if (!got) { lastOut = null; out.textContent = _('没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。'); }
         })();
-      }).catch(function (e) { stSet(led, 'bad', '读取失败', true); lastOut = null; out.textContent = e.message; });
+      }).catch(function (e) { stSet(led, 'bad', _('读取失败'), true); lastOut = null; out.textContent = e.message; });
     });
     box.addEventListener('click', function (e) {
       if (e.target.closest('[data-d-clear]')) { view.clear(); saidAt = 0; render(); return; }
-      if (e.target.closest('[data-d-copy]')) { copyText(shown().trim() + (lang && lang.has() ? '\n\n' + lang.text() : '')).then(function (ok) { toast(ok ? '已复制' : '复制失败', ok ? 'ok' : 'err'); }); return; }
+      if (e.target.closest('[data-d-copy]')) { copyText(shown().trim() + (lang && lang.has() ? '\n\n' + lang.text() : '')).then(function (ok) { toast(ok ? _('已复制') : _('复制失败'), ok ? 'ok' : 'err'); }); return; }
       var mk = e.target.closest('mark.cw-fix');
       if (mk) { var showRaw = mk.textContent === mk.getAttribute('data-out'); mk.textContent = mk.getAttribute(showRaw ? 'data-raw' : 'data-out'); mk.classList.toggle('raw', showRaw); return; }
       var c = e.target.closest('[data-d-call]');
@@ -4124,9 +4132,9 @@
     // 瀑布图上点一个信号：只解那一路（对准点击处 ±40 Hz 内最强的频率）
     function pickUi(hz, fromWf) {
       $('[data-d-auto]', box).hidden = !hz;
-      $('[data-d-pickhint]', box).textContent = hz ? '只解 ' + hz + ' Hz 这一路' : '点瀑布图上的信号，只解那一路';
+      $('[data-d-pickhint]', box).textContent = hz ? _('只解 {0} Hz 这一路', [hz]) : _('点瀑布图上的信号，只解那一路');
       var sel = $('[data-d="hz"]', box);
-      if (fromWf) { var op = $('option[data-wf-pick]', sel); if (!op) { op = document.createElement('option'); op.setAttribute('data-wf-pick', ''); sel.appendChild(op); } op.value = hz; op.textContent = '瀑布图选的 ' + hz + ' Hz'; sel.value = String(hz); }
+      if (fromWf) { var op = $('option[data-wf-pick]', sel); if (!op) { op = document.createElement('option'); op.setAttribute('data-wf-pick', ''); sel.appendChild(op); } op.value = hz; op.textContent = _('瀑布图选的 {0} Hz', [hz]); sel.value = String(hz); }
       else if (!hz) sel.value = '0';
     }
     function setMain(hz) { if (!live) return; live.dec.setHz(hz, 15); pickUi(hz, !!hz); live.multi = live.multi.filter(function (m) { if (hz && Math.abs(m.hz - hz) < 50) { m.dec.finish(); return false; } return true; }); renderMulti(); }
@@ -4162,7 +4170,7 @@
       o.hidden = !ms.length;
       o.innerHTML = ms.map(function (m) {
         var st = m.dec.status(), t = m.text.replace(/\s+/g, ' ').trim().slice(-90);
-        return '<button type="button" class="cw-mrow" data-d-mhz="' + m.hz + '" title="点一下换成主解码"><b>' + m.hz + ' Hz</b><span>' + (st.wpm ? st.wpm + ' WPM' : '—') + '</span><span class="mono">' + esc(t || '…') + '</span></button>';
+        return '<button type="button" class="cw-mrow" data-d-mhz="' + m.hz + _('" title="点一下换成主解码"><b>') + m.hz + ' Hz</b><span>' + (st.wpm ? st.wpm + ' WPM' : '—') + '</span><span class="mono">' + esc(t || '…') + '</span></button>';
       }).join('');
     }
     $('[data-d-multiout]', box).addEventListener('click', function (e) { var b = e.target.closest('[data-d-mhz]'); if (b) setMain(+b.getAttribute('data-d-mhz')); });
@@ -4171,20 +4179,20 @@
   // ---------------------------------------------------------------- 亚音速查
   function toolTones(box) {
     var tones = (App.settings && App.settings.ctcss) || [];
-    box.innerHTML = '<div class="tl-search"><input class="input" type="search" data-ts placeholder="搜索：88.5、023、D754…" aria-label="搜索亚音" autocomplete="off"></div><div data-r="tones"></div>' +
-      '<p class="tl-note">点按即可复制。CTCSS 为模拟亚音（单位 Hz）；DCS 为数字亚音，D023N 为正码、D023I 为反码。不少电台用序号表示亚音，但各品牌的序号顺序不同，写频时请以频率或码值为准，对照电台说明书。</p>';
+    box.innerHTML = _('<div class="tl-search"><input class="input" type="search" data-ts placeholder="搜索：88.5、023、D754…" aria-label="搜索亚音" autocomplete="off"></div><div data-r="tones"></div>') +
+      _('<p class="tl-note">点按即可复制。CTCSS 为模拟亚音（单位 Hz）；DCS 为数字亚音，D023N 为正码、D023I 为反码。不少电台用序号表示亚音，但各品牌的序号顺序不同，写频时请以频率或码值为准，对照电台说明书。</p>');
     function render(f) {
       f = (f || '').trim().toUpperCase().replace(/^D/, '');
       var ct = tones.filter(function (t) { return !f || String(t.toFixed(1)).indexOf(f) >= 0; });
       var dc = DCS_CODES.filter(function (c) { return !f || c.indexOf(f.replace(/[NI]$/, '')) >= 0; });
       $('[data-r="tones"]', box).innerHTML =
-        (ct.length ? '<h3 class="sol-h">CTCSS 模拟亚音 <em>' + ct.length + ' 个</em></h3><div class="tone-grid">' + ct.map(function (t) {
+        (ct.length ? _('<h3 class="sol-h">CTCSS 模拟亚音 <em>') + ct.length + _(' 个</em></h3><div class="tone-grid">') + ct.map(function (t) {
           return '<button type="button" class="tone-chip" data-copy="' + t.toFixed(1) + '"><b>' + t.toFixed(1) + '</b><span>Hz</span></button>';
         }).join('') + '</div>' : '') +
-        (dc.length ? '<h3 class="sol-h">DCS 数字亚音 <em>' + dc.length + ' 个</em></h3><div class="tone-grid dcs">' + dc.map(function (c) {
+        (dc.length ? _('<h3 class="sol-h">DCS 数字亚音 <em>') + dc.length + _(' 个</em></h3><div class="tone-grid dcs">') + dc.map(function (c) {
           return '<button type="button" class="tone-chip" data-copy="D' + c + 'N"><b>' + c + '</b><span>D' + c + 'N</span></button>';
         }).join('') + '</div>' : '') +
-        (!ct.length && !dc.length ? '<p class="tl-hint">没有找到“' + esc(f) + '”。</p>' : '');
+        (!ct.length && !dc.length ? _('<p class="tl-hint">没有找到“') + esc(f) + '”。</p>' : '');
     }
     $('[data-ts]', box).addEventListener('input', debounce(function () { render(this.value); }, 100));
     render('');
@@ -4192,19 +4200,19 @@
 
   // ---------------------------------------------------------------- APRS 数据包解码（本地解析，不联网）
   var APRS_EXAMPLES = [
-    ['位置（汽车）', 'BG1ABC-9>APDW16,WIDE1-1,WIDE2-1,qAR,BG1XYZ-10:!3954.12N/11623.45E>088/036/A=000150 Mobile in Beijing'],
+    [_('位置（汽车）'), 'BG1ABC-9>APDW16,WIDE1-1,WIDE2-1,qAR,BG1XYZ-10:!3954.12N/11623.45E>088/036/A=000150 Mobile in Beijing'],
     ['Mic-E', 'BG1ABC-7>S32UVT,WIDE1-1,qAR,BG1XYZ-10:`(_fn"Oj/]"4-}=TM-D710 on the road'],
-    ['压缩位置', 'BG1ABC-9>APRS,WIDE2-1:=/5L!!<*e7>7P[Compressed'],
-    ['气象', 'BG1ABC-13>APRS,TCPIP*,qAC,T2CHINA:@092345z3954.12N/11623.45E_220/004g005t077r000p000P000h50b09900'],
-    ['遥测', 'BG1ABC-11>APRS,TCPIP*:T#005,199,000,255,073,123,01101001'],
-    ['对象', 'BG1ABC>APRS,WIDE2-1:;REPEATER *092345z3954.12N/11623.45Er439.460MHz T088 -500'],
-    ['消息', 'BG1ABC-9>APRS,WIDE1-1::BG1XYZ-7 :Hello from QSO Log{12'],
-    ['第三方转发', 'BG1XYZ-10>APRS,TCPIP*:}BG1ABC-7>APRS,TCPIP,BG1XYZ-10*:>Status via gateway']
+    [_('压缩位置'), 'BG1ABC-9>APRS,WIDE2-1:=/5L!!<*e7>7P[Compressed'],
+    [_('气象'), 'BG1ABC-13>APRS,TCPIP*,qAC,T2CHINA:@092345z3954.12N/11623.45E_220/004g005t077r000p000P000h50b09900'],
+    [_('遥测'), 'BG1ABC-11>APRS,TCPIP*:T#005,199,000,255,073,123,01101001'],
+    [_('对象'), 'BG1ABC>APRS,WIDE2-1:;REPEATER *092345z3954.12N/11623.45Er439.460MHz T088 -500'],
+    [_('消息'), 'BG1ABC-9>APRS,WIDE1-1::BG1XYZ-7 :Hello from QSO Log{12'],
+    [_('第三方转发'), 'BG1XYZ-10>APRS,TCPIP*:}BG1ABC-7>APRS,TCPIP,BG1XYZ-10*:>Status via gateway']
   ];
   // APRS 惯用的 SSID 含义（WB4APR 建议，仅供参考，并非强制）
-  var APRS_SSID = { 0: '固定台（不带 SSID）', 1: '其他固定台 / 数字中继', 2: '其他 / 数字中继', 3: '其他 / 数字中继', 4: '其他 / 数字中继',
-    5: '其他网络（D-STAR、手机 App 等）', 6: '特别活动、卫星', 7: '手台', 8: '船、房车、第二台车', 9: '车载台', 10: '互联网、iGate、EchoLink',
-    11: '气球、飞机', 12: 'APRStt / 单向追踪器', 13: '气象站', 14: '货车', 15: '其他' };
+  var APRS_SSID = { 0: _('固定台（不带 SSID）'), 1: _('其他固定台 / 数字中继'), 2: _('其他 / 数字中继'), 3: _('其他 / 数字中继'), 4: _('其他 / 数字中继'),
+    5: _('其他网络（D-STAR、手机 App 等）'), 6: _('特别活动、卫星'), 7: _('手台'), 8: _('船、房车、第二台车'), 9: _('车载台'), 10: _('互联网、iGate、EchoLink'),
+    11: _('气球、飞机'), 12: _('APRStt / 单向追踪器'), 13: _('气象站'), 14: _('货车'), 15: _('其他') };
   // 用户自己导入的符号图集（例如 aprs.fi 使用的 OH7LZB 图集）：不随程序分发，存在这台设备的浏览器里
   var AprsSprite = { sheets: null, cache: {}, ready: false };
   function aprsSpriteLoad() {
@@ -4236,57 +4244,57 @@
   }
   function toolAprs(box) {
     box.innerHTML =
-      '<label class="field"><span class="field-label">数据包（TNC2 格式，可一次粘贴多行）</span>' +
+      _('<label class="field"><span class="field-label">数据包（TNC2 格式，可一次粘贴多行）</span>') +
         '<textarea class="input mono aprs-in" rows="3" spellcheck="false" autocomplete="off" placeholder="BG1ABC-9>APRS,WIDE1-1,WIDE2-1:!3954.12N/11623.45E>Mobile"></textarea></label>' +
-      '<div class="aprs-try"><span>试试：</span>' + APRS_EXAMPLES.map(function (e, i) { return '<button type="button" class="chip" data-ex="' + i + '">' + esc(e[0]) + '</button>'; }).join('') + '</div>' +
+      _('<div class="aprs-try"><span>试试：</span>') + APRS_EXAMPLES.map(function (e, i) { return '<button type="button" class="chip" data-ex="' + i + '">' + esc(e[0]) + '</button>'; }).join('') + '</div>' +
       '<div data-r="aprs"></div>' +
-      '<details class="aprs-syms aprs-gen"><summary>' + icon('i-wave') + '生成信标</summary>' +
-        '<p class="tl-hint">填好呼号、位置和符号，生成标准的 APRS 位置报告，可以复制到 Dire Wolf、APRSdroid 或支持 APRS 的电台里当信标。</p>' +
+      '<details class="aprs-syms aprs-gen"><summary>' + icon('i-wave') + _('生成信标</summary>') +
+        _('<p class="tl-hint">填好呼号、位置和符号，生成标准的 APRS 位置报告，可以复制到 Dire Wolf、APRSdroid 或支持 APRS 的电台里当信标。</p>') +
         '<div class="tl-form aprs-gen-f">' +
-          '<label class="field"><span class="field-label">呼号</span><input class="input mono upper" data-g="call" maxlength="9" autocomplete="off" spellcheck="false" placeholder="BG1ABC-9"></label>' +
-          '<label class="field"><span class="field-label">纬度<em>度，北正南负</em></span><input class="input mono" data-g="lat" inputmode="decimal" autocomplete="off" placeholder="39.9020"></label>' +
-          '<label class="field"><span class="field-label">经度<em>度，东正西负</em></span><input class="input mono" data-g="lon" inputmode="decimal" autocomplete="off" placeholder="116.3908"></label>' +
-          '<label class="field"><span class="field-label">或网格</span><input class="input mono" data-g="grid" maxlength="8" autocomplete="off" spellcheck="false" placeholder="OM89ev"></label>' +
-          '<label class="field"><span class="field-label">符号<em>表 + 代码，如 /> 、/-、/[</em></span><input class="input mono" data-g="sym" maxlength="2" autocomplete="off" spellcheck="false" value="/-"></label>' +
-          '<label class="field"><span class="field-label">路径</span><select class="input select" data-g="path"><option value="WIDE1-1,WIDE2-1">WIDE1-1,WIDE2-1（移动台常用）</option><option value="WIDE2-1">WIDE2-1（固定台常用）</option><option value="WIDE1-1">WIDE1-1</option><option value="">不经中继</option></select></label>' +
-          '<label class="field"><span class="field-label">位置精度</span><select class="input select" data-g="amb"><option value="0">精确</option><option value="1">约 0.1′（约 180 米）</option><option value="2">约 1′（约 1.8 公里）</option><option value="3">约 10′（约 18 公里）</option><option value="4">约 1°（约 110 公里）</option></select></label>' +
-          '<label class="field"><span class="field-label">海拔<em>米，可空</em></span><input class="input mono" data-g="alt" inputmode="decimal" autocomplete="off"></label>' +
-          '<label class="field span-all"><span class="field-label">注释</span><input class="input" data-g="comment" maxlength="43" autocomplete="off" placeholder="例如 QTH、设备、联系频率"></label>' +
-          '<label class="switch span-all"><input type="checkbox" data-g="msg" checked><span class="switch-ui"></span><span>可以接收消息（报告类型 =，不勾为 !）</span></label>' +
+          _('<label class="field"><span class="field-label">呼号</span><input class="input mono upper" data-g="call" maxlength="9" autocomplete="off" spellcheck="false" placeholder="BG1ABC-9"></label>') +
+          _('<label class="field"><span class="field-label">纬度<em>度，北正南负</em></span><input class="input mono" data-g="lat" inputmode="decimal" autocomplete="off" placeholder="39.9020"></label>') +
+          _('<label class="field"><span class="field-label">经度<em>度，东正西负</em></span><input class="input mono" data-g="lon" inputmode="decimal" autocomplete="off" placeholder="116.3908"></label>') +
+          _('<label class="field"><span class="field-label">或网格</span><input class="input mono" data-g="grid" maxlength="8" autocomplete="off" spellcheck="false" placeholder="OM89ev"></label>') +
+          _('<label class="field"><span class="field-label">符号<em>表 + 代码，如 /> 、/-、/[</em></span><input class="input mono" data-g="sym" maxlength="2" autocomplete="off" spellcheck="false" value="/-"></label>') +
+          _('<label class="field"><span class="field-label">路径</span><select class="input select" data-g="path"><option value="WIDE1-1,WIDE2-1">WIDE1-1,WIDE2-1（移动台常用）</option><option value="WIDE2-1">WIDE2-1（固定台常用）</option><option value="WIDE1-1">WIDE1-1</option><option value="">不经中继</option></select></label>') +
+          _('<label class="field"><span class="field-label">位置精度</span><select class="input select" data-g="amb"><option value="0">精确</option><option value="1">约 0.1′（约 180 米）</option><option value="2">约 1′（约 1.8 公里）</option><option value="3">约 10′（约 18 公里）</option><option value="4">约 1°（约 110 公里）</option></select></label>') +
+          _('<label class="field"><span class="field-label">海拔<em>米，可空</em></span><input class="input mono" data-g="alt" inputmode="decimal" autocomplete="off"></label>') +
+          _('<label class="field span-all"><span class="field-label">注释</span><input class="input" data-g="comment" maxlength="43" autocomplete="off" placeholder="例如 QTH、设备、联系频率"></label>') +
+          _('<label class="switch span-all"><input type="checkbox" data-g="msg" checked><span class="switch-ui"></span><span>可以接收消息（报告类型 =，不勾为 !）</span></label>') +
         '</div>' +
-        '<div class="btn-row"><button type="button" class="btn btn-ghost btn-sm" data-g-me>' + icon('i-pin') + '用我的网格</button>' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-g-geo>' + icon('i-globe') + '用当前位置</button></div>' +
+        '<div class="btn-row"><button type="button" class="btn btn-ghost btn-sm" data-g-me>' + icon('i-pin') + _('用我的网格</button>') +
+          '<button type="button" class="btn btn-ghost btn-sm" data-g-geo>' + icon('i-globe') + _('用当前位置</button></div>') +
         '<div data-r="gen"></div>' +
-        '<p class="tl-hint">发射信标需要有效的操作证和电台执照，并在当地规定的 APRS 频率上发射（国内常用 144.640 MHz，以当地无线电管理机构和频率规划为准）。APRS 数据会被公开显示在网上地图上，在意隐私时请调低位置精度。</p>' +
+        _('<p class="tl-hint">发射信标需要有效的操作证和电台执照，并在当地规定的 APRS 频率上发射（国内常用 144.640 MHz，以当地无线电管理机构和频率规划为准）。APRS 数据会被公开显示在网上地图上，在意隐私时请调低位置精度。</p>') +
       '</details>' +
-      '<details class="aprs-syms"><summary>' + icon('i-aprs') + '符号图标与对照表</summary>' +
-        '<p class="tl-hint">图标默认用系统自带的 emoji 和自绘的几何图形（数字中继的星形、网关的菱形、数字圆等），不同系统的 emoji 外观略有差别。叠加字符显示在图标右下角或图形中间。点按符号可复制代码。</p>' +
+      '<details class="aprs-syms"><summary>' + icon('i-aprs') + _('符号图标与对照表</summary>') +
+        _('<p class="tl-hint">图标默认用系统自带的 emoji 和自绘的几何图形（数字中继的星形、网关的菱形、数字圆等），不同系统的 emoji 外观略有差别。叠加字符显示在图标右下角或图形中间。点按符号可复制代码。</p>') +
         '<div class="aprs-sprite" data-sprite></div>' +
-        '<div class="tl-search"><input class="input" type="search" data-sym-q placeholder="搜索：汽车、气象、>、#…" aria-label="搜索 APRS 符号" autocomplete="off"></div>' +
+        _('<div class="tl-search"><input class="input" type="search" data-sym-q placeholder="搜索：汽车、气象、>、#…" aria-label="搜索 APRS 符号" autocomplete="off"></div>') +
         '<div data-r="syms"></div>' +
       '</details>' +
-      '<p class="tl-note">全部在浏览器里解析，不联网、不发送任何数据。支持位置（含压缩格式、位置模糊、DAO 精度扩展）、Mic-E、对象、物品、消息与确认、公告、状态、气象、遥测、原始 NMEA、第三方转发等。格式依据 APRS 协议规范 1.0.1 及 1.1/1.2 补充。</p>';
+      _('<p class="tl-note">全部在浏览器里解析，不联网、不发送任何数据。支持位置（含压缩格式、位置模糊、DAO 精度扩展）、Mic-E、对象、物品、消息与确认、公告、状态、气象、遥测、原始 NMEA、第三方转发等。格式依据 APRS 协议规范 1.0.1 及 1.1/1.2 补充。</p>');
     initControls(box);
     var ta = $('.aprs-in', box), out = $('[data-r="aprs"]', box), sel = 0, list = [];
     function renderSprite() {
       var has = store('aprsSprite'), off = store('aprsSpriteOff');
-      $('[data-sprite]', box).innerHTML = '<div class="aprs-sp-h"><b>使用 aprs.fi 的符号图集（可选）</b><span class="muted">' +
-        (has ? (off ? '已导入，当前未启用' : '已导入并启用') : '未导入') + '</span></div>' +
-        '<p class="tl-hint">想要和 aprs.fi 一模一样的图标，可以自己下载 OH7LZB 的 aprs-symbols 图集（github.com/hessu/aprs-symbols 的 png 目录），选择 <code>aprs-symbols-24-0@2x.png</code>、<code>-1@2x.png</code>、<code>-2@2x.png</code> 三个文件导入（分别是主表、备用表和叠加字符，其他尺寸也可以）。图集只保存在这台设备的浏览器里，不会上传；图集的版权归其作者，QSO Log 不附带这套图片。</p>' +
-        '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-up') + '选择图集文件<input type="file" accept="image/png" multiple hidden data-sprite-file></label>' +
-        (has ? '<button type="button" class="btn btn-ghost btn-sm" data-sprite-toggle>' + (off ? '启用图集' : '改用内置图标') + '</button><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-sprite-clear>删除图集</button>' : '') + '</div>';
+      $('[data-sprite]', box).innerHTML = _('<div class="aprs-sp-h"><b>使用 aprs.fi 的符号图集（可选）</b><span class="muted">') +
+        (has ? (off ? _('已导入，当前未启用') : _('已导入并启用')) : _('未导入')) + '</span></div>' +
+        _('<p class="tl-hint">想要和 aprs.fi 一模一样的图标，可以自己下载 OH7LZB 的 aprs-symbols 图集（github.com/hessu/aprs-symbols 的 png 目录），选择 <code>aprs-symbols-24-0@2x.png</code>、<code>-1@2x.png</code>、<code>-2@2x.png</code> 三个文件导入（分别是主表、备用表和叠加字符，其他尺寸也可以）。图集只保存在这台设备的浏览器里，不会上传；图集的版权归其作者，QSO Log 不附带这套图片。</p>') +
+        '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-up') + _('选择图集文件<input type="file" accept="image/png" multiple hidden data-sprite-file></label>') +
+        (has ? '<button type="button" class="btn btn-ghost btn-sm" data-sprite-toggle>' + (off ? _('启用图集') : _('改用内置图标')) + _('</button><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-sprite-clear>删除图集</button>') : '') + '</div>';
     }
     function renderSyms() {
       var q = ($('[data-sym-q]', box).value || '').trim().toLowerCase();
       var all = QSOAPRS.symbolList().filter(function (x) { return !q || (x.table + x.code).toLowerCase().indexOf(q) >= 0 || x.name.toLowerCase().indexOf(q) >= 0; });
       var grp = function (t, title) {
         var items = all.filter(function (x) { return x.table === t; });
-        return items.length ? '<h3 class="sol-h">' + title + ' <em>' + items.length + ' 个</em></h3><div class="aprs-sym-grid">' + items.map(function (x) {
+        return items.length ? '<h3 class="sol-h">' + title + ' <em>' + items.length + _(' 个</em></h3><div class="aprs-sym-grid">') + items.map(function (x) {
           return '<button type="button" class="aprs-sym" data-copy="' + esc(x.table + x.code) + '">' + aprsSym(x.table, x.code, 'lg') + '<b class="mono">' + esc(x.table + x.code) + '</b><span>' + esc(x.name) + '</span></button>';
         }).join('') + '</div>' : '';
       };
-      $('[data-r="syms"]', box).innerHTML = grp('/', '主符号表（/）') + grp('\\', '备用符号表（\\，可叠加字符）') +
-        (all.length ? '' : '<p class="tl-hint">没有找到“' + esc(q) + '”。</p>');
+      $('[data-r="syms"]', box).innerHTML = grp('/', _('主符号表（/）')) + grp('\\', _('备用符号表（\\，可叠加字符）')) +
+        (all.length ? '' : _('<p class="tl-hint">没有找到“') + esc(q) + '”。</p>');
     }
     function rerenderAll() { renderSprite(); renderSyms(); render(); renderGen(); }
     var gq = function (k) { return $('[data-g="' + k + '"]', box); };
@@ -4294,9 +4302,9 @@
       var outEl = $('[data-r="gen"]', box), call = gq('call').value.trim().toUpperCase(), sym = gq('sym').value;
       var lat = toolFloat(gq('lat').value), lon = toolFloat(gq('lon').value), g = gq('grid').value.trim();
       if ((lat == null || lon == null) && g) { var gb = gridBox(g); if (gb) { lat = gb.lat; lon = gb.lon; } }
-      var err = !/^[A-Z0-9]{3,7}(-([0-9]|1[0-5]))?$/.test(call) ? '呼号格式不对（如 BG1ABC 或 BG1ABC-9，SSID 0–15）'
-        : lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180 ? '请填写有效的经纬度，或网格（如 OM89ev）'
-        : !/^[\/\\0-9A-Z][!-~]$/.test(sym) ? '符号应为 2 个字符：符号表（/ 或 \\ 或叠加字符）+ 代码' : '';
+      var err = !/^[A-Z0-9]{3,7}(-([0-9]|1[0-5]))?$/.test(call) ? _('呼号格式不对（如 BG1ABC 或 BG1ABC-9，SSID 0–15）')
+        : lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180 ? _('请填写有效的经纬度，或网格（如 OM89ev）')
+        : !/^[\/\\0-9A-Z][!-~]$/.test(sym) ? _('符号应为 2 个字符：符号表（/ 或 \\ 或叠加字符）+ 代码') : '';
       // 内容没变就不重画：输入框失去焦点时的 change 事件若重画，会把正要点击的按钮换掉，导致点击丢失
       var put = function (h) { if (outEl._h !== h) { outEl.innerHTML = h; outEl._h = h; } };
       if (err) { put('<p class="tl-warn">' + esc(err) + '</p>'); return; }
@@ -4305,11 +4313,11 @@
         messaging: gq('msg').checked, ambiguity: +gq('amb').value, altitude_m: alt };
       var line = QSOAPRS.encodePosition(o), info = line.slice(line.indexOf(':') + 1), chk = QSOAPRS.parse(line);
       var dw = 'CBEACON every=30 ' + (o.path ? 'via=' + o.path + ' ' : '') + 'info="' + info.replace(/"/g, "'") + '"';
-      put('<div class="aprs-out"><div class="aprs-out-h"><b>数据包（TNC2）</b><button type="button" class="icon-btn" data-copy="' + esc(line) + '" aria-label="复制数据包">' + icon('i-copy') + '</button></div><code class="mono">' + esc(line) + '</code></div>' +
-        '<div class="aprs-out"><div class="aprs-out-h"><b>Dire Wolf 配置（每 30 分钟发一次）</b><button type="button" class="icon-btn" data-copy="' + esc(dw) + '" aria-label="复制 Dire Wolf 配置">' + icon('i-copy') + '</button></div><code class="mono">' + esc(dw) + '</code></div>' +
-        '<p class="tl-hint">' + (chk.error ? '<span class="bad-text">自检失败：' + esc(chk.error) + '</span>' :
-          '自检：' + aprsSym(o.table, o.code, 'sm') + ' 解码得到 ' + chk.lat.toFixed(4) + '°, ' + chk.lon.toFixed(4) + '°（' + latLonToGrid(chk.lat, chk.lon, 6) + '）' +
-          (o.ambiguity ? '，位置模糊 ' + o.ambiguity + ' 位' : '') + ' · <button type="button" class="linklike" data-g-try>放到上面解码看看</button>') + '</p>');
+      put(_('<div class="aprs-out"><div class="aprs-out-h"><b>数据包（TNC2）</b><button type="button" class="icon-btn" data-copy="') + esc(line) + _('" aria-label="复制数据包">') + icon('i-copy') + '</button></div><code class="mono">' + esc(line) + '</code></div>' +
+        _('<div class="aprs-out"><div class="aprs-out-h"><b>Dire Wolf 配置（每 30 分钟发一次）</b><button type="button" class="icon-btn" data-copy="') + esc(dw) + _('" aria-label="复制 Dire Wolf 配置">') + icon('i-copy') + '</button></div><code class="mono">' + esc(dw) + '</code></div>' +
+        '<p class="tl-hint">' + (chk.error ? _('<span class="bad-text">自检失败：') + esc(chk.error) + '</span>' :
+          _('自检：') + aprsSym(o.table, o.code, 'sm') + _(' 解码得到 ') + chk.lat.toFixed(4) + '°, ' + chk.lon.toFixed(4) + '°（' + latLonToGrid(chk.lat, chk.lon, 6) + '）' +
+          (o.ambiguity ? _('，位置模糊 {0} 位', [o.ambiguity]) : '') + _(' · <button type="button" class="linklike" data-g-try>放到上面解码看看</button>')) + '</p>');
     }
     box.addEventListener('input', function (e) { if (e.target.closest('.aprs-gen')) renderGen(); });
     box.addEventListener('change', function (e) { if (e.target.closest('.aprs-gen')) renderGen(); });
@@ -4321,20 +4329,20 @@
       // 按文件名里的 -0 / -1 / -2 判断主表、备用表、叠加字符；没有编号时按选择顺序
       var slots = {};
       files.forEach(function (f, i) { var m = /-([012])(@\dx)?\.png$/i.exec(f.name); slots[m ? +m[1] : i] = f; });
-      if (!slots[0] || !slots[1]) { toast('至少需要主表（-0）和备用表（-1）两个文件', 'err'); return; }
+      if (!slots[0] || !slots[1]) { toast(_('至少需要主表（-0）和备用表（-1）两个文件'), 'err'); return; }
       Promise.all([0, 1, 2].map(function (k) {
         var f = slots[k];
         if (!f) return Promise.resolve(null);
-        if (f.size > 4 * 1024 * 1024) return Promise.reject(new Error(f.name + ' 太大'));
+        if (f.size > 4 * 1024 * 1024) return Promise.reject(new Error(_('{0} 太大', [f.name])));
         return new Promise(function (ok, no) {
           var fr = new FileReader();
           fr.onload = function () {
             var im = new Image();
             im.onload = function () {
-              if (im.naturalWidth % 16 || im.naturalHeight * 16 !== im.naturalWidth * 6) no(new Error(f.name + ' 不是 16×6 排列的符号图集'));
+              if (im.naturalWidth % 16 || im.naturalHeight * 16 !== im.naturalWidth * 6) no(new Error(_('{0} 不是 16×6 排列的符号图集', [f.name])));
               else ok(fr.result);
             };
-            im.onerror = function () { no(new Error(f.name + ' 不是有效的 PNG 图片')); };
+            im.onerror = function () { no(new Error(_('{0} 不是有效的 PNG 图片', [f.name]))); };
             im.src = fr.result;
           };
           fr.onerror = function () { no(new Error('读取失败')); };
@@ -4343,9 +4351,9 @@
       })).then(function (urls) {
         store('aprsSprite', urls);
         var back = store('aprsSprite');
-        if (!back || back[0] !== urls[0]) { store('aprsSprite', null); toast('浏览器存储空间不足，换小一点的尺寸（例如 aprs-symbols-24-0.png）', 'err'); return; }
+        if (!back || back[0] !== urls[0]) { store('aprsSprite', null); toast(_('浏览器存储空间不足，换小一点的尺寸（例如 aprs-symbols-24-0.png）'), 'err'); return; }
         store('aprsSpriteOff', false);
-        return aprsSpriteLoad().then(function (ok) { toast(ok ? '已导入符号图集' : '图集加载失败', ok ? 'ok' : 'err'); rerenderAll(); });
+        return aprsSpriteLoad().then(function (ok) { toast(ok ? _('已导入符号图集') : _('图集加载失败'), ok ? 'ok' : 'err'); rerenderAll(); });
       }, function (er) { toast(er.message, 'err'); });
     });
     ta.value = store('aprsInput') || APRS_EXAMPLES[0][1];
@@ -4364,76 +4372,76 @@
     }
     function detail(r, nested) {
       var h = '';
-      if (!nested) h += '<section class="aprs-card aprs-raw"><h4 role="heading" aria-level="3">' + icon('i-wave') + '数据包</h4><div class="mono ap-line">' + colored(r) + '</div>' +
-        '<div class="ap-legend"><i class="ap-src">源呼号</i><i class="ap-dst">目的地址（tocall）</i><i class="ap-path">路径</i><i class="ap-q">q 标记 / iGate</i><i class="ap-dti">数据类型与内容</i></div></section>';
+      if (!nested) h += '<section class="aprs-card aprs-raw"><h4 role="heading" aria-level="3">' + icon('i-wave') + _('数据包</h4><div class="mono ap-line">') + colored(r) + '</div>' +
+        _('<div class="ap-legend"><i class="ap-src">源呼号</i><i class="ap-dst">目的地址（tocall）</i><i class="ap-path">路径</i><i class="ap-q">q 标记 / iGate</i><i class="ap-dti">数据类型与内容</i></div></section>');
       if (r.error) h += '<div class="cert-warn">' + icon('i-alert') + '<span>' + esc(r.error) + '</span></div>';
       if (r.from == null) return h;
       var ssid = +(r.from.split('-')[1] || 0);
-      h += card('i-tower', '报头',
-        row('源呼号', '<b class="mono ap-src">' + esc(r.from) + '</b> <span class="muted">SSID ' + ssid + (APRS_SSID[ssid] ? ' · 常用于' + esc(APRS_SSID[ssid]) : '') + '</span>') +
-        row('目的地址', '<b class="mono ap-dst">' + esc(r.to) + '</b> <span class="muted">' + (r.type === 'mice' ? '这里的 6 位字符编码了纬度和 Mic-E 消息，不是收件人' : '标识发送的软件或设备（tocall），不是收件人' + (r.tocall ? '：' + esc(r.tocall) : '')) + '</span>') +
-        row('数据类型', '<b class="mono ap-dti">' + esc(r.dti === '\x1c' || r.dti === '\x1d' ? 'Mic-E' : r.dti) + '</b> ' + esc(r.typeName || '') +
-          (r.messaging != null ? '<span class="muted">（' + (r.messaging ? '支持' : '不支持') + '收消息' + (r.timestamp ? '，带时间戳' : '') + '）</span>' : '')) +
-        row('时间', r.timestamp ? esc(r.timestamp.text) : '') +
-        row('接收时间', r.received ? esc(r.received) + ' <span class="muted">（复制来源的行首时间）</span>' : '') +
-        row('接收标记', r.prefixTags && r.prefixTags.length ? '<span class="mono">' + esc(r.prefixTags.join(' ')) + '</span> <span class="muted">（Dire Wolf 等软件的通道 / 电平标记）</span>' : ''));
-      if (r.path && r.path.length) h += card('i-link', '路径与来源', r.path.map(function (p, i) {
-        return row(p.q ? 'q 标记' : (r.igate === p.call ? 'iGate / 服务器' : '第 ' + (i + 1) + ' 跳'), '<b class="mono ' + (p.q || r.igate === p.call ? 'ap-q' : 'ap-path') + '">' + esc(p.call) + (p.used ? '*' : '') + '</b> <span class="muted">' + esc(p.note) + '</span>');
+      h += card('i-tower', _('报头'),
+        row(_('源呼号'), '<b class="mono ap-src">' + esc(r.from) + '</b> <span class="muted">SSID ' + ssid + (APRS_SSID[ssid] ? _(' · 常用于{0}', [esc(APRS_SSID[ssid])]) : '') + '</span>') +
+        row(_('目的地址'), '<b class="mono ap-dst">' + esc(r.to) + '</b> <span class="muted">' + (r.type === 'mice' ? _('这里的 6 位字符编码了纬度和 Mic-E 消息，不是收件人') : _('标识发送的软件或设备（tocall），不是收件人{0}', [r.tocall ? '：' + esc(r.tocall) : ''])) + '</span>') +
+        row(_('数据类型'), '<b class="mono ap-dti">' + esc(r.dti === '\x1c' || r.dti === '\x1d' ? 'Mic-E' : r.dti) + '</b> ' + esc(r.typeName || '') +
+          (r.messaging != null ? '<span class="muted">（' + (r.messaging ? _('支持') : _('不支持')) + _('收消息') + (r.timestamp ? _('，带时间戳') : '') + '）</span>' : '')) +
+        row(_('时间'), r.timestamp ? esc(r.timestamp.text) : '') +
+        row(_('接收时间'), r.received ? esc(r.received) + _(' <span class="muted">（复制来源的行首时间）</span>') : '') +
+        row(_('接收标记'), r.prefixTags && r.prefixTags.length ? '<span class="mono">' + esc(r.prefixTags.join(' ')) + _('</span> <span class="muted">（Dire Wolf 等软件的通道 / 电平标记）</span>') : ''));
+      if (r.path && r.path.length) h += card('i-link', _('路径与来源'), r.path.map(function (p, i) {
+        return row(p.q ? _('q 标记') : (r.igate === p.call ? _('iGate / 服务器') : _('第 {0}{1} 跳', [i, 1])), '<b class="mono ' + (p.q || r.igate === p.call ? 'ap-q' : 'ap-path') + '">' + esc(p.call) + (p.used ? '*' : '') + '</b> <span class="muted">' + esc(p.note) + '</span>');
       }).join(''));
       if (r.lat != null) {
         var mine = gridBox(myGrid()), pi = mine ? pathInfo(mine, r) : null;
-        h += card('i-pin', '位置',
-          row('纬度', '<span class="mono">' + r.lat.toFixed(5) + '°</span> <span class="muted">' + aprsDm(r.lat, true) + '</span>') +
-          row('经度', '<span class="mono">' + r.lon.toFixed(5) + '°</span> <span class="muted">' + aprsDm(r.lon, false) + '</span>') +
-          row('网格', '<span class="mono">' + latLonToGrid(r.lat, r.lon, 6) + '</span>') +
-          row('格式', { uncompressed: '非压缩', compressed: '压缩（Base91）', mice: 'Mic-E', nmea: 'NMEA' }[r.format] + (r.ambiguity ? '，位置模糊 ' + r.ambiguity + ' 位（只精确到约 ' + ['', '0.1′', '1′', '10′', '1°'][r.ambiguity] + '）' : '') + (r.dao ? '，DAO ' + esc(r.dao) : '')) +
-          row('符号', r.symbol ? '<span class="aps-row">' + aprsSym(r.symbol.table, r.symbol.code, 'lg') + '<span><b class="mono">' + esc(r.symbol.table + r.symbol.code) + '</b> ' + esc(r.symbol.name) + (r.symbol.overlay ? '（叠加字符 ' + esc(r.symbol.overlay) + '）' : '') + '</span></span>' : '') +
-          row('距离', pi ? Math.round(pi.km) + ' km · 方位 ' + Math.round(pi.bearing) + '°（' + compass(pi.bearing) + '）<span class="muted">（相对我的网格 ' + esc(myGrid()) + '）</span>' : '') +
-          row('记录', '<button type="button" class="btn btn-ghost btn-sm" data-aprs-log="' + esc(r.from.split('-')[0]) + '|' + latLonToGrid(r.lat, r.lon, 6) + '">' + icon('i-plus') + '用 ' + esc(r.from.split('-')[0]) + ' 和网格 ' + latLonToGrid(r.lat, r.lon, 6) + ' 新建记录</button>') +
-          row('地图', '<a href="https://www.openstreetmap.org/?mlat=' + r.lat + '&amp;mlon=' + r.lon + '#map=13/' + r.lat + '/' + r.lon + '" target="_blank" rel="noopener noreferrer">在 OpenStreetMap 上打开 ' + icon('i-ext') + '</a>'));
+        h += card('i-pin', _('位置'),
+          row(_('纬度'), '<span class="mono">' + r.lat.toFixed(5) + '°</span> <span class="muted">' + aprsDm(r.lat, true) + '</span>') +
+          row(_('经度'), '<span class="mono">' + r.lon.toFixed(5) + '°</span> <span class="muted">' + aprsDm(r.lon, false) + '</span>') +
+          row(_('网格'), '<span class="mono">' + latLonToGrid(r.lat, r.lon, 6) + '</span>') +
+          row(_('格式'), { uncompressed: _('非压缩'), compressed: _('压缩（Base91）'), mice: 'Mic-E', nmea: 'NMEA' }[r.format] + (r.ambiguity ? _('，位置模糊 {0} 位（只精确到约 {1}）', [r.ambiguity, ['', '0.1′', '1′', '10′', '1°'][r.ambiguity]]) : '') + (r.dao ? '，DAO ' + esc(r.dao) : '')) +
+          row(_('符号'), r.symbol ? '<span class="aps-row">' + aprsSym(r.symbol.table, r.symbol.code, 'lg') + '<span><b class="mono">' + esc(r.symbol.table + r.symbol.code) + '</b> ' + esc(r.symbol.name) + (r.symbol.overlay ? _('（叠加字符 {0}）', [esc(r.symbol.overlay)]) : '') + '</span></span>' : '') +
+          row(_('距离'), pi ? Math.round(pi.km) + _(' km · 方位 ') + Math.round(pi.bearing) + '°（' + compass(pi.bearing) + _('）<span class="muted">（相对我的网格 ') + esc(myGrid()) + '）</span>' : '') +
+          row(_('记录'), '<button type="button" class="btn btn-ghost btn-sm" data-aprs-log="' + esc(r.from.split('-')[0]) + '|' + latLonToGrid(r.lat, r.lon, 6) + '">' + icon('i-plus') + _('用 ') + esc(r.from.split('-')[0]) + _(' 和网格 ') + latLonToGrid(r.lat, r.lon, 6) + _(' 新建记录</button>')) +
+          row(_('地图'), '<a href="https://www.openstreetmap.org/?mlat=' + r.lat + '&amp;mlon=' + r.lon + '#map=13/' + r.lat + '/' + r.lon + _('" target="_blank" rel="noopener noreferrer">在 OpenStreetMap 上打开 ') + icon('i-ext') + '</a>'));
       }
-      var mv = row('航向', r.course != null ? r.course + '°（' + compass(r.course) + '）' : '') +
-        row('速度', r.speed_kmh != null ? r.speed_kmh + ' km/h <span class="muted">（' + round1(r.speed_kn) + ' 节）</span>' : '') +
-        row('海拔', r.altitude_m != null ? Math.round(r.altitude_m) + ' 米' + (r.altitude_ft != null ? ' <span class="muted">（' + r.altitude_ft + ' 英尺）</span>' : '') : '') +
-        row('作用范围', r.range_km != null ? r.range_km + ' km' : '') +
-        row('PHG', r.phg ? '功率 ' + r.phg.power_w + ' W · 天线高 ' + r.phg.height_m + ' 米 · 增益 ' + r.phg.gain_dbi + ' dBi · ' + r.phg.dir : '');
-      h += card('i-gauge', '运动与电台', mv);
-      if (r.mice) h += card('i-tower', 'Mic-E', row('状态消息', esc(r.mice.message)) + row('设备', esc(r.mice.device || '')) + row('数据', r.mice.current ? '当前 GPS 数据' : '旧数据'));
+      var mv = row(_('航向'), r.course != null ? r.course + '°（' + compass(r.course) + '）' : '') +
+        row(_('速度'), r.speed_kmh != null ? r.speed_kmh + ' km/h <span class="muted">（' + round1(r.speed_kn) + _(' 节）</span>') : '') +
+        row(_('海拔'), r.altitude_m != null ? _('{0} 米{1}', [Math.round(r.altitude_m), r.altitude_ft != null ? ' <span class="muted">（' + r.altitude_ft + ' 英尺）</span>' : '']) : '') +
+        row(_('作用范围'), r.range_km != null ? r.range_km + ' km' : '') +
+        row('PHG', r.phg ? _('功率 ') + r.phg.power_w + _(' W · 天线高 ') + r.phg.height_m + _(' 米 · 增益 ') + r.phg.gain_dbi + ' dBi · ' + r.phg.dir : '');
+      h += card('i-gauge', _('运动与电台'), mv);
+      if (r.mice) h += card('i-tower', 'Mic-E', row(_('状态消息'), esc(r.mice.message)) + row(_('设备'), esc(r.mice.device || '')) + row(_('数据'), r.mice.current ? _('当前 GPS 数据') : _('旧数据')));
       if (r.weather) {
         var w = r.weather;
-        h += card('i-sun', '气象', row('风', (w.wind_dir != null ? w.wind_dir + '°（' + compass(w.wind_dir) + '） ' : '') + (w.wind_kmh != null ? w.wind_kmh + ' km/h' : '')) +
-          row('阵风', w.gust_kmh != null ? w.gust_kmh + ' km/h' : '') + row('温度', w.temp_c != null ? w.temp_c + ' °C' : '') +
-          row('湿度', w.humidity != null ? w.humidity + '%' : '') + row('气压', w.pressure_hpa != null ? w.pressure_hpa + ' hPa' : '') +
-          row('雨量', [w.rain_1h_mm != null ? '1 小时 ' + w.rain_1h_mm + ' mm' : '', w.rain_24h_mm != null ? '24 小时 ' + w.rain_24h_mm + ' mm' : '', w.rain_midnight_mm != null ? '零点以来 ' + w.rain_midnight_mm + ' mm' : ''].filter(Boolean).join(' · ')) +
-          row('光照', w.lum_wm2 != null ? w.lum_wm2 + ' W/m²' : '') + row('积雪', w.snow_cm != null ? w.snow_cm + ' cm' : ''));
+        h += card('i-sun', _('气象'), row(_('风'), (w.wind_dir != null ? w.wind_dir + '°（' + compass(w.wind_dir) + '） ' : '') + (w.wind_kmh != null ? w.wind_kmh + ' km/h' : '')) +
+          row(_('阵风'), w.gust_kmh != null ? w.gust_kmh + ' km/h' : '') + row(_('温度'), w.temp_c != null ? w.temp_c + ' °C' : '') +
+          row(_('湿度'), w.humidity != null ? w.humidity + '%' : '') + row(_('气压'), w.pressure_hpa != null ? w.pressure_hpa + ' hPa' : '') +
+          row(_('雨量'), [w.rain_1h_mm != null ? _('1 小时 {0} mm', [w.rain_1h_mm]) : '', w.rain_24h_mm != null ? _('24 小时 {0} mm', [w.rain_24h_mm]) : '', w.rain_midnight_mm != null ? _('零点以来 {0} mm', [w.rain_midnight_mm]) : ''].filter(Boolean).join(' · ')) +
+          row(_('光照'), w.lum_wm2 != null ? w.lum_wm2 + ' W/m²' : '') + row(_('积雪'), w.snow_cm != null ? w.snow_cm + ' cm' : ''));
       }
-      if (r.telemetry) h += card('i-chart', '遥测', row('序号', esc(r.telemetry.seq)) + r.telemetry.analog.map(function (v, i) { return row('模拟量 ' + (i + 1), v == null ? '' : String(v)); }).join('') +
-        row('开关量', r.telemetry.bits ? '<span class="mono">' + esc(r.telemetry.bits) + '</span>' : '') + row('附注', esc(r.telemetry.comment)));
-      if (r.object) h += card('i-flag', r.type === 'item' ? '物品' : '对象', row('名称', '<b>' + esc(r.object.name) + '</b>') + row('状态', r.object.live ? '有效' : '已删除'));
-      if (r.message) h += card('i-book', r.type === 'bulletin' ? '公告' : '消息', row('收件人', '<b class="mono">' + esc(r.message.to) + '</b>') + row('类型', esc(r.message.kind || '')) +
-        row('内容', esc(r.message.text)) + row('消息编号', esc(r.message.id || r.message.ref || '')));
-      if (r.capabilities) h += card('i-tower', '站点能力', row('能力', esc(r.capabilities.join('、'))));
-      if (r.query != null) h += card('i-search', '查询', row('内容', '<span class="mono">' + esc(r.query) + '</span>'));
-      var extra = row('注释', esc(r.comment || '')) + row('状态', esc(r.status || '')) + row('NMEA', esc(r.nmea || '')) + row('前缀', esc(r.prefix || '')) +
-        (r.warnings.length ? row('提示', esc(r.warnings.join('；'))) : '');
-      h += card('i-edit', '注释与其他', extra);
-      if (r.inner) h += '<section class="aprs-card aprs-inner"><h4>' + icon('i-link') + '内层数据包（由 ' + esc(r.from) + ' 代为转发）</h4><div class="mono ap-line">' + colored(r.inner) + '</div>' + detail(r.inner, true) + '</section>';
+      if (r.telemetry) h += card('i-chart', _('遥测'), row(_('序号'), esc(r.telemetry.seq)) + r.telemetry.analog.map(function (v, i) { return row(_('模拟量 {0}{1}', [i, 1]), v == null ? '' : String(v)); }).join('') +
+        row(_('开关量'), r.telemetry.bits ? '<span class="mono">' + esc(r.telemetry.bits) + '</span>' : '') + row(_('附注'), esc(r.telemetry.comment)));
+      if (r.object) h += card('i-flag', r.type === 'item' ? _('物品') : _('对象'), row(_('名称'), '<b>' + esc(r.object.name) + '</b>') + row(_('状态'), r.object.live ? _('有效') : _('已删除')));
+      if (r.message) h += card('i-book', r.type === 'bulletin' ? _('公告') : _('消息'), row(_('收件人'), '<b class="mono">' + esc(r.message.to) + '</b>') + row(_('类型'), esc(r.message.kind || '')) +
+        row(_('内容'), esc(r.message.text)) + row(_('消息编号'), esc(r.message.id || r.message.ref || '')));
+      if (r.capabilities) h += card('i-tower', _('站点能力'), row(_('能力'), esc(r.capabilities.join('、'))));
+      if (r.query != null) h += card('i-search', _('查询'), row(_('内容'), '<span class="mono">' + esc(r.query) + '</span>'));
+      var extra = row(_('注释'), esc(r.comment || '')) + row(_('状态'), esc(r.status || '')) + row('NMEA', esc(r.nmea || '')) + row(_('前缀'), esc(r.prefix || '')) +
+        (r.warnings.length ? row(_('提示'), esc(r.warnings.join('；'))) : '');
+      h += card('i-edit', _('注释与其他'), extra);
+      if (r.inner) h += '<section class="aprs-card aprs-inner"><h4>' + icon('i-link') + _('内层数据包（由 ') + esc(r.from) + _(' 代为转发）</h4><div class="mono ap-line">') + colored(r.inner) + '</div>' + detail(r.inner, true) + '</section>';
       return h;
     }
     function round1(v) { return Math.round(v * 10) / 10; }
     function render() {
       store('aprsInput', ta.value.slice(0, 20000));
       list = QSOAPRS.parseLines(ta.value);
-      if (!list.length) { out.innerHTML = '<p class="tl-hint">粘贴一行 APRS 数据包，例如从 aprs.fi 的原始数据、APRS-IS、Dire Wolf 的输出里复制。</p>'; return; }
+      if (!list.length) { out.innerHTML = _('<p class="tl-hint">粘贴一行 APRS 数据包，例如从 aprs.fi 的原始数据、APRS-IS、Dire Wolf 的输出里复制。</p>'); return; }
       if (sel >= list.length) sel = 0;
-      var many = list.length > 1 ? '<div class="tl-table-wrap aprs-list" tabindex="0" role="region" aria-label="数据包列表"><table class="tl-table"><thead><tr><th>#</th><th></th><th>呼号</th><th>类型</th><th>位置</th><th>内容</th></tr></thead><tbody>' +
+      var many = list.length > 1 ? _('<div class="tl-table-wrap aprs-list" tabindex="0" role="region" aria-label="数据包列表"><table class="tl-table"><thead><tr><th>#</th><th></th><th>呼号</th><th>类型</th><th>位置</th><th>内容</th></tr></thead><tbody>') +
         list.slice(0, 500).map(function (r, i) {
           var pt = QSOAPRS.toPoint(r), w = r.weather;
-          var wsum = w ? [w.temp_c != null ? w.temp_c + ' °C' : '', w.wind_dir != null || w.wind_kmh != null ? '风 ' + (w.wind_dir != null ? w.wind_dir + '° ' : '') + (w.wind_kmh != null ? w.wind_kmh + ' km/h' : '') : '', w.humidity != null ? '湿度 ' + w.humidity + '%' : ''].filter(Boolean).join(' · ') : '';
+          var wsum = w ? [w.temp_c != null ? w.temp_c + ' °C' : '', w.wind_dir != null || w.wind_kmh != null ? _('风 {0}{1}', [w.wind_dir != null ? w.wind_dir + '° ' : '', w.wind_kmh != null ? w.wind_kmh + ' km/h' : '']) : '', w.humidity != null ? _('湿度 {0}%', [w.humidity]) : ''].filter(Boolean).join(' · ') : '';
           var sy = (r.inner && r.inner.symbol) || r.symbol;
-          return '<tr data-i="' + i + '"' + (i === sel ? ' class="on"' : '') + '><td>' + (i + 1) + '</td><td class="aps-cell">' + (sy ? aprsSym(sy.table, sy.code, 'sm') : '') + '</td><td class="mono">' + esc(r.from || '—') + '</td><td>' + esc(r.error ? '⚠ ' + (r.typeName || '无法解析') : r.typeName || '') + '</td>' +
+          return '<tr data-i="' + i + '"' + (i === sel ? ' class="on"' : '') + '><td>' + (i + 1) + '</td><td class="aps-cell">' + (sy ? aprsSym(sy.table, sy.code, 'sm') : '') + '</td><td class="mono">' + esc(r.from || '—') + '</td><td>' + esc(r.error ? '⚠ ' + (r.typeName || _('无法解析')) : r.typeName || '') + '</td>' +
             '<td class="mono">' + (pt ? latLonToGrid(pt.lat, pt.lon, 6) : '') + '</td><td class="note">' + esc(wsum || (pt && pt.comment) || (r.message && r.message.text) || r.comment || r.status || '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' + (list.length > 500 ? '<p class="tl-hint">只列出前 500 行。</p>' : '') : '';
+        }).join('') + '</tbody></table></div>' + (list.length > 500 ? _('<p class="tl-hint">只列出前 500 行。</p>') : '') : '';
       out.innerHTML = many + detail(list[sel], false);
     }
     ta.addEventListener('input', debounce(function () { sel = 0; render(); }, 150));
@@ -4446,20 +4454,20 @@
         if (f) {
           f.elements.call.value = parts[0]; f.elements.call.dispatchEvent(new Event('input', { bubbles: true }));
           if (f.elements.grid) f.elements.grid.value = parts[1];
-          go('log'); toast('已填入呼号 ' + parts[0] + ' 和网格 ' + parts[1] + '，请补全其他内容');
+          go('log'); toast(_('已填入呼号 {0} 和网格 {1}，请补全其他内容', [parts[0], parts[1]]));
         }
         return;
       }
-      if (e.target.closest('[data-g-me]')) { var mg = myGrid(); if (!mg) { toast('还没有设置固定台网格（设置 → 常用地址）', 'err'); return; } gq('grid').value = mg; gq('lat').value = ''; gq('lon').value = ''; renderGen(); return; }
+      if (e.target.closest('[data-g-me]')) { var mg = myGrid(); if (!mg) { toast(_('还没有设置固定台网格（设置 → 常用地址）'), 'err'); return; } gq('grid').value = mg; gq('lat').value = ''; gq('lon').value = ''; renderGen(); return; }
       if (e.target.closest('[data-g-geo]')) {
-        if (!navigator.geolocation) { toast('这个浏览器不支持定位', 'err'); return; }
+        if (!navigator.geolocation) { toast(_('这个浏览器不支持定位'), 'err'); return; }
         navigator.geolocation.getCurrentPosition(function (pos) { gq('lat').value = pos.coords.latitude.toFixed(5); gq('lon').value = pos.coords.longitude.toFixed(5); gq('grid').value = ''; renderGen(); },
-          function () { toast('定位失败：需要用 HTTPS 打开并允许定位', 'err'); }, { timeout: 10000 });
+          function () { toast(_('定位失败：需要用 HTTPS 打开并允许定位'), 'err'); }, { timeout: 10000 });
         return;
       }
       if (e.target.closest('[data-g-try]')) { var ln = $('.aprs-gen code', box); if (ln) { ta.value = ln.textContent; sel = 0; render(); scrollIntoViewSoft(ta, 'center', true); } return; }
       if (e.target.closest('[data-sprite-toggle]')) { store('aprsSpriteOff', !store('aprsSpriteOff')); aprsSpriteLoad().then(rerenderAll); return; }
-      if (e.target.closest('[data-sprite-clear]')) { store('aprsSprite', null); store('aprsSpriteOff', false); aprsSpriteLoad().then(rerenderAll); toast('已删除图集'); return; }
+      if (e.target.closest('[data-sprite-clear]')) { store('aprsSprite', null); store('aprsSpriteOff', false); aprsSpriteLoad().then(rerenderAll); toast(_('已删除图集')); return; }
       var tr = e.target.closest('.aprs-list tr[data-i]');
       if (tr) { sel = +tr.getAttribute('data-i'); render(); }
     });
@@ -4487,7 +4495,7 @@
           '<span><b>' + t.name + '</b><em>' + t.desc + '</em></span></a>';
       }).join('') + '</div>';
     }).join('');
-    $('#tool-nav').innerHTML = html || '<p class="tool-none">没有找到匹配的工具</p>';
+    $('#tool-nav').innerHTML = html || _('<p class="tool-none">没有找到匹配的工具</p>');
   }
   function renderTools() {
     var cur = store('tool') || 'grid';
@@ -4563,16 +4571,16 @@
   function saveFormHtml(def) {
     return '<form class="img-save" novalidate>' +
       '<div class="tl-grid tl-4">' +
-        '<label class="field tl-field"><span class="field-label">标题</span><input class="input" name="title" maxlength="80" value="' + esc(def.title || '') + '"></label>' +
-        '<label class="field tl-field"><span class="field-label">对方呼号</span><input class="input mono upper" name="call" maxlength="20" autocapitalize="characters" spellcheck="false" value="' + esc(def.call || '') + '"></label>' +
-        '<label class="field tl-field"><span class="field-label">频率</span><input class="input mono" name="freq" inputmode="decimal" maxlength="12" placeholder="MHz" value="' + esc(def.freq || '') + '"></label>' +
-        '<label class="field tl-field"><span class="field-label">时间（UTC）</span><input class="input mono" name="ts" maxlength="16" placeholder="YYYY-MM-DD HH:MM" value="' + esc(def.ts || nowUtcInput()) + '"></label>' +
+        _('<label class="field tl-field"><span class="field-label">标题</span><input class="input" name="title" maxlength="80" value="') + esc(def.title || '') + '"></label>' +
+        _('<label class="field tl-field"><span class="field-label">对方呼号</span><input class="input mono upper" name="call" maxlength="20" autocapitalize="characters" spellcheck="false" value="') + esc(def.call || '') + '"></label>' +
+        _('<label class="field tl-field"><span class="field-label">频率</span><input class="input mono" name="freq" inputmode="decimal" maxlength="12" placeholder="MHz" value="') + esc(def.freq || '') + '"></label>' +
+        _('<label class="field tl-field"><span class="field-label">时间（UTC）</span><input class="input mono" name="ts" maxlength="16" placeholder="YYYY-MM-DD HH:MM" value="') + esc(def.ts || nowUtcInput()) + '"></label>' +
       '</div>' +
       '<div class="tl-grid">' +
-        '<label class="field tl-field"><span class="field-label">关联通联记录</span><select class="input select" name="qso_id"><option value="">不关联</option></select></label>' +
-        '<label class="field tl-field"><span class="field-label">备注</span><input class="input" name="note" maxlength="500" value="' + esc(def.note || '') + '"></label>' +
+        _('<label class="field tl-field"><span class="field-label">关联通联记录</span><select class="input select" name="qso_id"><option value="">不关联</option></select></label>') +
+        _('<label class="field tl-field"><span class="field-label">备注</span><input class="input" name="note" maxlength="500" value="') + esc(def.note || '') + '"></label>' +
       '</div><p class="form-error" role="alert"></p>' +
-      '<div class="tl-actions"><button type="submit" class="btn btn-primary btn-sm">' + icon('i-check') + (def.id ? '保存修改' : '保存到图片库') + '</button>' + (def.extra || '') + '</div></form>';
+      '<div class="tl-actions"><button type="submit" class="btn btn-primary btn-sm">' + icon('i-check') + (def.id ? _('保存修改') : _('保存到图片库')) + '</button>' + (def.extra || '') + '</div></form>';
   }
   // 按呼号列出可关联的通联记录
   function fillQsoOptions(form, selected) {
@@ -4581,7 +4589,7 @@
     return p.then(function (r) {
       var items = r.items.slice();
       if (selected && !items.some(function (q) { return q.id === selected; })) items.unshift({ id: selected, call: '#' + selected, ts: '', band: '', mode: '' });
-      sel.innerHTML = '<option value="">不关联</option>' + items.map(function (q) {
+      sel.innerHTML = _('<option value="">不关联</option>') + items.map(function (q) {
         return '<option value="' + q.id + '"' + (q.id === selected ? ' selected' : '') + '>' + esc([q.ts.slice(0, 16), q.call, q.band, q.mode].filter(Boolean).join(' · ')) + '</option>';
       }).join('');
       sel.value = selected ? String(selected) : '';
@@ -4600,7 +4608,7 @@
       ev.preventDefault();
       var err = $('.form-error', form); clearFieldErrors(form); err.textContent = '';
       var data = readSaveForm(form);
-      if (data.ts && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(data.ts)) { markFieldError(form, form.elements.ts, '时间格式应为 YYYY-MM-DD HH:MM（UTC）'); return; }
+      if (data.ts && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(data.ts)) { markFieldError(form, form.elements.ts, _('时间格式应为 YYYY-MM-DD HH:MM（UTC）')); return; }
       onSubmit(data).catch(function (e2) { err.textContent = e2.message; });
     });
   }
@@ -4622,16 +4630,16 @@
   function openImageViewer(o) {
     var prevFocus = document.activeElement, crisp = !!o.crisp, live = !!o.live;
     var wrap = document.createElement('div');
-    wrap.className = 'iv'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '放大查看：' + (o.title || '图片'));
+    wrap.className = 'iv'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', _('放大查看：{0}', [o.title || '图片']));
     wrap.innerHTML = '<div class="iv-bar"><b class="iv-title">' + esc(o.title || '') + '</b><span class="iv-sub" data-iv-sub></span>' +
-      '<div class="iv-tools"><button type="button" class="iv-btn" data-iv="out" aria-label="缩小" title="缩小（-）">' + icon('i-minus') + '</button>' +
-      '<button type="button" class="iv-btn iv-pct" data-iv="fit" title="适应窗口（0）"><span data-iv-pct>适应</span></button>' +
-      '<button type="button" class="iv-btn" data-iv="in" aria-label="放大" title="放大（+）">' + icon('i-plus') + '</button>' +
-      '<button type="button" class="iv-btn iv-txt" data-iv="one" title="原始大小，一个像素对一个像素（1）">1:1</button>' +
-      '<button type="button" class="iv-btn iv-txt" data-iv="crisp" aria-pressed="' + crisp + '" title="原始像素：放大时不做平滑，看得清每个像素">像素</button>' +
-      '<button type="button" class="iv-btn" data-iv="close" aria-label="关闭" title="关闭（Esc）">' + icon('i-x') + '</button></div></div>' +
+      _('<div class="iv-tools"><button type="button" class="iv-btn" data-iv="out" aria-label="缩小" title="缩小（-）">') + icon('i-minus') + '</button>' +
+      _('<button type="button" class="iv-btn iv-pct" data-iv="fit" title="适应窗口（0）"><span data-iv-pct>适应</span></button>') +
+      _('<button type="button" class="iv-btn" data-iv="in" aria-label="放大" title="放大（+）">') + icon('i-plus') + '</button>' +
+      _('<button type="button" class="iv-btn iv-txt" data-iv="one" title="原始大小，一个像素对一个像素（1）">1:1</button>') +
+      '<button type="button" class="iv-btn iv-txt" data-iv="crisp" aria-pressed="' + crisp + _('" title="原始像素：放大时不做平滑，看得清每个像素">像素</button>') +
+      _('<button type="button" class="iv-btn" data-iv="close" aria-label="关闭" title="关闭（Esc）">') + icon('i-x') + '</button></div></div>' +
       '<div class="iv-stage" data-iv-stage><canvas class="iv-img" data-iv-img></canvas></div>' +
-      '<p class="iv-hint">滚轮或双指缩放 · 拖动平移 · 双击放大 / 还原</p>';
+      _('<p class="iv-hint">滚轮或双指缩放 · 拖动平移 · 双击放大 / 还原</p>');
     document.body.appendChild(wrap); document.body.classList.add('iv-open');
     var stage = $('[data-iv-stage]', wrap), cv = $('[data-iv-img]', wrap), cx = cv.getContext('2d'), W = 0, H = 0, s = 1, tx = 0, ty = 0, fitS = 1, timer = 0;
     function copy() {
@@ -4646,7 +4654,7 @@
       ty = ih <= sh ? (sh - ih) / 2 : Math.min(0, Math.max(sh - ih, ty));
       cv.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
       cv.classList.toggle('crisp', crisp || s >= 3);
-      $('[data-iv-pct]', wrap).textContent = Math.abs(s - fitS) < 1e-3 ? '适应' : Math.round(s * 100) + '%';
+      $('[data-iv-pct]', wrap).textContent = Math.abs(s - fitS) < 1e-3 ? _('适应') : Math.round(s * 100) + '%';
     }
     function fit() { var sw = stage.clientWidth, sh = stage.clientHeight; fitS = W && H ? Math.min(sw / W, sh / H) * 0.98 : 1; s = fitS; tx = 0; ty = 0; apply(); sub(); }
     function zoomAt(ns, px, py) {   // 以画面上的 (px, py) 为中心缩放
@@ -4871,54 +4879,54 @@
     var curFreq = Log.form ? Log.form.elements.freq.value : '';
     box.innerHTML =
       '<div class="dec-bar">' +
-        '<div class="seg" role="radiogroup" aria-label="输入方式" data-src>' +
-          '<button type="button" role="radio" data-v="live" aria-checked="' + String(store('sstvSrc') !== 'file') + '">' + icon('i-wave') + '实时收听</button>' +
-          '<button type="button" role="radio" data-v="file" aria-checked="' + String(store('sstvSrc') === 'file') + '">' + icon('i-up') + '录音文件</button></div>' +
-        '<label class="field dec-mode"><span class="field-label">模式</span><select class="input select" name="mode"><option value="0">自动识别（VIS）</option>' +
+        _('<div class="seg" role="radiogroup" aria-label="输入方式" data-src>') +
+          '<button type="button" role="radio" data-v="live" aria-checked="' + String(store('sstvSrc') !== 'file') + '">' + icon('i-wave') + _('实时收听</button>') +
+          '<button type="button" role="radio" data-v="file" aria-checked="' + String(store('sstvSrc') === 'file') + '">' + icon('i-up') + _('录音文件</button></div>') +
+        _('<label class="field dec-mode"><span class="field-label">模式</span><select class="input select" name="mode"><option value="0">自动识别（VIS）</option>') +
           FAMS.map(function (f) {
             var list = modes.filter(function (m) { return m.family === f; });
             return list.length ? '<optgroup label="' + esc(f) + '">' + list.map(function (m) {
-              return '<option value="' + m.vis + '">' + esc(m.name) + '（' + m.w + '×' + m.h + (m.color === 'bw' ? '，黑白' : '') + '）</option>';
+              return '<option value="' + m.vis + '">' + esc(m.name) + '（' + m.w + '×' + m.h + (m.color === 'bw' ? _('，黑白') : '') + '）</option>';
             }).join('') + '</optgroup>' : '';
           }).join('') + '</select></label>' +
-        '<label class="switch dec-dn"><input type="checkbox" name="denoise"' + (store('sstvDenoise') !== false ? ' checked' : '') + '><span class="switch-ui"></span><span>自动降噪<em>雪花、彩色波纹</em></span></label>' +
-        '<label class="switch dec-dn"><input type="checkbox" name="crisp"' + (store('sstvCrisp') ? ' checked' : '') + '><span class="switch-ui"></span><span>原始像素<em>放大时不模糊</em></span></label>' +
+        '<label class="switch dec-dn"><input type="checkbox" name="denoise"' + (store('sstvDenoise') !== false ? ' checked' : '') + _('><span class="switch-ui"></span><span>自动降噪<em>雪花、彩色波纹</em></span></label>') +
+        '<label class="switch dec-dn"><input type="checkbox" name="crisp"' + (store('sstvCrisp') ? ' checked' : '') + _('><span class="switch-ui"></span><span>原始像素<em>放大时不模糊</em></span></label>') +
       '</div>' +
       '<div class="dec-src" data-pane="live">' +
-        (secure ? '<div class="dec-live"><button type="button" class="btn btn-primary" data-live-start>' + icon('i-wave') + '开始收听</button>' +
-          (canTabAudio() ? '<button type="button" class="btn btn-ghost" data-live-tab title="在这台电脑上用浏览器放视频时：直接取那个标签页的声音，不经过扬声器和麦克风，没有回声">' + icon('i-wave') + '从标签页取声音</button>' : '') +
+        (secure ? '<div class="dec-live"><button type="button" class="btn btn-primary" data-live-start>' + icon('i-wave') + _('开始收听</button>') +
+          (canTabAudio() ? _('<button type="button" class="btn btn-ghost" data-live-tab title="在这台电脑上用浏览器放视频时：直接取那个标签页的声音，不经过扬声器和麦克风，没有回声">') + icon('i-wave') + _('从标签页取声音</button>') : '') +
           '<div class="dec-meter" aria-hidden="true"><i data-level></i></div>' +
-          '<div class="wf-box"><canvas class="dec-wf" data-wf role="img" aria-label="音频瀑布图（1000–2500 Hz）"></canvas>' +
-          '<div class="wf-scale" aria-hidden="true"><span data-style="left:13.33%">1200<em>同步</em></span><span data-style="left:33.33%">1500<em>黑</em></span><span data-style="left:60%">1900</span><span data-style="left:86.67%">2300<em>白</em></span></div></div></div>' +
-          '<p class="tl-hint">把电台的音频接到电脑或手机的麦克风 / 声卡输入，音量调到电平条在中间偏右。收到 VIS 码后自动开始，一幅图结束后继续等下一幅；没收到 VIS（从图像中间开始）时，认出连续的同步脉冲也会自动开始。' + (canTabAudio() ? '在这台电脑上用浏览器看视频时，点“从标签页取声音”，选中视频所在的标签页并勾选分享音频——不经过扬声器和麦克风，没有回声，图像最清楚。' : '用扬声器对着麦克风时，尽量靠近、调小房间回声（关窗帘、离开墙面），音量适中。') + '</p>'
-          : '<div class="tl-empty slim">' + icon('i-alert') + '<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风，你现在是用 http 地址打开的。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ' + esc(location.port || '80') + '</code>），再用 https 地址打开本页，详见 README。录音文件解码不受影响。</p></div>') +
+          _('<div class="wf-box"><canvas class="dec-wf" data-wf role="img" aria-label="音频瀑布图（1000–2500 Hz）"></canvas>') +
+          _('<div class="wf-scale" aria-hidden="true"><span data-style="left:13.33%">1200<em>同步</em></span><span data-style="left:33.33%">1500<em>黑</em></span><span data-style="left:60%">1900</span><span data-style="left:86.67%">2300<em>白</em></span></div></div></div>') +
+          _('<p class="tl-hint">把电台的音频接到电脑或手机的麦克风 / 声卡输入，音量调到电平条在中间偏右。收到 VIS 码后自动开始，一幅图结束后继续等下一幅；没收到 VIS（从图像中间开始）时，认出连续的同步脉冲也会自动开始。') + (canTabAudio() ? _('在这台电脑上用浏览器看视频时，点“从标签页取声音”，选中视频所在的标签页并勾选分享音频——不经过扬声器和麦克风，没有回声，图像最清楚。') : _('用扬声器对着麦克风时，尽量靠近、调小房间回声（关窗帘、离开墙面），音量适中。')) + '</p>'
+          : '<div class="tl-empty slim">' + icon('i-alert') + _('<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风，你现在是用 http 地址打开的。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ') + esc(location.port || '80') + _('</code>），再用 https 地址打开本页，详见 README。录音文件解码不受影响。</p></div>')) +
       '</div>' +
-      '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以；一个文件里有多幅图会依次解出</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
+      '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + _('选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以；一个文件里有多幅图会依次解出</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>') +
         '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div>' +
-        '<button type="button" class="dec-rxbar" data-rxbar hidden><span class="lsn" data-st="live"></span><span data-rxbar-t>正在接收</span><b>回到接收画面</b></button>' +
-        '<div class="dec-view"><canvas class="dec-canvas" data-rxcanvas width="320" height="256" role="img" aria-label="正在接收的 SSTV 图像（进度见上方状态）"></canvas>' +
-        '<canvas class="dec-canvas" data-canvas width="320" height="256" role="img" aria-label="收到的 SSTV 图像" hidden></canvas>' +
-        '<button type="button" class="dec-zoom" data-zoom title="放大查看（也可以直接点图）" aria-label="放大查看">' + icon('i-expand') + '</button></div></div>' +
+      _('<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div>') +
+        _('<button type="button" class="dec-rxbar" data-rxbar hidden><span class="lsn" data-st="live"></span><span data-rxbar-t>正在接收</span><b>回到接收画面</b></button>') +
+        _('<div class="dec-view"><canvas class="dec-canvas" data-rxcanvas width="320" height="256" role="img" aria-label="正在接收的 SSTV 图像（进度见上方状态）"></canvas>') +
+        _('<canvas class="dec-canvas" data-canvas width="320" height="256" role="img" aria-label="收到的 SSTV 图像" hidden></canvas>') +
+        _('<button type="button" class="dec-zoom" data-zoom title="放大查看（也可以直接点图）" aria-label="放大查看">') + icon('i-expand') + '</button></div></div>' +
       '<div class="dec-list" data-list></div>' +
       '<div data-save></div>' +
-      '<details class="tl-note tl-fold"><summary>支持的模式与使用说明</summary><p>支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p></details>';
+      _('<details class="tl-note tl-fold"><summary>支持的模式与使用说明</summary><p>支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p></details>');
     // 两块画布：rxc 专门画正在接收的图，canvas 显示已收到的图。接收中也可以点开别的图看、保存，两边互不覆盖
     var canvas = $('[data-canvas]', box), rxc = $('[data-rxcanvas]', box), ctx = rxc.getContext('2d'), status = $('[data-status]', box);
     var mode = $('[name=mode]', box), dn = $('[name=denoise]', box), rxbar = $('[data-rxbar]', box);
     var view = 'rx', rx = null, pinned = false;   // view：'rx' 看接收画面，数字是在看第几幅收到的图；rx：正在接收的 { m, n, off }；pinned：用户自己点开了某幅图（新图开始接收时不切走）
-    function rxText() { return rx ? '<b>' + esc(rx.m.name) + '</b> · 第 ' + (rx.n + 1) + ' / ' + rx.m.rows + ' 行' + (rx.off ? ' · 频偏 ' + (rx.off > 0 ? '+' : '') + Math.round(rx.off) + ' Hz' : '') : ''; }
+    function rxText() { return rx ? '<b>' + esc(rx.m.name) + _('</b> · 第 ') + (rx.n + 1) + ' / ' + rx.m.rows + _(' 行') + (rx.off ? _(' · 频偏 {0}{1} Hz', [rx.off > 0 ? '+' : '', Math.round(rx.off)]) : '') : ''; }
     function showRx() {
       view = 'rx'; Img.cur = -1; pinned = false; rxc.hidden = false; canvas.hidden = true; rxbar.hidden = true;
       if (rx) stSet(status, 'live', rxText());
-      var sv = $('[data-save]', box); if (sv) sv.innerHTML = rx ? '<p class="tl-hint">收完这幅图后可以保存。</p>' : '';
+      var sv = $('[data-save]', box); if (sv) sv.innerHTML = rx ? _('<p class="tl-hint">收完这幅图后可以保存。</p>') : '';
       renderList();
     }
-    function updRxbar() { rxbar.hidden = !(rx && view !== 'rx'); if (!rxbar.hidden) $('[data-rxbar-t]', box).innerHTML = '正在接收 ' + rxText(); }
+    function updRxbar() { rxbar.hidden = !(rx && view !== 'rx'); if (!rxbar.hidden) $('[data-rxbar-t]', box).innerHTML = _('正在接收 {0}', [rxText()]); }
     rxbar.addEventListener('click', showRx);
     // 放大查看：点图或右下角的按钮
     function zoomCur() {
-      if (view === 'rx') openImageViewer({ canvas: rxc, live: !!rx, title: rx ? rx.m.name + ' · 接收中' : 'SSTV', crisp: crisp.checked, sub: function () { return rx ? '第 ' + (rx.n + 1) + ' / ' + rx.m.rows + ' 行' : ''; } });
+      if (view === 'rx') openImageViewer({ canvas: rxc, live: !!rx, title: rx ? _('{0} · 接收中', [rx.m.name]) : 'SSTV', crisp: crisp.checked, sub: function () { return rx ? _('第 {0}{1} / {2} 行', [rx.n, 1, rx.m.rows]) : ''; } });
       else { var it = Img.session[view]; if (it) openImageViewer({ canvas: canvas, title: it.r.mode.name + ' · ' + it.time + ' UTC', crisp: crisp.checked }); }
     }
     $('[data-zoom]', box).addEventListener('click', zoomCur);
@@ -4940,13 +4948,13 @@
     function makeDecoder(file, extra) {
       return sstvRunner({ file: file, mode: +mode.value || 0 }, {
         onAck: extra && extra.onAck,
-        onLite: function (lv) { toast(lv >= 2 ? '设备处理不过来：已简化解调，画质会差一点' : '设备处理不过来：已关闭回声消除', 'warn'); },
+        onLite: function (lv) { toast(lv >= 2 ? _('设备处理不过来：已简化解调，画质会差一点') : _('设备处理不过来：已关闭回声消除'), 'warn'); },
         onStart: function (m) {
           rxc.width = m.w; rxc.height = m.h; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, m.w, m.h);
           rx = { m: m, n: 0, off: 0 };
           rxc.classList.add('active');
           if (view !== 'rx' && !pinned) { showRx(); }   // 刚收完一幅、用户没去点别的：跟到新的一幅
-          if (view === 'rx') stSet(status, 'live', '<b>' + esc(m.name) + '</b> · 正在接收…');
+          if (view === 'rx') stSet(status, 'live', '<b>' + esc(m.name) + _('</b> · 正在接收…'));
           updRxbar(); renderList();
         },
         onLine: function (L) {
@@ -4963,11 +4971,11 @@
         },
         onDone: function (r) {
           rxc.classList.remove('active'); rx = null; updRxbar();
-          if (r.rows < 16) { if (view === 'rx') stSet(status, 'bad', '信号中断，图像太短，已丢弃', true); renderList(); return; }
+          if (r.rows < 16) { if (view === 'rx') stSet(status, 'bad', _('信号中断，图像太短，已丢弃'), true); renderList(); return; }
           Img.session.unshift({ r: r, time: nowUtcInput(), freq: curFreq });
-          var msg = r.stacked ? '同一幅图重复收到，已叠加 ' + r.stacked + ' 次（噪声更小）' : '收到一幅 ' + r.mode.name + ' 图像';
+          var msg = r.stacked ? _('同一幅图重复收到，已叠加 {0} 次（噪声更小）', [r.stacked]) : _('收到一幅 {0} 图像', [r.mode.name]);
           if (view === 'rx') { showResult(0); renderList(); toast(msg); }
-          else { view++; Img.cur = view; renderList(); toast(msg, 'ok', { label: '查看', fn: function () { showResult(0); renderList(); } }); }   // 正在看别的图：不打断，提示一下
+          else { view++; Img.cur = view; renderList(); toast(msg, 'ok', { label: _('查看'), fn: function () { showResult(0); renderList(); } }); }   // 正在看别的图：不打断，提示一下
         },
         // 图像后面的 FSK ID：对方呼号，自动填进保存表单
         onFskId: function (call) {
@@ -4980,13 +4988,13 @@
             if (f && !f.elements.call.value) { f.elements.call.value = call; f.elements.call.dispatchEvent(new Event('change')); }
           }
           renderList();
-          toast('收到 FSK ID：' + call);
+          toast(_('收到 FSK ID：{0}', [call]));
         },
         // 数字 SSTV（HamDRM）：本应用不解码，提示用别的软件（一段信号只提示一次）
         onDigital: function () {
-          var msg = '检测到数字 SSTV（HamDRM，EasyPal / QSSTV 的数字模式）。本应用暂不支持解码，请用 QSSTV（Linux）或 EasyPal（Windows）接收；模拟 SSTV 来了会照常自动开始。';
+          var msg = _('检测到数字 SSTV（HamDRM，EasyPal / QSSTV 的数字模式）。本应用暂不支持解码，请用 QSSTV（Linux）或 EasyPal（Windows）接收；模拟 SSTV 来了会照常自动开始。');
           if (view === 'rx' && !rx) stSet(status, 'warn', msg, true);
-          toast('检测到数字 SSTV，本应用暂不支持解码，请用 QSSTV 或 EasyPal 接收', 'warn', { keep: true });
+          toast(_('检测到数字 SSTV，本应用暂不支持解码，请用 QSSTV 或 EasyPal 接收'), 'warn', { keep: true });
         },
         onError: function (msg) { stSet(status, 'bad', msg, true); }
       });
@@ -5000,29 +5008,29 @@
       var r = it.r;
       drawRGBA(canvas, r.width, r.height, r.data, dn.checked, r.clean);
       canvas.hidden = false; rxc.hidden = true; updRxbar();
-      status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + (r.stacked ? '叠加 ' + r.stacked + ' 次（同一幅图重复发送，按各自噪声加权平均）· ' : '') + (r.noVis ? '从中途开始（没收到 VIS，上方缺 ' + r.missingTop + ' 行）' : r.rows + ' 行') + ' · ' + esc(it.time) + ' UTC' +
-        (r.offset ? ' · 频偏 ' + (r.offset > 0 ? '+' : '') + r.offset + ' Hz' : '') + ' · 时钟校正 ' + ((r.slant - 1) * 1e6).toFixed(0) + ' ppm' +
+      status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + (r.stacked ? _('叠加 {0} 次（同一幅图重复发送，按各自噪声加权平均）· ', [r.stacked]) : '') + (r.noVis ? _('从中途开始（没收到 VIS，上方缺 {0} 行）', [r.missingTop]) : _('{0} 行', [r.rows])) + ' · ' + esc(it.time) + ' UTC' +
+        (r.offset ? _(' · 频偏 {0}{1} Hz', [r.offset > 0 ? '+' : '', r.offset]) : '') + _(' · 时钟校正 ') + ((r.slant - 1) * 1e6).toFixed(0) + ' ppm' +
         (it.fsk ? ' · FSK ID <b>' + esc(it.fsk) + '</b>' : '');
       var sv = $('[data-save]', box);
-      sv.innerHTML = '<h3 class="sol-h">保存这幅图</h3>' + saveFormHtml({ title: r.mode.name, ts: it.time, freq: it.freq,
-        call: it.fsk || (Log.form ? Log.form.elements.call.value : ''), extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + '下载 PNG</button>' });
+      sv.innerHTML = _('<h3 class="sol-h">保存这幅图</h3>') + saveFormHtml({ title: r.mode.name, ts: it.time, freq: it.freq,
+        call: it.fsk || (Log.form ? Log.form.elements.call.value : ''), extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + _('下载 PNG</button>') });
       var form = $('form', sv);
       wireSaveForm(form, function (data) {
         data.kind = 'sstv'; data.mode = r.mode.name;
         return canvasBlob(resultCanvas(it)).then(function (b) { return uploadImage(b, data); }).then(function (img) {
           it.saved = img.id; renderList();
-          if (!data.qso_id) toast('已保存到图片库', 'ok', { keep: true, label: '记一条 SSTV 通联', fn: function () { logSstvQso(r.mode.name, it.time, img, data.call || it.fsk || ''); } });
-          else toast('已保存到图片库');
-          sv.innerHTML = '<p class="tl-hint">已保存为图片库 #' + img.id + '。</p>';
+          if (!data.qso_id) toast(_('已保存到图片库'), 'ok', { keep: true, label: _('记一条 SSTV 通联'), fn: function () { logSstvQso(r.mode.name, it.time, img, data.call || it.fsk || ''); } });
+          else toast(_('已保存到图片库'));
+          sv.innerHTML = _('<p class="tl-hint">已保存为图片库 #') + img.id + '。</p>';
         });
       });
       $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(resultCanvas(it), 'sstv-' + it.time.replace(/[^0-9]/g, '') + '.png'); });
     }
     function renderList() {
       var list = $('[data-list]', box);
-      var rxThumb = rx ? '<button type="button" class="dec-thumb rx' + (view === 'rx' ? ' on' : '') + '" data-pick-rx><canvas data-rx-thumb width="' + rxc.width + '" height="' + rxc.height + '"></canvas><span><i class="lsn" data-st="live"></i>' + esc(rx.m.name) + ' · 接收中</span></button>' : '';
-      list.innerHTML = Img.session.length || rx ? '<h3 class="sol-h">本次收到 <em>' + Img.session.length + ' 幅，刷新页面前请保存</em></h3><div class="dec-thumbs">' + rxThumb + Img.session.map(function (it, i) {
-        return '<button type="button" class="dec-thumb' + (i === view ? ' on' : '') + '" data-pick-img="' + i + '"><canvas width="' + it.r.width + '" height="' + it.r.height + '"></canvas><span>' + esc(it.r.mode.name) + (it.r.stacked ? ' · 叠加×' + it.r.stacked : '') + (it.saved ? ' · 已保存' : '') + '</span></button>';
+      var rxThumb = rx ? '<button type="button" class="dec-thumb rx' + (view === 'rx' ? ' on' : '') + '" data-pick-rx><canvas data-rx-thumb width="' + rxc.width + '" height="' + rxc.height + '"></canvas><span><i class="lsn" data-st="live"></i>' + esc(rx.m.name) + _(' · 接收中</span></button>') : '';
+      list.innerHTML = Img.session.length || rx ? _('<h3 class="sol-h">本次收到 <em>') + Img.session.length + _(' 幅，刷新页面前请保存</em></h3><div class="dec-thumbs">') + rxThumb + Img.session.map(function (it, i) {
+        return '<button type="button" class="dec-thumb' + (i === view ? ' on' : '') + '" data-pick-img="' + i + '"><canvas width="' + it.r.width + '" height="' + it.r.height + '"></canvas><span>' + esc(it.r.mode.name) + (it.r.stacked ? _(' · 叠加×{0}', [it.r.stacked]) : '') + (it.saved ? _(' · 已保存') : '') + '</span></button>';
       }).join('') + '</div>' : '';
       var rb = $('[data-pick-rx]', list);
       if (rb) { rb.querySelector('canvas').getContext('2d').drawImage(rxc, 0, 0); rb.addEventListener('click', showRx); }
@@ -5041,12 +5049,12 @@
     fileIn.addEventListener('change', function () {
       var f = fileIn.files[0]; fileIn.value = '';
       if (!f) return;
-      if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
+      if (f.size > 200 * 1024 * 1024) { toast(_('文件过大（上限 200 MB）'), 'err'); return; }
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '0%';
-      stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
+      stSet(status, 'wait', _('正在读取 {0} …', [f.name]), true);
       readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, SSTV_RATE); }).then(function (a) {
-        stSet(status, 'wait', '正在解码（' + Math.round(a.duration) + ' 秒录音）…', true);
+        stSet(status, 'wait', _('正在解码（{0} 秒录音）…', [Math.round(a.duration)]), true);
         var total = a.samples.length, before = Img.session.length;
         var d = makeDecoder(true, { onAck: function (k) { bar.style.width = (k / total * 100).toFixed(1) + '%'; } }), pos = 0, chunk = SSTV_RATE * 2;
         (function step() {
@@ -5057,7 +5065,7 @@
           if (pos < total) { setTimeout(step, d.worker ? 50 : 0); return; }
           d.finish(function () {
             prog.hidden = true;
-            if (Img.session.length === before) stSet(status, 'bad', '没有找到 SSTV 图像。如果录音里没有 VIS 码（开头的“嘀嘟”声），请手动选择模式后重试。', true);
+            if (Img.session.length === before) stSet(status, 'bad', _('没有找到 SSTV 图像。如果录音里没有 VIS 码（开头的“嘀嘟”声），请手动选择模式后重试。'), true);
           });
         })();
       }).catch(function (e) { prog.hidden = true; stSet(status, 'bad', e.message, true); });
@@ -5071,8 +5079,8 @@
       if (live.dec) live.dec.finish();
       live = null;
       var b = $('[data-live-start]', box);
-      if (b) { b.innerHTML = icon('i-wave') + '开始收听'; b.classList.remove('btn-danger'); }
-      if (status.textContent.indexOf('正在收听') === 0) stSet(status, 'idle', '已停止', true);
+      if (b) { b.innerHTML = _('{0}开始收听', [icon('i-wave')]); b.classList.remove('btn-danger'); }
+      if (status.textContent.indexOf('正在收听') === 0) stSet(status, 'idle', _('已停止'), true);
       Tools.cleanup = null;
     }
     var startBtn = $('[data-live-start]', box), tabBtn = $('[data-live-tab]', box);
@@ -5098,21 +5106,21 @@
           level.className = pk > 0.95 ? 'clip' : pk < 0.05 ? 'low' : '';
           // 持续削波（最近约 3 秒里一半以上的音频块到顶）：提醒一次调小音量。轻度削波解码仍正常，严重时图上会出现细密的斜纹
           clipHist.push(pk > 0.98 ? 1 : 0); if (clipHist.length > 36) clipHist.shift();
-          if (!clipWarned && clipHist.length >= 36 && clipHist.reduce(function (s2, v) { return s2 + v; }, 0) > 18) { clipWarned = true; toast('输入音量过大（削波），把电台或电脑的音量调小一点，电平条停在中间偏右最好', 'warn'); }
+          if (!clipWarned && clipHist.length >= 36 && clipHist.reduce(function (s2, v) { return s2 + v; }, 0) > 18) { clipWarned = true; toast(_('输入音量过大（削波），把电台或电脑的音量调小一点，电平条停在中间偏右最好'), 'warn'); }
           wfall.push(y);   // 瀑布图：1000–2500 Hz
         };
         src.connect(proc); proc.connect(actx.destination);
-        startBtn.innerHTML = icon('i-x') + '停止收听'; startBtn.classList.add('btn-danger');
-        stSet(status, 'wait', '正在收听，等待 VIS 码…', true);
+        startBtn.innerHTML = _('{0}停止收听', [icon('i-x')]); startBtn.classList.add('btn-danger');
+        stSet(status, 'wait', _('正在收听，等待 VIS 码…'), true);
         Tools.cleanup = stopLive;
-      }, function (e) { stSet(status, 'bad', fromTab ? (e.name === 'NotAllowedError' ? '已取消共享' : '无法取得标签页声音：' + e.message) : '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), true); });
+      }, function (e) { stSet(status, 'bad', fromTab ? (e.name === 'NotAllowedError' ? _('已取消共享') : _('无法取得标签页声音：{0}', [e.message])) : _('无法使用麦克风：{0}', [e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message]), true); });
     }
   }
 
   // ---------------------------------------------------------------- SSTV 发图
   var SSTV_TX_RATE = 22050;
   function sstvSeconds(m, voxMs) { return (m.line * m.rows + 660 + (m.vis > 255 ? 240 : 0) + (voxMs || 0)) / 1000; }
-  function sstvDur(s) { s = Math.round(s); return s >= 60 ? Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒' : s + ' 秒'; }
+  function sstvDur(s) { s = Math.round(s); return s >= 60 ? _('{0} 分 {1} 秒', [Math.floor(s / 60), s % 60]) : _('{0} 秒', [s]); }
   function wavBlob(samples, rate, gain) {
     var n = samples.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
     var w = function (o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
@@ -5128,55 +5136,55 @@
     var me = (App.settings && App.settings.me) || {}, cur = +(store('sstvTxMode') || 8);
     if (!QSODSP.MODES[cur]) cur = 8;
     box.innerHTML =
-      '<div class="tl-caution" role="note">' + icon('i-alert') + '<div><b>发射与图片合规提示</b><ul>' +
-        '<li>发射需要持有有效的业余无线电台<b>操作证和电台执照</b>，只能在执照核准的频率范围和功率内发射，并遵守《业余无线电台管理办法》等规定。</li>' +
-        '<li>按当地频率规划选择 SSTV 频率（短波常用 14.230 MHz USB 等；V/U 段按当地的话音 / 图像频率），<b>不要占用中继台和卫星频率</b>（例如 145.800 MHz 是国际空间站的下行频率，只能接收）。发射前先守听，确认频率空闲。</li>' +
-        '<li>每次发射都要表明本台呼号：图片上带呼号，结尾可加 CW 呼号。</li>' +
-        '<li>图片内容只限业余无线电相关（本台呼号、信号报告、设备、风景等）。<b>不得</b>含广告或商业信息，不得含违法、淫秽、暴力或虚假内容，不得加密或隐藏信息。</li>' +
-        '<li>使用他人的照片或作品须有权使用，注意肖像权和著作权；不要发送身份证、住址、车牌等个人隐私。</li>' +
+      '<div class="tl-caution" role="note">' + icon('i-alert') + _('<div><b>发射与图片合规提示</b><ul>') +
+        _('<li>发射需要持有有效的业余无线电台<b>操作证和电台执照</b>，只能在执照核准的频率范围和功率内发射，并遵守《业余无线电台管理办法》等规定。</li>') +
+        _('<li>按当地频率规划选择 SSTV 频率（短波常用 14.230 MHz USB 等；V/U 段按当地的话音 / 图像频率），<b>不要占用中继台和卫星频率</b>（例如 145.800 MHz 是国际空间站的下行频率，只能接收）。发射前先守听，确认频率空闲。</li>') +
+        _('<li>每次发射都要表明本台呼号：图片上带呼号，结尾可加 CW 呼号。</li>') +
+        _('<li>图片内容只限业余无线电相关（本台呼号、信号报告、设备、风景等）。<b>不得</b>含广告或商业信息，不得含违法、淫秽、暴力或虚假内容，不得加密或隐藏信息。</li>') +
+        _('<li>使用他人的照片或作品须有权使用，注意肖像权和著作权；不要发送身份证、住址、车牌等个人隐私。</li>') +
       '</ul></div></div>' +
       '<div class="tx-grid">' +
         '<div class="tx-left">' +
-          '<div class="tx-preview" data-stage tabindex="0" role="group" aria-roledescription="图片编辑区" aria-label="图片预览。键盘：回车或空格依次选中文字和图片，方向键移动（加 Shift 移动更快），加号、减号调大小，Delete 删除附加文字，Esc 取消选中" aria-describedby="tx-sel-say"><canvas data-pv aria-hidden="true"></canvas><div class="tx-sel" data-sel hidden><i class="tx-h" data-handle aria-hidden="true"></i></div></div>' +
+          _('<div class="tx-preview" data-stage tabindex="0" role="group" aria-roledescription="图片编辑区" aria-label="图片预览。键盘：回车或空格依次选中文字和图片，方向键移动（加 Shift 移动更快），加号、减号调大小，Delete 删除附加文字，Esc 取消选中" aria-describedby="tx-sel-say"><canvas data-pv aria-hidden="true"></canvas><div class="tx-sel" data-sel hidden><i class="tx-h" data-handle aria-hidden="true"></i></div></div>') +
           '<div class="tx-lbar" data-lbar></div>' + '<p class="sr-only" id="tx-sel-say" aria-live="polite"></p>' +
-          '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-image') + '选择图片<input type="file" accept="image/*" hidden data-pick></label>' +
-            '<button type="button" class="btn btn-ghost btn-sm" data-testimg>' + icon('i-spark') + '测试图</button>' +
-            '<button type="button" class="btn btn-ghost btn-sm" data-addtext>' + icon('i-plus') + '加一行文字</button>' +
-            '<button type="button" class="btn btn-ghost btn-sm" data-relayout>复位布局</button></div>' +
-          '<p class="tl-hint">点选图上的文字或图片可以拖动；拖右下角的小方块改大小；选中后可换颜色、加描边，方向键微调。</p>' +
+          '<div class="btn-row"><label class="btn btn-ghost btn-sm">' + icon('i-image') + _('选择图片<input type="file" accept="image/*" hidden data-pick></label>') +
+            '<button type="button" class="btn btn-ghost btn-sm" data-testimg>' + icon('i-spark') + _('测试图</button>') +
+            '<button type="button" class="btn btn-ghost btn-sm" data-addtext>' + icon('i-plus') + _('加一行文字</button>') +
+            _('<button type="button" class="btn btn-ghost btn-sm" data-relayout>复位布局</button></div>') +
+          _('<p class="tl-hint">点选图上的文字或图片可以拖动；拖右下角的小方块改大小；选中后可换颜色、加描边，方向键微调。</p>') +
         '</div>' +
         '<div class="tx-right">' +
-          '<label class="field"><span class="field-label">模式</span><select class="input select" data-tx="mode">' + FAMS.map(function (f) {
+          _('<label class="field"><span class="field-label">模式</span><select class="input select" data-tx="mode">') + FAMS.map(function (f) {
             var list = modes.filter(function (m) { return m.family === f; });
             return list.length ? '<optgroup label="' + esc(f) + '">' + list.map(function (m) {
-              return '<option value="' + m.vis + '"' + (m.vis === cur ? ' selected' : '') + '>' + esc(m.name) + '（' + m.w + '×' + m.h + (m.color === 'bw' ? '，黑白' : '') + '，约 ' + sstvDur(sstvSeconds(m)) + '）</option>';
+              return '<option value="' + m.vis + '"' + (m.vis === cur ? ' selected' : '') + '>' + esc(m.name) + '（' + m.w + '×' + m.h + (m.color === 'bw' ? _('，黑白') : '') + _('，约 ') + sstvDur(sstvSeconds(m)) + '）</option>';
             }).join('') + '</optgroup>' : '';
           }).join('') + '</select></label>' +
-          '<p class="tl-hint">FM 手台常用 <b>Robot 36</b>（36 秒）、PD 90、Martin M2；短波 SSB 常用 Martin M1、Scottie S1、PD 120。</p>' +
-          '<div class="tx-row"><label class="field"><span class="field-label">第一行（呼号）</span><input class="input mono upper" data-tx="t1" maxlength="20" value="' + esc(me.call || '') + '"></label>' +
-            '<label class="field"><span class="field-label">第二行</span><input class="input" data-tx="t2" maxlength="32" placeholder="例如 UR 595、OM89、73"></label></div>' +
+          _('<p class="tl-hint">FM 手台常用 <b>Robot 36</b>（36 秒）、PD 90、Martin M2；短波 SSB 常用 Martin M1、Scottie S1、PD 120。</p>') +
+          _('<div class="tx-row"><label class="field"><span class="field-label">第一行（呼号）</span><input class="input mono upper" data-tx="t1" maxlength="20" value="') + esc(me.call || '') + '"></label>' +
+            _('<label class="field"><span class="field-label">第二行</span><input class="input" data-tx="t2" maxlength="32" placeholder="例如 UR 595、OM89、73"></label></div>') +
           '<div class="tx-extra" data-extra></div>' +
-          '<div class="tx-row"><label class="field"><span class="field-label">文字位置</span><select class="input select" data-tx="pos"><option value="top">顶部</option><option value="bottom">底部</option><option value="none">不加文字</option></select></label>' +
-            '<label class="field"><span class="field-label">图片适配</span><select class="input select" data-tx="fit"><option value="cover">裁剪铺满</option><option value="contain">完整显示（留黑边）</option></select></label></div>' +
-          '<h3 class="sol-h">发射设置</h3>' +
-          '<label class="field tl-field"><span class="field-label">音量<em data-lvl-v></em></span><input type="range" data-tx="level" min="10" max="100" step="1" value="' + (store('sstvTxLevel') || 60) + '"></label>' +
-          '<div class="tx-row"><label class="field"><span class="field-label">VOX 前导</span><select class="input select" data-tx="vox"><option value="0">不加（手动按 PTT）</option><option value="500">0.5 秒</option><option value="1000">1 秒（声控启动慢时）</option></select></label>' +
-            '<label class="field"><span class="field-label">开始前倒计时</span><select class="input select" data-tx="cd"><option value="3">3 秒（留时间按 PTT）</option><option value="5">5 秒</option><option value="0">不倒计时</option></select></label></div>' +
-          '<label class="switch"><input type="checkbox" data-tx="fsk"' + (store('sstvTx_fsk') === false ? '' : ' checked') + '><span class="switch-ui"></span><span>图像后发 FSK ID（MMSSTV、QSSTV 和本程序会自动显示呼号）</span></label>' +
-          '<label class="switch"><input type="checkbox" data-tx="cw" checked><span class="switch-ui"></span><span>结尾发 CW 呼号（DE ' + esc(me.call || '本台呼号') + '）</span></label>' +
-          '<label class="switch"><input type="checkbox" data-tx="keep"' + (store('sstvTx_keep') === false ? '' : ' checked') + '><span class="switch-ui"></span><span>发射完成后把这幅图存进图片库</span></label>' +
+          _('<div class="tx-row"><label class="field"><span class="field-label">文字位置</span><select class="input select" data-tx="pos"><option value="top">顶部</option><option value="bottom">底部</option><option value="none">不加文字</option></select></label>') +
+            _('<label class="field"><span class="field-label">图片适配</span><select class="input select" data-tx="fit"><option value="cover">裁剪铺满</option><option value="contain">完整显示（留黑边）</option></select></label></div>') +
+          _('<h3 class="sol-h">发射设置</h3>') +
+          _('<label class="field tl-field"><span class="field-label">音量<em data-lvl-v></em></span><input type="range" data-tx="level" min="10" max="100" step="1" value="') + (store('sstvTxLevel') || 60) + '"></label>' +
+          _('<div class="tx-row"><label class="field"><span class="field-label">VOX 前导</span><select class="input select" data-tx="vox"><option value="0">不加（手动按 PTT）</option><option value="500">0.5 秒</option><option value="1000">1 秒（声控启动慢时）</option></select></label>') +
+            _('<label class="field"><span class="field-label">开始前倒计时</span><select class="input select" data-tx="cd"><option value="3">3 秒（留时间按 PTT）</option><option value="5">5 秒</option><option value="0">不倒计时</option></select></label></div>') +
+          '<label class="switch"><input type="checkbox" data-tx="fsk"' + (store('sstvTx_fsk') === false ? '' : ' checked') + _('><span class="switch-ui"></span><span>图像后发 FSK ID（MMSSTV、QSSTV 和本程序会自动显示呼号）</span></label>') +
+          _('<label class="switch"><input type="checkbox" data-tx="cw" checked><span class="switch-ui"></span><span>结尾发 CW 呼号（DE ') + esc(me.call || _('本台呼号')) + '）</span></label>' +
+          '<label class="switch"><input type="checkbox" data-tx="keep"' + (store('sstvTx_keep') === false ? '' : ' checked') + _('><span class="switch-ui"></span><span>发射完成后把这幅图存进图片库</span></label>') +
         '</div>' +
       '</div>' +
-      '<div class="btn-row tx-actions"><button type="button" class="btn btn-primary" data-gen>' + icon('i-check') + '生成并自检</button>' +
-        '<button type="button" class="btn btn-ghost" data-tone>' + icon('i-tone') + '测试音（调音量）</button></div>' +
+      '<div class="btn-row tx-actions"><button type="button" class="btn btn-primary" data-gen>' + icon('i-check') + _('生成并自检</button>') +
+        '<button type="button" class="btn btn-ghost" data-tone>' + icon('i-tone') + _('测试音（调音量）</button></div>') +
       '<div data-r="tx"></div>' +
-      '<details class="aprs-syms"><summary>' + icon('i-tower') + '用手台麦克风发射的要点</summary><ul class="tx-tips">' +
-        '<li><b>最好用音频线</b>：电脑 / 手机耳机口接电台的麦克风输入（或数据口），比外放对着麦克风清晰得多，也不受环境噪音影响。</li>' +
-        '<li><b>外放对着手台麦克风时</b>：扬声器距离麦克风 2–5 厘米、正对；环境安静；关掉手机的音效增强、降噪和“音量平衡”。</li>' +
-        '<li><b>音量</b>：先用“测试音”，让对方（或另一台电台）听起来响亮但<b>不失真</b>。太大会削波，画面出现条纹；太小会噪点多。一般 50%–70% 合适。</li>' +
-        '<li><b>按 PTT</b>：点“播放”后有倒计时，在倒计时内按住 PTT，播完再松开。用声控（VOX）时打开“VOX 前导”，让电台先启动再开始发图。</li>' +
-        '<li><b>发射超时</b>：很多手台默认 60–180 秒自动断开（TOT），请选时长更短的模式，或在电台菜单里调整。</li>' +
-        '<li><b>接收方</b>：对方用 QSO Log 的“SSTV 解码”、MMSSTV、Robot36 App 等都能自动识别模式。</li>' +
+      '<details class="aprs-syms"><summary>' + icon('i-tower') + _('用手台麦克风发射的要点</summary><ul class="tx-tips">') +
+        _('<li><b>最好用音频线</b>：电脑 / 手机耳机口接电台的麦克风输入（或数据口），比外放对着麦克风清晰得多，也不受环境噪音影响。</li>') +
+        _('<li><b>外放对着手台麦克风时</b>：扬声器距离麦克风 2–5 厘米、正对；环境安静；关掉手机的音效增强、降噪和“音量平衡”。</li>') +
+        _('<li><b>音量</b>：先用“测试音”，让对方（或另一台电台）听起来响亮但<b>不失真</b>。太大会削波，画面出现条纹；太小会噪点多。一般 50%–70% 合适。</li>') +
+        _('<li><b>按 PTT</b>：点“播放”后有倒计时，在倒计时内按住 PTT，播完再松开。用声控（VOX）时打开“VOX 前导”，让电台先启动再开始发图。</li>') +
+        _('<li><b>发射超时</b>：很多手台默认 60–180 秒自动断开（TOT），请选时长更短的模式，或在电台菜单里调整。</li>') +
+        _('<li><b>接收方</b>：对方用 QSO Log 的“SSTV 解码”、MMSSTV、Robot36 App 等都能自动识别模式。</li>') +
       '</ul></details>';
     initControls(box);
     var q = function (k) { return $('[data-tx="' + k + '"]', box); }, pv = $('[data-pv]', box), out = $('[data-r="tx"]', box);
@@ -5191,7 +5199,7 @@
     }
     // ---- 图层：背景图（位置、缩放）+ 若干行文字（位置、大小、颜色、描边），坐标都按画面比例存，换模式（分辨率）布局不变
     var lay = { img: { cx: 0.5, cy: 0.5, s: 1 }, texts: [], sel: null, n: 0 };
-    var COLORS = [['#ffffff', '白'], ['#ffd400', '黄'], ['#ff3b30', '红'], ['#34c759', '绿'], ['#3ad1ff', '青'], ['#000000', '黑']];
+    var COLORS = [['#ffffff', _('白')], ['#ffd400', _('黄')], ['#ff3b30', _('红')], ['#34c759', _('绿')], ['#3ad1ff', _('青')], ['#000000', _('黑')]];
     function textOf(t) { return t.id === 't1' ? q('t1').value.trim().toUpperCase() : t.id === 't2' ? q('t2').value.trim() : t.text; }
     function relayout() {
       var pos = q('pos').value, pad = 0.04;
@@ -5234,19 +5242,19 @@
     function updateSel() {
       var el = $('[data-sel]', box), o = selObj(), bar = $('[data-lbar]', box);
       var say = $('#tx-sel-say', box);
-      if (say) { var nm = !o ? '' : o.img ? '已选中：图片' : '已选中文字：' + textOf(lay.texts.filter(function (t) { return t.id === lay.sel; })[0] || {}); if (say.textContent !== nm) say.textContent = nm; }
+      if (say) { var nm = !o ? '' : o.img ? _('已选中：图片') : _('已选中文字：{0}', [textOf(lay.texts.filter(function (t) { return t.id === lay.sel; })[0] || {})]); if (say.textContent !== nm) say.textContent = nm; }
       if (!o) { el.hidden = true; bar.innerHTML = ''; return; }
       var r = pv.clientWidth / pv.width, b = o.box, pad = 4;
       el.hidden = false;
       el.style.left = (b.x * r - pad) + 'px'; el.style.top = (b.y * r - pad) + 'px'; el.style.width = (b.w * r + 2 * pad) + 'px'; el.style.height = (b.h * r + 2 * pad) + 'px';
-      if (o.img) bar.innerHTML = '<span class="tx-lname">图片</span><button type="button" class="btn btn-ghost btn-sm" data-l="zout">缩小</button><button type="button" class="btn btn-ghost btn-sm" data-l="zin">放大</button>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-l="center">居中</button><button type="button" class="btn btn-ghost btn-sm" data-l="fill">铺满</button>';
-      else bar.innerHTML = '<span class="tx-lname">' + esc(o.id === 't1' ? '第一行' : o.id === 't2' ? '第二行' : '文字') + '</span>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-l="smaller" aria-label="字小一点">A−</button><button type="button" class="btn btn-ghost btn-sm" data-l="bigger" aria-label="字大一点">A+</button>' +
-        COLORS.map(function (c) { return '<button type="button" class="tx-color' + (o.color === c[0] ? ' on' : '') + '" data-l="color" data-c="' + c[0] + '" data-style="--c:' + c[0] + '" aria-label="' + c[1] + '色" title="' + c[1] + '"></button>'; }).join('') +
-        '<button type="button" class="btn btn-ghost btn-sm' + (o.stroke ? ' on' : '') + '" data-l="stroke" aria-pressed="' + String(!!o.stroke) + '">描边</button>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-l="hcenter">水平居中</button>' +
-        (/^x/.test(o.id) ? '<button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-l="del">删除</button>' : '');
+      if (o.img) bar.innerHTML = _('<span class="tx-lname">图片</span><button type="button" class="btn btn-ghost btn-sm" data-l="zout">缩小</button><button type="button" class="btn btn-ghost btn-sm" data-l="zin">放大</button>') +
+        _('<button type="button" class="btn btn-ghost btn-sm" data-l="center">居中</button><button type="button" class="btn btn-ghost btn-sm" data-l="fill">铺满</button>');
+      else bar.innerHTML = '<span class="tx-lname">' + esc(o.id === 't1' ? _('第一行') : o.id === 't2' ? _('第二行') : _('文字')) + '</span>' +
+        _('<button type="button" class="btn btn-ghost btn-sm" data-l="smaller" aria-label="字小一点">A−</button><button type="button" class="btn btn-ghost btn-sm" data-l="bigger" aria-label="字大一点">A+</button>') +
+        COLORS.map(function (c) { return '<button type="button" class="tx-color' + (o.color === c[0] ? ' on' : '') + '" data-l="color" data-c="' + c[0] + '" data-style="--c:' + c[0] + '" aria-label="' + c[1] + _('色" title="') + c[1] + '"></button>'; }).join('') +
+        '<button type="button" class="btn btn-ghost btn-sm' + (o.stroke ? ' on' : '') + '" data-l="stroke" aria-pressed="' + String(!!o.stroke) + _('">描边</button>') +
+        _('<button type="button" class="btn btn-ghost btn-sm" data-l="hcenter">水平居中</button>') +
+        (/^x/.test(o.id) ? _('<button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-l="del">删除</button>') : '');
     }
     function toCanvas(e) { var r = pv.getBoundingClientRect(); return { x: (e.clientX - r.left) * pv.width / r.width, y: (e.clientY - r.top) * pv.height / r.height }; }
     function hit(p) {
@@ -5326,8 +5334,8 @@
     // ---- 附加文字行
     function renderExtra() {
       $('[data-extra]', box).innerHTML = lay.texts.filter(function (t) { return /^x/.test(t.id); }).map(function (t) {
-        return '<div class="tx-xrow"><label class="field"><span class="field-label">文字</span><input class="input" data-xt="' + t.id + '" maxlength="40" value="' + esc(t.text || '') + '"></label>' +
-          '<button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-xdel="' + t.id + '">删除</button></div>';
+        return _('<div class="tx-xrow"><label class="field"><span class="field-label">文字</span><input class="input" data-xt="') + t.id + '" maxlength="40" value="' + esc(t.text || '') + '"></label>' +
+          '<button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-xdel="' + t.id + _('">删除</button></div>');
       }).join('');
     }
     $('[data-extra]', box).addEventListener('input', function (e) { var id = e.target.getAttribute('data-xt'); if (!id) return; lay.texts.forEach(function (t) { if (t.id === id) { t.text = e.target.value; t.fitted = false; } }); compose(); });
@@ -5338,10 +5346,10 @@
       var pb = $('[data-play]', box); if (pb) pb.disabled = false;
     }
     Tools.cleanup = stop;
-    function grade(mae) { return mae < 12 ? ['优秀', 'good-text'] : mae < 25 ? ['良好', 'good-text'] : mae < 40 ? ['可以辨认', ''] : ['较差', 'bad-text']; }
+    function grade(mae) { return mae < 12 ? [_('优秀'), 'good-text'] : mae < 25 ? [_('良好'), 'good-text'] : mae < 40 ? [_('可以辨认'), ''] : [_('较差'), 'bad-text']; }
     function generate() {
       var m = mode(), btn = $('[data-gen]', box);
-      btn.disabled = true; out.innerHTML = '<p class="tl-hint">正在生成音频并模拟手台信道自检…' + (sstvSeconds(m) > 150 ? '（长模式需要几秒钟）' : '') + '</p>';
+      btn.disabled = true; out.innerHTML = _('<p class="tl-hint">正在生成音频并模拟手台信道自检…') + (sstvSeconds(m) > 150 ? _('（长模式需要几秒钟）') : '') + '</p>';
       var img = pv.getContext('2d').getImageData(0, 0, m.w, m.h), call = q('t1').value.trim().toUpperCase();
       var cwOk = q('cw').checked && /^[A-Z0-9\/]{3,12}$/.test(call);
       var fskOk = q('fsk').checked && /^[A-Z0-9\/-]{3,16}$/.test(call);
@@ -5361,14 +5369,14 @@
           built = { enc: enc, mode: m, call: call };
           var tot = enc.seconds;
           out.innerHTML = '<div class="tx-result">' +
-            '<div class="tx-check"><canvas data-chk></canvas><div><b>自检</b><p>模式识别（VIS）：<span class="' + (visOk ? 'good-text">通过' : 'bad-text">未通过') + '</span></p>' +
-              '<p>画面还原：<span class="' + g[1] + '">' + g[0] + '</span> <span class="muted">（模拟手台麦克风、话音带通、过载、噪声和时钟偏差后解码）</span></p>' +
-              (fskOk ? '<p>FSK ID：' + (t.fsk === call ? '<span class="good-text">' + esc(call) + '，解码正确</span>' : '<span class="bad-text">未能解出</span>') + '</p>' : '') +
-              '<p>时长 ' + sstvDur(tot) + (tot > 60 ? ' · <span class="bad-text">超过 60 秒，注意手台发射超时（TOT）</span>' : '') + (cwOk ? ' · 结尾 CW：DE ' + esc(call) : '') + '</p></div></div>' +
-            '<label class="switch tx-ack"><input type="checkbox" data-ack' + (store('sstvTxAck') ? ' checked' : '') + '><span class="switch-ui"></span><span>我持有有效的操作证和电台执照，发射频率、功率和图片内容符合上面的提示</span></label>' +
-            '<div class="btn-row"><button type="button" class="btn btn-primary" data-play' + (store('sstvTxAck') ? '' : ' disabled') + '>' + icon('i-wave') + '播放（发射）</button>' +
-              '<button type="button" class="btn btn-ghost" data-stop>停止</button>' +
-              '<button type="button" class="btn btn-ghost" data-wav>' + icon('i-down') + '下载 WAV</button></div>' +
+            _('<div class="tx-check"><canvas data-chk></canvas><div><b>自检</b><p>模式识别（VIS）：<span class="') + (visOk ? _('good-text">通过') : _('bad-text">未通过')) + '</span></p>' +
+              _('<p>画面还原：<span class="') + g[1] + '">' + g[0] + _('</span> <span class="muted">（模拟手台麦克风、话音带通、过载、噪声和时钟偏差后解码）</span></p>') +
+              (fskOk ? '<p>FSK ID：' + (t.fsk === call ? '<span class="good-text">' + esc(call) + _('，解码正确</span>') : _('<span class="bad-text">未能解出</span>')) + '</p>' : '') +
+              _('<p>时长 ') + sstvDur(tot) + (tot > 60 ? _(' · <span class="bad-text">超过 60 秒，注意手台发射超时（TOT）</span>') : '') + (cwOk ? _(' · 结尾 CW：DE {0}', [esc(call)]) : '') + '</p></div></div>' +
+            '<label class="switch tx-ack"><input type="checkbox" data-ack' + (store('sstvTxAck') ? ' checked' : '') + _('><span class="switch-ui"></span><span>我持有有效的操作证和电台执照，发射频率、功率和图片内容符合上面的提示</span></label>') +
+            '<div class="btn-row"><button type="button" class="btn btn-primary" data-play' + (store('sstvTxAck') ? '' : ' disabled') + '>' + icon('i-wave') + _('播放（发射）</button>') +
+              _('<button type="button" class="btn btn-ghost" data-stop>停止</button>') +
+              '<button type="button" class="btn btn-ghost" data-wav>' + icon('i-down') + _('下载 WAV</button></div>') +
             '<div class="tx-progress" hidden><div class="tx-bar"><i data-bar></i></div><span data-ptext></span></div></div>';
           if (res) {
             var cc = $('[data-chk]', out); cc.width = res.width; cc.height = Math.min(res.rows, res.height);
@@ -5383,18 +5391,18 @@
       var startTs = new Date(Date.now() - job.enc.seconds * 1000).toISOString().slice(0, 16).replace('T', ' ');
       var keep = q('keep') && q('keep').checked;
       var save = keep ? canvasBlob(pv).then(function (blob) {
-        return uploadImage(blob, { kind: 'sstv', title: '发出 · ' + job.mode.name, mode: job.mode.name, ts: startTs, note: '本台发射' + (job.call ? '（' + job.call + '）' : '') });
+        return uploadImage(blob, { kind: 'sstv', title: _('发出 · {0}', [job.mode.name]), mode: job.mode.name, ts: startTs, note: _('本台发射{0}', [job.call ? '（' + job.call + '）' : '']) });
       }) : Promise.resolve(null);
       save.then(function (img) {
-        toast(img ? '发射完成，已存进图片库' : '发射完成', 'ok', { keep: true, label: '记一条 SSTV 通联', fn: function () { logSstvQso(job.mode.name, startTs, img); } });
+        toast(img ? _('发射完成，已存进图片库') : _('发射完成'), 'ok', { keep: true, label: _('记一条 SSTV 通联'), fn: function () { logSstvQso(job.mode.name, startTs, img); } });
       }, function (e) {
-        toast('发射完成，但图片没能存进图片库：' + e.message, 'warn', { keep: true, label: '记一条 SSTV 通联', fn: function () { logSstvQso(job.mode.name, startTs, null); } });
+        toast(_('发射完成，但图片没能存进图片库：{0}', [e.message]), 'warn', { keep: true, label: _('记一条 SSTV 通联'), fn: function () { logSstvQso(job.mode.name, startTs, null); } });
       });
     }
     function play(samples, rate, label, onEnd) {
       stop();
       var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) { toast('这个浏览器不能播放音频', 'err'); return; }
+      if (!AC) { toast(_('这个浏览器不能播放音频'), 'err'); return; }
       var ctx = new AC(), buf = ctx.createBuffer(1, samples.length, rate);
       buf.getChannelData(0).set(samples);
       var s2 = ctx.createBufferSource(), gain = ctx.createGain();
@@ -5410,31 +5418,31 @@
           if (bar) bar.style.width = Math.min(100, e / total * 100) + '%';
           if (ptext) ptext.textContent = label + ' ' + sstvDur(e) + ' / ' + sstvDur(total);
         }, 250);
-        s2.onended = function () { stop(); if (ptext) ptext.textContent = label + '结束'; if (onEnd) onEnd(); };
+        s2.onended = function () { stop(); if (ptext) ptext.textContent = _('{0}结束', [label]); if (onEnd) onEnd(); };
       };
       var cd = +q('cd').value;
       if (label === '发射' && cd > 0) {
         if (prog) prog.hidden = false;
         var left = cd;
-        if (ptext) ptext.textContent = left + ' 秒后开始，请按住 PTT…';
-        player.cd = setInterval(function () { left--; if (left <= 0) { clearInterval(player.cd); begin(); } else if (ptext) ptext.textContent = left + ' 秒后开始，请按住 PTT…'; }, 1000);
+        if (ptext) ptext.textContent = _('{0} 秒后开始，请按住 PTT…', [left]);
+        player.cd = setInterval(function () { left--; if (left <= 0) { clearInterval(player.cd); begin(); } else if (ptext) ptext.textContent = _('{0} 秒后开始，请按住 PTT…', [left]); }, 1000);
       } else begin();
     }
     box.addEventListener('change', function (e) {
       var t = e.target;
       if (t.matches('[data-pick]') && t.files[0]) {
         var f = t.files[0];
-        if (!/^image\//.test(f.type)) { toast('请选择图片文件', 'err'); return; }
-        if (f.size > 30 * 1024 * 1024) { toast('图片太大（上限 30 MB）', 'err'); return; }
+        if (!/^image\//.test(f.type)) { toast(_('请选择图片文件'), 'err'); return; }
+        if (f.size > 30 * 1024 * 1024) { toast(_('图片太大（上限 30 MB）'), 'err'); return; }
         // 内容安全策略只允许 data: 图片（不允许 blob:），所以用 FileReader 读成 data URL
         var fr = new FileReader();
         fr.onload = function () {
           var im = new Image();
           im.onload = function () { src = im; lay.img = { cx: 0.5, cy: 0.5, s: 1 }; compose(); };
-          im.onerror = function () { toast('图片无法读取（支持 JPG、PNG、WebP 等常见格式）', 'err'); };
+          im.onerror = function () { toast(_('图片无法读取（支持 JPG、PNG、WebP 等常见格式）'), 'err'); };
           im.src = fr.result;
         };
-        fr.onerror = function () { toast('图片无法读取', 'err'); };
+        fr.onerror = function () { toast(_('图片无法读取'), 'err'); };
         fr.readAsDataURL(f);
         return;
       }
@@ -5463,13 +5471,13 @@
       }
       if (e.target.closest('[data-relayout]')) { relayout(); lay.sel = null; compose(); return; }
       if (e.target.closest('[data-gen]')) { generate(); return; }
-      if (e.target.closest('[data-tone]')) { play(QSODSP.testTone(SSTV_TX_RATE, 6, 0.9), SSTV_TX_RATE, '测试音'); var pr = $('.tx-progress', box); if (!pr) toast('播放测试音：1500 / 1900 / 2300 Hz 各 1 秒，循环 6 秒'); return; }
+      if (e.target.closest('[data-tone]')) { play(QSODSP.testTone(SSTV_TX_RATE, 6, 0.9), SSTV_TX_RATE, _('测试音')); var pr = $('.tx-progress', box); if (!pr) toast(_('播放测试音：1500 / 1900 / 2300 Hz 各 1 秒，循环 6 秒')); return; }
       if (e.target.closest('[data-stop]')) { stop(); return; }
       if (e.target.closest('[data-play]') && built) {
-        if (!$('[data-ack]', box).checked) { toast('请先确认合规提示', 'err'); return; }
+        if (!$('[data-ack]', box).checked) { toast(_('请先确认合规提示'), 'err'); return; }
         $('[data-play]', box).disabled = true;
         var job = built;
-        play(built.enc.samples, built.enc.fs, '发射', function () { afterTx(job); }); return;
+        play(built.enc.samples, built.enc.fs, _('发射'), function () { afterTx(job); }); return;
       }
       if (e.target.closest('[data-wav]') && built) {
         var b = wavBlob(built.enc.samples, built.enc.fs, +q('level').value / 100), a = document.createElement('a');
@@ -5484,11 +5492,11 @@
   // ---------------------------------------------------------------- 气象传真（WEFAX）
   var FAX_RATE = 6000;
   var FAX_STATIONS = [
-    ['JMH 东京（日本气象厅）', '3622.5 / 7795 / 13988.5 kHz', '天气图、海浪、海温、台风'],
-    ['XSG 上海海岸电台', '4170 / 8302 / 12382 / 16559 kHz', '中国东南沿海、北太平洋'],
-    ['XSQ 广州海岸电台', '4199.75 / 8412.5 / 12629.25 / 16826.25 kHz', '南海（广东省气象台南海预报中心）'],
-    ['DDH/DDK 汉堡（德国气象局）', '3855 / 7880 / 13882.5 kHz', '北大西洋、欧洲天气图'],
-    ['NMC 旧金山 / NMG 新奥尔良 / NOJ 阿拉斯加（美国）', '多个频率', '太平洋、墨西哥湾、阿拉斯加']
+    [_('JMH 东京（日本气象厅）'), '3622.5 / 7795 / 13988.5 kHz', _('天气图、海浪、海温、台风')],
+    [_('XSG 上海海岸电台'), '4170 / 8302 / 12382 / 16559 kHz', _('中国东南沿海、北太平洋')],
+    [_('XSQ 广州海岸电台'), '4199.75 / 8412.5 / 12629.25 / 16826.25 kHz', _('南海（广东省气象台南海预报中心）')],
+    [_('DDH/DDK 汉堡（德国气象局）'), '3855 / 7880 / 13882.5 kHz', _('北大西洋、欧洲天气图')],
+    [_('NMC 旧金山 / NMG 新奥尔良 / NOJ 阿拉斯加（美国）'), _('多个频率'), _('太平洋、墨西哥湾、阿拉斯加')]
   ];
   // 气象传真的参数下拉：记住上次的选择
   function faxSelect(name, label, opts) {
@@ -5499,46 +5507,46 @@
   function toolFax(box) {
     var secure = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
     box.innerHTML =
-      '<div class="tl-caution" role="note">' + icon('i-alert') + '<div><b>注意</b><ul>' +
-        '<li>气象传真属于非业余业务，只用于个人收听和学习研究。收到的天气图<b>不要公开转发或发布</b>（朋友圈、群聊、论坛、网站等）：《业余无线电台管理办法》规定，业余无线电台不得传播、公布无意接收的非业余业务信息。</li>' +
-        '<li>天气图的著作权归发布的气象、海事部门所有；图上的海岸线和界线仅为示意，不能当作地图使用或发布。</li>' +
-        '<li>只接收面向所有船舶播发的气象传真，不要用来收听船舶与海岸电台之间的通信。</li>' +
-        '<li>解码结果仅供参考，航行与出海安全请以官方发布的天气预报和航行警告为准。</li>' +
+      '<div class="tl-caution" role="note">' + icon('i-alert') + _('<div><b>注意</b><ul>') +
+        _('<li>气象传真属于非业余业务，只用于个人收听和学习研究。收到的天气图<b>不要公开转发或发布</b>（朋友圈、群聊、论坛、网站等）：《业余无线电台管理办法》规定，业余无线电台不得传播、公布无意接收的非业余业务信息。</li>') +
+        _('<li>天气图的著作权归发布的气象、海事部门所有；图上的海岸线和界线仅为示意，不能当作地图使用或发布。</li>') +
+        _('<li>只接收面向所有船舶播发的气象传真，不要用来收听船舶与海岸电台之间的通信。</li>') +
+        _('<li>解码结果仅供参考，航行与出海安全请以官方发布的天气预报和航行警告为准。</li>') +
       '</ul></div></div>' +
       '<div class="dec-bar">' +
-        '<div class="seg" role="radiogroup" aria-label="输入方式" data-src>' +
-          '<button type="button" role="radio" data-v="live" aria-checked="' + String(store('faxSrc') !== 'file') + '">' + icon('i-wave') + '实时收听</button>' +
-          '<button type="button" role="radio" data-v="file" aria-checked="' + String(store('faxSrc') === 'file') + '">' + icon('i-up') + '录音文件</button></div>' +
-        faxSelect('lpm', '行速（旋转速度）', [['0', '自动识别'], ['120', '120 行/分（rpm）· 常用'], ['60', '60 行/分（rpm）'], ['90', '90 行/分（rpm）'], ['100', '100 行/分（rpm）'], ['180', '180 行/分（rpm）'], ['240', '240 行/分（rpm）']]) +
-        faxSelect('ioc', 'IOC（合作指数）', [['0', '自动识别'], ['576', '576 · 常用'], ['288', '288']]) +
-        faxSelect('pulse', '同步信号长度', [['0', '自动测量'], ['10', '10 ms'], ['15', '15 ms'], ['20', '20 ms'], ['25', '25 ms'], ['30', '30 ms'], ['40', '40 ms']]) +
-        '<label class="switch dec-dn"><input type="checkbox" name="manual"><span class="switch-ui"></span><span>不等开始信号</span></label>' +
+        _('<div class="seg" role="radiogroup" aria-label="输入方式" data-src>') +
+          '<button type="button" role="radio" data-v="live" aria-checked="' + String(store('faxSrc') !== 'file') + '">' + icon('i-wave') + _('实时收听</button>') +
+          '<button type="button" role="radio" data-v="file" aria-checked="' + String(store('faxSrc') === 'file') + '">' + icon('i-up') + _('录音文件</button></div>') +
+        faxSelect('lpm', _('行速（旋转速度）'), [['0', _('自动识别')], ['120', _('120 行/分（rpm）· 常用')], ['60', _('60 行/分（rpm）')], ['90', _('90 行/分（rpm）')], ['100', _('100 行/分（rpm）')], ['180', _('180 行/分（rpm）')], ['240', _('240 行/分（rpm）')]]) +
+        faxSelect('ioc', _('IOC（合作指数）'), [['0', _('自动识别')], ['576', _('576 · 常用')], ['288', '288']]) +
+        faxSelect('pulse', _('同步信号长度'), [['0', _('自动测量')], ['10', '10 ms'], ['15', '15 ms'], ['20', '20 ms'], ['25', '25 ms'], ['30', '30 ms'], ['40', '40 ms']]) +
+        _('<label class="switch dec-dn"><input type="checkbox" name="manual"><span class="switch-ui"></span><span>不等开始信号</span></label>') +
       '</div>' +
       '<div class="dec-src" data-pane="live">' +
-        (secure ? '<div class="dec-live"><button type="button" class="btn btn-primary" data-live-start>' + icon('i-wave') + '开始收听</button><div class="dec-meter" aria-hidden="true"><i data-level></i></div></div>' +
-          '<p class="tl-hint">电台用 USB，调到公布频率减 1.9 kHz（例如 JMH 7795 kHz 调 7793.1 kHz），关掉降噪和窄滤波。收到开始信号后自动开始，收到结束信号自动结束。</p>'
-          : '<div class="tl-empty slim">' + icon('i-alert') + '<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ' + esc(location.port || '80') + '</code>），再用 https 地址打开本页。录音文件解码不受影响。</p></div>') +
+        (secure ? '<div class="dec-live"><button type="button" class="btn btn-primary" data-live-start>' + icon('i-wave') + _('开始收听</button><div class="dec-meter" aria-hidden="true"><i data-level></i></div></div>') +
+          _('<p class="tl-hint">电台用 USB，调到公布频率减 1.9 kHz（例如 JMH 7795 kHz 调 7793.1 kHz），关掉降噪和窄滤波。收到开始信号后自动开始，收到结束信号自动结束。</p>')
+          : '<div class="tl-empty slim">' + icon('i-alert') + _('<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ') + esc(location.port || '80') + _('</code>），再用 https 地址打开本页。录音文件解码不受影响。</p></div>')) +
       '</div>' +
-      '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">一幅图约 10–20 分钟；录音没有从开始信号录起时，打开“不等开始信号”</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
+      '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + _('选择录音文件</button><span class="hint-text">一幅图约 10–20 分钟；录音没有从开始信号录起时，打开“不等开始信号”</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>') +
         '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div><canvas class="dec-canvas fax idle" data-canvas width="1810" height="60" role="img" aria-label="正在解码的气象传真图像（进度见上方状态）"></canvas></div>' +
+      _('<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div><canvas class="dec-canvas fax idle" data-canvas width="1810" height="60" role="img" aria-label="正在解码的气象传真图像（进度见上方状态）"></canvas></div>') +
       '<div class="fax-adjust" hidden>' +
-        '<label class="field tl-field"><span class="field-label">倾斜校正<em data-ppm-v></em></span><input type="range" name="ppm" min="-3000" max="3000" step="5"></label>' +
-        '<label class="field tl-field"><span class="field-label">左右平移<em data-shift-v></em></span><input type="range" name="shift" min="0" max="999" step="1" value="0"></label>' +
-        '<div class="fax-sw"><label class="switch"><input type="checkbox" name="invert"><span class="switch-ui"></span><span>反色</span></label>' +
-        '<label class="switch"><input type="checkbox" name="rot"><span class="switch-ui"></span><span>旋转 180°</span></label></div>' +
+        _('<label class="field tl-field"><span class="field-label">倾斜校正<em data-ppm-v></em></span><input type="range" name="ppm" min="-3000" max="3000" step="5"></label>') +
+        _('<label class="field tl-field"><span class="field-label">左右平移<em data-shift-v></em></span><input type="range" name="shift" min="0" max="999" step="1" value="0"></label>') +
+        _('<div class="fax-sw"><label class="switch"><input type="checkbox" name="invert"><span class="switch-ui"></span><span>反色</span></label>') +
+        _('<label class="switch"><input type="checkbox" name="rot"><span class="switch-ui"></span><span>旋转 180°</span></label></div>') +
       '</div>' +
       '<div data-save></div>' +
-      '<h3 class="sol-h">常见气象传真台</h3><div class="tl-table-wrap" tabindex="0" role="region" aria-label="常见气象传真台"><table class="tl-table fax-st"><thead><tr><th>电台</th><th>频率（公布频率）</th><th>内容</th></tr></thead><tbody>' +
+      _('<h3 class="sol-h">常见气象传真台</h3><div class="tl-table-wrap" tabindex="0" role="region" aria-label="常见气象传真台"><table class="tl-table fax-st"><thead><tr><th>电台</th><th>频率（公布频率）</th><th>内容</th></tr></thead><tbody>') +
         FAX_STATIONS.map(function (s) { return '<tr><td>' + esc(s[0]) + '</td><td class="mono">' + esc(s[1]) + '</td><td class="note">' + esc(s[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<h3 class="sol-h">参数说明</h3><dl class="fax-params">' +
-        '<div><dt>行速（旋转速度）</dt><dd>每分钟扫描的行数，也就是传真机转鼓每分钟的转数（行/分 = rpm）。绝大多数台用 <b>120</b>。设错时图会严重倾斜、模糊；保持“自动识别”或选 120 即可。</dd></div>' +
-        '<div><dt>IOC（合作指数）</dt><dd>决定每行的像素数和图的宽高比（每行约 π × IOC 个像素）。几乎都是 <b>576</b>；开始信号 300 Hz 表示 576、675 Hz 表示 288。设错时图会被横向拉长或压扁。</dd></div>' +
-        '<div><dt>同步信号长度</dt><dd>定相信号里每行行首那一小段脉冲的宽度，用来对齐每行的起点。各台不完全相同，常见 15–25 ms。“自动测量”会量出实际宽度并显示在上方；如果图像左右错位，可以换成 15 ms、20 ms 等再解一次。</dd></div>' +
+      _('<h3 class="sol-h">参数说明</h3><dl class="fax-params">') +
+        _('<div><dt>行速（旋转速度）</dt><dd>每分钟扫描的行数，也就是传真机转鼓每分钟的转数（行/分 = rpm）。绝大多数台用 <b>120</b>。设错时图会严重倾斜、模糊；保持“自动识别”或选 120 即可。</dd></div>') +
+        _('<div><dt>IOC（合作指数）</dt><dd>决定每行的像素数和图的宽高比（每行约 π × IOC 个像素）。几乎都是 <b>576</b>；开始信号 300 Hz 表示 576、675 Hz 表示 288。设错时图会被横向拉长或压扁。</dd></div>') +
+        _('<div><dt>同步信号长度</dt><dd>定相信号里每行行首那一小段脉冲的宽度，用来对齐每行的起点。各台不完全相同，常见 15–25 ms。“自动测量”会量出实际宽度并显示在上方；如果图像左右错位，可以换成 15 ms、20 ms 等再解一次。</dd></div>') +
       '</dl>' +
-      '<p class="tl-note">频率与节目表会调整，收听前请查看各气象机构公布的最新节目表。制式：副载波调频，1500 Hz 黑、2300 Hz 白；开始信号 300 Hz（IOC 576）/ 675 Hz（IOC 288），结束信号 450 Hz。没有收到定相信号时，用上面的“左右平移”滑块手动拉正。</p>';
+      _('<p class="tl-note">频率与节目表会调整，收听前请查看各气象机构公布的最新节目表。制式：副载波调频，1500 Hz 黑、2300 Hz 白；开始信号 300 Hz（IOC 576）/ 675 Hz（IOC 288），结束信号 450 Hz。没有收到定相信号时，用上面的“左右平移”滑块手动拉正。</p>');
     var canvas = $('[data-canvas]', box), ctx = canvas.getContext('2d'), status = $('[data-status]', box), adj = $('.fax-adjust', box);
-    canvas.classList.add('zoomable'); canvas.addEventListener('click', function () { openImageViewer({ canvas: canvas, title: '气象传真', live: canvas.classList.contains('active') }); });   // 点图放大查看（接收中也跟着刷新）
+    canvas.classList.add('zoomable'); canvas.addEventListener('click', function () { openImageViewer({ canvas: canvas, title: _('气象传真'), live: canvas.classList.contains('active') }); });   // 点图放大查看（接收中也跟着刷新）
     var q = function (n) { return $('[name="' + n + '"]', box); };
     initControls(box);
     function setSrc(v) {
@@ -5551,20 +5559,20 @@
 
     var res = null, info = null, live = null;
     function faxParams(lpm, ioc, pulse) {
-      return '行速 ' + lpm + ' 行/分（rpm）· IOC ' + ioc + (pulse ? ' · 同步信号 ' + pulse + ' ms' : '');
+      return _('行速 {0} 行/分（rpm）· IOC {1}{2}', [lpm, ioc, pulse ? ' · 同步信号 ' + pulse + ' ms' : '']);
     }
     box.addEventListener('change', function (e) { if (e.target.matches('[data-fax-opt]')) store('fax_' + e.target.name, e.target.value); });
     function makeDecoder(file) {
       return new QSODSP.WefaxDecoder(FAX_RATE, {
         file: file, lpm: +q('lpm').value || 0, ioc: +q('ioc').value || 0, pulseMs: +q('pulse').value || 0, manual: q('manual').checked,
-        onTone: function (ioc) { stSet(status, 'live', '收到开始信号（IOC ' + ioc + '）…'); },
+        onTone: function (ioc) { stSet(status, 'live', _('收到开始信号（IOC {0}）…', [ioc])); },
         onStart: function (i) {
           // 新的一幅开始：清空画布和上一幅的调整项
           adj.hidden = true; $('[data-save]', box).innerHTML = ''; res = null; clearTimeout(pend.t); pend.t = 0; pend.rows = [];
           info = i; canvas.classList.remove('idle'); canvas.width = i.width; canvas.height = 60; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-          stSet(status, 'live', '<b>WEFAX</b> · IOC ' + i.ioc + (i.manual ? ' · 手动开始' : ' · 正在定相…'));
+          stSet(status, 'live', '<b>WEFAX</b> · IOC ' + i.ioc + (i.manual ? _(' · 手动开始') : _(' · 正在定相…')));
         },
-        onPhase: function (p) { status.innerHTML = '<b>WEFAX</b> · ' + faxParams(p.lpm, info.ioc, p.pulseMs) + ' · 时钟偏差 ' + Math.round(p.ppm) + ' ppm · 正在接收…'; },
+        onPhase: function (p) { status.innerHTML = '<b>WEFAX</b> · ' + faxParams(p.lpm, info.ioc, p.pulseMs) + _(' · 时钟偏差 ') + Math.round(p.ppm) + _(' ppm · 正在接收…'); },
         onLine: function (d, n, row) {
           // 先攒起来，每 0.2 秒一次画到画布上：大画布每次重绘都很费时，逐行画会让页面卡顿
           if (!pend.rows.length) pend.start = n;
@@ -5575,12 +5583,12 @@
         },
         onDone: function (r) {
           flushLines();
-          if (r.height < 20) { stSet(status, 'bad', '图像太短，已丢弃', true); return; }
+          if (r.height < 20) { stSet(status, 'bad', _('图像太短，已丢弃'), true); return; }
           res = r;
           q('ppm').value = r.ppm; q('shift').value = 0; q('invert').checked = false; q('rot').checked = false;
           adj.hidden = false; redraw(); saveForm();
-          status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>WEFAX</b> · ' + faxParams(r.lpm, r.ioc, r.pulseMs) + ' · ' + r.height + ' 行 · 时钟偏差 ' + r.ppm + ' ppm' + (r.phased ? '' : ' · 未找到定相信号，请用“左右平移”拉正，或换一个“同步信号长度”重新解码');
-          toast('收到一幅气象传真图');
+          status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>WEFAX</b> · ' + faxParams(r.lpm, r.ioc, r.pulseMs) + ' · ' + r.height + _(' 行 · 时钟偏差 ') + r.ppm + ' ppm' + (r.phased ? '' : _(' · 未找到定相信号，请用“左右平移”拉正，或换一个“同步信号长度”重新解码'));
+          toast(_('收到一幅气象传真图'));
         }
       });
     }
@@ -5602,7 +5610,7 @@
         for (var x = 0; x < w; x++, o += 4) { px[o] = px[o + 1] = px[o + 2] = row[x]; px[o + 3] = 255; }
       }
       ctx.putImageData(img, 0, pend.start);
-      status.innerHTML = '<b>WEFAX</b> · ' + faxParams(d.lpm, d.ioc, d.phased ? d.pulseMs : 0) + ' · 第 ' + last + ' 行';
+      status.innerHTML = '<b>WEFAX</b> · ' + faxParams(d.lpm, d.ioc, d.phased ? d.pulseMs : 0) + _(' · 第 ') + last + _(' 行');
     }
     function redraw() {
       if (!res) return;
@@ -5621,11 +5629,11 @@
     ['invert', 'rot'].forEach(function (n) { q(n).addEventListener('change', redraw); });
     function saveForm() {
       var sv = $('[data-save]', box), freq = Log.form ? Log.form.elements.freq.value : '';
-      sv.innerHTML = '<h3 class="sol-h">保存</h3>' + saveFormHtml({ title: 'JMH 天气图', freq: freq, extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + '下载 PNG</button>' });
+      sv.innerHTML = _('<h3 class="sol-h">保存</h3>') + saveFormHtml({ title: _('JMH 天气图'), freq: freq, extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + _('下载 PNG</button>') });
       var form = $('form', sv);
       wireSaveForm(form, function (data) {
         data.kind = 'fax'; data.mode = 'WEFAX ' + res.lpm + '/' + res.ioc;
-        return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) { toast('已保存到图片库'); sv.innerHTML = '<p class="tl-hint">已保存为图片库 #' + img.id + '。</p>'; });
+        return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) { toast(_('已保存到图片库')); sv.innerHTML = _('<p class="tl-hint">已保存为图片库 #') + img.id + '。</p>'; });
       });
       $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(canvas, 'wefax-' + nowUtcInput().replace(/[^0-9]/g, '') + '.png'); });
     }
@@ -5635,12 +5643,12 @@
     fileIn.addEventListener('change', function () {
       var f = fileIn.files[0]; fileIn.value = '';
       if (!f) return;
-      if (f.size > 400 * 1024 * 1024) { toast('文件过大（上限 400 MB）', 'err'); return; }
+      if (f.size > 400 * 1024 * 1024) { toast(_('文件过大（上限 400 MB）'), 'err'); return; }
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '0%';
-      stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
+      stSet(status, 'wait', _('正在读取 {0} …', [f.name]), true);
       readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, FAX_RATE); }).then(function (a) {
-        stSet(status, 'wait', '正在解码（' + Math.round(a.duration / 60) + ' 分钟录音）…', true);
+        stSet(status, 'wait', _('正在解码（{0} 分钟录音）…', [Math.round(a.duration / 60)]), true);
         var d = makeDecoder(true), pos = 0, chunk = FAX_RATE;
         (function step() {
           if (!document.body.contains(box)) return;
@@ -5652,7 +5660,7 @@
           bar.style.width = (pos / a.samples.length * 100).toFixed(1) + '%';
           if (pos < a.samples.length) { setTimeout(step, 0); return; }
           d.finish(); prog.hidden = true;
-          if (!res) stSet(status, d.state === 'search' ? 'bad' : 'ok', d.state === 'search' ? '没有找到开始信号。如果录音是从中途开始的，打开“不等开始信号”后重试。' : '解码结束', true);
+          if (!res) stSet(status, d.state === 'search' ? 'bad' : 'ok', d.state === 'search' ? _('没有找到开始信号。如果录音是从中途开始的，打开“不等开始信号”后重试。') : _('解码结束'), true);
         })();
       }).catch(function (e) { prog.hidden = true; stSet(status, 'bad', e.message, true); });
     });
@@ -5663,7 +5671,7 @@
       if (live.dec) live.dec.finish();
       live = null;
       var b = $('[data-live-start]', box);
-      if (b) { b.innerHTML = icon('i-wave') + '开始收听'; b.classList.remove('btn-danger'); }
+      if (b) { b.innerHTML = _('{0}开始收听', [icon('i-wave')]); b.classList.remove('btn-danger'); }
       Tools.cleanup = null;
     }
     var startBtn = $('[data-live-start]', box);
@@ -5679,35 +5687,35 @@
           var cur = live && live.dec;
           if (!cur) return;
           cur.push(rs.process(x));
-          if (cur.state === 'done') { live.dec = makeDecoder(false); status.setAttribute('data-st', 'wait'); status.innerHTML += ' · 等待下一幅…'; }
+          if (cur.state === 'done') { live.dec = makeDecoder(false); status.setAttribute('data-st', 'wait'); status.innerHTML += _(' · 等待下一幅…'); }
           var pk = 0; for (var i = 0; i < x.length; i += 4) { var a2 = Math.abs(x[i]); if (a2 > pk) pk = a2; }
           level.style.width = Math.min(100, pk * 100).toFixed(0) + '%';
           level.className = pk > 0.95 ? 'clip' : pk < 0.05 ? 'low' : '';
         };
         src.connect(proc); proc.connect(actx.destination);
-        startBtn.innerHTML = icon('i-x') + '停止收听'; startBtn.classList.add('btn-danger');
-        stSet(status, q('manual').checked ? 'live' : 'wait', q('manual').checked ? '正在接收…' : '正在收听，等待开始信号…', true);
+        startBtn.innerHTML = _('{0}停止收听', [icon('i-x')]); startBtn.classList.add('btn-danger');
+        stSet(status, q('manual').checked ? 'live' : 'wait', q('manual').checked ? _('正在接收…') : _('正在收听，等待开始信号…'), true);
         Tools.cleanup = stop;
-      }, function (e) { stSet(status, 'bad', '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), true); });
+      }, function (e) { stSet(status, 'bad', _('无法使用麦克风：{0}', [e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message]), true); });
     });
   }
 
   // ---------------------------------------------------------------- NOAA APT
   function toolApt(box) {
     box.innerHTML =
-      '<div class="tl-empty slim note-warn">' + icon('i-alert') + '<p>NOAA-15/18/19 已于 2025 年先后退役，137 MHz 的 APT 广播已停止。这个工具用来解码以前录下的 APT 录音。现役的 Meteor-M 系列使用 LRPT 数字信号，需要 SDR 和 <b>SatDump</b> 软件解码；解出的云图可以在“图片库”里导入保存。</p></div>' +
-      '<div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择 APT 录音</button><span class="hint-text">建议 11025 Hz 以上采样率的 WAV；一次过境约 10–15 分钟</span><input type="file" accept="audio/*,.wav,.mp3,.flac,.ogg" hidden data-file></div>' +
+      '<div class="tl-empty slim note-warn">' + icon('i-alert') + _('<p>NOAA-15/18/19 已于 2025 年先后退役，137 MHz 的 APT 广播已停止。这个工具用来解码以前录下的 APT 录音。现役的 Meteor-M 系列使用 LRPT 数字信号，需要 SDR 和 <b>SatDump</b> 软件解码；解出的云图可以在“图片库”里导入保存。</p></div>') +
+      '<div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + _('选择 APT 录音</button><span class="hint-text">建议 11025 Hz 以上采样率的 WAV；一次过境约 10–15 分钟</span><input type="file" accept="audio/*,.wav,.mp3,.flac,.ogg" hidden data-file></div>') +
       '<div class="dec-progress" hidden><i data-prog></i></div>' +
       '<div class="dec-bar apt-opts" hidden>' +
-        '<div class="seg" role="radiogroup" aria-label="通道" data-ch>' +
-          '<button type="button" role="radio" data-v="all" aria-checked="true">完整</button><button type="button" role="radio" data-v="a" aria-checked="false">通道 A</button><button type="button" role="radio" data-v="b" aria-checked="false">通道 B（红外）</button></div>' +
-        '<label class="switch"><input type="checkbox" name="flip"><span class="switch-ui"></span><span>旋转 180°（北向过境）</span></label>' +
+        _('<div class="seg" role="radiogroup" aria-label="通道" data-ch>') +
+          _('<button type="button" role="radio" data-v="all" aria-checked="true">完整</button><button type="button" role="radio" data-v="a" aria-checked="false">通道 A</button><button type="button" role="radio" data-v="b" aria-checked="false">通道 B（红外）</button></div>') +
+        _('<label class="switch"><input type="checkbox" name="flip"><span class="switch-ui"></span><span>旋转 180°（北向过境）</span></label>') +
       '</div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">选择录音文件开始</div><canvas class="dec-canvas apt" data-canvas width="1040" height="200" role="img" aria-label="解码出的 NOAA 卫星云图（结果见上方状态）"></canvas></div>' +
+      _('<div class="dec-stage"><div class="dec-status" data-status data-st="idle">选择录音文件开始</div><canvas class="dec-canvas apt" data-canvas width="1040" height="200" role="img" aria-label="解码出的 NOAA 卫星云图（结果见上方状态）"></canvas></div>') +
       '<div data-save></div>' +
-      '<p class="tl-note">APT 每秒 2 行、每行 2080 像素，左半为通道 A（通常是可见光或近红外），右半为通道 B（热红外）。程序按同步 A 信号逐行对齐，可自动跟踪多普勒和声卡时钟偏差。</p>';
+      _('<p class="tl-note">APT 每秒 2 行、每行 2080 像素，左半为通道 A（通常是可见光或近红外），右半为通道 B（热红外）。程序按同步 A 信号逐行对齐，可自动跟踪多普勒和声卡时钟偏差。</p>');
     var canvas = $('[data-canvas]', box), status = $('[data-status]', box), res = null;
-    canvas.classList.add('zoomable'); canvas.addEventListener('click', function () { if (res) openImageViewer({ canvas: canvas, title: 'NOAA APT 云图' }); });
+    canvas.classList.add('zoomable'); canvas.addEventListener('click', function () { if (res) openImageViewer({ canvas: canvas, title: _('NOAA APT 云图') }); });
     var opts = $('.apt-opts', box), flip = $('[name=flip]', box);
     function render() {
       if (!res) return;
@@ -5735,22 +5743,22 @@
       if (!f) return;
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '5%';
-      stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
+      stSet(status, 'wait', _('正在读取 {0} …', [f.name]), true);
       readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, QSODSP.APT_RATE); }).then(function (a) {
-        stSet(status, 'wait', '正在解码 ' + Math.round(a.duration) + ' 秒录音，请稍候…', true);
+        stSet(status, 'wait', _('正在解码 {0} 秒录音，请稍候…', [Math.round(a.duration)]), true);
         bar.style.width = '30%';
         return dspTask('apt', { samples: a.samples }, [a.samples.buffer]);
       }).then(function (r) {
         prog.hidden = true;
-        if (r.height < 10) { stSet(status, 'bad', '没有解出图像：录音太短或不是 APT 信号', true); return; }
+        if (r.height < 10) { stSet(status, 'bad', _('没有解出图像：录音太短或不是 APT 信号'), true); return; }
         res = r; opts.hidden = false; render();
-        status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>NOAA APT</b> · ' + r.height + ' 行（约 ' + Math.round(r.height / 2 / 60) + ' 分钟）';
+        status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>NOAA APT</b> · ' + r.height + _(' 行（约 ') + Math.round(r.height / 2 / 60) + _(' 分钟）');
         var sv = $('[data-save]', box);
-        sv.innerHTML = '<h3 class="sol-h">保存云图</h3>' + saveFormHtml({ title: 'NOAA APT', freq: '137.1', extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + '下载 PNG</button>' });
+        sv.innerHTML = _('<h3 class="sol-h">保存云图</h3>') + saveFormHtml({ title: 'NOAA APT', freq: '137.1', extra: '<button type="button" class="btn btn-ghost btn-sm" data-dl>' + icon('i-down') + _('下载 PNG</button>') });
         var form = $('form', sv);
         wireSaveForm(form, function (data) {
           data.kind = 'apt'; data.mode = 'APT';
-          return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) { toast('已保存到图片库'); sv.innerHTML = '<p class="tl-hint">已保存为图片库 #' + img.id + '。</p>'; });
+          return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) { toast(_('已保存到图片库')); sv.innerHTML = _('<p class="tl-hint">已保存为图片库 #') + img.id + '。</p>'; });
         });
         $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(canvas, 'apt-' + f.name.replace(/\.[^.]+$/, '') + '.png'); });
       }).catch(function (e) { prog.hidden = true; stSet(status, 'bad', e.message, true); });
@@ -5761,13 +5769,13 @@
   function toolGallery(box) {
     var kind = store('galKind') || '';
     box.innerHTML =
-      '<div class="dec-bar"><div class="seg" role="radiogroup" aria-label="类型" data-kind>' +
-        [['', '全部'], ['sstv', 'SSTV'], ['fax', '气象传真'], ['apt', 'NOAA APT'], ['weather', '气象卫星'], ['other', '其他']].map(function (k) {
+      _('<div class="dec-bar"><div class="seg" role="radiogroup" aria-label="类型" data-kind>') +
+        [['', _('全部')], ['sstv', 'SSTV'], ['fax', _('气象传真')], ['apt', 'NOAA APT'], ['weather', _('气象卫星')], ['other', _('其他')]].map(function (k) {
           return '<button type="button" role="radio" data-v="' + k[0] + '" aria-checked="' + String(kind === k[0]) + '">' + k[1] + '</button>';
         }).join('') + '</div>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-import>' + icon('i-up') + '导入图片</button><input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-file></div>' +
-      '<div class="gal-grid" data-grid><p class="tl-hint">读取中…</p></div><div data-detail></div>' +
-      '<p class="tl-note">可以导入 SatDump 等软件解出的气象卫星云图，或其他软件收到的 SSTV 图片（PNG / JPEG / WebP，每张不超过 20 MB）。图片保存在服务器数据目录的 images 文件夹里。</p>';
+        '<button type="button" class="btn btn-ghost btn-sm" data-import>' + icon('i-up') + _('导入图片</button><input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-file></div>') +
+      _('<div class="gal-grid" data-grid><p class="tl-hint">读取中…</p></div><div data-detail></div>') +
+      _('<p class="tl-note">可以导入 SatDump 等软件解出的气象卫星云图，或其他软件收到的 SSTV 图片（PNG / JPEG / WebP，每张不超过 20 MB）。图片保存在服务器数据目录的 images 文件夹里。</p>');
     var grid = $('[data-grid]', box), detail = $('[data-detail]', box), home = detail.parentNode, items = [], openId = null, seq = 0;
     // 手机：详情放进从底部弹出的面板，页面不滚动、不跳；关闭后回到原来点的那张
     var narrow = window.matchMedia('(max-width: 720px)'), sheet = null, lastCard = null;
@@ -5777,7 +5785,7 @@
         sheet = document.createElement('div'); sheet.className = 'modal gal-sheet'; sheet.hidden = true;
         sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', 'gal-sheet-title');
         sheet.innerHTML = '<div class="modal-backdrop" data-gal-close></div><div class="modal-panel"><div class="modal-head"><h2 class="modal-title" id="gal-sheet-title"></h2>' +
-          '<button type="button" class="icon-btn" data-gal-close aria-label="关闭">' + icon('i-x') + '</button></div><div class="modal-body" data-gal-body></div></div>';
+          _('<button type="button" class="icon-btn" data-gal-close aria-label="关闭">') + icon('i-x') + '</button></div><div class="modal-body" data-gal-body></div></div>';
         document.body.appendChild(sheet);
         sheet.addEventListener('click', function (e) { if (e.target.closest('[data-gal-close]')) closeSheet(); });
         sheet.addEventListener('keydown', function (e) {
@@ -5807,7 +5815,7 @@
     box.addEventListener('load', function (e) { if (e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
     function metaHtml(it) {
       return '<b>' + esc(it.title || it.kind_name) + '</b><em>' + esc([it.ts ? it.ts.slice(0, 16) : it.created_at.slice(0, 10), it.call].filter(Boolean).join(' · ')) + '</em>' +
-        (it.qso ? '<i class="mini-tag">已关联</i>' : '');
+        (it.qso ? _('<i class="mini-tag">已关联</i>') : '');
     }
     function imgAttrs(it) { return ' src="' + esc(it.url) + '"' + (it.width && it.height ? ' width="' + it.width + '" height="' + it.height + '"' : ''); }
     // 重新读取列表时只改动变了的卡片：已有的缩略图节点原样保留，不会整片重载、闪一下
@@ -5816,7 +5824,7 @@
       return api('GET', '/api/images' + (kind ? '?kind=' + kind : '')).then(function (r) {
         if (my !== seq) return;
         items = r.items;
-        if (!items.length) { grid.innerHTML = '<div class="tl-empty slim">' + icon('i-image') + '<h3>还没有图片</h3><p>在“SSTV 解码”或“气象卫星 APT”里解码后保存，或者点“导入图片”。</p></div>'; return; }
+        if (!items.length) { grid.innerHTML = '<div class="tl-empty slim">' + icon('i-image') + _('<h3>还没有图片</h3><p>在“SSTV 解码”或“气象卫星 APT”里解码后保存，或者点“导入图片”。</p></div>'); return; }
         var old = {}; $$('.gal-card', grid).forEach(function (c) { old[c.getAttribute('data-id')] = c; });
         var frag = document.createDocumentFragment();
         items.forEach(function (it) {
@@ -5856,11 +5864,11 @@
       if (narrow.matches) openSheet(it.title || it.kind_name);
       detail.innerHTML = '<div class="gal-detail"><a class="gal-big" href="' + esc(it.url) + '" target="_blank" rel="noopener"><img' + imgAttrs(it) + ' alt=""></a>' +
         '<div><p class="gal-info">' + esc(it.kind_name + (it.mode ? ' · ' + it.mode : '') + (it.width ? ' · ' + it.width + '×' + it.height : '') + ' · ' + Math.round(it.size / 1024) + ' KB') + '</p>' +
-        '<label class="field tl-field"><span class="field-label">类型</span><select class="input select" name="kind_sel">' + Object.keys({ sstv: 1, fax: 1, apt: 1, weather: 1, other: 1 }).map(function (k) {
-          return '<option value="' + k + '"' + (k === it.kind ? ' selected' : '') + '>' + ({ sstv: 'SSTV', fax: '气象传真', apt: 'NOAA APT', weather: '气象卫星', other: '其他' })[k] + '</option>';
+        _('<label class="field tl-field"><span class="field-label">类型</span><select class="input select" name="kind_sel">') + Object.keys({ sstv: 1, fax: 1, apt: 1, weather: 1, other: 1 }).map(function (k) {
+          return '<option value="' + k + '"' + (k === it.kind ? ' selected' : '') + '>' + ({ sstv: 'SSTV', fax: _('气象传真'), apt: 'NOAA APT', weather: _('气象卫星'), other: _('其他') })[k] + '</option>';
         }).join('') + '</select></label>' +
         saveFormHtml({ id: it.id, title: it.title, call: it.call, freq: it.freq || '', ts: it.ts ? it.ts.slice(0, 16) : '', note: it.note,
-          extra: '<a class="btn btn-ghost btn-sm" href="' + esc(it.url + (it.url.indexOf('?') < 0 ? '?' : '&') + 'download=1') + '" download>' + icon('i-down') + '下载</a><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-del>删除</button>' }) + '</div></div>';
+          extra: '<a class="btn btn-ghost btn-sm" href="' + esc(it.url + (it.url.indexOf('?') < 0 ? '?' : '&') + 'download=1') + '" download>' + icon('i-down') + _('下载</a><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-del>删除</button>') }) + '</div></div>';
       var newBig = $('.gal-big img', detail);
       if (oldBig && oldBig.getAttribute('src') === it.url) newBig.parentNode.replaceChild(oldBig, newBig); else markLoaded(newBig);
       // 点大图：在页面里放大查看（按住 Ctrl / ⌘ 或中键点仍在新标签页打开原图）
@@ -5869,11 +5877,11 @@
       initControls(detail);
       wireSaveForm(form, function (data) {
         data.kind = kindSel.value;
-        return api('PUT', '/api/images/' + it.id, data).then(function () { toast('已保存'); return load().then(function () { open(it.id, true); }); });
+        return api('PUT', '/api/images/' + it.id, data).then(function () { toast(_('已保存')); return load().then(function () { open(it.id, true); }); });
       }, it.qso_id);
       $('[data-del]', detail).addEventListener('click', function () {
-        ask('删除这张图片？', '图片文件会从服务器上删除，无法恢复。', '删除', true).then(function (ok) {
-          if (ok) api('DELETE', '/api/images/' + it.id).then(function () { closeSheet(); openId = null; detail.innerHTML = ''; toast('已删除'); load(); });
+        ask(_('删除这张图片？'), _('图片文件会从服务器上删除，无法恢复。'), _('删除'), true).then(function (ok) {
+          if (ok) api('DELETE', '/api/images/' + it.id).then(function () { closeSheet(); openId = null; detail.innerHTML = ''; toast(_('已删除')); load(); });
         });
       });
       if (keepScroll) { var sb = $('button[type=submit]', detail); if (sb) sb.focus({ preventScroll: true }); }   // 保存后焦点留在保存按钮上，读屏不会跳到页首
@@ -5897,11 +5905,11 @@
       var k = kind || 'weather', done = 0;
       files.reduce(function (p, f) {
         return p.then(function () {
-          if (f.size > 20 * 1024 * 1024) { toast(f.name + ' 超过 20 MB，已跳过', 'warn'); return; }
+          if (f.size > 20 * 1024 * 1024) { toast(_('{0} 超过 20 MB，已跳过', [f.name]), 'warn'); return; }
           var ts = new Date(f.lastModified).toISOString().slice(0, 16).replace('T', ' ');
           return uploadImage(f, { kind: k, title: f.name.replace(/\.[^.]+$/, '').slice(0, 80), ts: ts }).then(function () { done++; }, function (e) { toast(f.name + '：' + e.message, 'err'); });
         });
-      }, Promise.resolve()).then(function () { if (done) toast('已导入 ' + done + ' 张图片'); load(); });
+      }, Promise.resolve()).then(function () { if (done) toast(_('已导入 {0} 张图片', [done])); load(); });
     });
     load();
   }
@@ -5914,7 +5922,7 @@
     api('GET', '/api/images?qso=' + qid).then(function (r) {
       if (Edit.id !== qid || !r.items.length) return;
       box.hidden = false;
-      box.innerHTML = '<div class="group-label">关联图片 <em>' + r.items.length + ' 张</em></div><div class="edit-thumbs">' + r.items.map(function (it) {
+      box.innerHTML = _('<div class="group-label">关联图片 <em>') + r.items.length + _(' 张</em></div><div class="edit-thumbs">') + r.items.map(function (it) {
         return '<a href="' + it.url + '" target="_blank" rel="noopener" title="' + esc(it.title || it.kind_name) + '"><img src="' + it.url + '" alt="' + esc(it.title || it.kind_name) + '" loading="lazy"><span>' + esc(it.mode || it.kind_name) + '</span></a>';
       }).join('') + '</div>';
     }).catch(function () {});
@@ -5960,13 +5968,13 @@
     el.id = 'callpad';
     el.hidden = true;
     el.setAttribute('role', 'group');
-    el.setAttribute('aria-label', '呼号键盘');
+    el.setAttribute('aria-label', _('呼号键盘'));
     el.innerHTML = '<div class="cp-keys">' + rows.map(function (r, i) {
-      return '<div class="cp-row">' + (i === 3 ? '<button type="button" class="cp-k cp-fn" data-cp="sys" aria-label="改用系统键盘">' + icon('i-kbd') + '</button>' : '') +
+      return '<div class="cp-row">' + (i === 3 ? _('<button type="button" class="cp-k cp-fn" data-cp="sys" aria-label="改用系统键盘">') + icon('i-kbd') + '</button>' : '') +
         r.split('').map(function (c) { return '<button type="button" class="cp-k" data-cp="' + c + '">' + c + '</button>'; }).join('') +
-        (i === 3 ? '<button type="button" class="cp-k cp-fn" data-cp="del" aria-label="退格">' + icon('i-back') + '</button>' : '') + '</div>';
-    }).join('') + '</div><div class="cp-bar"><button type="button" class="cp-k cp-wide" data-cp="hide">收起</button>' +
-      '<button type="button" class="cp-k cp-wide cp-go" data-cp="next">下一项 →</button></div><p class="sr-only cp-say" aria-live="polite"></p>';
+        (i === 3 ? _('<button type="button" class="cp-k cp-fn" data-cp="del" aria-label="退格">') + icon('i-back') + '</button>' : '') + '</div>';
+    }).join('') + _('</div><div class="cp-bar"><button type="button" class="cp-k cp-wide" data-cp="hide">收起</button>') +
+      _('<button type="button" class="cp-k cp-wide cp-go" data-cp="next">下一项 →</button></div><p class="sr-only cp-say" aria-live="polite"></p>');
     document.body.appendChild(el);
     Pad.el = el; Pad.input = input; Pad.next = next;
     // 按键时不让呼号框失去焦点
@@ -5985,7 +5993,7 @@
         input.setSelectionRange(s + 1, s + 1);
       }
       input.dispatchEvent(new Event('input', { bubbles: true }));
-      var say = $('.cp-say', el); if (say) say.textContent = input.value ? input.value.split('').join(' ') : '空';
+      var say = $('.cp-say', el); if (say) say.textContent = input.value ? input.value.split('').join(' ') : _('空');
     }
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-cp]');
@@ -5994,7 +6002,7 @@
       if (k === 'del' && b._held) { b._held = false; return; }
       if (k === 'hide') { showPad(false); input.blur(); return; }
       if (k === 'next') { showPad(false); if (Pad.next) Pad.next(); return; }
-      if (k === 'sys') { store('callpad', false); showPad(false); input.removeAttribute('inputmode'); input.blur(); setTimeout(function () { input.focus(); }, 60); toast('已改用系统键盘，可在呼号框右侧的键盘按钮切回'); return; }
+      if (k === 'sys') { store('callpad', false); showPad(false); input.removeAttribute('inputmode'); input.blur(); setTimeout(function () { input.focus(); }, 60); toast(_('已改用系统键盘，可在呼号框右侧的键盘按钮切回')); return; }
       if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e2) { /* ignore */ } }
       press(k);
     });
@@ -6012,7 +6020,7 @@
     var tg = document.createElement('button');
     tg.type = 'button';
     tg.className = 'cp-toggle';
-    tg.setAttribute('aria-label', '切换呼号键盘 / 系统键盘');
+    tg.setAttribute('aria-label', _('切换呼号键盘 / 系统键盘'));
     tg.innerHTML = icon('i-kbd');
     input.parentNode.appendChild(tg);
     tg.addEventListener('pointerdown', function (e) { e.preventDefault(); });
@@ -6025,7 +6033,7 @@
     function applyPadMode() {
       var on = padWanted();
       tg.classList.toggle('on', on);
-      tg.title = on ? '正在使用呼号键盘，点按改用系统键盘' : '正在使用系统键盘，点按改用呼号键盘';
+      tg.title = on ? _('正在使用呼号键盘，点按改用系统键盘') : _('正在使用系统键盘，点按改用呼号键盘');
       if (on) input.setAttribute('inputmode', 'none'); else input.setAttribute('inputmode', 'text');
     }
     applyPadMode();
@@ -6050,11 +6058,11 @@
 
   function contestFootHtml(c, info) {
     var same = c.id && info.id === c.id.toUpperCase();
-    var stat = !c.id ? '先填写比赛名称' : !same ? '读取中…'
-      : '已记录 <b>' + (info.count || 0) + '</b> 条' + (c.exch === 'serial' ? ' · 下一个流水号 <b class="mono">' + padSerial(info.next_serial || 1) + '</b>' : '');
+    var stat = !c.id ? _('先填写比赛名称') : !same ? _('读取中…')
+      : _('已记录 <b>') + (info.count || 0) + _('</b> 条') + (c.exch === 'serial' ? _(' · 下一个流水号 <b class="mono">') + padSerial(info.next_serial || 1) + '</b>' : '');
     return '<span class="cs-stat">' + stat + '</span><span class="cs-actions">' +
-      (same && info.count ? '<a class="link-btn" href="/api/export?format=cabrillo&contest=' + encodeURIComponent(info.id) + '" download>导出 Cabrillo</a>' : '') +
-      '<button type="button" class="link-btn" data-cs-end>结束比赛</button></span>';
+      (same && info.count ? '<a class="link-btn" href="/api/export?format=cabrillo&contest=' + encodeURIComponent(info.id) + _('" download>导出 Cabrillo</a>') : '') +
+      _('<button type="button" class="link-btn" data-cs-end>结束比赛</button></span>');
   }
 
   function renderContest() {
@@ -6068,15 +6076,15 @@
     var info = Contest.info || {};
     strip.innerHTML =
       '<div class="cs-row">' +
-        '<label class="field cs-id"><span class="field-label">比赛</span><input class="input mono upper" data-cs="id" data-combo="contest" maxlength="40" autocomplete="off" spellcheck="false" placeholder="例如 CQ-WW-CW" value="' + esc(c.id) + '"></label>' +
-        '<div class="field"><span class="field-label">发出交换</span><div class="seg seg-sm">' +
-          '<button type="button" role="radio" data-cs-exch="serial" aria-checked="' + String(c.exch === 'serial') + '">流水号</button>' +
-          '<button type="button" role="radio" data-cs-exch="fixed" aria-checked="' + String(c.exch === 'fixed') + '">固定内容</button></div></div>' +
-        (c.exch === 'fixed' ? '<label class="field cs-fixed"><span class="field-label">固定内容</span><input class="input mono upper" data-cs="fixed" maxlength="40" placeholder="例如 24 或 BJ" value="' + esc(c.fixed) + '"></label>' : '') +
-        '<div class="field"><span class="field-label">查重</span><div class="seg seg-sm">' +
-          '<button type="button" role="radio" data-cs-dupe="band" aria-checked="' + String(c.dupe === 'band') + '">同波段</button>' +
-          '<button type="button" role="radio" data-cs-dupe="bandmode" aria-checked="' + String(c.dupe === 'bandmode') + '">同波段同模式</button>' +
-          '<button type="button" role="radio" data-cs-dupe="once" aria-checked="' + String(c.dupe === 'once') + '">全程一次</button></div></div>' +
+        _('<label class="field cs-id"><span class="field-label">比赛</span><input class="input mono upper" data-cs="id" data-combo="contest" maxlength="40" autocomplete="off" spellcheck="false" placeholder="例如 CQ-WW-CW" value="') + esc(c.id) + '"></label>' +
+        _('<div class="field"><span class="field-label">发出交换</span><div class="seg seg-sm">') +
+          '<button type="button" role="radio" data-cs-exch="serial" aria-checked="' + String(c.exch === 'serial') + _('">流水号</button>') +
+          '<button type="button" role="radio" data-cs-exch="fixed" aria-checked="' + String(c.exch === 'fixed') + _('">固定内容</button></div></div>') +
+        (c.exch === 'fixed' ? _('<label class="field cs-fixed"><span class="field-label">固定内容</span><input class="input mono upper" data-cs="fixed" maxlength="40" placeholder="例如 24 或 BJ" value="') + esc(c.fixed) + '"></label>' : '') +
+        _('<div class="field"><span class="field-label">查重</span><div class="seg seg-sm">') +
+          '<button type="button" role="radio" data-cs-dupe="band" aria-checked="' + String(c.dupe === 'band') + _('">同波段</button>') +
+          '<button type="button" role="radio" data-cs-dupe="bandmode" aria-checked="' + String(c.dupe === 'bandmode') + _('">同波段同模式</button>') +
+          '<button type="button" role="radio" data-cs-dupe="once" aria-checked="' + String(c.dupe === 'once') + _('">全程一次</button></div></div>') +
       '</div><div class="cs-foot">' + contestFootHtml(c, info) + '</div>';
     initCombos(strip);
   }
@@ -6139,7 +6147,7 @@
       var meta = $('.meta-line', $('#call-meta'));
       var old = $('.badge-cdupe', $('#call-meta'));
       if (old) old.remove();
-      if (meta && contestDupe(r)) meta.insertAdjacentHTML('beforeend', '<span class="badge badge-dupe badge-cdupe">' + icon('i-alert') + '比赛重复</span>');
+      if (meta && contestDupe(r)) meta.insertAdjacentHTML('beforeend', '<span class="badge badge-dupe badge-cdupe">' + icon('i-alert') + _('比赛重复</span>'));
     }).catch(function () {});
   }
 
@@ -6159,7 +6167,7 @@
       if ((t = e.target.closest('[data-cs-exch]'))) { c.exch = t.getAttribute('data-cs-exch'); saveContest(c); applyContestToForm(); renderContest(); return; }
       if ((t = e.target.closest('[data-cs-dupe]'))) { c.dupe = t.getAttribute('data-cs-dupe'); saveContest(c); renderContest(); return; }
       if (e.target.closest('[data-cs-end]')) {
-        ask('结束比赛？', '之后记录的通联不再带比赛名称和交换。已记录的不受影响，可以随时再次打开导出 Cabrillo。', '结束').then(function (ok) {
+        ask(_('结束比赛？'), _('之后记录的通联不再带比赛名称和交换。已记录的不受影响，可以随时再次打开导出 Cabrillo。'), _('结束')).then(function (ok) {
           if (!ok) return;
           c.on = false; saveContest(c);
           form.elements.contest_id.value = ''; form.elements.stx.value = ''; form.elements.srx.value = '';
@@ -6187,15 +6195,15 @@
   function netSince() { var d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString().slice(0, 19).replace('T', ' '); }
   function netFootHtml(n, info) {
     var same = n.name && info.name === n.name, list = same ? (info.checkins || []) : [];
-    var stat = !n.name ? '先填写点名名称（例如“北京周三晚点名”），同一名称当天的记录算一场'
-      : !same ? '读取中…'
-        : n.role === 'ctrl' ? '本场已登记 <b>' + list.length + '</b> 台' : (list.length ? '本场已记录 ' + list.length + ' 条' : '还没有记录');
+    var stat = !n.name ? _('先填写点名名称（例如“北京周三晚点名”），同一名称当天的记录算一场')
+      : !same ? _('读取中…')
+        : n.role === 'ctrl' ? _('本场已登记 <b>') + list.length + _('</b> 台') : (list.length ? _('本场已记录 {0} 条', [list.length]) : _('还没有记录'));
     return '<div class="net-calls">' + list.map(function (q, i) {
       return '<span class="net-chip" title="' + esc(q.ts.slice(11, 16) + ' UTC' + (q.name ? ' · ' + q.name : '')) + '"><i>' + (i + 1) + '</i>' + esc(q.call) + '</span>';
     }).join('') + '</div>' +
       '<div class="cs-foot"><span class="cs-stat">' + stat + '</span><span class="cs-actions">' +
-      (list.length ? '<button type="button" class="link-btn" data-net-copy>复制名单</button>' : '') +
-      '<button type="button" class="link-btn" data-net-end>结束点名</button></span></div>';
+      (list.length ? _('<button type="button" class="link-btn" data-net-copy>复制名单</button>') : '') +
+      _('<button type="button" class="link-btn" data-net-end>结束点名</button></span></div>');
   }
   function renderNet() {
     var n = netState(), strip = $('#net-strip'), btn = $('[data-net-toggle]', Log.form);
@@ -6204,14 +6212,14 @@
     strip.hidden = !n.on;
     if (!n.on) return;
     strip.innerHTML = '<div class="cs-row">' +
-      '<label class="field cs-id"><span class="field-label">点名名称</span><input class="input" data-net="name" data-combo="net" maxlength="60" autocomplete="off" placeholder="例如 北京周三晚点名" value="' + esc(n.name) + '"></label>' +
-      '<div class="field"><span class="field-label">我是</span><div class="seg seg-sm">' +
-        '<button type="button" role="radio" data-net-role="ctrl" aria-checked="' + String(n.role === 'ctrl') + '">主控（登记报到的台）</button>' +
-        '<button type="button" role="radio" data-net-role="join" aria-checked="' + String(n.role === 'join') + '">报到</button></div></div>' +
-      (n.role === 'join' ? '<label class="field cs-fixed"><span class="field-label">主控呼号</span><input class="input mono upper" data-net="ctrl" maxlength="20" autocomplete="off" spellcheck="false" placeholder="例如 BG1XXX" value="' + esc(n.ctrl) + '"></label>' : '') +
+      _('<label class="field cs-id"><span class="field-label">点名名称</span><input class="input" data-net="name" data-combo="net" maxlength="60" autocomplete="off" placeholder="例如 北京周三晚点名" value="') + esc(n.name) + '"></label>' +
+      _('<div class="field"><span class="field-label">我是</span><div class="seg seg-sm">') +
+        '<button type="button" role="radio" data-net-role="ctrl" aria-checked="' + String(n.role === 'ctrl') + _('">主控（登记报到的台）</button>') +
+        '<button type="button" role="radio" data-net-role="join" aria-checked="' + String(n.role === 'join') + _('">报到</button></div></div>') +
+      (n.role === 'join' ? _('<label class="field cs-fixed"><span class="field-label">主控呼号</span><input class="input mono upper" data-net="ctrl" maxlength="20" autocomplete="off" spellcheck="false" placeholder="例如 BG1XXX" value="') + esc(n.ctrl) + '"></label>' : '') +
       '</div>' + netFootHtml(n, Net.info || {}) +
-      '<p class="net-hint">' + (n.role === 'ctrl' ? '每有一个台报到，填呼号（需要时加信号报告、姓名、地区）后保存，频率、中继、模式会保留，接着登记下一个；同一场重复报到会提示。' :
-        '记录与主控的这次通联；呼号已按主控填好。通过中继点名时，上面的方式选“中继”并选好中继台。') + '</p>';
+      '<p class="net-hint">' + (n.role === 'ctrl' ? _('每有一个台报到，填呼号（需要时加信号报告、姓名、地区）后保存，频率、中继、模式会保留，接着登记下一个；同一场重复报到会提示。') :
+        _('记录与主控的这次通联；呼号已按主控填好。通过中继点名时，上面的方式选“中继”并选好中继台。')) + '</p>';
     initCombos(strip);
   }
   function renderNetFoot() {
@@ -6245,7 +6253,7 @@
       if (Log.form.elements.call.value.trim().toUpperCase() !== call.toUpperCase()) return;
       var meta = $('.meta-line', $('#call-meta')), old = $('.badge-ndupe', $('#call-meta'));
       if (old) old.remove();
-      if (meta && r.dupe) meta.insertAdjacentHTML('beforeend', '<span class="badge badge-dupe badge-ndupe">' + icon('i-alert') + '本场已报到</span>');
+      if (meta && r.dupe) meta.insertAdjacentHTML('beforeend', '<span class="badge badge-dupe badge-ndupe">' + icon('i-alert') + _('本场已报到</span>'));
     }).catch(function () {});
   }
   function netListText() {
@@ -6253,7 +6261,7 @@
     var d = new Date(), date = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
     var rpt = list.map(function (q) { return q.rpt_name; }).filter(Boolean)[0] || '';
     var me = (currentProfile().call || myCall());
-    return date + ' ' + n.name + (rpt ? '（' + rpt + '）' : '') + '\n主控 ' + me + '，报到 ' + list.length + ' 台：\n' + list.map(function (q, i) {
+    return date + ' ' + n.name + (rpt ? '（' + rpt + '）' : '') + _('\n主控 ') + me + _('，报到 ') + list.length + _(' 台：\n') + list.map(function (q, i) {
       var where = [q.city, q.district].filter(Boolean).join(' ') || q.qth || '';
       return (i + 1) + '. ' + q.call + (q.name ? ' ' + q.name : '') + (where ? ' ' + where : '') + (q.rst_rcvd ? ' ' + q.rst_rcvd : '') + ' ' + q.ts.slice(11, 16) + 'Z';
     }).join('\n');
@@ -6274,11 +6282,11 @@
       if ((t = e.target.closest('[data-net-role]'))) { n.role = t.getAttribute('data-net-role'); saveNet(n); renderNet(); refreshNet(true); return; }
       if (e.target.closest('[data-net-copy]')) {
         var txt = netListText();
-        copyText(txt).then(function (ok) { toast(ok ? '已复制点名名单' : '复制失败', ok ? 'ok' : 'err'); });
+        copyText(txt).then(function (ok) { toast(ok ? _('已复制点名名单') : _('复制失败'), ok ? 'ok' : 'err'); });
         return;
       }
       if (e.target.closest('[data-net-end]')) {
-        ask('结束点名？', '之后记录的通联不再带点名名称。已记录的不受影响，在日志里可以按点名名称筛选。', '结束').then(function (ok) {
+        ask(_('结束点名？'), _('之后记录的通联不再带点名名称。已记录的不受影响，在日志里可以按点名名称筛选。'), _('结束')).then(function (ok) {
           if (!ok) return;
           n.on = false; saveNet(n); form.elements.net.value = ''; renderNet();
         });
@@ -6312,13 +6320,13 @@
     clearInterval(Bcn.timer);
     if (!b.on) return;
     strip.innerHTML = '<div class="bcn-now" data-bcn-now></div>' +
-      '<div class="bcn-steps"><span class="field-label">最低听到</span><div class="seg seg-sm" role="radiogroup" aria-label="最低听到的功率档">' +
-        [['call', '只听到呼号'], ['100', '100 W'], ['10', '10 W'], ['1', '1 W'], ['0.1', '0.1 W']].map(function (x) {
+      _('<div class="bcn-steps"><span class="field-label">最低听到</span><div class="seg seg-sm" role="radiogroup" aria-label="最低听到的功率档">') +
+        [['call', _('只听到呼号')], ['100', '100 W'], ['10', '10 W'], ['1', '1 W'], ['0.1', '0.1 W']].map(function (x) {
           return '<button type="button" role="radio" data-bcn-step="' + x[0] + '" aria-checked="' + String(Bcn.step === x[0]) + '">' + x[1] + '</button>';
         }).join('') + '</div></div>' +
-      '<details class="bcn-more"' + (b.grid ? ' open' : '') + '><summary>收听记录（各信标 × 波段）</summary><div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table bcn-grid" data-bcn-grid></table></div></details>' +
-      '<p class="net-hint">点正在发的信标，把它填进下面的表单（记为守听，CW），再选最低听到的功率档、填收听报告后保存。每个台 10 秒：22 WPM 的呼号，然后 100 W、10 W、1 W、0.1 W 四个 1 秒长划；' +
-        '3 分钟轮一遍，从 UTC 整 3 分钟开始。按本机时钟计算，系统时间要准；部分信标可能停播。</p>';
+      '<details class="bcn-more"' + (b.grid ? ' open' : '') + _('><summary>收听记录（各信标 × 波段）</summary><div class="tl-table-wrap" tabindex="0" role="region" aria-label="表格（可左右滚动）"><table class="tl-table bcn-grid" data-bcn-grid></table></div></details>') +
+      _('<p class="net-hint">点正在发的信标，把它填进下面的表单（记为守听，CW），再选最低听到的功率档、填收听报告后保存。每个台 10 秒：22 WPM 的呼号，然后 100 W、10 W、1 W、0.1 W 四个 1 秒长划；') +
+        _('3 分钟轮一遍，从 UTC 整 3 分钟开始。按本机时钟计算，系统时间要准；部分信标可能停播。</p>');
     drawBeaconNow(); drawBeaconGrid();
     if (!Bcn.heard) loadBeaconHeard();
     Bcn.timer = setInterval(function () { if (!document.body.contains(strip) || strip.hidden || $('#view-log').hidden) return; drawBeaconNow(); }, 1000);
@@ -6331,7 +6339,7 @@
       return '<button type="button" class="bcn-row' + (cur === b.call ? ' sel' : '') + '" data-bcn-pick="' + b.call + '" data-band="' + x.band.idx + '">' +
         '<span class="bcn-f mono">' + x.band.mhz.toFixed(3) + '</span><span class="bcn-b">' + x.band.band + '</span>' +
         '<b class="bcn-c mono">' + b.call + '</b><span class="bcn-p">' + esc(b.place) + (p ? ' · ' + fmtKm(p.km) + ' · ' + Math.round(p.bearing) + '°' : '') + '</span>' +
-        '<span class="bcn-t"><i data-style="--w:' + (x.sec * 10) + '%"></i>' + (10 - x.sec) + ' 秒</span></button>';
+        '<span class="bcn-t"><i data-style="--w:' + (x.sec * 10) + '%"></i>' + (10 - x.sec) + _(' 秒</span></button>');
     }).join('');
     $$('[data-bcn-cell]').forEach(function (c) { c.classList.remove('now'); });
     list.forEach(function (x) { var c = $('[data-bcn-cell="' + bcnKey(x.beacon.call, x.band.band) + '"]'); if (c) c.classList.add('now'); });
@@ -6339,17 +6347,17 @@
   function drawBeaconGrid() {
     var t = $('[data-bcn-grid]'); if (!t) return;
     var bands = QSOCalc.BEACON_BANDS, heard = Bcn.heard || {};
-    t.innerHTML = '<thead><tr><th>信标</th>' + bands.map(function (b) { return '<th>' + b.band + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    t.innerHTML = _('<thead><tr><th>信标</th>') + bands.map(function (b) { return '<th>' + b.band + '</th>'; }).join('') + '</tr></thead><tbody>' +
       QSOCalc.BEACONS.map(function (b) {
         return '<tr><th><b class="mono">' + b.call + '</b><span>' + esc(b.place) + '</span></th>' + bands.map(function (bd) {
           var h = heard[bcnKey(b.call, bd.band)];
           return '<td><button type="button" class="bcn-cell' + (h ? ' heard' : '') + '" data-bcn-cell="' + bcnKey(b.call, bd.band) + '" data-bcn-pick="' + b.call + '" data-band="' + bd.idx + '" title="' +
-            (h ? '听到 ' + h.n + ' 次，最近 ' + h.last.slice(0, 16) + ' UTC' : '还没听到') + '">' + (h ? '✓' + (h.n > 1 ? '<i>' + h.n + '</i>' : '') : '') + '</button></td>';
+            (h ? _('听到 {0} 次，最近 {1} UTC', [h.n, h.last.slice(0, 16)]) : _('还没听到')) + '">' + (h ? '✓' + (h.n > 1 ? '<i>' + h.n + '</i>' : '') : '') + '</button></td>';
         }).join('') + '</tr>';
       }).join('') + '</tbody>';
   }
   function beaconNote() {
-    return 'NCDXF/IARU 信标' + (Bcn.step ? ' · ' + (Bcn.step === 'call' ? '只听到呼号' : '最低听到 ' + Bcn.step + ' W 档') : '');
+    return _('NCDXF/IARU 信标{0}', [Bcn.step ? ' · ' + (Bcn.step === 'call' ? '只听到呼号' : '最低听到 ' + Bcn.step + ' W 档') : '']);
   }
   // 把信标填进表单（守听、CW、频率、网格、备注）
   function fillBeacon(call, bandIdx) {
@@ -6395,12 +6403,12 @@
   // 输入这些呼号时：自动改为守听并锁定（不能切回“通联”），补全模式、频率、对方位置和设备；你手动改过的栏目不会被覆盖。
   // 授时台资料只写有把握的部分：地点、频率、发播方式；功率、天线、播发时段以国家授时中心公布为准。
   var TIME_STATIONS = {
-    BPM: { name: '国家授时中心 BPM 短波授时台', province: '陕西省', city: '渭南市', district: '蒲城县', grid: 'OM44', mode: 'AM', freqs: [2.5, 5, 10, 15], def: 10,
-      rig: '短波授时发射机', note: '国家授时中心 BPM 短波授时：秒信号与 UTC / UT1 时号，整点前后有呼号和语音报时' },
-    BPL: { name: '国家授时中心 BPL 长波授时台', province: '陕西省', city: '渭南市', district: '蒲城县', grid: 'OM44', mode: '', freqs: [0.1], def: 0.1,
-      rig: '长波授时发射机', note: '国家授时中心 BPL 长波授时：100 kHz，罗兰 C 制式脉冲' },
-    BPC: { name: '国家授时中心 BPC 低频时码台', province: '河南省', city: '商丘市', district: '', grid: 'OM94', mode: 'AM', freqs: [0.0685], def: 0.0685,
-      rig: '低频时码发射机', note: '国家授时中心 BPC 低频时码：68.5 kHz 调幅时间码（电波钟用）' }
+    BPM: { name: _('国家授时中心 BPM 短波授时台'), province: '陕西省', city: '渭南市', district: '蒲城县', grid: 'OM44', mode: 'AM', freqs: [2.5, 5, 10, 15], def: 10,
+      rig: _('短波授时发射机'), note: _('国家授时中心 BPM 短波授时：秒信号与 UTC / UT1 时号，整点前后有呼号和语音报时') },
+    BPL: { name: _('国家授时中心 BPL 长波授时台'), province: '陕西省', city: '渭南市', district: '蒲城县', grid: 'OM44', mode: '', freqs: [0.1], def: 0.1,
+      rig: _('长波授时发射机'), note: _('国家授时中心 BPL 长波授时：100 kHz，罗兰 C 制式脉冲') },
+    BPC: { name: _('国家授时中心 BPC 低频时码台'), province: '河南省', city: '商丘市', district: '', grid: 'OM94', mode: 'AM', freqs: [0.0685], def: 0.0685,
+      rig: _('低频时码发射机'), note: _('国家授时中心 BPC 低频时码：68.5 kHz 调幅时间码（电波钟用）') }
   };
   // 4U1UN 既是联合国总部电台又是 NCDXF 信标：只有在信标频点上才按信标处理
   function beaconCall(call) {
@@ -6411,9 +6419,9 @@
   function swlStation(call) {
     var c = String(call || '').trim().toUpperCase();
     var bc = beaconCall(c);
-    if (bc) return { kind: 'beacon', call: bc.call, name: 'NCDXF / IARU 国际信标 · ' + bc.place, landmark: bc.place, grid: bc.grid, mode: 'CW',
-      freqs: QSOCalc.BEACON_BANDS.map(function (b) { return b.mhz; }), def: 14.1, rig: 'NCDXF / IARU 信标发射机', antenna: '多波段垂直天线', pwr: '100',
-      note: 'NCDXF/IARU 信标', beacon: bc };
+    if (bc) return { kind: 'beacon', call: bc.call, name: _('NCDXF / IARU 国际信标 · {0}', [bc.place]), landmark: bc.place, grid: bc.grid, mode: 'CW',
+      freqs: QSOCalc.BEACON_BANDS.map(function (b) { return b.mhz; }), def: 14.1, rig: _('NCDXF / IARU 信标发射机'), antenna: _('多波段垂直天线'), pwr: '100',
+      note: _('NCDXF/IARU 信标'), beacon: bc };
     var t = TIME_STATIONS[c];
     if (t) return Object.assign({ kind: 'time', call: c, landmark: t.name }, t);
     return null;
@@ -6445,7 +6453,7 @@
     Log.swlSt = st;
     if (els.qso_type.value !== 'SWL') { var sw = $('[data-seg="qso_type"] [data-v="SWL"]', form); if (sw) sw.click(); }
     if (els.via.value) { var dv = $('[data-seg="via"] [data-v=""]', form); if (dv) dv.click(); }
-    if (qbtn) { qbtn.disabled = true; qbtn.title = sp.kind === 'beacon' ? '信标只发不收，只能记为守听' : '授时台只发不收，只能记为守听'; }
+    if (qbtn) { qbtn.disabled = true; qbtn.title = sp.kind === 'beacon' ? _('信标只发不收，只能记为守听') : _('授时台只发不收，只能记为守听'); }
     var fill = function (k, v) { if (v == null || v === '' || !els[k]) return; if (!els[k].value || (prev && prev.filled[k] === els[k].value)) { els[k].value = v; st.filled[k] = v; } };
     if (sp.mode) { ensureOption(els.mode, sp.mode); if (els.mode.value !== sp.mode) { els.mode.value = sp.mode; els.mode.dispatchEvent(new Event('change')); } st.setMode = sp.mode; }
     else st.setMode = els.mode.value;
@@ -6471,27 +6479,27 @@
   function beaconCard(bc, st) {
     {
       var swl = st.type === 'SWL';
-      return '<div class="special-card">' + icon('i-wave') + '<div><b>NCDXF / IARU 国际信标</b> · ' + esc(bc.place) + ' · <span class="mono">' + bc.grid + '</span>' +
-        '<p>信标只发不收，不能通联。听到了请记为“守听”：14.100 / 18.110 / 21.150 / 24.930 / 28.200 MHz 每 3 分钟轮一遍，每个台 10 秒——呼号后面是 100 W、10 W、1 W、0.1 W 四个长划，' +
-        '能听到最低哪一档就是很好的传播参考。</p>' +
-        '<p class="special-lock">已自动改为守听并锁定；模式、频率、对方位置和设备已补全（手动改过的不会被覆盖）。</p>' +
-        '<button type="button" class="link-btn" data-beacon-open>打开信标模式（看现在谁在发）</button></div></div>';
+      return '<div class="special-card">' + icon('i-wave') + _('<div><b>NCDXF / IARU 国际信标</b> · ') + esc(bc.place) + ' · <span class="mono">' + bc.grid + '</span>' +
+        _('<p>信标只发不收，不能通联。听到了请记为“守听”：14.100 / 18.110 / 21.150 / 24.930 / 28.200 MHz 每 3 分钟轮一遍，每个台 10 秒——呼号后面是 100 W、10 W、1 W、0.1 W 四个长划，') +
+        _('能听到最低哪一档就是很好的传播参考。</p>') +
+        _('<p class="special-lock">已自动改为守听并锁定；模式、频率、对方位置和设备已补全（手动改过的不会被覆盖）。</p>') +
+        _('<button type="button" class="link-btn" data-beacon-open>打开信标模式（看现在谁在发）</button></div></div>');
     }
   }
   function timeCard(ts) {
     {
       return '<div class="special-card">' + icon('i-clock') + '<div><b>' + esc(ts.name) + '</b> · ' + esc([ts.province, ts.city, ts.district].join(' ').trim()) +
-        '<p>授时台只发不收，不能通联，听到了记为“守听”。频率：' + ts.freqs.map(function (f) { return f < 1 ? fixed(f * 1000, f * 1000 % 1 ? 1 : 0) + ' kHz' : fixed(f, f % 1 ? 1 : 0) + ' MHz'; }).join('、') + '。' + esc(ts.note) + '。</p>' +
-        '<p class="special-lock">已自动改为守听并锁定，频率、位置已补全。播发时段、功率以国家授时中心公布为准。</p></div></div>';
+        _('<p>授时台只发不收，不能通联，听到了记为“守听”。频率：') + ts.freqs.map(function (f) { return f < 1 ? fixed(f * 1000, f * 1000 % 1 ? 1 : 0) + ' kHz' : fixed(f, f % 1 ? 1 : 0) + ' MHz'; }).join('、') + '。' + esc(ts.note) + '。</p>' +
+        _('<p class="special-lock">已自动改为守听并锁定，频率、位置已补全。播发时段、功率以国家授时中心公布为准。</p></div></div>');
     }
   }
   // BR + 区号 + 后缀：国内绝大多数是中继台
   function brCard(call, st) {
     {
-      return '<div class="special-card">' + icon('i-tower') + '<div><b>' + esc(call) + ' 多半是中继台</b>' +
-        '<p>BR 开头的呼号在国内绝大多数分配给中继台。通过中继通联时，呼号栏填<em>对方台</em>的呼号，中继台填在“中继名称”里' +
-        (st.via === 'RPT' ? '。' : '，方式选“中继”。') + '如果确实是和这个台本身通联（例如它是普通台），忽略这条提示即可。</p>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-br-move="' + esc(call) + '">' + (st.via === 'RPT' ? '移到中继名称' : '改为通过 ' + esc(call) + ' 中继') + '</button></div></div>';
+      return '<div class="special-card">' + icon('i-tower') + '<div><b>' + esc(call) + _(' 多半是中继台</b>') +
+        _('<p>BR 开头的呼号在国内绝大多数分配给中继台。通过中继通联时，呼号栏填<em>对方台</em>的呼号，中继台填在“中继名称”里') +
+        (st.via === 'RPT' ? '。' : _('，方式选“中继”。')) + _('如果确实是和这个台本身通联（例如它是普通台），忽略这条提示即可。</p>') +
+        '<button type="button" class="btn btn-ghost btn-sm" data-br-move="' + esc(call) + '">' + (st.via === 'RPT' ? _('移到中继名称') : _('改为通过 {0} 中继', [esc(call)])) + '</button></div></div>';
     }
   }
 
@@ -6505,23 +6513,23 @@
   function fameCard(r) {
     var f = fameEntry(r.call), rare = fameRare(r.dxcc), html = '';
     if (!f && !rare) return '';
-    var seen = r.dxcc_count ? '已通联过这个实体 ' + r.dxcc_count + ' 次。' : '你还没有通联过这个实体。';
+    var seen = r.dxcc_count ? _('已通联过这个实体 {0} 次。', [r.dxcc_count]) : _('你还没有通联过这个实体。');
     if (f) {
       var chk = QSOFamous.checkDate(f, formTs()), kv = (f.kv || []).slice();
-      if (f.kind === 'hq') { var nx = QSOFamous.nextIaru(); kv.push([Date.now() >= nx[0] ? '本次' : '下一次', new Date(nx[0]).toISOString().slice(0, 16).replace('T', ' ') + ' UTC 起']); }
+      if (f.kind === 'hq') { var nx = QSOFamous.nextIaru(); kv.push([Date.now() >= nx[0] ? _('本次') : _('下一次'), _('{0} UTC 起', [new Date(nx[0]).toISOString().slice(0, 16).replace('T', ' ')])]); }
       var m = f.more || {}, more = fameKv(m.kv) +
         (m.tl ? '<ul class="fame-tl">' + m.tl.map(function (x) { return '<li><time>' + esc(x[0]) + '</time>' + esc(x[1]) + '</li>'; }).join('') + '</ul>' : '') +
         (m.p || []).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
-        (f.mem ? '<p class="fame-mem">' + icon('i-book') + '部分内容据爱好者回忆，尚无公开档案佐证</p>' : '') +
-        '<p class="fame-src">资料：' + esc(f.src) + '</p>';
+        (f.mem ? '<p class="fame-mem">' + icon('i-book') + _('部分内容据爱好者回忆，尚无公开档案佐证</p>') : '') +
+        _('<p class="fame-src">资料：') + esc(f.src) + '</p>';
       html = '<div class="fame-h"><b>' + esc(f.title) + '</b>' + f.tags.map(function (t, i) { return '<span class="fame-tag' + (i ? '' : ' ' + FAME_TAG[f.kind]) + '">' + esc(t) + '</span>'; }).join('') + '</div>' +
         '<p class="fame-one">' + esc(f.one) + (rare ? ' ' + seen : '') + '</p>' + fameKv(kv) + fameWarn(chk && !chk.ok && chk.msg) +
-        (f.sat ? '<button type="button" class="link-btn" data-fame-sat="' + esc(f.sat) + '">按卫星通联填写（' + esc(f.sat) + '）</button>' : '') +
-        '<details class="fame-more"><summary>' + (f.kind === 'space' ? '更多频率与说明' : '历史与资料') + '</summary>' + more + '</details>';
+        (f.sat ? '<button type="button" class="link-btn" data-fame-sat="' + esc(f.sat) + _('">按卫星通联填写（') + esc(f.sat) + '）</button>' : '') +
+        '<details class="fame-more"><summary>' + (f.kind === 'space' ? _('更多频率与说明') : _('历史与资料')) + '</summary>' + more + '</details>';
       return '<div class="special-card fame" data-fame>' + icon(f.icon) + '<div>' + html + '</div></div>';
     }
-    return '<div class="special-card fame" data-fame>' + icon('i-flag') + '<div><div class="fame-h"><b>稀有 DXCC 实体</b><span class="fame-tag t-dx">稀有</span></div>' +
-      '<p class="fame-one">' + esc(r.country || rare.name) + '长期少有电台活动，通联机会难得。' + seen + '</p></div></div>';
+    return '<div class="special-card fame" data-fame>' + icon('i-flag') + _('<div><div class="fame-h"><b>稀有 DXCC 实体</b><span class="fame-tag t-dx">稀有</span></div>') +
+      '<p class="fame-one">' + esc(r.country || rare.name) + _('长期少有电台活动，通联机会难得。') + seen + '</p></div></div>';
   }
   // 改日期、时间后只更新卡片里的核对结果
   function refreshFameCard() {
@@ -6539,8 +6547,8 @@
     if (f) {
       out = '<span class="mini-tag fame ' + FAME_TAG[f.kind] + '" title="' + esc(f.title) + '">' + esc(f.badge) + '</span>';
       var c = QSOFamous.checkDate(f, q.ts);
-      if (c && !c.ok) out += '<span class="mini-tag bad" title="' + esc(c.msg) + '">待核实</span>';
-    } else if (fameRare(q.dxcc)) out = '<span class="mini-tag fame t-dx" title="稀有 DXCC 实体">稀有</span>';
+      if (c && !c.ok) out += '<span class="mini-tag bad" title="' + esc(c.msg) + _('">待核实</span>');
+    } else if (fameRare(q.dxcc)) out = _('<span class="mini-tag fame t-dx" title="稀有 DXCC 实体">稀有</span>');
     return out;
   }
 
@@ -6548,14 +6556,14 @@
   function satCardHtml(sat, F, mode) {
     var lin = sat.type === 'lin', md = F.satModes(sat);
     var rng = function (v) { return Array.isArray(v) ? fmtFreq(v[0]) + '–' + fmtFreq(v[1]) : fmtFreq(v); };
-    var up = rng(sat.up) + (lin ? (sat.inv ? ' LSB' : ' USB') : ' FM') + (sat.tone ? ' · 亚音 ' + sat.tone : '');
+    var up = rng(sat.up) + (lin ? (sat.inv ? ' LSB' : ' USB') : ' FM') + (sat.tone ? _(' · 亚音 {0}', [sat.tone]) : '');
     var down = rng(sat.down) + (lin ? ' USB' : ' FM');
     return '<div class="special-card fame sat-card">' + icon('i-sat') + '<div><div class="fame-h"><b>' + esc(sat.name) + '</b>' +
-      '<span class="fame-tag t-space">' + (lin ? '线性转发' + (sat.inv ? '（反相）' : '') : 'FM 中继') + '</span><span class="fame-tag">' + esc(sat.mode) + '</span>' +
-      '<span class="fame-tag ' + (sat.st === 'ok' ? 't-hist' : 't-dx') + '">' + (sat.st === 'ok' ? '正常' : '不稳定') + '</span></div>' +
-      fameKv([['上行', up], ['下行', down]]) + (sat.note ? '<p class="fame-one">' + esc(sat.note) + '</p>' : '') +
-      (mode && !md.ok(mode) ? '<p class="fame-warn">' + icon('i-alert') + '<span>' + esc(sat.name) + ' 通常用 ' + esc(md.text) + '，' + esc(mode) + ' 不常见，请确认</span></p>' : '') +
-      '<p class="special-lock">已按这颗卫星填好模式和' + (lin ? '通带中点' : '') + '频率，请按多普勒实际收发修改；用其他模式也可以照记。卫星状态变化快，以 AMSAT 状态页为准（' + esc(F.SATS_CHECKED) + ' 核对）。</p></div></div>';
+      '<span class="fame-tag t-space">' + (lin ? _('线性转发{0}', [sat.inv ? '（反相）' : '']) : _('FM 中继')) + '</span><span class="fame-tag">' + esc(sat.mode) + '</span>' +
+      '<span class="fame-tag ' + (sat.st === 'ok' ? 't-hist' : 't-dx') + '">' + (sat.st === 'ok' ? _('正常') : _('不稳定')) + '</span></div>' +
+      fameKv([[_('上行'), up], [_('下行'), down]]) + (sat.note ? '<p class="fame-one">' + esc(sat.note) + '</p>' : '') +
+      (mode && !md.ok(mode) ? '<p class="fame-warn">' + icon('i-alert') + '<span>' + esc(sat.name) + _(' 通常用 ') + esc(md.text) + '，' + esc(mode) + _(' 不常见，请确认</span></p>') : '') +
+      _('<p class="special-lock">已按这颗卫星填好模式和') + (lin ? _('通带中点') : '') + _('频率，请按多普勒实际收发修改；用其他模式也可以照记。卫星状态变化快，以 AMSAT 状态页为准（') + esc(F.SATS_CHECKED) + _(' 核对）。</p></div></div>');
   }
   function applySatellite() {
     var form = Log.form, els = form.elements, F = window.QSOFamous, slot = $('[data-satcard]', form);
@@ -6565,7 +6573,7 @@
       Log.satSt = null;
       if (prev) Object.keys(prev.filled).forEach(function (k) { if (els[k] && els[k].value === prev.filled[k]) els[k].value = ''; });
       slot.innerHTML = on && name && F.OLD_SATS.indexOf(name) >= 0
-        ? '<div class="special-card fame sat-card">' + icon('i-sat') + '<div><div class="fame-h"><b>' + esc(name) + '</b><span class="fame-tag">已失效</span></div><p class="fame-one">这颗卫星已不在 AMSAT 在用列表上，只用于补记旧通联。</p></div></div>' : '';
+        ? '<div class="special-card fame sat-card">' + icon('i-sat') + '<div><div class="fame-h"><b>' + esc(name) + _('</b><span class="fame-tag">已失效</span></div><p class="fame-one">这颗卫星已不在 AMSAT 在用列表上，只用于补记旧通联。</p></div></div>') : '';
       return;
     }
     var md = F.satModes(sat);
@@ -6597,11 +6605,11 @@
       var st = Log.satSt;
       if (!st) return;
       applySatellite();
-      if (!st.md.ok(E.mode.value)) toast(st.name + ' 通常用 ' + st.md.text + '，' + E.mode.value + ' 不常见，请确认', 'warn');
+      if (!st.md.ok(E.mode.value)) toast(_('{0} 通常用 {1}，{2} 不常见，请确认', [st.name, st.md.text, E.mode.value]), 'warn');
     });
     ['date', 'time'].forEach(function (k) { E[k].addEventListener('change', refreshFameCard); E[k].addEventListener('input', debounce(refreshFameCard, 300)); });
     form.addEventListener('click', function (e) {
-      if (Log.swlSt && e.target.closest('[data-seg="qso_type"] [data-v=""]')) { e.preventDefault(); e.stopPropagation(); toast('这个台只发不收，只能记为守听', 'warn'); }
+      if (Log.swlSt && e.target.closest('[data-seg="qso_type"] [data-v=""]')) { e.preventDefault(); e.stopPropagation(); toast(_('这个台只发不收，只能记为守听'), 'warn'); }
     }, true);
     $('#lookup').addEventListener('click', function (e) {
       var t;
@@ -6610,7 +6618,7 @@
         if (formState(form).via !== 'SAT') { var sb = $('[data-seg="via"] [data-v="SAT"]', form); if (sb) sb.click(); }
         form.elements.sat_name.value = t.getAttribute('data-fame-sat');
         applySatellite();
-        toast('已改为卫星通联：' + t.getAttribute('data-fame-sat'));
+        toast(_('已改为卫星通联：{0}', [t.getAttribute('data-fame-sat')]));
         return;
       }
       if (e.target.closest('[data-beacon-swl]')) {
@@ -6622,9 +6630,9 @@
         var fb = QSOCalc.beaconBand(els.freq.value) || QSOCalc.BEACON_BANDS.filter(function (b) { return b.band === els.band.value; })[0];
         if (fb) { els.freq.value = fmtFreq(fb.mhz); els.freq.dispatchEvent(new Event('input', { bubbles: true })); els.band.value = fb.band; }
         if (!els.grid.value) els.grid.value = bc.grid;
-        if (!/NCDXF/.test(els.comment.value)) els.comment.value = ('NCDXF/IARU 信标 ' + els.comment.value).trim();
+        if (!/NCDXF/.test(els.comment.value)) els.comment.value = (_('NCDXF/IARU 信标 {0}', [els.comment.value])).trim();
         applyState(form); refreshDupe();
-        toast('已改为守听；记下收听报告，备注里可写听到的最低功率档');
+        toast(_('已改为守听；记下收听报告，备注里可写听到的最低功率档'));
         return;
       }
       if ((t = e.target.closest('[data-br-move]'))) {
@@ -6635,7 +6643,7 @@
         if (hit) fillRepeater(form, hit);
         els2.call.value = ''; els2.call.dispatchEvent(new Event('input', { bubbles: true }));
         els2.call.focus();
-        toast(hit ? '已填入中继 ' + call + ' 的频率和亚音；请填对方呼号' : '已填入中继名称；请填对方呼号（频率、亚音按实际填）');
+        toast(hit ? _('已填入中继 {0} 的频率和亚音；请填对方呼号', [call]) : _('已填入中继名称；请填对方呼号（频率、亚音按实际填）'));
       }
     });
   }
@@ -6664,9 +6672,9 @@
     var follow = store('followRig') !== false;
     chip.hidden = false;
     chip.classList.toggle('off', !follow);
-    chip.title = follow ? '正在跟随电台频率与模式，点击暂停' : '已暂停跟随电台，点击恢复';
-    chip.innerHTML = '<i class="dot"></i><span class="src">' + esc(rig.source === 'rigctld' || rig.source === 'flrig' ? '电台' : rig.source) + '</span>' +
-      '<b>' + esc(Number(rig.freq).toFixed(rig.freq < 30 ? 3 : 4)) + '</b><span>' + esc(rig.mode || '') + '</span>' + (follow ? '' : '<em>已暂停</em>');
+    chip.title = follow ? _('正在跟随电台频率与模式，点击暂停') : _('已暂停跟随电台，点击恢复');
+    chip.innerHTML = '<i class="dot"></i><span class="src">' + esc(rig.source === 'rigctld' || rig.source === 'flrig' ? _('电台') : rig.source) + '</span>' +
+      '<b>' + esc(Number(rig.freq).toFixed(rig.freq < 30 ? 3 : 4)) + '</b><span>' + esc(rig.mode || '') + '</span>' + (follow ? '' : _('<em>已暂停</em>'));
     var key = rig.freq + '|' + rig.mode;
     if (!follow || key === Live.lastRig) return;
     Live.lastRig = key;                         // 电台没变化时不覆盖手动修改
@@ -6689,9 +6697,9 @@
       Live.link = r;
       if (!first && r.events.length) {
         var added = r.events.filter(function (e) { return e.status === 'added'; });
-        added.slice().reverse().forEach(function (e) { toast(e.source + ' 已记录 ' + e.call + ' ' + [e.band, e.mode].filter(Boolean).join(' ')); });
-        r.events.filter(function (e) { return e.status === 'duplicate'; }).forEach(function (e) { toast(e.call + ' 重复，已跳过', 'warn'); });
-        r.events.filter(function (e) { return e.status === 'error'; }).forEach(function (e) { toast('自动记录失败：' + (e.message || e.call), 'err'); });
+        added.slice().reverse().forEach(function (e) { toast(_('{0} 已记录 {1} {2}', [e.source, e.call, [e.band, e.mode].filter(Boolean).join(' ')])); });
+        r.events.filter(function (e) { return e.status === 'duplicate'; }).forEach(function (e) { toast(_('{0} 重复，已跳过', [e.call]), 'warn'); });
+        r.events.filter(function (e) { return e.status === 'error'; }).forEach(function (e) { toast(_('自动记录失败：{0}', [e.message || e.call]), 'err'); });
         if (added.length) { if (App.view === 'log') loadRecent(); if (App.view === 'book') loadBook(true); }
       }
       if (Log.form) applyRig(Log.live ? r.rig : null);
@@ -6703,7 +6711,7 @@
     return api('GET', '/api/linkage').then(function (r) { App.linkage = r; renderLinkage(); return r; });
   }
 
-  function agoText(sec) { return sec < 60 ? sec + ' 秒前' : sec < 3600 ? Math.round(sec / 60) + ' 分钟前' : Math.round(sec / 3600) + ' 小时前'; }
+  function agoText(sec) { return sec < 60 ? _('{0} 秒前', [sec]) : sec < 3600 ? _('{0} 分钟前', [Math.round(sec / 60)]) : _('{0} 小时前', [Math.round(sec / 3600)]); }
 
   function renderLinkage() {
     var L = App.linkage;
@@ -6714,30 +6722,30 @@
     wf.elements.skip_dupes.checked = w.skip_dupes !== false;
     wf.elements.allow.value = w.allow || '';
     var sel = wf.elements.profile;
-    sel.innerHTML = '<option value="">跟随第一个台站配置</option>' + (App.settings.profiles || []).map(function (p) {
+    sel.innerHTML = _('<option value="">跟随第一个台站配置</option>') + (App.settings.profiles || []).map(function (p) {
       return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>';
     }).join('');
     sel.value = w.profile || '';
     var stat;
-    if (!w.enabled) stat = lsn('idle', '未启用');
+    if (!w.enabled) stat = lsn('idle', _('未启用'));
     else if (st.error) stat = lsn('bad', esc(st.error));
-    else if (st.client && st.client.ago < 90) stat = lsn('live', '已连接 ' + esc(st.client.id) + (st.client.version ? ' ' + esc(st.client.version) : '') + '（' + esc(st.client.addr) + '，' + agoText(st.client.ago) + '）');
-    else stat = lsn('wait', '正在监听 UDP ' + st.port + '，等待 WSJT-X / JTDX 发来数据');
+    else if (st.client && st.client.ago < 90) stat = lsn('live', _('已连接 ') + esc(st.client.id) + (st.client.version ? ' ' + esc(st.client.version) : '') + '（' + esc(st.client.addr) + '，' + agoText(st.client.ago) + '）');
+    else stat = lsn('wait', _('正在监听 UDP {0}，等待 WSJT-X / JTDX 发来数据', [st.port]));
     $('#wsjtx-status').innerHTML = stat;
     $('#wsjtx-port').textContent = st.port;
     $('#wsjtx-events').innerHTML = st.events.length ? st.events.slice(0, 8).map(function (e) {
-      var t = { added: '已记录', duplicate: '重复跳过', error: '失败' }[e.status];
+      var t = { added: _('已记录'), duplicate: _('重复跳过'), error: _('失败') }[e.status];
       return '<li class="' + e.status + '"><span class="c">' + esc(e.call || '—') + '</span><span>' + esc([e.band, e.mode].filter(Boolean).join(' ')) + '</span><span class="s">' + t + '</span><span class="t">' + fmtLocal(new Date(e.at * 1000).toISOString()).slice(11) + '</span></li>';
-    }).join('') : '<li class="none">还没有自动记录</li>';
+    }).join('') : _('<li class="none">还没有自动记录</li>');
 
     cf.elements.enabled.checked = !!c.enabled;
     $$('[data-cat-type]', cf).forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-cat-type') === c.type)); });
     cf.elements.host.value = c.host || '';
     cf.elements.port.value = c.port || '';
     var cs = L.cat_status, rs;
-    if (!c.enabled) rs = lsn('idle', '未启用');
+    if (!c.enabled) rs = lsn('idle', _('未启用'));
     else if (cs.state) rs = lsn('live', esc(Number(cs.state.freq).toFixed(6)) + ' MHz · ' + esc(cs.state.mode || '—'));
-    else rs = cs.error ? lsn('bad', esc(cs.error)) : lsn('wait', '正在连接…');
+    else rs = cs.error ? lsn('bad', esc(cs.error)) : lsn('wait', _('正在连接…'));
     $('#cat-status').innerHTML = rs;
   }
 
@@ -6749,7 +6757,7 @@
       var err = $('.form-error', wf); err.textContent = '';
       api('PUT', '/api/linkage', { wsjtx: { enabled: wf.elements.enabled.checked, skip_dupes: wf.elements.skip_dupes.checked,
         profile: wf.elements.profile.value, allow: wf.elements.allow.value } }).then(function (r) {
-        App.linkage = r; renderLinkage(); toast('已保存 WSJT-X 设置'); pollLive();
+        App.linkage = r; renderLinkage(); toast(_('已保存 WSJT-X 设置')); pollLive();
       }, function (e2) { err.textContent = e2.message; });
     });
     function catData() {
@@ -6768,7 +6776,7 @@
       e.preventDefault();
       var err = $('.form-error', cf); err.textContent = '';
       api('PUT', '/api/linkage', { cat: catData() }).then(function (r) {
-        App.linkage = r; renderLinkage(); toast('已保存电台联动设置'); pollLive();
+        App.linkage = r; renderLinkage(); toast(_('已保存电台联动设置')); pollLive();
         setTimeout(loadLinkage, 2500);
       }, function (e2) { err.textContent = e2.message; });
     });
@@ -6776,7 +6784,7 @@
       var b = this, err = $('.form-error', cf); err.textContent = '';
       b.disabled = true;
       api('POST', '/api/linkage/test/cat', catData()).then(function (r) {
-        b.disabled = false; toast('连接成功：' + r.freq.toFixed(6) + ' MHz ' + (r.mode || ''));
+        b.disabled = false; toast(_('连接成功：{0} MHz {1}', [r.freq.toFixed(6), r.mode || '']));
       }, function (e2) { b.disabled = false; err.textContent = e2.message; });
     });
     document.addEventListener('click', function (e) {
@@ -6791,11 +6799,11 @@
   // ================================================================== 在线服务
   var Online = { cfg: null, cache: {} };
   var ONLINE_SPEC = [
-    { k: 'hamqth', desc: '免费呼号查询（需 HamQTH 账号）', fields: [['user', '用户名'], ['password', '密码']],
-      flags: [['auto', '输入呼号时自动查询']], test: true },
-    { k: 'eqsl', desc: '下载收件箱里的电子 QSL 确认', fields: [['user', '用户名'], ['password', '密码'], ['nickname', 'QTH 昵称（可选）']],
+    { k: 'hamqth', desc: _('免费呼号查询（需 HamQTH 账号）'), fields: [['user', _('用户名')], ['password', _('密码')]],
+      flags: [['auto', _('输入呼号时自动查询')]], test: true },
+    { k: 'eqsl', desc: _('下载收件箱里的电子 QSL 确认'), fields: [['user', _('用户名')], ['password', _('密码')], ['nickname', _('QTH 昵称（可选）')]],
       sync: true, test: true },
-    { k: 'lotw', desc: '下载 LoTW 确认（上传仍用 TQSL）', fields: [['user', '用户名'], ['password', '密码']],
+    { k: 'lotw', desc: _('下载 LoTW 确认（上传仍用 TQSL）'), fields: [['user', _('用户名')], ['password', _('密码')]],
       sync: true, test: true }
   ];
 
@@ -6816,23 +6824,23 @@
     if (!box || !Online.cfg) return;
     box.innerHTML = ONLINE_SPEC.map(function (sp) {
       var c = Online.cfg[sp.k] || {}, on = !!c.enabled;
-      var last = c.last_sync ? '上次同步 ' + fmtLocal(c.last_sync) + (c.last_result ? ' · 新确认 ' + c.last_result.updated + ' 条' : '') : (sp.sync ? '尚未同步' : '');
+      var last = c.last_sync ? _('上次同步 {0}{1}', [fmtLocal(c.last_sync), c.last_result ? ' · 新确认 ' + c.last_result.updated + ' 条' : '']) : (sp.sync ? _('尚未同步') : '');
       return '<section class="svc' + (on ? ' on' : '') + '" data-svc="' + sp.k + '">' +
         '<header class="svc-head"><div><h3>' + esc(c.label || sp.k) + '</h3><p>' + esc(sp.desc) + '</p></div>' +
-        '<label class="switch"><input type="checkbox" data-o="enabled"' + (on ? ' checked' : '') + ' aria-label="启用 ' + esc(c.label || sp.k) + '"><span class="switch-ui"></span></label></header>' +
+        '<label class="switch"><input type="checkbox" data-o="enabled"' + (on ? ' checked' : '') + _(' aria-label="启用 ') + esc(c.label || sp.k) + '"><span class="switch-ui"></span></label></header>' +
         '<div class="svc-body">' + sp.fields.map(function (f) {
           var secret = f[0] === 'password', has = secret && c.has_password;
-          return '<label class="field"><span class="field-label">' + f[1] + (has ? '<span class="saved-chip">已保存</span>' : '') + '</span>' +
+          return '<label class="field"><span class="field-label">' + f[1] + (has ? _('<span class="saved-chip">已保存</span>') : '') + '</span>' +
             '<input class="input' + (secret ? '' : ' mono') + '" data-o="' + f[0] + '" type="' + (secret ? 'password' : 'text') + '" maxlength="' + (secret ? 100 : 60) + '"' +
             ' autocomplete="' + (secret ? 'new-password' : 'off') + '" spellcheck="false" autocapitalize="off"' +
-            (secret ? ' placeholder="' + (has ? '留空则不修改' : '') + '"' : ' value="' + esc(c[f[0]] || '') + '"') + '></label>';
+            (secret ? ' placeholder="' + (has ? _('留空则不修改') : '') + '"' : ' value="' + esc(c[f[0]] || '') + '"') + '></label>';
         }).join('') +
         (sp.flags || []).map(function (f) {
           return '<label class="switch"><input type="checkbox" data-o="' + f[0] + '"' + (c[f[0]] !== false ? ' checked' : '') + '><span class="switch-ui"></span><span>' + f[1] + '</span></label>';
         }).join('') + '</div>' +
         '<footer class="svc-foot"><span class="svc-last">' + esc(last) + '</span><div class="btn-row">' +
-        (sp.test ? '<button type="button" class="btn btn-ghost btn-sm" data-online-test="' + sp.k + '"' + (c.has_password ? '' : ' disabled title="先保存用户名和密码"') + '>测试</button>' : '') +
-        (sp.sync ? '<button type="button" class="btn btn-ghost btn-sm" data-online-sync="' + sp.k + '"' + (on ? '' : ' disabled title="先启用并保存"') + '>' + icon('i-down') + '同步确认</button>' : '') +
+        (sp.test ? '<button type="button" class="btn btn-ghost btn-sm" data-online-test="' + sp.k + '"' + (c.has_password ? '' : _(' disabled title="先保存用户名和密码"')) + _('>测试</button>') : '') +
+        (sp.sync ? '<button type="button" class="btn btn-ghost btn-sm" data-online-sync="' + sp.k + '"' + (on ? '' : _(' disabled title="先启用并保存"')) + '>' + icon('i-down') + _('同步确认</button>') : '') +
         '</div></footer></section>';
     }).join('');
     $$('[data-o="enabled"]', box).forEach(function (cb) {
@@ -6859,7 +6867,7 @@
       var err = $('.form-error', form);
       err.textContent = '';
       api('PUT', '/api/online', readOnline()).then(function (c) {
-        Online.cfg = c; Online.cache = {}; renderOnline(); toast('已保存在线服务设置');
+        Online.cfg = c; Online.cache = {}; renderOnline(); toast(_('已保存在线服务设置'));
       }, function (e2) { err.textContent = e2.message; });
     });
     form.addEventListener('click', function (e) {
@@ -6868,7 +6876,7 @@
       var btn = t || sy, svc = btn.getAttribute(t ? 'data-online-test' : 'data-online-sync');
       var label = (Online.cfg[svc] || {}).label || svc, text = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = t ? '测试中…' : '同步中…';
+      btn.innerHTML = t ? _('测试中…') : _('同步中…');
       var done = function () { btn.disabled = false; btn.innerHTML = text; };
       if (t) {
         api('POST', '/api/online/test/' + svc).then(function (r) { done(); toast(r.message); }, function (e2) { done(); toast(e2.message, 'err'); });
@@ -6877,11 +6885,11 @@
       api('POST', '/api/online/sync/' + svc).then(function (r) {
         var box = $('#sync-result');
         box.hidden = false;
-        box.innerHTML = '<strong>' + esc(label) + '</strong>' + (r.since ? '（' + esc(r.since) + ' 以来）' : '（全部）') +
-          '：下载 <strong>' + r.total + '</strong> 条确认，匹配 <strong>' + r.matched + '</strong>，新确认 <strong>' + r.updated +
-          '</strong>，此前已确认 ' + r.already + '，未匹配 ' + (r.unmatched_count || 0) +
-          (r.unmatched.length ? '<details><summary>查看未匹配</summary><ul>' + r.unmatched.map(function (u) { return '<li>' + esc(u) + '</li>'; }).join('') + '</ul></details>' : '');
-        toast(label + ' 同步完成：新确认 ' + r.updated + ' 条');
+        box.innerHTML = '<strong>' + esc(label) + '</strong>' + (r.since ? _('（{0} 以来）', [esc(r.since)]) : _('（全部）')) +
+          _('：下载 <strong>') + r.total + _('</strong> 条确认，匹配 <strong>') + r.matched + _('</strong>，新确认 <strong>') + r.updated +
+          _('</strong>，此前已确认 ') + r.already + _('，未匹配 ') + (r.unmatched_count || 0) +
+          (r.unmatched.length ? _('<details><summary>查看未匹配</summary><ul>') + r.unmatched.map(function (u) { return '<li>' + esc(u) + '</li>'; }).join('') + '</ul></details>' : '');
+        toast(_('{0} 同步完成：新确认 {1} 条', [label, r.updated]));
         loadOnline();
       }, function (e2) { done(); toast(e2.message, 'err'); });
     });
@@ -6911,7 +6919,7 @@
   function renderCallbook(r) {
     var el = $('#callbook'), els = Log.form.elements;
     if (!el) return;
-    if (!r.found) { el.innerHTML = '<p class="cb-none">HamQTH 未收录 ' + esc(r.call) + '</p>'; return; }
+    if (!r.found) { el.innerHTML = _('<p class="cb-none">HamQTH 未收录 ') + esc(r.call) + '</p>'; return; }
     var d = r.data, filled = [];
     var cn = /^中国/.test(Log.lookup.country || '') || /^中国/.test(d.country || '');
     var fill = { name: d.name, grid: d.grid, qsl_via: d.qsl_via };
@@ -6926,18 +6934,18 @@
     var tags = [];
     if (d.lotw) tags.push('LoTW');
     if (d.eqsl) tags.push('eQSL');
-    if (d.qsl_bureau) tags.push('卡片局');
-    if (d.qsl_direct) tags.push('直邮');
-    el.innerHTML = '<div class="cb-head"><span class="cb-src">HamQTH' + (r.cached ? ' · 缓存' : '') + '</span>' +
+    if (d.qsl_bureau) tags.push(_('卡片局'));
+    if (d.qsl_direct) tags.push(_('直邮'));
+    el.innerHTML = '<div class="cb-head"><span class="cb-src">HamQTH' + (r.cached ? _(' · 缓存') : '') + '</span>' +
       (tags.length ? '<span class="cb-tags">' + tags.map(function (t) { return '<i>' + esc(t) + '</i>'; }).join('') + '</span>' : '') + '</div>' +
       '<dl class="cb-facts">' +
-      (d.name ? '<dt>姓名</dt><dd>' + esc(d.name) + (d.nick && d.nick !== d.name ? ' <span class="cb-nick">(' + esc(d.nick) + ')</span>' : '') + '</dd>' : '') +
+      (d.name ? _('<dt>姓名</dt><dd>') + esc(d.name) + (d.nick && d.nick !== d.name ? ' <span class="cb-nick">(' + esc(d.nick) + ')</span>' : '') + '</dd>' : '') +
       (d.qth ? '<dt>QTH</dt><dd>' + esc(d.qth) + '</dd>' : '') +
-      (d.grid ? '<dt>网格</dt><dd class="mono">' + esc(d.grid) + '</dd>' : '') +
-      (d.qsl_via ? '<dt>QSL 经由</dt><dd class="mono">' + esc(d.qsl_via) + '</dd>' : '') +
+      (d.grid ? _('<dt>网格</dt><dd class="mono">') + esc(d.grid) + '</dd>' : '') +
+      (d.qsl_via ? _('<dt>QSL 经由</dt><dd class="mono">') + esc(d.qsl_via) + '</dd>' : '') +
       (d.iota ? '<dt>IOTA</dt><dd class="mono">' + esc(d.iota) + '</dd>' : '') +
-      '</dl>' + (filled.length ? '<p class="prefill-note">已从 HamQTH 填入空白的' + filled.map(function (k) {
-        return { name: '姓名', grid: '网格', qsl_via: 'QSL 经由', city: '城市' }[k];
+      '</dl>' + (filled.length ? _('<p class="prefill-note">已从 HamQTH 填入空白的') + filled.map(function (k) {
+        return { name: _('姓名'), grid: _('网格'), qsl_via: _('QSL 经由'), city: '城市' }[k];
       }).join('、') + '</p>' : '');
   }
 
@@ -6948,8 +6956,8 @@
     file.addEventListener('change', function () {
       var f = file.files[0]; file.value = '';
       if (!f) return;
-      if (f.size > 2 * 1024 * 1024 * 1024) { toast('备份文件过大（上限 2 GB）', 'err'); return; }
-      ask('从备份恢复？', '将用“' + f.name + '”替换当前全部记录和设置' + (/\.zip$/i.test(f.name) ? '以及图片库' : '') + '。当前数据会先另存到 data/backups/。恢复后可能需要用备份里的密码重新登录。', '恢复', true).then(function (ok) {
+      if (f.size > 2 * 1024 * 1024 * 1024) { toast(_('备份文件过大（上限 2 GB）'), 'err'); return; }
+      ask(_('从备份恢复？'), _('将用“{0}”替换当前全部记录和设置{1}。当前数据会先另存到 data/backups/。恢复后可能需要用备份里的密码重新登录。', [f.name, /\.zip$/i.test(f.name) ? '以及图片库' : '']), _('恢复'), true).then(function (ok) {
         if (!ok) return;
         var prog = $('#restore-progress'), bar = $('i', prog), xhr = new XMLHttpRequest();
         prog.hidden = false; bar.style.width = '0%';
@@ -6960,11 +6968,11 @@
         xhr.onload = function () {
           prog.hidden = true;
           var r = {}; try { r = JSON.parse(xhr.responseText); } catch (e) { /* ignore */ }
-          if (xhr.status !== 200) { toast(r.error || '恢复失败（' + xhr.status + '）', 'err'); return; }
-          toast('已恢复 ' + r.qsos + ' 条记录' + (r.images ? '和图片库' : '') + '，原数据已另存为 ' + r.saved_as + '。请用备份里的密码重新登录');
+          if (xhr.status !== 200) { toast(r.error || _('恢复失败（{0}）', [xhr.status]), 'err'); return; }
+          toast(_('已恢复 {0} 条记录{1}，原数据已另存为 {2}。请用备份里的密码重新登录', [r.qsos, r.images ? '和图片库' : '', r.saved_as]));
           setTimeout(function () { location.reload(); }, 2600);
         };
-        xhr.onerror = function () { prog.hidden = true; toast('上传失败，请检查网络', 'err'); };
+        xhr.onerror = function () { prog.hidden = true; toast(_('上传失败，请检查网络'), 'err'); };
         xhr.send(f);
       });
     });
@@ -6978,7 +6986,7 @@
     var day = utcParts().date, muted = store('sysWarnMute') || {};
     box.innerHTML = (list || []).filter(function (w) { return w.level === 'err' || muted[w.key] !== day; }).map(function (w) {
       return '<div class="clock-warn' + (w.level === 'err' ? ' is-err' : '') + '" role="alert">' + icon('i-alert') + '<span>' + esc(w.text) + '</span>' +
-        (w.level === 'err' ? '' : '<button type="button" class="link-btn" data-warn-mute="' + esc(w.key) + '">今天不再提示</button>') + '</div>';
+        (w.level === 'err' ? '' : '<button type="button" class="link-btn" data-warn-mute="' + esc(w.key) + _('">今天不再提示</button>')) + '</div>';
     }).join('');
     $$('[data-warn-mute]', box).forEach(function (b) {
       b.addEventListener('click', function () { var m = store('sysWarnMute') || {}; m[b.getAttribute('data-warn-mute')] = day; store('sysWarnMute', m); b.parentNode.remove(); });
@@ -6992,9 +7000,9 @@
     return (n / 1073741824).toFixed(1) + ' GB';
   }
   function fmtDur(s) {
-    if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' 分钟';
-    if (s < 86400) return (s / 3600).toFixed(1) + ' 小时';
-    return Math.floor(s / 86400) + ' 天 ' + Math.round((s % 86400) / 3600) + ' 小时';
+    if (s < 3600) return _('{0} 分钟', [Math.max(1, Math.round(s / 60))]);
+    if (s < 86400) return _('{0} 小时', [(s / 3600).toFixed(1)]);
+    return _('{0} 天 {1} 小时', [Math.floor(s / 86400), Math.round((s % 86400) / 3600)]);
   }
   function fmtEpoch(t) { return t ? new Date(t * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '—'; }
   function loadAbout() {
@@ -7006,33 +7014,33 @@
   }
   function renderAbout(a, clientNow) {
     var R = a.runtime, D = a.db, M = a.memory, P = a.power, S = a.security, B = a.backup;
-    $('#about-sub').textContent = 'QSO Log · 版本 ' + a.version;
+    $('#about-sub').textContent = _('QSO Log · 版本 {0}', [a.version]);
     var chk = P.check || {}, sup = P.supply, disk = P.disk;
     var lowDisk = disk && disk.free < P.low_disk;
     var pState = !chk.ok ? 'err' : (sup && (sup.now || sup.since_boot)) || lowDisk ? 'warn' : 'ok';
-    var pLabel = { ok: '正常', warn: '需要注意', err: '发现问题' }[pState];
+    var pLabel = { ok: _('正常'), warn: _('需要注意'), err: _('发现问题') }[pState];
     var pLines = [];
-    pLines.push('WAL 日志 · 每次保存立即写入（' + P.synchronous + '）');
-    pLines.push(chk.ok ? '启动' + (chk.kind === 'full' ? '完整' : '快速') + '自检通过' + (chk.ms != null ? '（' + chk.ms + ' ms）' : '') : '自检发现问题：' + (chk.detail || '').slice(0, 60));
-    if (P.unclean) pLines.push('本次启动前检测到异常关机（可能是断电），数据已检查');
-    else if (P.events && P.events.length) pLines.push('最近一次异常关机：' + fmtEpoch(P.events[0].at));
-    else pLines.push('上次为正常关机');
-    var supply = !sup ? '' : sup.now ? '正在欠压！请检查电源' : sup.since_boot ? '开机以来出现过欠压，建议更换电源' : '供电正常，未检测到欠压';
-    var drift = Math.round(a.now - clientNow), driftText = Math.abs(drift) < 120 ? '与这台设备一致' : '比这台设备' + (drift > 0 ? '快 ' : '慢 ') + fmtDur(Math.abs(drift));
-    var host = [R.model, R.cpus ? R.cpus + ' 核' : '', R.docker ? 'Docker · ' + R.os : R.os].filter(Boolean).join(' · ');
+    pLines.push(_('WAL 日志 · 每次保存立即写入（{0}）', [P.synchronous]));
+    pLines.push(chk.ok ? _('启动{0}自检通过{1}', [chk.kind === 'full' ? '完整' : '快速', chk.ms != null ? '（' + chk.ms + ' ms）' : '']) : _('自检发现问题：{0}', [(chk.detail || '').slice(0, 60)]));
+    if (P.unclean) pLines.push(_('本次启动前检测到异常关机（可能是断电），数据已检查'));
+    else if (P.events && P.events.length) pLines.push(_('最近一次异常关机：{0}', [fmtEpoch(P.events[0].at)]));
+    else pLines.push(_('上次为正常关机'));
+    var supply = !sup ? '' : sup.now ? _('正在欠压！请检查电源') : sup.since_boot ? _('开机以来出现过欠压，建议更换电源') : _('供电正常，未检测到欠压');
+    var drift = Math.round(a.now - clientNow), driftText = Math.abs(drift) < 120 ? _('与这台设备一致') : _('比这台设备{0}{1}', [drift > 0 ? '快 ' : '慢 ', fmtDur(Math.abs(drift))]);
+    var host = [R.model, R.cpus ? _('{0} 核', [R.cpus]) : '', R.docker ? 'Docker · ' + R.os : R.os].filter(Boolean).join(' · ');
     var cells = [
-      ['已运行', fmtDur(a.now - a.started), '自 ' + fmtEpoch(a.started)],
-      ['运行环境', 'Python ' + R.python + ' · ' + R.arch, host],
-      ['数据库', fmtBytes(D.size + D.wal), 'SQLite ' + D.sqlite + (D.wal ? ' · 日志 ' + fmtBytes(D.wal) : '')],
-      ['数据量', D.qsos.toLocaleString() + ' 条通联', (D.swl ? '守听 ' + D.swl + ' · ' : '') + D.calls.toLocaleString() + ' 个呼号 · ' + D.images + ' 张图片' + (D.images ? '（' + fmtBytes(D.image_bytes) + '）' : '')],
-      ['内存', fmtBytes(M.rss), (M.limit ? '上限 ' + fmtBytes(M.limit) + ' · ' : '') + '主机共 ' + fmtBytes(M.host_total) + (M.host_available ? '，可用 ' + fmtBytes(M.host_available) : '')],
-      ['数据库结构', '第 ' + D.schema + ' 版', (D.schema >= D.schema_latest ? '已是最新' : '待升级') + ' · 升级前自动备份'],
-      ['断电保护', '<span class="about-pill ' + pState + '">' + icon(pState === 'ok' ? 'i-check' : 'i-alert') + pLabel + '</span>', pLines.join('<br>'), true],
-      ['服务器时间', fmtEpoch(a.now).replace(' UTC', '') + ' UTC', driftText + ' · 记录以这台设备的时间为准'],
-      ['安全', (S.https ? 'HTTPS' : 'HTTP（未加密）') + ' · 登录保护', '登录有效 ' + S.cookie_days + ' 天 · ' + S.login_limit + ' · 当前 ' + D.sessions + ' 个登录<br>单次上传 ≤ ' + fmtBytes(S.max_upload) + (S.allowed_hosts.length ? ' · 允许域名 ' + esc(S.allowed_hosts.join('、')) : ''), true],
-      ['最近备份', B.latest ? B.latest.time + ' UTC' : '还没有', '共 ' + B.count + ' 份，保留 ' + B.keep + ' 份 · 每天自动备份<br>完整备份（含图片）请在“数据”页下载', true],
-      ['存储空间', disk ? fmtBytes(disk.free) + ' 可用' : '—', disk ? '共 ' + fmtBytes(disk.total) + (lowDisk ? ' · <b class="bad-text">空间不足</b>' : ' · 充足') : '', true],
-      ['硬件', R.temp != null ? 'CPU ' + R.temp + ' °C' : '—', [esc(supply), R.temp != null ? (R.temp >= 80 ? '温度过高，会降频' : R.temp >= 70 ? '温度偏高，建议加散热' : '温度正常') : ''].filter(Boolean).join(' · ') || '这台设备没有提供温度与供电信息', true]
+      [_('已运行'), fmtDur(a.now - a.started), _('自 {0}', [fmtEpoch(a.started)])],
+      [_('运行环境'), 'Python ' + R.python + ' · ' + R.arch, host],
+      [_('数据库'), fmtBytes(D.size + D.wal), 'SQLite ' + D.sqlite + (D.wal ? _(' · 日志 {0}', [fmtBytes(D.wal)]) : '')],
+      [_('数据量'), _('{0} 条通联', [D.qsos.toLocaleString()]), (D.swl ? _('守听 {0} · ', [D.swl]) : '') + D.calls.toLocaleString() + _(' 个呼号 · ') + D.images + _(' 张图片') + (D.images ? '（' + fmtBytes(D.image_bytes) + '）' : '')],
+      [_('内存'), fmtBytes(M.rss), _('{0}主机共 {1}{2}', [M.limit ? '上限 ' + fmtBytes(M.limit) + ' · ' : '', fmtBytes(M.host_total), M.host_available ? '，可用 ' + fmtBytes(M.host_available) : ''])],
+      [_('数据库结构'), _('第 {0} 版', [D.schema]), _('{0} · 升级前自动备份', [D.schema >= D.schema_latest ? '已是最新' : '待升级'])],
+      [_('断电保护'), '<span class="about-pill ' + pState + '">' + icon(pState === 'ok' ? 'i-check' : 'i-alert') + pLabel + '</span>', pLines.join('<br>'), true],
+      [_('服务器时间'), fmtEpoch(a.now).replace(' UTC', '') + ' UTC', _('{0} · 记录以这台设备的时间为准', [driftText])],
+      [_('安全'), _('{0} · 登录保护', [S.https ? 'HTTPS' : 'HTTP（未加密）']), _('登录有效 ') + S.cookie_days + _(' 天 · ') + S.login_limit + _(' · 当前 ') + D.sessions + _(' 个登录<br>单次上传 ≤ ') + fmtBytes(S.max_upload) + (S.allowed_hosts.length ? _(' · 允许域名 {0}', [esc(S.allowed_hosts.join('、'))]) : ''), true],
+      [_('最近备份'), B.latest ? B.latest.time + ' UTC' : _('还没有'), _('共 ') + B.count + _(' 份，保留 ') + B.keep + _(' 份 · 每天自动备份<br>完整备份（含图片）请在“数据”页下载'), true],
+      [_('存储空间'), disk ? _('{0} 可用', [fmtBytes(disk.free)]) : '—', disk ? _('共 {0}{1}', [fmtBytes(disk.total), lowDisk ? ' · <b class="bad-text">空间不足</b>' : ' · 充足']) : '', true],
+      [_('硬件'), R.temp != null ? 'CPU ' + R.temp + ' °C' : '—', [esc(supply), R.temp != null ? (R.temp >= 80 ? _('温度过高，会降频') : R.temp >= 70 ? _('温度偏高，建议加散热') : _('温度正常')) : ''].filter(Boolean).join(' · ') || _('这台设备没有提供温度与供电信息'), true]
     ];
     $('#about-grid').innerHTML = cells.map(function (c) {
       var isHtml = c[3], val = c[0] === '断电保护' ? c[1] : esc(c[1]);
@@ -7046,12 +7054,12 @@
   function mcpUrl(sse) { return location.origin + (sse ? '/mcp/sse' : '/mcp'); }
   function fmtDay(t) { return t ? new Date(t * 1000).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '-') : ''; }
   function fmtAgo(t) {
-    if (!t) return '从未使用';
+    if (!t) return _('从未使用');
     var s = Date.now() / 1000 - t;
-    if (s < 60) return '刚刚';
-    if (s < 3600) return Math.floor(s / 60) + ' 分钟前';
-    if (s < 86400) return Math.floor(s / 3600) + ' 小时前';
-    if (s < 86400 * 30) return Math.floor(s / 86400) + ' 天前';
+    if (s < 60) return _('刚刚');
+    if (s < 3600) return _('{0} 分钟前', [Math.floor(s / 60)]);
+    if (s < 86400) return _('{0} 小时前', [Math.floor(s / 3600)]);
+    if (s < 86400 * 30) return _('{0} 天前', [Math.floor(s / 86400)]);
     return fmtDay(t);
   }
   function loadMcp() {
@@ -7061,75 +7069,75 @@
   function renderMcpKeys() {
     var keys = Mcp.data.keys, box = $('#mcp-keys');
     if (!keys.length) {
-      box.innerHTML = '<div class="mcp-empty">' + icon('i-link') + '<p>还没有密钥。点右上角“生成新密钥”，再按下面的指南把它填进 AI 客户端。</p></div>';
+      box.innerHTML = '<div class="mcp-empty">' + icon('i-link') + _('<p>还没有密钥。点右上角“生成新密钥”，再按下面的指南把它填进 AI 客户端。</p></div>');
       return;
     }
-    box.innerHTML = '<table class="mcp-table"><thead><tr><th>名称</th><th>权限</th><th>到期</th><th>最近使用</th><th>状态</th><th><span class="sr-only">操作</span></th></tr></thead><tbody>' +
+    box.innerHTML = _('<table class="mcp-table"><thead><tr><th>名称</th><th>权限</th><th>到期</th><th>最近使用</th><th>状态</th><th><span class="sr-only">操作</span></th></tr></thead><tbody>') +
       keys.map(function (k) {
         return '<tr><td><b>' + esc(k.name) + '</b><code>' + esc(k.prefix) + '…</code></td>' +
-          '<td><span class="mcp-chip ' + (k.scope === 'write' ? 'w' : 'r') + '">' + (k.scope === 'write' ? '读写' : '只读') + '</span></td>' +
-          '<td>' + (k.expires ? esc(fmtDay(k.expires)) : '永不过期') + '</td>' +
-          '<td>' + esc(fmtAgo(k.last_used)) + (k.last_used && k.last_ip ? '<small>' + esc(k.last_ip) + ' · 共 ' + k.uses + ' 次</small>' : '') + '</td>' +
-          '<td><span class="mcp-state ' + k.status + '">' + (k.status === 'active' ? '有效' : '已过期') + '</span></td>' +
-          '<td class="mcp-act"><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-mcp-revoke="' + k.id + '">吊销</button></td></tr>';
+          '<td><span class="mcp-chip ' + (k.scope === 'write' ? 'w' : 'r') + '">' + (k.scope === 'write' ? _('读写') : _('只读')) + '</span></td>' +
+          '<td>' + (k.expires ? esc(fmtDay(k.expires)) : _('永不过期')) + '</td>' +
+          '<td>' + esc(fmtAgo(k.last_used)) + (k.last_used && k.last_ip ? '<small>' + esc(k.last_ip) + _(' · 共 ') + k.uses + _(' 次</small>') : '') + '</td>' +
+          '<td><span class="mcp-state ' + k.status + '">' + (k.status === 'active' ? _('有效') : _('已过期')) + '</span></td>' +
+          '<td class="mcp-act"><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-mcp-revoke="' + k.id + _('">吊销</button></td></tr>');
       }).join('') + '</tbody></table>';
   }
   function mcpSnippet(client, key) {
     var k = key || MCP_KEY_PH, url = mcpUrl(), hdr = { Authorization: 'Bearer ' + k };
     var J = function (o) { return JSON.stringify(o, null, 2); };
     switch (client) {
-      case 'claude': return { label: '命令行', code: 'claude mcp add --transport http qso-log ' + url + ' \\\n  --header "Authorization: Bearer ' + k + '"',
-        notes: ['在终端里运行。加上 <code>--scope user</code> 对所有项目生效。', '运行 <code>claude mcp list</code> 可以看到 qso-log 已连接。'] };
+      case 'claude': return { label: _('命令行'), code: 'claude mcp add --transport http qso-log ' + url + ' \\\n  --header "Authorization: Bearer ' + k + '"',
+        notes: [_('在终端里运行。加上 <code>--scope user</code> 对所有项目生效。'), _('运行 <code>claude mcp list</code> 可以看到 qso-log 已连接。')] };
       case 'codex': return { label: '~/.codex/config.toml', code: '[mcp_servers.qso-log]\nurl = "' + url + '"\nhttp_headers = { "Authorization" = "Bearer ' + k + '" }',
-        notes: ['需要支持 Streamable HTTP 的较新版本 Codex。'] };
+        notes: [_('需要支持 Streamable HTTP 的较新版本 Codex。')] };
       case 'cursor': return { label: '~/.cursor/mcp.json', code: J({ mcpServers: { 'qso-log': { url: url, headers: hdr } } }),
-        notes: ['也可以放在项目目录的 <code>.cursor/mcp.json</code> 里，只对这个项目生效。'] };
+        notes: [_('也可以放在项目目录的 <code>.cursor/mcp.json</code> 里，只对这个项目生效。')] };
       case 'vscode': return { label: '.vscode/mcp.json', code: J({ servers: { 'qso-log': { type: 'http', url: url, headers: hdr } } }),
-        notes: ['在 Copilot Chat 的 Agent 模式下使用。'] };
-      case 'cherry': return { label: '在设置里填写', code: '类型：可流式传输的 HTTP（streamableHttp）\nURL：' + url + '\n请求头：Authorization=Bearer ' + k,
-        notes: ['Cherry Studio：设置 → MCP 服务器 → 添加服务器，按上面三项填写，保存后启用。'] };
-      case 'sse': return { label: 'mcpServers 格式', code: J({ mcpServers: { 'qso-log': { type: 'sse', url: mcpUrl(true), headers: hdr } } }),
-        notes: ['仅用于不支持 Streamable HTTP 的旧客户端；客户端向 <code>' + esc(location.origin) + '/mcp/messages</code> 发送消息。'] };
-      default: return { label: 'mcpServers 格式', code: J({ mcpServers: { 'qso-log': { type: 'http', url: url, headers: hdr } } }),
-        notes: ['适用于大多数支持 mcpServers 配置的客户端。有的客户端把 type 写作 <code>streamableHttp</code> 或 <code>streamable-http</code>。'] };
+        notes: [_('在 Copilot Chat 的 Agent 模式下使用。')] };
+      case 'cherry': return { label: _('在设置里填写'), code: _('类型：可流式传输的 HTTP（streamableHttp）\nURL：') + url + _('\n请求头：Authorization=Bearer ') + k,
+        notes: [_('Cherry Studio：设置 → MCP 服务器 → 添加服务器，按上面三项填写，保存后启用。')] };
+      case 'sse': return { label: _('mcpServers 格式'), code: J({ mcpServers: { 'qso-log': { type: 'sse', url: mcpUrl(true), headers: hdr } } }),
+        notes: [_('仅用于不支持 Streamable HTTP 的旧客户端；客户端向 <code>') + esc(location.origin) + _('/mcp/messages</code> 发送消息。')] };
+      default: return { label: _('mcpServers 格式'), code: J({ mcpServers: { 'qso-log': { type: 'http', url: url, headers: hdr } } }),
+        notes: [_('适用于大多数支持 mcpServers 配置的客户端。有的客户端把 type 写作 <code>streamableHttp</code> 或 <code>streamable-http</code>。')] };
     }
   }
-  var MCP_CLIENTS = [['json', '通用 JSON'], ['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['vscode', 'VS Code'], ['cherry', 'Cherry Studio'], ['sse', 'SSE（旧版）']];
+  var MCP_CLIENTS = [['json', _('通用 JSON')], ['claude', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['vscode', 'VS Code'], ['cherry', 'Cherry Studio'], ['sse', _('SSE（旧版）')]];
   function codeBlock(label, code) {
-    return '<div class="code-block"><div class="code-head"><span>' + esc(label) + '</span><button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(code) + '">' + icon('i-copy') + '复制</button></div><pre>' + esc(code) + '</pre></div>';
+    return '<div class="code-block"><div class="code-head"><span>' + esc(label) + '</span><button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(code) + '">' + icon('i-copy') + _('复制</button></div><pre>') + esc(code) + '</pre></div>';
   }
   function renderMcpGuide() {
     var box = $('#mcp-guide'), t = Mcp.guide;
     $$('[data-mg]').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-mg') === t)); });
     var tools = (Mcp.data && Mcp.data.tools) || [];
-    $('[data-mg="tools"]').textContent = '工具列表（' + (tools.length || 13) + '）';
+    $('[data-mg="tools"]').textContent = _('工具列表（{0}）', [tools.length || 13]);
     if (t === 'tools') {
-      box.innerHTML = '<p class="muted mcp-lead">只读密钥只能使用查询类工具；读写密钥还可以新增、修改和删除通联记录。</p><div class="mcp-tools">' + tools.map(function (x) {
+      box.innerHTML = _('<p class="muted mcp-lead">只读密钥只能使用查询类工具；读写密钥还可以新增、修改和删除通联记录。</p><div class="mcp-tools">') + tools.map(function (x) {
         return '<div class="mcp-tool"><div class="mcp-tool-h"><code>' + esc(x.name) + '</code><b>' + esc(x.title) + '</b><span class="mcp-chip ' + (x.scope === 'write' ? 'w' : 'r') + '">' +
-          (x.scope === 'write' ? (x.destructive ? '读写 · 会删除' : '读写') : '只读') + '</span></div><p>' + esc(x.description) + '</p></div>';
+          (x.scope === 'write' ? (x.destructive ? _('读写 · 会删除') : _('读写')) : _('只读')) + '</span></div><p>' + esc(x.description) + '</p></div>';
       }).join('') + '</div>';
       return;
     }
     if (t === 'examples') {
       var ex = [
-        ['查询', ['JA1ABC 以前和我联络过吗？用过哪些波段？', '我上个月一共通联了多少个国家？哪个波段最多？', '中国 34 个省份里，我还差哪几个没通联？', '列出 11 月所有还没收到确认的 FT8 通联。']],
-        ['计算与检查', ['从我家到 PM95 有多远？天线该朝哪个方向？', '我用 50 W 在 14.2 MHz 发射，合规吗？', '现在太阳通量和 K 指数怎么样，适合上短波吗？']],
-        ['记录（需要读写密钥）', ['刚和 BG7ABC 在 145.500 FM 通联，互报 59，对方叫小王，在深圳，帮我记一下。', '把刚才那条记录的功率改成 5 W。', '导出 2026 年 11 月的 ADIF，我要上传到 LoTW。']]
+        [_('查询'), [_('JA1ABC 以前和我联络过吗？用过哪些波段？'), _('我上个月一共通联了多少个国家？哪个波段最多？'), _('中国 34 个省份里，我还差哪几个没通联？'), _('列出 11 月所有还没收到确认的 FT8 通联。')]],
+        [_('计算与检查'), [_('从我家到 PM95 有多远？天线该朝哪个方向？'), _('我用 50 W 在 14.2 MHz 发射，合规吗？'), _('现在太阳通量和 K 指数怎么样，适合上短波吗？')]],
+        [_('记录（需要读写密钥）'), [_('刚和 BG7ABC 在 145.500 FM 通联，互报 59，对方叫小王，在深圳，帮我记一下。'), _('把刚才那条记录的功率改成 5 W。'), _('导出 2026 年 11 月的 ADIF，我要上传到 LoTW。')]]
       ];
-      box.innerHTML = '<p class="muted mcp-lead">接入后直接用中文对 AI 说就行。下面是一些例子：</p>' + ex.map(function (g) {
+      box.innerHTML = _('<p class="muted mcp-lead">接入后直接用中文对 AI 说就行。下面是一些例子：</p>') + ex.map(function (g) {
         return '<h3 class="mcp-sub">' + esc(g[0]) + '</h3><ul class="mcp-ex">' + g[1].map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>';
-      }).join('') + '<p class="hint-text">AI 新增、修改、删除记录前，通常会先把内容给你确认；请看清再同意。</p>';
+      }).join('') + _('<p class="hint-text">AI 新增、修改、删除记录前，通常会先把内容给你确认；请看清再同意。</p>');
       return;
     }
     if (t === 'security') {
       var notes = [
-        ['密钥等同于密码', '只读密钥能看到全部通联记录；读写密钥还能新增、修改、删除记录。只给需要的权限，设置有效期，不用的及时吊销。'],
-        ['数据会发给 AI 服务', 'AI 客户端会把查询到的日志内容交给它使用的大模型处理。如果用的是云端模型，这些内容会发送到模型提供商；不希望数据离开本机，请使用本地模型。'],
-        ['尽量在内网或 HTTPS 下使用', '用 http 地址时，密钥在网络中是明文传输的。建议只在内网或 VPN（如 Tailscale）中使用，或者为 QSO Log 配置 HTTPS。'],
-        ['删除无法撤销', '通过 MCP 删除的记录不能在网页里撤销，只能从每日自动备份恢复。'],
-        ['密钥只显示一次', '服务器只保存密钥的哈希值，丢了只能重新生成。备份文件里不含 MCP 密钥，从备份恢复后需要重新生成。'],
-        ['MCP 能做的事有限', '只能查询和读写通联记录、查看台站概况（不含证件编号）；不能修改密码、设置、在线服务账号，也不能下载备份。'],
-        ['异常时立即吊销', '每个密钥都记录最近使用时间和来源 IP；连续用错密钥会被暂时锁定。发现可疑使用，立即在上面吊销。']
+        [_('密钥等同于密码'), _('只读密钥能看到全部通联记录；读写密钥还能新增、修改、删除记录。只给需要的权限，设置有效期，不用的及时吊销。')],
+        [_('数据会发给 AI 服务'), _('AI 客户端会把查询到的日志内容交给它使用的大模型处理。如果用的是云端模型，这些内容会发送到模型提供商；不希望数据离开本机，请使用本地模型。')],
+        [_('尽量在内网或 HTTPS 下使用'), _('用 http 地址时，密钥在网络中是明文传输的。建议只在内网或 VPN（如 Tailscale）中使用，或者为 QSO Log 配置 HTTPS。')],
+        [_('删除无法撤销'), _('通过 MCP 删除的记录不能在网页里撤销，只能从每日自动备份恢复。')],
+        [_('密钥只显示一次'), _('服务器只保存密钥的哈希值，丢了只能重新生成。备份文件里不含 MCP 密钥，从备份恢复后需要重新生成。')],
+        [_('MCP 能做的事有限'), _('只能查询和读写通联记录、查看台站概况（不含证件编号）；不能修改密码、设置、在线服务账号，也不能下载备份。')],
+        [_('异常时立即吊销'), _('每个密钥都记录最近使用时间和来源 IP；连续用错密钥会被暂时锁定。发现可疑使用，立即在上面吊销。')]
       ];
       box.innerHTML = '<div class="mcp-sec">' + notes.map(function (n) { return '<div><h3>' + esc(n[0]) + '</h3><p>' + esc(n[1]) + '</p></div>'; }).join('') + '</div>';
       return;
@@ -7137,44 +7145,44 @@
     var sn = mcpSnippet(Mcp.client), local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
     box.innerHTML =
       '<ol class="mcp-steps">' +
-        '<li><h3>生成密钥</h3><p>点右上角“生成新密钥”。只查询选“只读”；需要 AI 帮你记录、修改通联时选“读写”。密钥只显示一次，请立即保存。</p></li>' +
-        '<li><h3>填入 AI 客户端</h3>' +
-          '<div class="mcp-kv"><span>服务地址</span><code>' + esc(mcpUrl()) + '</code><button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(mcpUrl()) + '">' + icon('i-copy') + '复制</button></div>' +
-          '<div class="mcp-kv"><span>认证请求头</span><code>Authorization: Bearer ' + esc(MCP_KEY_PH) + '</code></div>' +
-          (local ? '<p class="hint-text">AI 客户端在别的电脑上时，请把地址里的 ' + esc(location.hostname) + ' 换成服务器的局域网 IP。</p>' : '') +
-          '<div class="seg seg-sm mcp-clients" role="tablist" aria-label="客户端">' + MCP_CLIENTS.map(function (c) {
+        _('<li><h3>生成密钥</h3><p>点右上角“生成新密钥”。只查询选“只读”；需要 AI 帮你记录、修改通联时选“读写”。密钥只显示一次，请立即保存。</p></li>') +
+        _('<li><h3>填入 AI 客户端</h3>') +
+          _('<div class="mcp-kv"><span>服务地址</span><code>') + esc(mcpUrl()) + '</code><button type="button" class="btn btn-ghost btn-sm" data-copy="' + esc(mcpUrl()) + '">' + icon('i-copy') + _('复制</button></div>') +
+          _('<div class="mcp-kv"><span>认证请求头</span><code>Authorization: Bearer ') + esc(MCP_KEY_PH) + '</code></div>' +
+          (local ? _('<p class="hint-text">AI 客户端在别的电脑上时，请把地址里的 ') + esc(location.hostname) + _(' 换成服务器的局域网 IP。</p>') : '') +
+          _('<div class="seg seg-sm mcp-clients" role="tablist" aria-label="客户端">') + MCP_CLIENTS.map(function (c) {
             return '<button type="button" role="tab" data-mcp-client="' + c[0] + '" aria-selected="' + String(Mcp.client === c[0]) + '">' + c[1] + '</button>';
           }).join('') + '</div>' + codeBlock(sn.label, sn.code) +
           '<ul class="mcp-notes">' + sn.notes.map(function (n) { return '<li>' + n + '</li>'; }).join('') +
-          '<li>把 <code>' + esc(MCP_KEY_PH) + '</code> 换成第 1 步生成的完整密钥。</li></ul></li>' +
-        '<li><h3>试一试</h3><p>重启或刷新 AI 客户端后，对它说：“用 qso-log 查一下我最近 5 条通联”。更多说法见“对话示例”。</p></li>' +
+          _('<li>把 <code>') + esc(MCP_KEY_PH) + _('</code> 换成第 1 步生成的完整密钥。</li></ul></li>') +
+        _('<li><h3>试一试</h3><p>重启或刷新 AI 客户端后，对它说：“用 qso-log 查一下我最近 5 条通联”。更多说法见“对话示例”。</p></li>') +
       '</ol>';
   }
   function openMcpCreate() {
     var box = $('#mcpbox');
-    $('#mcpbox-title').textContent = '生成 MCP 密钥';
+    $('#mcpbox-title').textContent = _('生成 MCP 密钥');
     $('#mcpbox-body').innerHTML =
-      '<label class="field"><span class="field-label">名称</span><input class="input" id="mcp-name" maxlength="40" placeholder="例如：笔记本上的 Claude"></label>' +
-      '<div class="field"><span class="field-label">权限</span><div class="mcp-choice" role="radiogroup" aria-label="权限" id="mcp-scope">' +
-        '<button type="button" role="radio" data-v="read" aria-checked="true"><b>只读</b><span>只能查询日志和统计</span></button>' +
-        '<button type="button" role="radio" data-v="write" aria-checked="false"><b>读写</b><span>还可以新增、修改、删除记录</span></button></div></div>' +
-      '<div class="field"><span class="field-label">有效期</span><div class="seg" role="radiogroup" aria-label="有效期" id="mcp-days">' +
-        [[30, '30 天'], [90, '90 天'], [365, '1 年'], [0, '永不过期']].map(function (x) {
+      _('<label class="field"><span class="field-label">名称</span><input class="input" id="mcp-name" maxlength="40" placeholder="例如：笔记本上的 Claude"></label>') +
+      _('<div class="field"><span class="field-label">权限</span><div class="mcp-choice" role="radiogroup" aria-label="权限" id="mcp-scope">') +
+        _('<button type="button" role="radio" data-v="read" aria-checked="true"><b>只读</b><span>只能查询日志和统计</span></button>') +
+        _('<button type="button" role="radio" data-v="write" aria-checked="false"><b>读写</b><span>还可以新增、修改、删除记录</span></button></div></div>') +
+      _('<div class="field"><span class="field-label">有效期</span><div class="seg" role="radiogroup" aria-label="有效期" id="mcp-days">') +
+        [[30, _('30 天')], [90, _('90 天')], [365, _('1 年')], [0, _('永不过期')]].map(function (x) {
           return '<button type="button" role="radio" data-v="' + x[0] + '" aria-checked="' + String(x[0] === 90) + '">' + x[1] + '</button>';
         }).join('') + '</div></div>';
-    $('#mcpbox-foot').innerHTML = '<button type="button" class="btn btn-ghost" data-close>取消</button><button type="button" class="btn btn-primary" id="mcp-create">生成</button>';
+    $('#mcpbox-foot').innerHTML = _('<button type="button" class="btn btn-ghost" data-close>取消</button><button type="button" class="btn btn-primary" id="mcp-create">生成</button>');
     box.hidden = false;
     setTimeout(function () { $('#mcp-name').focus(); }, 30);
   }
   function showMcpKey(r) {
-    $('#mcpbox-title').textContent = '密钥已生成';
+    $('#mcpbox-title').textContent = _('密钥已生成');
     var sn = mcpSnippet('json', r.key), cc = mcpSnippet('claude', r.key);
     $('#mcpbox-body').innerHTML =
-      '<div class="mcp-warn">' + icon('i-alert') + '<span>密钥<b>只显示这一次</b>，关闭后无法再查看。请现在复制保存（例如粘贴进 AI 客户端的配置）。</span></div>' +
-      '<div class="mcp-key"><code id="mcp-key-text">' + esc(r.key) + '</code><button type="button" class="btn btn-primary btn-sm" data-copy="' + esc(r.key) + '">' + icon('i-copy') + '复制密钥</button></div>' +
-      '<p class="muted">' + esc(r.name) + ' · ' + (r.scope === 'write' ? '读写' : '只读') + ' · ' + (r.expires ? '有效期至 ' + esc(fmtDay(r.expires)) : '永不过期') + '</p>' +
-      '<p class="mcp-sub">已填好密钥的配置</p>' + codeBlock('Claude Code 命令行', cc.code) + codeBlock('通用 JSON（mcpServers）', sn.code);
-    $('#mcpbox-foot').innerHTML = '<button type="button" class="btn btn-primary" data-close>我已保存</button>';
+      '<div class="mcp-warn">' + icon('i-alert') + _('<span>密钥<b>只显示这一次</b>，关闭后无法再查看。请现在复制保存（例如粘贴进 AI 客户端的配置）。</span></div>') +
+      '<div class="mcp-key"><code id="mcp-key-text">' + esc(r.key) + '</code><button type="button" class="btn btn-primary btn-sm" data-copy="' + esc(r.key) + '">' + icon('i-copy') + _('复制密钥</button></div>') +
+      '<p class="muted">' + esc(r.name) + ' · ' + (r.scope === 'write' ? _('读写') : _('只读')) + ' · ' + (r.expires ? _('有效期至 {0}', [esc(fmtDay(r.expires))]) : _('永不过期')) + '</p>' +
+      _('<p class="mcp-sub">已填好密钥的配置</p>') + codeBlock(_('Claude Code 命令行'), cc.code) + codeBlock(_('通用 JSON（mcpServers）'), sn.code);
+    $('#mcpbox-foot').innerHTML = _('<button type="button" class="btn btn-primary" data-close>我已保存</button>');
   }
   function initMcp() {
     var box = $('#mcpbox');
@@ -7205,7 +7213,7 @@
       if (cp) {
         var text = cp.getAttribute('data-copy');
         copyText(text).then(function (ok) {
-          if (ok) { toast('已复制' + (text.length <= 24 && !/\n/.test(text) ? ' ' + text : '')); return; }
+          if (ok) { toast(_('已复制{0}', [text.length <= 24 && !/\n/.test(text) ? ' ' + text : ''])); return; }
           $('#jsonbox-text').value = text; $('#jsonbox').hidden = false;
           setTimeout(function () { $('#jsonbox-text').select(); }, 30);
         });
@@ -7214,9 +7222,9 @@
       var rv = e.target.closest('[data-mcp-revoke]');
       if (rv) {
         var k = (Mcp.data.keys || []).filter(function (x) { return String(x.id) === rv.getAttribute('data-mcp-revoke'); })[0];
-        ask('吊销密钥“' + (k ? k.name : '') + '”？', '吊销后立即失效，使用这个密钥的 AI 客户端将无法再访问日志。', '吊销', true).then(function (ok) {
+        ask(_('吊销密钥“{0}”？', [k ? k.name : '']), _('吊销后立即失效，使用这个密钥的 AI 客户端将无法再访问日志。'), _('吊销'), true).then(function (ok) {
           if (!ok) return;
-          api('DELETE', '/api/mcp/keys/' + rv.getAttribute('data-mcp-revoke')).then(function () { toast('已吊销'); loadMcp(); }, function (err) { toast(err.message, 'err'); });
+          api('DELETE', '/api/mcp/keys/' + rv.getAttribute('data-mcp-revoke')).then(function () { toast(_('已吊销')); loadMcp(); }, function (err) { toast(err.message, 'err'); });
         });
       }
     });
@@ -7230,23 +7238,23 @@
   function renderAccount() {
     var d = Acct.data;
     $('#acct-admin').textContent = d.admin;
-    $('#acct-sub').textContent = '网页需要登录才能使用；登录保持 ' + d.session_days + ' 天，每次使用自动续期';
+    $('#acct-sub').textContent = _('网页需要登录才能使用；登录保持 {0} 天，每次使用自动续期', [d.session_days]);
     var here = d.items.filter(function (k) { return k.current; }), others = d.items.length - here.length;
     var supported = window.PublicKeyCredential && window.isSecureContext && !d.unavailable;
-    $('#pk-title').textContent = here.length ? '这个地址已添加 ' + here.length + ' 把通行密钥' : '用通行密钥登录';
-    $('#pk-desc').textContent = !window.PublicKeyCredential ? '这个浏览器不支持通行密钥。'
+    $('#pk-title').textContent = here.length ? _('这个地址已添加 {0} 把通行密钥', [here.length]) : _('用通行密钥登录');
+    $('#pk-desc').textContent = !window.PublicKeyCredential ? _('这个浏览器不支持通行密钥。')
       : d.unavailable ? d.unavailable + '。'
-      : '用指纹、面容或设备密码登录，不用输密码，也不怕钓鱼网站。苹果、安卓、Windows 都支持，同一账号的设备之间还能自动同步。';
+      : _('用指纹、面容或设备密码登录，不用输密码，也不怕钓鱼网站。苹果、安卓、Windows 都支持，同一账号的设备之间还能自动同步。');
     $('#pk-add').disabled = !supported;
     var list = d.items.slice().sort(function (a, b) { return (b.current - a.current) || (a.created - b.created); });
     $('#pk-list').innerHTML = list.length ? '<ul class="pk-list">' + list.map(function (k) {
       return '<li data-pk="' + esc(k.id) + '"><span class="pk-key">' + icon('i-key') + '</span><div class="pk-main"><div class="pk-name"><b>' + esc(k.name) + '</b>' +
-        '<button type="button" class="icon-btn pk-rename" data-pk-rename aria-label="重命名">' + icon('i-edit') + '</button>' +
-        '<span class="pk-tag ' + (k.synced ? 'sync' : '') + '">' + (k.synced ? '已同步' : '仅此设备') + '</span>' +
+        _('<button type="button" class="icon-btn pk-rename" data-pk-rename aria-label="重命名">') + icon('i-edit') + '</button>' +
+        '<span class="pk-tag ' + (k.synced ? 'sync' : '') + '">' + (k.synced ? _('已同步') : _('仅此设备')) + '</span>' +
         (k.current ? '' : '<span class="pk-tag other">' + esc(k.rp_id) + '</span>') + '</div>' +
-        '<p>添加于 ' + esc(fmtDay(k.created)) + ' · ' + (k.last_used ? '最近使用 ' + esc(fmtAgo(k.last_used)) : '还没用过') + '</p></div>' +
-        '<button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-pk-del>删除</button></li>';
-    }).join('') + '</ul>' + (others ? '<p class="hint-text">另有 ' + others + ' 把属于其他地址（只能在添加时的地址上使用）。</p>' : '') : '';
+        _('<p>添加于 ') + esc(fmtDay(k.created)) + ' · ' + (k.last_used ? _('最近使用 {0}', [esc(fmtAgo(k.last_used))]) : _('还没用过')) + '</p></div>' +
+        _('<button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-pk-del>删除</button></li>');
+    }).join('') + '</ul>' + (others ? _('<p class="hint-text">另有 ') + others + _(' 把属于其他地址（只能在添加时的地址上使用）。</p>') : '') : '';
   }
   function addPasskey() {
     api('POST', '/api/passkeys/options', {}).then(function (o) {
@@ -7255,7 +7263,7 @@
       o.excludeCredentials = o.excludeCredentials.map(function (c) { return { type: c.type, id: b64uToBuf(c.id) }; });
       return navigator.credentials.create({ publicKey: o });
     }).then(function (c) { return api('POST', '/api/passkeys', { credential: credJson(c) }); })
-      .then(function (k) { toast('已添加通行密钥：' + k.name); loadAccount(); }, function (e) { toast(passkeyErr(e), 'err'); });
+      .then(function (k) { toast(_('已添加通行密钥：{0}', [k.name])); loadAccount(); }, function (e) { toast(passkeyErr(e), 'err'); });
   }
   function initAccount() {
     $('#pk-add').addEventListener('click', addPasskey);
@@ -7264,8 +7272,8 @@
       if (!li) return;
       var id = li.getAttribute('data-pk'), k = (Acct.data.items || []).filter(function (x) { return x.id === id; })[0];
       if (e.target.closest('[data-pk-del]')) {
-        ask('删除通行密钥“' + (k ? k.name : '') + '”？', '删除后这把通行密钥不能再登录 QSO Log。设备里保存的通行密钥需要在设备的密码管理里另行删除。', '删除', true).then(function (ok) {
-          if (ok) api('DELETE', '/api/passkeys/' + encodeURIComponent(id)).then(function () { toast('已删除'); loadAccount(); }, function (er) { toast(er.message, 'err'); });
+        ask(_('删除通行密钥“{0}”？', [k ? k.name : '']), _('删除后这把通行密钥不能再登录 QSO Log。设备里保存的通行密钥需要在设备的密码管理里另行删除。'), _('删除'), true).then(function (ok) {
+          if (ok) api('DELETE', '/api/passkeys/' + encodeURIComponent(id)).then(function () { toast(_('已删除')); loadAccount(); }, function (er) { toast(er.message, 'err'); });
         });
       } else if (e.target.closest('[data-pk-rename]')) {
         var nameEl = $('.pk-name b', li), input = document.createElement('input');
@@ -7286,7 +7294,7 @@
       if (!eye) return;
       var inp = eye.parentNode.querySelector('input'), show = inp.type === 'password';
       inp.type = show ? 'text' : 'password';
-      eye.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+      eye.setAttribute('aria-label', show ? _('隐藏密码') : _('显示密码'));
       eye.innerHTML = icon(show ? 'i-eye' : 'i-eye-off');
     });
     $('#https-body').addEventListener('click', httpsClick);
@@ -7297,15 +7305,15 @@
   var Https = { data: null, tab: 'gen' };
   function loadHttps() { api('GET', '/api/https').then(function (d) { Https.data = d; renderHttps(); }, function () {}); }
   function certCard(c) {
-    var role = { leaf: '网站证书', intermediate: '中间证书', root: '根证书' }[c.role];
+    var role = { leaf: _('网站证书'), intermediate: _('中间证书'), root: _('根证书') }[c.role];
     var chips = function (a) { return a.map(function (x) { return '<code>' + esc(x) + '</code>'; }).join(''); };
-    return '<div class="cert-card"><div class="cert-h"><b>' + esc(c.subject.CN || c.subject.O || '（无名称）') + '</b><span class="pk-tag">' + role + '</span>' +
-      (c.self_signed ? '<span class="pk-tag warn">自签名</span>' : '') + '</div><dl>' +
-      '<div><dt>签发者（CA）</dt><dd><b>' + esc(c.issuer.CN || '—') + '</b>' + (c.issuer.O ? ' · ' + esc(c.issuer.O) : '') + '</dd></div>' +
-      '<div><dt>有效期</dt><dd><b>' + esc(c.not_before) + ' 至 ' + esc(c.not_after) + '</b> <span class="' + (c.days_left < 30 ? 'bad-text' : 'muted') + '">（' + (c.days_left >= 0 ? '还剩 ' + c.days_left + ' 天' : '已过期') + '）</span></dd></div>' +
+    return '<div class="cert-card"><div class="cert-h"><b>' + esc(c.subject.CN || c.subject.O || _('（无名称）')) + '</b><span class="pk-tag">' + role + '</span>' +
+      (c.self_signed ? _('<span class="pk-tag warn">自签名</span>') : '') + '</div><dl>' +
+      _('<div><dt>签发者（CA）</dt><dd><b>') + esc(c.issuer.CN || '—') + '</b>' + (c.issuer.O ? ' · ' + esc(c.issuer.O) : '') + '</dd></div>' +
+      _('<div><dt>有效期</dt><dd><b>') + esc(c.not_before) + _(' 至 ') + esc(c.not_after) + '</b> <span class="' + (c.days_left < 30 ? 'bad-text' : 'muted') + '">（' + (c.days_left >= 0 ? _('还剩 {0} 天', [c.days_left]) : _('已过期')) + '）</span></dd></div>' +
       (c.dns.length ? '<div><dt>SAN · DNS</dt><dd class="chips">' + chips(c.dns) + '</dd></div>' : '') +
       (c.ips.length ? '<div><dt>SAN · IP</dt><dd class="chips">' + chips(c.ips) + '</dd></div>' : '') +
-      '<div><dt>SHA-256 指纹</dt><dd class="chips"><code class="fp">' + esc(c.fingerprint).replace(/:/g, ':<wbr>') + '</code></dd></div></dl></div>';
+      _('<div><dt>SHA-256 指纹</dt><dd class="chips"><code class="fp">') + esc(c.fingerprint).replace(/:/g, ':<wbr>') + '</code></dd></div></dl></div>';
   }
   function renderHttps() {
     var d = Https.data, box = $('#https-body'), https = 'https://' + d.host;
@@ -7313,38 +7321,38 @@
       return '<div class="https-row"><div><b>' + title + '</b><p>' + desc + '</p></div><label class="switch"><input type="checkbox" data-https="' + key + '"' + (on ? ' checked' : '') + (disabled ? ' disabled' : '') +
         ' aria-label="' + esc(title) + '"><span class="switch-ui"></span></label></div>';
     };
-    var html = sw('enabled', d.enabled, '开启 HTTPS', 'HTTP 和 HTTPS 共用当前端口：把地址里的 http 换成 https 就行', !d.chain.length) +
-      (d.enabled && d.active ? '<p class="https-link"><a href="' + esc(https) + '">' + icon('i-link') + '用 HTTPS 打开：' + esc(https) + '</a>' +
-        (d.is_https ? '<span class="good-text">（你现在就是用 HTTPS 打开的）</span>' : '') + '</p>' : '') +
+    var html = sw('enabled', d.enabled, _('开启 HTTPS'), _('HTTP 和 HTTPS 共用当前端口：把地址里的 http 换成 https 就行'), !d.chain.length) +
+      (d.enabled && d.active ? '<p class="https-link"><a href="' + esc(https) + '">' + icon('i-link') + _('用 HTTPS 打开：') + esc(https) + '</a>' +
+        (d.is_https ? _('<span class="good-text">（你现在就是用 HTTPS 打开的）</span>') : '') + '</p>' : '') +
       (d.error ? '<p class="bad-text">' + esc(d.error) + '</p>' : '') +
-      sw('force', d.force, '强制跳转 HTTPS', '用 HTTP 打开页面时自动跳到 HTTPS（本机访问不跳转，方便救急；MCP 接口不跳转）', !d.enabled) +
-      '<h3 class="acct-h">证书</h3><div class="seg cert-tabs" role="tablist"><button type="button" role="tab" data-https-tab="gen" aria-selected="' + (Https.tab === 'gen') + '">' + icon('i-spark') + '生成证书</button>' +
-      '<button type="button" role="tab" data-https-tab="paste" aria-selected="' + (Https.tab === 'paste') + '">' + icon('i-copy') + '粘贴证书</button></div>';
+      sw('force', d.force, _('强制跳转 HTTPS'), _('用 HTTP 打开页面时自动跳到 HTTPS（本机访问不跳转，方便救急；MCP 接口不跳转）'), !d.enabled) +
+      _('<h3 class="acct-h">证书</h3><div class="seg cert-tabs" role="tablist"><button type="button" role="tab" data-https-tab="gen" aria-selected="') + (Https.tab === 'gen') + '">' + icon('i-spark') + _('生成证书</button>') +
+      '<button type="button" role="tab" data-https-tab="paste" aria-selected="' + (Https.tab === 'paste') + '">' + icon('i-copy') + _('粘贴证书</button></div>');
     if (Https.tab === 'gen') {
-      html += '<div class="cert-pane"><p class="muted">由“QSO Log 本地 CA”签发，有效期 825 天（iPhone 也认）。在手机、电脑上<b>信任一次本地 CA</b>，以后重新签发、加内网地址都不用再导入。</p>' +
-        '<input class="input mono" id="https-names" value="' + esc(d.suggested.join(', ')) + '" aria-label="证书包含的地址">' +
-        '<p class="hint-text">填你平时在浏览器里输入的地址（主机名或 IP），用逗号分隔。只有写进证书的地址才能用 HTTPS 正常打开。通行密钥需要用主机名（如 xxx.local）访问。</p>' +
-        '<button type="button" class="btn btn-primary btn-block" id="https-gen">' + (d.source === 'generated' ? '重新签发证书' : '生成本地 CA 和证书') + '</button>' +
-        (d.ca ? '<div class="ca-trust"><a class="btn btn-ghost btn-sm" href="/api/https/ca" download>' + icon('i-down') + '下载 CA 证书</a>' +
-          '<details><summary>怎样在手机、电脑上信任本地 CA</summary><ul>' +
-          '<li><b>iPhone / iPad</b>：用 Safari 打开本页，点“下载 CA 证书”并允许；到“设置 → 已下载描述文件”安装；再到“设置 → 通用 → 关于本机 → 证书信任设置”，打开“QSO Log 本地 CA”的完全信任。</li>' +
-          '<li><b>Android</b>：下载后到“设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书”，选择下载的文件（各品牌菜单名称略有不同）。</li>' +
-          '<li><b>Windows</b>：双击证书 → 安装证书 → 本地计算机 → 将所有证书放入下列存储 → 受信任的根证书颁发机构。</li>' +
-          '<li><b>macOS</b>：双击证书加入“钥匙串访问”的“系统”钥匙串，再双击它 → 信任 → 使用此证书时选“始终信任”。</li>' +
-          '<li><b>Firefox</b> 用自己的证书库：设置 → 隐私与安全 → 证书 → 查看证书 → 证书颁发机构 → 导入。</li></ul>' +
-          '<p class="hint-text">这个本地 CA 带名称约束：只能给内网地址（.local、.lan、私有 IP、Tailscale 等）和你填写的域名签发证书，就算 CA 私钥泄露，也无法冒充银行等其他网站。以后添加新的公网域名时会自动换一个新的 CA，需要重新信任一次。</p></details></div>' : '') +
+      html += _('<div class="cert-pane"><p class="muted">由“QSO Log 本地 CA”签发，有效期 825 天（iPhone 也认）。在手机、电脑上<b>信任一次本地 CA</b>，以后重新签发、加内网地址都不用再导入。</p>') +
+        '<input class="input mono" id="https-names" value="' + esc(d.suggested.join(', ')) + _('" aria-label="证书包含的地址">') +
+        _('<p class="hint-text">填你平时在浏览器里输入的地址（主机名或 IP），用逗号分隔。只有写进证书的地址才能用 HTTPS 正常打开。通行密钥需要用主机名（如 xxx.local）访问。</p>') +
+        '<button type="button" class="btn btn-primary btn-block" id="https-gen">' + (d.source === 'generated' ? _('重新签发证书') : _('生成本地 CA 和证书')) + '</button>' +
+        (d.ca ? '<div class="ca-trust"><a class="btn btn-ghost btn-sm" href="/api/https/ca" download>' + icon('i-down') + _('下载 CA 证书</a>') +
+          _('<details><summary>怎样在手机、电脑上信任本地 CA</summary><ul>') +
+          _('<li><b>iPhone / iPad</b>：用 Safari 打开本页，点“下载 CA 证书”并允许；到“设置 → 已下载描述文件”安装；再到“设置 → 通用 → 关于本机 → 证书信任设置”，打开“QSO Log 本地 CA”的完全信任。</li>') +
+          _('<li><b>Android</b>：下载后到“设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书”，选择下载的文件（各品牌菜单名称略有不同）。</li>') +
+          _('<li><b>Windows</b>：双击证书 → 安装证书 → 本地计算机 → 将所有证书放入下列存储 → 受信任的根证书颁发机构。</li>') +
+          _('<li><b>macOS</b>：双击证书加入“钥匙串访问”的“系统”钥匙串，再双击它 → 信任 → 使用此证书时选“始终信任”。</li>') +
+          _('<li><b>Firefox</b> 用自己的证书库：设置 → 隐私与安全 → 证书 → 查看证书 → 证书颁发机构 → 导入。</li></ul>') +
+          _('<p class="hint-text">这个本地 CA 带名称约束：只能给内网地址（.local、.lan、私有 IP、Tailscale 等）和你填写的域名签发证书，就算 CA 私钥泄露，也无法冒充银行等其他网站。以后添加新的公网域名时会自动换一个新的 CA，需要重新信任一次。</p></details></div>') : '') +
         '</div>';
     } else {
-      html += '<div class="cert-pane"><p class="muted">粘贴你自己的证书（例如其他 CA 签发的），证书链按“网站证书 → 中间证书 → 根证书”的顺序。</p>' +
-        '<label class="field"><span class="field-label">证书链（PEM）</span><textarea class="input mono" id="https-cert" rows="6" placeholder="-----BEGIN CERTIFICATE-----"></textarea></label>' +
-        '<label class="field"><span class="field-label">私钥（PEM，不带密码）</span><textarea class="input mono" id="https-key" rows="5" placeholder="-----BEGIN PRIVATE KEY-----" autocomplete="off" spellcheck="false"></textarea></label>' +
-        '<button type="button" class="btn btn-primary btn-block" id="https-paste">使用这个证书</button></div>';
+      html += _('<div class="cert-pane"><p class="muted">粘贴你自己的证书（例如其他 CA 签发的），证书链按“网站证书 → 中间证书 → 根证书”的顺序。</p>') +
+        _('<label class="field"><span class="field-label">证书链（PEM）</span><textarea class="input mono" id="https-cert" rows="6" placeholder="-----BEGIN CERTIFICATE-----"></textarea></label>') +
+        _('<label class="field"><span class="field-label">私钥（PEM，不带密码）</span><textarea class="input mono" id="https-key" rows="5" placeholder="-----BEGIN PRIVATE KEY-----" autocomplete="off" spellcheck="false"></textarea></label>') +
+        _('<button type="button" class="btn btn-primary btn-block" id="https-paste">使用这个证书</button></div>');
     }
-    html += '<h3 class="acct-h">当前证书</h3>';
-    if (!d.chain.length) html += '<p class="muted">还没有证书。</p>';
+    html += _('<h3 class="acct-h">当前证书</h3>');
+    if (!d.chain.length) html += _('<p class="muted">还没有证书。</p>');
     else {
-      html += d.covers ? '<div class="cert-ok">' + icon('i-check') + '<span>你现在用“' + esc(d.hostname) + '”访问：在证书里，可以直接用 HTTPS 打开</span></div>'
-        : '<div class="cert-warn">' + icon('i-alert') + '<span>你现在用“' + esc(d.hostname) + '”访问：<b>不在证书里</b>，用 HTTPS 打开时浏览器会报错。请把它加进上面的地址里重新签发。</span></div>';
+      html += d.covers ? '<div class="cert-ok">' + icon('i-check') + _('<span>你现在用“') + esc(d.hostname) + _('”访问：在证书里，可以直接用 HTTPS 打开</span></div>')
+        : '<div class="cert-warn">' + icon('i-alert') + _('<span>你现在用“') + esc(d.hostname) + _('”访问：<b>不在证书里</b>，用 HTTPS 打开时浏览器会报错。请把它加进上面的地址里重新签发。</span></div>');
       html += d.chain.map(certCard).join('');
     }
     box.innerHTML = html;
@@ -7356,7 +7364,7 @@
     var leaving = k === 'enabled' && !e.target.checked && location.protocol === 'https:';
     api('PUT', '/api/https', body).then(function (d) {
       Https.data = d; renderHttps();
-      toast(k === 'enabled' ? (d.enabled ? 'HTTPS 已开启' : 'HTTPS 已关闭') : (d.force ? '已开启强制跳转' : '已关闭强制跳转'));
+      toast(k === 'enabled' ? (d.enabled ? _('HTTPS 已开启') : _('HTTPS 已关闭')) : (d.force ? _('已开启强制跳转') : _('已关闭强制跳转')));
       if (leaving) setTimeout(function () { location.href = 'http://' + location.host + location.pathname + location.hash; }, 800);
     }, function (er) { toast(er.message, 'err'); loadHttps(); });
   }
@@ -7366,78 +7374,78 @@
     var gen = e.target.closest('#https-gen'), paste = e.target.closest('#https-paste');
     if (!gen && !paste) return;
     var btn = gen || paste, label = btn.textContent;
-    btn.disabled = true; btn.textContent = gen ? '正在生成（树莓派上可能要十几秒）…' : '正在检查…';
+    btn.disabled = true; btn.textContent = gen ? _('正在生成（树莓派上可能要十几秒）…') : _('正在检查…');
     var req = gen ? api('POST', '/api/https/generate', { names: $('#https-names').value.split(/[\s,，、]+/).filter(Boolean) })
       : api('POST', '/api/https/paste', { cert: $('#https-cert').value, key: $('#https-key').value });
     req.then(function (d) {
       Https.data = d; renderHttps();
-      toast(gen ? '证书已生成' + (d.enabled ? '，已立即生效' : '，打开上面的“开启 HTTPS”即可使用') : '证书已更换' + (d.enabled ? '，已立即生效' : ''));
+      toast(gen ? _('证书已生成{0}', [d.enabled ? '，已立即生效' : '，打开上面的“开启 HTTPS”即可使用']) : _('证书已更换{0}', [d.enabled ? '，已立即生效' : '']));
     }, function (er) { btn.disabled = false; btn.textContent = label; toast(er.message, 'err'); });
   }
 
   // ================================================================== 开源许可与声明
   var LICENSES = [
-    ['语言与运行环境', [
-      ['Python', 'py', '后端使用的编程语言及其标准库（本程序不依赖任何第三方 Python 包）', 'PSF-2.0', 'https://docs.python.org/3/license.html'],
-      ['SQLite', 'sqlite', '保存通联记录、设置和图片索引的数据库（随 Python 提供）', 'Public Domain', 'https://www.sqlite.org/copyright.html'],
-      ['python:3.12-alpine 镜像', '', 'Docker 运行环境，基于 Alpine Linux，所含系统软件各按其许可发布', '各组件许可不同', 'https://hub.docker.com/_/python'],
-      ['前端界面', '', '原生 JavaScript、HTML 与 CSS，没有使用第三方前端库；图标为本项目自绘，字体使用设备自带字体', '本项目原创', '']
+    [_('语言与运行环境'), [
+      ['Python', 'py', _('后端使用的编程语言及其标准库（本程序不依赖任何第三方 Python 包）'), 'PSF-2.0', 'https://docs.python.org/3/license.html'],
+      ['SQLite', 'sqlite', _('保存通联记录、设置和图片索引的数据库（随 Python 提供）'), 'Public Domain', 'https://www.sqlite.org/copyright.html'],
+      [_('python:3.12-alpine 镜像'), '', _('Docker 运行环境，基于 Alpine Linux，所含系统软件各按其许可发布'), _('各组件许可不同'), 'https://hub.docker.com/_/python'],
+      [_('前端界面'), '', _('原生 JavaScript、HTML 与 CSS，没有使用第三方前端库；图标为本项目自绘，字体使用设备自带字体'), _('本项目原创'), '']
     ]],
-    ['内置数据', [
-      ['AD1C Country Files', '2026-05-30', 'DXCC 实体、CQ / ITU 分区、大洲与特殊呼号数据，由 Jim Reisert AD1C 整理维护', '见官网条款', 'https://www.country-files.com/'],
-      ['@ham2k/lib-country-files', '1.1.20260530', '把 AD1C 数据转换为程序可用的格式', 'MIT', 'https://github.com/ham2k/ham-js-libs/tree/main/packages/lib-country-files'],
-      ['Natural Earth', '1:110m', '离线地图的陆地轮廓', 'Public Domain', 'https://www.naturalearthdata.com/about/terms-of-use/'],
-      ['world-atlas', '2.0.2', '把 Natural Earth 数据转换为 TopoJSON', 'ISC', 'https://github.com/topojson/world-atlas'],
-      ['china-division', '2.7.0', '省、市、区县区划数据，源自国家统计局区划代码', 'MIT', 'https://github.com/modood/Administrative-divisions-of-China'],
-      ['i18n-iso-countries', '7.14.0', '国家与地区中文名、ISO 代码', 'MIT', 'https://github.com/michaelwittig/node-i18n-iso-countries'],
-      ['pypinyin', '', '国家与地区的拼音检索数据（打包时生成，运行时不需要）', 'MIT', 'https://github.com/mozillazg/python-pinyin'],
-      ['cn-repeater-index', '', '内置中继目录，由 bei（BG5FSN）从 CRAC、深圳市工业和信息化局等公开信息整理；本程序统一了字段写法', 'MIT', 'https://github.com/Tbe1998/cn-repeater-index'],
-      ['Unicode Unihan Database', '2026-07-31', 'CW 解码的四位中文电码表（大陆标准电码本）和汉语拼音音节表（打包时生成）。Copyright © 1991-2026 Unicode, Inc.', 'Unicode License v3', 'https://www.unicode.org/license.txt'],
-      ['phrase-pinyin-data', '', 'CW 解码拼音转汉字词典里多音词的读音（打包时生成）。Copyright (c) 2017 mozillazg', 'MIT', 'https://github.com/mozillazg/phrase-pinyin-data'],
-      ['jieba', '', 'CW 解码拼音转汉字词典的常用词与词频（打包时生成）。Copyright (c) 2013 Sun Junyi', 'MIT', 'https://github.com/fxsjy/jieba']
+    [_('内置数据'), [
+      ['AD1C Country Files', '2026-05-30', _('DXCC 实体、CQ / ITU 分区、大洲与特殊呼号数据，由 Jim Reisert AD1C 整理维护'), _('见官网条款'), 'https://www.country-files.com/'],
+      ['@ham2k/lib-country-files', '1.1.20260530', _('把 AD1C 数据转换为程序可用的格式'), 'MIT', 'https://github.com/ham2k/ham-js-libs/tree/main/packages/lib-country-files'],
+      ['Natural Earth', '1:110m', _('离线地图的陆地轮廓'), 'Public Domain', 'https://www.naturalearthdata.com/about/terms-of-use/'],
+      ['world-atlas', '2.0.2', _('把 Natural Earth 数据转换为 TopoJSON'), 'ISC', 'https://github.com/topojson/world-atlas'],
+      ['china-division', '2.7.0', _('省、市、区县区划数据，源自国家统计局区划代码'), 'MIT', 'https://github.com/modood/Administrative-divisions-of-China'],
+      ['i18n-iso-countries', '7.14.0', _('国家与地区中文名、ISO 代码'), 'MIT', 'https://github.com/michaelwittig/node-i18n-iso-countries'],
+      ['pypinyin', '', _('国家与地区的拼音检索数据（打包时生成，运行时不需要）'), 'MIT', 'https://github.com/mozillazg/python-pinyin'],
+      ['cn-repeater-index', '', _('内置中继目录，由 bei（BG5FSN）从 CRAC、深圳市工业和信息化局等公开信息整理；本程序统一了字段写法'), 'MIT', 'https://github.com/Tbe1998/cn-repeater-index'],
+      ['Unicode Unihan Database', '2026-07-31', _('CW 解码的四位中文电码表（大陆标准电码本）和汉语拼音音节表（打包时生成）。Copyright © 1991-2026 Unicode, Inc.'), 'Unicode License v3', 'https://www.unicode.org/license.txt'],
+      ['phrase-pinyin-data', '', _('CW 解码拼音转汉字词典里多音词的读音（打包时生成）。Copyright (c) 2017 mozillazg'), 'MIT', 'https://github.com/mozillazg/phrase-pinyin-data'],
+      ['jieba', '', _('CW 解码拼音转汉字词典的常用词与词频（打包时生成）。Copyright (c) 2013 Sun Junyi'), 'MIT', 'https://github.com/fxsjy/jieba']
     ]],
-    ['在线服务（可选，默认关闭）', [
-      ['NOAA SWPC', '', '太阳与地磁指数，开启后由服务器联网获取', 'Public Domain', 'https://www.swpc.noaa.gov/'],
-      ['HamQTH', '', '呼号查询，需要自备账号', '在线服务', 'https://www.hamqth.com/'],
-      ['eQSL', '', '下载电子 QSL 确认，需要自备账号', '在线服务', 'https://www.eqsl.cc/'],
-      ['ARRL LoTW', '', '下载 LoTW 确认，需要自备账号', '在线服务', 'https://lotw.arrl.org/']
+    [_('在线服务（可选，默认关闭）'), [
+      ['NOAA SWPC', '', _('太阳与地磁指数，开启后由服务器联网获取'), 'Public Domain', 'https://www.swpc.noaa.gov/'],
+      ['HamQTH', '', _('呼号查询，需要自备账号'), _('在线服务'), 'https://www.hamqth.com/'],
+      ['eQSL', '', _('下载电子 QSL 确认，需要自备账号'), _('在线服务'), 'https://www.eqsl.cc/'],
+      ['ARRL LoTW', '', _('下载 LoTW 确认，需要自备账号'), _('在线服务'), 'https://lotw.arrl.org/']
     ]],
-    ['协议与格式（只按公开协议通信，不包含其代码）', [
-      ['WSJT-X', '', '自动记录：接收其 UDP 广播的通联记录', 'GPL-3.0', 'https://wsjt.sourceforge.io/'],
-      ['JTDX', '', '自动记录：与 WSJT-X 相同的 UDP 协议', 'GPL-3.0', 'https://www.jtdx.tech/'],
-      ['Hamlib（rigctld）', '', '电台联动：读取频率与模式', 'LGPL-2.1', 'https://hamlib.github.io/'],
-      ['flrig', '', '电台联动：通过 XML-RPC 读取频率与模式', 'GPL-3.0', 'http://www.w1hkj.com/'],
-      ['ADIF', '3.1', '日志交换格式规范', '公开规范', 'https://adif.org/'],
-      ['Cabrillo', '3.0', '比赛日志提交格式', '公开规范', 'https://wwrof.org/cabrillo/'],
-      ['SSTV · WEFAX · NOAA APT', '', '解码器按公开的模式规范、WMO 气象传真标准与 NOAA APT 格式说明自行实现', '原创实现', '']
+    [_('协议与格式（只按公开协议通信，不包含其代码）'), [
+      ['WSJT-X', '', _('自动记录：接收其 UDP 广播的通联记录'), 'GPL-3.0', 'https://wsjt.sourceforge.io/'],
+      ['JTDX', '', _('自动记录：与 WSJT-X 相同的 UDP 协议'), 'GPL-3.0', 'https://www.jtdx.tech/'],
+      ['Hamlib（rigctld）', '', _('电台联动：读取频率与模式'), 'LGPL-2.1', 'https://hamlib.github.io/'],
+      ['flrig', '', _('电台联动：通过 XML-RPC 读取频率与模式'), 'GPL-3.0', 'http://www.w1hkj.com/'],
+      ['ADIF', '3.1', _('日志交换格式规范'), _('公开规范'), 'https://adif.org/'],
+      ['Cabrillo', '3.0', _('比赛日志提交格式'), _('公开规范'), 'https://wwrof.org/cabrillo/'],
+      ['SSTV · WEFAX · NOAA APT', '', _('解码器按公开的模式规范、WMO 气象传真标准与 NOAA APT 格式说明自行实现'), _('原创实现'), '']
     ]],
-    ['开发与测试（不随程序运行）', [
-      ['Node.js', '', '运行解码器回归测试与浏览器测试', 'MIT', 'https://nodejs.org/'],
-      ['Playwright', '', '浏览器自动化测试', 'Apache-2.0', 'https://playwright.dev/']
+    [_('开发与测试（不随程序运行）'), [
+      ['Node.js', '', _('运行解码器回归测试与浏览器测试'), 'MIT', 'https://nodejs.org/'],
+      ['Playwright', '', _('浏览器自动化测试'), 'Apache-2.0', 'https://playwright.dev/']
     ]]
   ];
   var NOTICES = [
-    ['本程序的许可', 'QSO Log 以 MIT 许可证开源，Copyright (c) 2026 Akari。可以自由使用、修改和再分发，再分发时请保留版权和许可声明。'],
-    ['用途', '本程序是供业余无线电爱好者自行部署使用的通联日志工具，与工业和信息化部、各级无线电管理机构、中国无线电协会、ARRL、QRZ、HamQTH、eQSL 等任何机构均无隶属或合作关系。文中提到的名称与商标归各自所有者。'],
-    ['合规提示仅供参考', '功率上限、操作证等级、执照有效期等检查依据《业余无线电台管理办法》（工业和信息化部令第 67 号）整理，可能不完整或随法规修订而变化，一切以官方文本以及你的操作证书、电台执照上的内容为准。遵守法规是使用者自己的责任。'],
-    ['日志打印', '打印 / PDF 的版式参照管理办法第三十六条和国内外纸质日志惯例。如果当地无线电管理机构对日志格式另有要求，请以其要求为准。'],
-    ['自动识别可能有误', '国家 / 地区、DXCC 实体、分区、省份、距离等由呼号前缀和网格推算；太阳与传播指数来自外部数据源。结果仅供参考，可以手动更正。'],
-    ['数据与隐私', '通联记录、设置和图片保存在部署 QSO Log 的服务器上（数据目录 data/）；断网时新记录会暂存在当前浏览器里，同步后删除。程序本身不收集、不上报使用数据，不含统计或广告代码。服务器只在你开启相应功能后访问外部网站：在线服务（HamQTH、eQSL、LoTW）和太阳指数（NOAA SWPC）；电台联动只连接你填写的地址。在线服务的账号密码保存在服务器的数据库里，数据库备份中也包含这些密码。数据的安全、访问控制与备份由部署者负责。'],
-    ['接收的图像', 'SSTV、气象传真、卫星云图等图像的版权归发送方所有（例如日本气象厅、中国各海岸电台），仅供个人接收、学习与研究使用。气象传真属于非业余业务，《业余无线电台管理办法》要求业余无线电台不得传播、公布无意接收的非业余业务信息，请不要把收到的天气图公开转发或发布。'],
-    ['无担保', '本程序按“原样”提供，不附带任何明示或默示的担保，作者不对使用中出现的数据丢失、误判或其他损失承担责任。请定期下载完整备份，并另存一份到其他设备。'],
-    ['CRAC 徽标', '打印日志时可选的 CRAC 徽标著作权归中国无线电协会业余无线电分会（CRAC）所有。CRAC 在其网站问答中答复（2013-05-13），业余电台的 QSL 卡片可以印制 CRAC 徽标；本程序参照这一答复，在业余电台自己的通信日志上提供该选项。'],
-    ['借鉴说明', '部分小工具的选题参考了 xiaoshen17 的 HAM 计算器页面，只借鉴思路，没有使用其代码。']
+    [_('本程序的许可'), _('QSO Log 以 MIT 许可证开源，Copyright (c) 2026 Akari。可以自由使用、修改和再分发，再分发时请保留版权和许可声明。')],
+    [_('用途'), _('本程序是供业余无线电爱好者自行部署使用的通联日志工具，与工业和信息化部、各级无线电管理机构、中国无线电协会、ARRL、QRZ、HamQTH、eQSL 等任何机构均无隶属或合作关系。文中提到的名称与商标归各自所有者。')],
+    [_('合规提示仅供参考'), _('功率上限、操作证等级、执照有效期等检查依据《业余无线电台管理办法》（工业和信息化部令第 67 号）整理，可能不完整或随法规修订而变化，一切以官方文本以及你的操作证书、电台执照上的内容为准。遵守法规是使用者自己的责任。')],
+    [_('日志打印'), _('打印 / PDF 的版式参照管理办法第三十六条和国内外纸质日志惯例。如果当地无线电管理机构对日志格式另有要求，请以其要求为准。')],
+    [_('自动识别可能有误'), _('国家 / 地区、DXCC 实体、分区、省份、距离等由呼号前缀和网格推算；太阳与传播指数来自外部数据源。结果仅供参考，可以手动更正。')],
+    [_('数据与隐私'), _('通联记录、设置和图片保存在部署 QSO Log 的服务器上（数据目录 data/）；断网时新记录会暂存在当前浏览器里，同步后删除。程序本身不收集、不上报使用数据，不含统计或广告代码。服务器只在你开启相应功能后访问外部网站：在线服务（HamQTH、eQSL、LoTW）和太阳指数（NOAA SWPC）；电台联动只连接你填写的地址。在线服务的账号密码保存在服务器的数据库里，数据库备份中也包含这些密码。数据的安全、访问控制与备份由部署者负责。')],
+    [_('接收的图像'), _('SSTV、气象传真、卫星云图等图像的版权归发送方所有（例如日本气象厅、中国各海岸电台），仅供个人接收、学习与研究使用。气象传真属于非业余业务，《业余无线电台管理办法》要求业余无线电台不得传播、公布无意接收的非业余业务信息，请不要把收到的天气图公开转发或发布。')],
+    [_('无担保'), _('本程序按“原样”提供，不附带任何明示或默示的担保，作者不对使用中出现的数据丢失、误判或其他损失承担责任。请定期下载完整备份，并另存一份到其他设备。')],
+    [_('CRAC 徽标'), _('打印日志时可选的 CRAC 徽标著作权归中国无线电协会业余无线电分会（CRAC）所有。CRAC 在其网站问答中答复（2013-05-13），业余电台的 QSL 卡片可以印制 CRAC 徽标；本程序参照这一答复，在业余电台自己的通信日志上提供该选项。')],
+    [_('借鉴说明'), _('部分小工具的选题参考了 xiaoshen17 的 HAM 计算器页面，只借鉴思路，没有使用其代码。')]
   ];
   function renderLicenses(about) {
     var ver = { py: about ? about.runtime.python : '', sqlite: about ? about.db.sqlite : '' };
-    $('#lic-oss').innerHTML = '<p class="lic-intro">QSO Log 用到了下面这些开源项目、公开数据和服务，感谢它们的作者。程序本身不依赖任何第三方运行库：后端只用 Python 标准库，前端是原生 JavaScript。各项目的许可证全文见对应链接。</p>' +
+    $('#lic-oss').innerHTML = _('<p class="lic-intro">QSO Log 用到了下面这些开源项目、公开数据和服务，感谢它们的作者。程序本身不依赖任何第三方运行库：后端只用 Python 标准库，前端是原生 JavaScript。各项目的许可证全文见对应链接。</p>') +
       LICENSES.map(function (g) {
         return '<h3 class="lic-group">' + esc(g[0]) + '</h3><ul class="lic-list">' + g[1].map(function (it) {
           var v = ver[it[1]] !== undefined ? ver[it[1]] : it[1];
           var inner = '<span class="lic-main"><span class="lic-name">' + esc(it[0]) + (v ? '<small>' + esc(v) + '</small>' : '') + '</span>' +
             '<span class="lic-desc">' + esc(it[2]) + '</span></span><span class="lic-badge">' + esc(it[3]) + '</span>' +
             (it[4] ? '<svg class="lic-ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext" xlink:href="#i-ext"/></svg>' : '<span class="lic-ext"></span>');
-          return '<li>' + (it[4] ? '<a class="lic-item" href="' + esc(it[4]) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(it[0] + '，' + it[3] + '，在新窗口打开') + '">' + inner + '</a>' : '<div class="lic-item">' + inner + '</div>') + '</li>';
+          return '<li>' + (it[4] ? '<a class="lic-item" href="' + esc(it[4]) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(_('{0}，{1}，在新窗口打开', [it[0], it[3]])) + '">' + inner + '</a>' : '<div class="lic-item">' + inner + '</div>') + '</li>';
         }).join('') + '</ul>';
       }).join('');
     $('#lic-note').innerHTML = NOTICES.map(function (n) { return '<section class="lic-notice"><h3>' + esc(n[0]) + '</h3><p>' + esc(n[1]) + '</p></section>'; }).join('');
@@ -7479,9 +7487,9 @@
     if (Math.abs(diff) < 120 || store('clockMute') === Math.round(diff / 600)) { box.hidden = true; return; }
     var mins = Math.round(Math.abs(diff) / 60);
     box.hidden = false;
-    box.innerHTML = icon('i-alert') + '<span>服务器的时间比这台设备' + (diff > 0 ? '快' : '慢') + '约 <b>' + (mins >= 120 ? Math.round(mins / 60) + ' 小时' : mins + ' 分钟') + '</b>。' +
-      '记录时间以这台设备为准，不受影响；但自动备份、WSJT-X 自动记录、图片时间等以服务器时间为准。请让服务器联网同步时间（没有电池时钟的设备如树莓派，断网开机后常会这样），或在服务器上运行 <code>sudo date -s "' + new Date().toISOString().slice(0, 19).replace('T', ' ') + 'Z"</code>。</span>' +
-      '<button type="button" class="link-btn" data-clock-mute>知道了</button>';
+    box.innerHTML = icon('i-alert') + _('<span>服务器的时间比这台设备') + (diff > 0 ? _('快') : _('慢')) + _('约 <b>') + (mins >= 120 ? _('{0} 小时', [Math.round(mins / 60)]) : _('{0} 分钟', [mins])) + '</b>。' +
+      _('记录时间以这台设备为准，不受影响；但自动备份、WSJT-X 自动记录、图片时间等以服务器时间为准。请让服务器联网同步时间（没有电池时钟的设备如树莓派，断网开机后常会这样），或在服务器上运行 <code>sudo date -s "') + new Date().toISOString().slice(0, 19).replace('T', ' ') + 'Z"</code>。</span>' +
+      _('<button type="button" class="link-btn" data-clock-mute>知道了</button>');
     $('[data-clock-mute]', box).addEventListener('click', function () { store('clockMute', Math.round(diff / 600)); box.hidden = true; });
   }
 
@@ -7496,9 +7504,9 @@
   }
   function printPresets() {
     var y = new Date().getUTCFullYear(), today = utcParts().date;
-    return [['thism', '本月', utcMonthRange(0)], ['lastm', '上月', utcMonthRange(-1)], ['thisy', '今年', [y + '-01-01', today]],
-      ['lasty', '去年', [(y - 1) + '-01-01', (y - 1) + '-12-31']], ['2y', '近两年', [new Date(Date.now() - 730 * 864e5).toISOString().slice(0, 10), today]],
-      ['all', '全部', ['', '']], ['custom', '自定义', null]];
+    return [['thism', _('本月'), utcMonthRange(0)], ['lastm', _('上月'), utcMonthRange(-1)], ['thisy', _('今年'), [y + '-01-01', today]],
+      ['lasty', _('去年'), [(y - 1) + '-01-01', (y - 1) + '-12-31']], ['2y', _('近两年'), [new Date(Date.now() - 730 * 864e5).toISOString().slice(0, 10), today]],
+      ['all', _('全部'), ['', '']], ['custom', _('自定义'), null]];
   }
   function openPrint() {
     var box = $('#print-view');
@@ -7508,30 +7516,30 @@
     if (['none', 'diag', 'text'].indexOf(pr.blankStyle) < 0) pr.blankStyle = 'diag';
     delete pr.blank;
     box.innerHTML =
-      '<div class="pv-bar no-print" role="toolbar" aria-label="打印选项">' +
-        '<div class="pv-title"><b>打印日志 / 导出 PDF</b><span>浏览器打印时选择“另存为 PDF”即可得到 PDF 文件</span></div>' +
+      _('<div class="pv-bar no-print" role="toolbar" aria-label="打印选项">') +
+        _('<div class="pv-title"><b>打印日志 / 导出 PDF</b><span>浏览器打印时选择“另存为 PDF”即可得到 PDF 文件</span></div>') +
         '<div class="pv-opts">' +
-          '<div class="seg seg-sm" role="radiogroup" aria-label="期间" data-pv-preset>' + printPresets().map(function (p) {
+          _('<div class="seg seg-sm" role="radiogroup" aria-label="期间" data-pv-preset>') + printPresets().map(function (p) {
             return '<button type="button" role="radio" data-v="' + p[0] + '" aria-checked="' + String(pr.preset === p[0]) + '">' + p[1] + '</button>';
           }).join('') + '</div>' +
-          '<span class="pv-range" data-pv-range' + (pr.preset === 'custom' ? '' : ' hidden') + '><input class="input mono" type="date" data-pv-from value="' + esc(pr.from) + '" aria-label="开始日期"><span>至</span><input class="input mono" type="date" data-pv-to value="' + esc(pr.to) + '" aria-label="结束日期"></span>' +
-          '<div class="seg seg-sm" role="radiogroup" aria-label="纸张方向" data-pv-orient><button type="button" role="radio" data-v="landscape" aria-checked="' + String(pr.orient !== 'portrait') + '">A4 横向</button><button type="button" role="radio" data-v="portrait" aria-checked="' + String(pr.orient === 'portrait') + '">A4 纵向</button></div>' +
-          '<label class="switch"><input type="checkbox" data-pv-swl' + (pr.swl ? ' checked' : '') + '><span class="switch-ui"></span><span>包含守听</span></label>' +
-          '<label class="switch"><input type="checkbox" data-pv-summary' + (pr.summary ? ' checked' : '') + '><span class="switch-ui"></span><span>附统计页</span></label>' +
-          '<span class="pv-logo"><span class="pv-label">以下空白</span><div class="seg seg-sm" role="radiogroup" aria-label="以下空白的样式" data-pv-blankstyle>' +
-            [['none', '不标'], ['diag', '斜线'], ['text', '仅文字']].map(function (x) {
+          '<span class="pv-range" data-pv-range' + (pr.preset === 'custom' ? '' : ' hidden') + '><input class="input mono" type="date" data-pv-from value="' + esc(pr.from) + _('" aria-label="开始日期"><span>至</span><input class="input mono" type="date" data-pv-to value="') + esc(pr.to) + _('" aria-label="结束日期"></span>') +
+          _('<div class="seg seg-sm" role="radiogroup" aria-label="纸张方向" data-pv-orient><button type="button" role="radio" data-v="landscape" aria-checked="') + String(pr.orient !== 'portrait') + _('">A4 横向</button><button type="button" role="radio" data-v="portrait" aria-checked="') + String(pr.orient === 'portrait') + _('">A4 纵向</button></div>') +
+          '<label class="switch"><input type="checkbox" data-pv-swl' + (pr.swl ? ' checked' : '') + _('><span class="switch-ui"></span><span>包含守听</span></label>') +
+          '<label class="switch"><input type="checkbox" data-pv-summary' + (pr.summary ? ' checked' : '') + _('><span class="switch-ui"></span><span>附统计页</span></label>') +
+          _('<span class="pv-logo"><span class="pv-label">以下空白</span><div class="seg seg-sm" role="radiogroup" aria-label="以下空白的样式" data-pv-blankstyle>') +
+            [['none', _('不标')], ['diag', _('斜线')], ['text', _('仅文字')]].map(function (x) {
               return '<button type="button" role="radio" data-v="' + x[0] + '" aria-checked="' + String(pr.blankStyle === x[0]) + '">' + x[1] + '</button>';
             }).join('') + '</div></span>' +
-          '<label class="switch"><input type="checkbox" data-pv-mask' + (pr.mask ? ' checked' : '') + '><span class="switch-ui"></span><span>隐藏执照与操作证编号</span></label>' +
-          '<span class="pv-logo"><span class="pv-label">标志</span><div class="seg seg-sm" role="radiogroup" aria-label="标题前的标志" data-pv-logomode>' +
-            [['none', '不加'], ['crac', 'CRAC 徽标'], ['custom', '自定义']].map(function (x) {
+          '<label class="switch"><input type="checkbox" data-pv-mask' + (pr.mask ? ' checked' : '') + _('><span class="switch-ui"></span><span>隐藏执照与操作证编号</span></label>') +
+          _('<span class="pv-logo"><span class="pv-label">标志</span><div class="seg seg-sm" role="radiogroup" aria-label="标题前的标志" data-pv-logomode>') +
+            [['none', _('不加')], ['crac', _('CRAC 徽标')], ['custom', _('自定义')]].map(function (x) {
               return '<button type="button" role="radio" data-v="' + x[0] + '" aria-checked="' + String(pr.logoMode === x[0]) + '">' + x[1] + '</button>';
             }).join('') + '</div>' +
-            '<button type="button" class="btn btn-ghost btn-sm" data-pv-logo-pick' + (pr.logoMode === 'custom' ? '' : ' hidden') + '>' + (store('printLogo') ? '更换图片' : '选择图片') + '</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-pv-logo-pick' + (pr.logoMode === 'custom' ? '' : ' hidden') + '>' + (store('printLogo') ? _('更换图片') : _('选择图片')) + '</button>' +
             '<input type="file" accept="image/png,image/jpeg,image/webp" data-pv-logo-file hidden><span class="pv-hint" data-pv-logo-hint hidden></span></span>' +
         '</div>' +
-        '<div class="pv-actions"><button type="button" class="btn btn-ghost" data-pv-close>' + icon('i-x') + '关闭</button><button type="button" class="btn btn-primary" data-pv-print>' + icon('i-down') + '打印 / 存为 PDF</button></div>' +
-      '</div><div class="pv-pages" data-pv-pages><p class="pv-loading">正在生成…</p></div>';
+        '<div class="pv-actions"><button type="button" class="btn btn-ghost" data-pv-close>' + icon('i-x') + _('关闭</button><button type="button" class="btn btn-primary" data-pv-print>') + icon('i-down') + _('打印 / 存为 PDF</button></div>') +
+      _('</div><div class="pv-pages" data-pv-pages><p class="pv-loading">正在生成…</p></div>');
     box.hidden = false;
     document.body.classList.add('printing-view');
     initControls(box);
@@ -7548,7 +7556,7 @@
       var o = opts(), p = printPresets().filter(function (x) { return x[0] === o.preset; })[0], range = p[2] || [o.from, o.to];
       $('[data-pv-range]', box).hidden = o.preset !== 'custom';
       var qs = 'from=' + encodeURIComponent(range[0] || '') + '&to=' + encodeURIComponent(range[1] || '') + (o.swl ? '' : '&type=qso');
-      $('[data-pv-pages]', box).innerHTML = '<p class="pv-loading">正在生成…</p>';
+      $('[data-pv-pages]', box).innerHTML = _('<p class="pv-loading">正在生成…</p>');
       api('GET', '/api/print?' + qs).then(function (d) { Print.data = d; Print.range = range; renderPrint(o); }, function (e) { $('[data-pv-pages]', box).innerHTML = '<p class="pv-loading">' + esc(e.message) + '</p>'; });
     }
     box.onclick = function (e) {
@@ -7576,7 +7584,7 @@
         var f = e.target.files && e.target.files[0];
         e.target.value = '';
         if (f) loadLogo(f).then(function () {
-          $('[data-pv-logo-pick]', box).textContent = '更换图片';
+          $('[data-pv-logo-pick]', box).textContent = _('更换图片');
           renderPrint(opts());
         }, function (err) { toast(err.message, 'err'); });
       }
@@ -7625,18 +7633,18 @@
 
   function certText(c, hide) {
     if (!c || !c['class']) return '';
-    var names = { A: 'A 类', B: 'B 类', B_OLD: 'B 类（旧）', C: 'C 类' };
-    return names[c['class']] + (c.number && !hide ? ' · ' + c.number : '') + (c.version === 'old' ? '（旧版证书）' : '');
+    var names = { A: _('A 类'), B: _('B 类'), B_OLD: _('B 类（旧）'), C: _('C 类') };
+    return names[c['class']] + (c.number && !hide ? ' · ' + c.number : '') + (c.version === 'old' ? _('（旧版证书）') : '');
   }
   function remarksOf(q) {
     var r = [];
-    if (q.qso_type === 'SWL') r.push('守听' + (q.heard_with ? '（与 ' + q.heard_with + '）' : ''));
-    if (q.via === 'RPT') r.push('中继' + (q.rpt_name ? ' ' + q.rpt_name : '') + (q.freq_rx ? ' 收 ' + fmtFreq(q.freq_rx) : '') + (q.ctcss ? ' 亚音 ' + q.ctcss : ''));
-    if (q.via === 'SAT') r.push('卫星' + (q.sat_name ? ' ' + q.sat_name : '') + (q.sat_mode ? ' ' + q.sat_mode : '') + (q.freq_rx ? ' 下行 ' + fmtFreq(q.freq_rx) : ''));
-    if (q.via === 'NET') r.push('网络' + (q.rpt_name ? ' ' + q.rpt_name : ''));
+    if (q.qso_type === 'SWL') r.push(_('守听{0}', [q.heard_with ? '（与 ' + q.heard_with + '）' : '']));
+    if (q.via === 'RPT') r.push(_('中继{0}{1}{2}', [q.rpt_name ? ' ' + q.rpt_name : '', q.freq_rx ? ' 收 ' + fmtFreq(q.freq_rx) : '', q.ctcss ? ' 亚音 ' + q.ctcss : '']));
+    if (q.via === 'SAT') r.push(_('卫星{0}{1}{2}', [q.sat_name ? ' ' + q.sat_name : '', q.sat_mode ? ' ' + q.sat_mode : '', q.freq_rx ? ' 下行 ' + fmtFreq(q.freq_rx) : '']));
+    if (q.via === 'NET') r.push(_('网络{0}', [q.rpt_name ? ' ' + q.rpt_name : '']));
     if (q.contest_id) r.push(q.contest_id + (q.stx || q.srx ? ' ' + (q.stx || '') + '/' + (q.srx || '') : ''));
-    if (q.net) r.push('点名 ' + q.net);
-    var qsl = [q.qsl_sent === 'Y' ? '卡发' : '', q.qsl_rcvd === 'Y' ? '卡收' : '', q.lotw_rcvd === 'Y' ? 'LoTW' : '', q.eqsl_rcvd === 'Y' ? 'eQSL' : ''].filter(Boolean);
+    if (q.net) r.push(_('点名 {0}', [q.net]));
+    var qsl = [q.qsl_sent === 'Y' ? _('卡发') : '', q.qsl_rcvd === 'Y' ? _('卡收') : '', q.lotw_rcvd === 'Y' ? 'LoTW' : '', q.eqsl_rcvd === 'Y' ? 'eQSL' : ''].filter(Boolean);
     if (qsl.length) r.push('QSL ' + qsl.join('/'));
     if (q.comment) r.push(q.comment);
     return r.join('；');
@@ -7655,27 +7663,27 @@
     // 有他人操作或用了其他呼号时，才显示“使用呼号 / 操作员”列
     var multi = d.items.some(function (q) { return (q.operator || q.operator_name) || (q.station_call && q.station_call !== S.call); });
     var ncol = multi ? 12 : 11;
-    var period = (Print.range[0] || d.first.slice(0, 10) || '—') + ' 至 ' + (Print.range[1] || d.last.slice(0, 10) || '—');
+    var period = _('{0} 至 {1}', [Print.range[0] || d.first.slice(0, 10) || '—', Print.range[1] || d.last.slice(0, 10) || '—']);
     var logo = o.logoMode === 'custom' ? store('printLogo') : o.logoMode === 'crac' && Print.crac ? '/static/logo-crac.png' : '';
     var hint = $('[data-pv-logo-hint]', pv);
     if (hint) {
       hint.hidden = !(o.logoMode === 'crac' && Print.crac === false);
-      hint.textContent = '未找到 CRAC 徽标文件，请把官方徽标放到 app/static/logo-crac.png';
+      hint.textContent = _('未找到 CRAC 徽标文件，请把官方徽标放到 app/static/logo-crac.png');
     }
     var head = function (n, total) {
       return '<header class="pg-head"><div class="pg-brand">' + (logo ? '<img class="pg-logo" src="' + esc(logo) + '" alt="' + (o.logoMode === 'crac' ? 'CRAC' : '') + '">' : '') +
-        '<div><b>业余无线电台通信日志</b><span>Amateur Radio Station Log</span></div></div>' +
-        '<div class="pg-call">' + esc(S.call || '') + '</div><div class="pg-no">第 ' + n + ' / ' + total + ' 页</div></header>';
+        _('<div><b>业余无线电台通信日志</b><span>Amateur Radio Station Log</span></div></div>') +
+        '<div class="pg-call">' + esc(S.call || '') + _('</div><div class="pg-no">第 ') + n + ' / ' + total + _(' 页</div></header>');
     };
-    var sign = '<div class="pg-final"><p class="pg-digest">数据摘要（SHA-256）：<span class="mono">' + d.digest + '</span>。摘要按本期全部记录的编号、时间、呼号、频率、波段、模式、功率、信号报告、使用呼号与操作员计算；日后用同一期间重新打印，摘要不变即说明这些记录没有被改动。</p>' +
-      '<div class="pg-sign"><span>本日志如实记录，以上内容无误。</span><span>操作员签名：<i></i></span><span>日期：<i></i></span></div></div>';
+    var sign = _('<div class="pg-final"><p class="pg-digest">数据摘要（SHA-256）：<span class="mono">') + d.digest + _('</span>。摘要按本期全部记录的编号、时间、呼号、频率、波段、模式、功率、信号报告、使用呼号与操作员计算；日后用同一期间重新打印，摘要不变即说明这些记录没有被改动。</p>') +
+      _('<div class="pg-sign"><span>本日志如实记录，以上内容无误。</span><span>操作员签名：<i></i></span><span>日期：<i></i></span></div></div>');
     var foot = function (n, total, last) {
       return '<footer class="pg-foot">' + (last ? sign : '') +
-        '<div class="pg-meta"><span>数据摘要 SHA-256：' + d.digest.slice(0, 16) + '…' + d.digest.slice(-8) + '</span><span>QSO Log ' + esc(d.version) + ' 生成于 ' + esc(d.generated) + ' UTC</span><span>第 ' + n + ' / ' + total + ' 页</span></div></footer>';
+        _('<div class="pg-meta"><span>数据摘要 SHA-256：') + d.digest.slice(0, 16) + '…' + d.digest.slice(-8) + '</span><span>QSO Log ' + esc(d.version) + _(' 生成于 ') + esc(d.generated) + _(' UTC</span><span>第 ') + n + ' / ' + total + _(' 页</span></div></footer>');
     };
     var lics = (S.licenses || []).map(function (l) {
       if (o.mask) return '';   // 隐藏编号：执照编号与有效期都不打印
-      return esc((l.number || '') + (l.call && l.call !== S.call ? '（' + l.call + '）' : '') + (l.expires ? '，有效期至 ' + l.expires : ''));
+      return esc((l.number || '') + (l.call && l.call !== S.call ? '（' + l.call + '）' : '') + (l.expires ? _('，有效期至 {0}', [l.expires]) : ''));
     }).filter(Boolean);
     var site = (S.licenses || []).map(function (l) { return l.site; }).filter(Boolean)[0] ||
       (S.home ? [S.home.province, S.home.city, S.home.district, S.home.landmark].filter(Boolean).join(' ') + (S.home.grid ? '（' + S.home.grid + '）' : '') : '');
@@ -7685,18 +7693,18 @@
       return dd || extra ? '<div><dt>' + dt + '</dt><dd' + (cls ? ' class="' + cls + '"' : '') + '>' + (dd || '') + (extra || '') + '</dd></div>' : '';
     };
     var info = '<section class="pg-info"><dl>' +
-      item('台站呼号', esc(S.call || ''), 'mono', others.length ? '<em>另用：' + esc(others.join('、')) + '</em>' : '') +
-      item('电台执照', lics.join('<br>'), 'mono') +
-      item('设台地点', esc(site || '')) +
-      item('操作员', esc(opText), '', S.operators.length ? '<em>其他操作员：' + esc(S.operators.join('、')) + '</em>' : '') +
-      item('日志期间（UTC）', esc(period), 'mono') +
-      item('记录', '通联 ' + d.qsos + ' 条' + (d.swl ? '，守听 ' + d.swl + ' 条' : '')) +
-      '</dl><p class="pg-note">时间均为 UTC。频率为发射频率（中继、卫星的接收频率见备注）。依据《业余无线电台管理办法》第三十六条记录，日志保存不少于两年。</p></section>';
+      item(_('台站呼号'), esc(S.call || ''), 'mono', others.length ? _('<em>另用：') + esc(others.join('、')) + '</em>' : '') +
+      item(_('电台执照'), lics.join('<br>'), 'mono') +
+      item(_('设台地点'), esc(site || '')) +
+      item(_('操作员'), esc(opText), '', S.operators.length ? _('<em>其他操作员：') + esc(S.operators.join('、')) + '</em>' : '') +
+      item(_('日志期间（UTC）'), esc(period), 'mono') +
+      item(_('记录'), _('通联 {0} 条{1}', [d.qsos, d.swl ? '，守听 ' + d.swl + ' 条' : ''])) +
+      _('</dl><p class="pg-note">时间均为 UTC。频率为发射频率（中继、卫星的接收频率见备注）。依据《业余无线电台管理办法》第三十六条记录，日志保存不少于两年。</p></section>');
     var table = function (body) {
       return '<table class="pg-table"><colgroup><col class="c-no"><col class="c-date"><col class="c-time"><col class="c-freq"><col class="c-band"><col class="c-mode"><col class="c-pwr"><col class="c-call"><col class="c-rst"><col class="c-qth">' +
         (multi ? '<col class="c-op">' : '') + '<col class="c-rem"></colgroup>' +
-        '<thead><tr><th>序号</th><th>日期</th><th>时间</th><th>频率 MHz</th><th>波段</th><th>模式</th><th>功率 W</th><th>对方呼号</th><th>RST 发/收</th><th class="l">对方 QTH · 网格</th>' +
-        (multi ? '<th>使用呼号</th>' : '') + '<th class="l">备注</th></tr></thead><tbody>' + body + '</tbody></table>';
+        _('<thead><tr><th>序号</th><th>日期</th><th>时间</th><th>频率 MHz</th><th>波段</th><th>模式</th><th>功率 W</th><th>对方呼号</th><th>RST 发/收</th><th class="l">对方 QTH · 网格</th>') +
+        (multi ? _('<th>使用呼号</th>') : '') + _('<th class="l">备注</th></tr></thead><tbody>') + body + '</tbody></table>';
     };
     var rows = d.items.map(function (q, i) {
       var qth = [q.country && q.country !== '中国' ? q.country : '', q.province, q.city, q.district].filter(Boolean).join(' ') || q.qth || '';
@@ -7744,19 +7752,19 @@
     var html = pages.map(function (idx, pi) {
       var last = pi === pages.length - 1 && !summary;
       return '<article class="pg">' + head(pi + 1, total) + (pi === 0 ? info : '') +
-        table(idx.length ? idx.map(function (i) { return rows[i]; }).join('') : '<tr><td colspan="' + ncol + '" class="empty">这个期间没有记录</td></tr>') +
-        (o.blankStyle && o.blankStyle !== 'none' && idx.length ? '<div class="pg-void" data-s="' + o.blankStyle + '" data-p="' + (pi + 1) + '/' + total + '" aria-hidden="true"><span>以下空白</span></div>' : '') +
+        table(idx.length ? idx.map(function (i) { return rows[i]; }).join('') : '<tr><td colspan="' + ncol + _('" class="empty">这个期间没有记录</td></tr>')) +
+        (o.blankStyle && o.blankStyle !== 'none' && idx.length ? '<div class="pg-void" data-s="' + o.blankStyle + '" data-p="' + (pi + 1) + '/' + total + _('" aria-hidden="true"><span>以下空白</span></div>') : '') +
         foot(pi + 1, total, last) + '</article>';
     }).join('');
     if (summary) {
       var by = function (key) { var c = {}; d.items.forEach(function (q) { if (q[key]) c[q[key]] = (c[q[key]] || 0) + 1; }); return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).map(function (k) { return [k, c[k]]; }); };
       var tbl = function (title, list) { return '<div class="sum-box"><h3>' + title + '</h3><table>' + list.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td class="num">' + r[1] + '</td></tr>'; }).join('') + '</table></div>'; };
-      var viaName = { '': '直频', RPT: '中继', SAT: '卫星', NET: '网络' }, via = {};
+      var viaName = { '': _('直频'), RPT: _('中继'), SAT: _('卫星'), NET: _('网络') }, via = {};
       d.items.forEach(function (q) { var k = viaName[q.via || ''] || q.via; via[k] = (via[k] || 0) + 1; });
       var bands = by('band').sort(function (a, b) { return (BAND_LOW[a[0]] || 0) - (BAND_LOW[b[0]] || 0); });
-      html += '<article class="pg">' + head(total, total) + '<section class="pg-sum"><h2>统计汇总</h2><p>' + esc(period) + '，共 ' + d.count + ' 条记录（通联 ' + d.qsos + '、守听 ' + d.swl + '），涉及 ' +
-        new Set(d.items.map(function (q) { return q.call; })).size + ' 个呼号、' + by('country').length + ' 个国家 / 地区。</p><div class="sum-grid">' +
-        tbl('波段', bands) + tbl('模式', by('mode')) + tbl('通联方式', Object.keys(via).map(function (k) { return [k, via[k]]; })) + tbl('国家 / 地区（前 15）', by('country').slice(0, 15)) + '</div>' +
+      html += '<article class="pg">' + head(total, total) + _('<section class="pg-sum"><h2>统计汇总</h2><p>') + esc(period) + _('，共 ') + d.count + _(' 条记录（通联 ') + d.qsos + _('、守听 ') + d.swl + _('），涉及 ') +
+        new Set(d.items.map(function (q) { return q.call; })).size + _(' 个呼号、') + by('country').length + _(' 个国家 / 地区。</p><div class="sum-grid">') +
+        tbl(_('波段'), bands) + tbl(_('模式'), by('mode')) + tbl(_('通联方式'), Object.keys(via).map(function (k) { return [k, via[k]]; })) + tbl(_('国家 / 地区（前 15）'), by('country').slice(0, 15)) + '</div>' +
         '</section>' +
         foot(total, total, true) + '</article>';
     }
@@ -7809,7 +7817,7 @@
     App.offline = !!on;
     document.body.classList.toggle('is-offline', !!on);
     renderOutbox();
-    if (on) toast('连不上服务器，进入离线记录模式', 'warn');
+    if (on) toast(_('连不上服务器，进入离线记录模式'), 'warn');
   }
   function syncOutbox(manual) {
     var list = outbox();
@@ -7836,7 +7844,7 @@
     }
     return next(0).then(function () {
       Sync.busy = false;
-      if (ok) { setOffline(false); toast('已同步 ' + ok + ' 条离线记录'); loadRecent(); if (App.view === 'book') loadBook(true); }
+      if (ok) { setOffline(false); toast(_('已同步 {0} 条离线记录', [ok])); loadRecent(); if (App.view === 'book') loadBook(true); }
       renderOutbox();
     }, function () { Sync.busy = false; });
   }
@@ -7846,15 +7854,15 @@
     var list = outbox();
     if (!list.length && !App.offline) { box.hidden = true; return; }
     box.hidden = false;
-    box.innerHTML = '<div class="ob-head">' + icon(App.offline ? 'i-alert' : 'i-up') + '<b>' + (App.offline ? '离线记录模式' : '待同步') + '</b>' +
-      '<span>' + (list.length ? list.length + ' 条记录保存在这台设备上，' + (App.offline ? '恢复连接后自动同步' : '正在同步') : '新记录会先保存在这台设备上') + '</span>' +
-      (list.length ? '<button type="button" class="link-btn" data-ob-sync>立即同步</button>' : '') + '</div>' +
+    box.innerHTML = '<div class="ob-head">' + icon(App.offline ? 'i-alert' : 'i-up') + '<b>' + (App.offline ? _('离线记录模式') : _('待同步')) + '</b>' +
+      '<span>' + (list.length ? _('{0} 条记录保存在这台设备上，{1}', [list.length, App.offline ? '恢复连接后自动同步' : '正在同步']) : _('新记录会先保存在这台设备上')) + '</span>' +
+      (list.length ? _('<button type="button" class="link-btn" data-ob-sync>立即同步</button>') : '') + '</div>' +
       (list.length ? '<ul class="ob-list">' + list.map(function (it) {
         var d = it.data;
         return '<li class="' + (it.error ? 'err' : '') + '"><span class="c">' + esc(d.call) + '</span><span class="t">' + esc(String(d.ts || '').slice(5, 16)) + '</span>' +
           '<span class="m">' + esc([d.band, d.mode].filter(Boolean).join(' ')) + '</span>' +
           (it.error ? '<span class="e" title="' + esc(it.error) + '">' + esc(it.error) + '</span>' : '') +
-          '<button type="button" class="link-btn" data-ob-edit="' + esc(it.id) + '">改</button><button type="button" class="link-btn danger" data-ob-del="' + esc(it.id) + '">删</button></li>';
+          '<button type="button" class="link-btn" data-ob-edit="' + esc(it.id) + _('">改</button><button type="button" class="link-btn danger" data-ob-del="') + esc(it.id) + _('">删</button></li>');
       }).join('') + '</ul>' : '');
   }
   function initOutbox() {
@@ -7867,7 +7875,7 @@
       var id = b.getAttribute('data-ob-del') || b.getAttribute('data-ob-edit'), it = outbox().filter(function (x) { return x.id === id; })[0];
       if (!it) return;
       if (b.hasAttribute('data-ob-del')) {
-        ask('删除这条离线记录？', it.data.call + ' 还没有同步到服务器，删除后无法找回。', '删除', true).then(function (ok) {
+        ask(_('删除这条离线记录？'), _('{0} 还没有同步到服务器，删除后无法找回。', [it.data.call]), _('删除'), true).then(function (ok) {
           if (ok) outboxSave(outbox().filter(function (x) { return x.id !== id; }));
         });
         return;
@@ -7878,7 +7886,7 @@
       fillForm(Log.form, it.data);
       Log.live = false; var lv = $('[data-live]', Log.form); if (lv) lv.checked = false;
       applyState(Log.form);
-      toast('已放回表单，修改后点“保存”');
+      toast(_('已放回表单，修改后点“保存”'));
     });
     window.addEventListener('online', function () { syncOutbox(); });
     window.addEventListener('offline', function () { setOffline(true); });
@@ -7888,20 +7896,20 @@
   }
 
   function recompute() {
-    api('POST', '/api/recompute').then(function (r) { toast('已重新识别，更新了 ' + r.changed + ' 条记录'); }, function (err) { toast(err.message, 'err'); });
+    api('POST', '/api/recompute').then(function (r) { toast(_('已重新识别，更新了 {0} 条记录', [r.changed])); }, function (err) { toast(err.message, 'err'); });
   }
 
   function doImport(f) {
     var box = $('#import-result');
-    if (f.size > 32 * 1024 * 1024) { toast('文件过大（上限 32 MB）', 'err'); return; }
+    if (f.size > 32 * 1024 * 1024) { toast(_('文件过大（上限 32 MB）'), 'err'); return; }
     box.hidden = false;
-    box.textContent = '正在导入 ' + f.name + ' …';
+    box.textContent = _('正在导入 {0} …', [f.name]);
     api('POST', '/api/import?skip_dupes=' + ($('#import-skip').checked ? '1' : '0') + '&fill_my=' + ($('#import-fillmy').checked ? '1' : '0'), f, true).then(function (r) {
-      box.innerHTML = '共 <strong>' + r.total + '</strong> 条：新增 <strong>' + r.added + '</strong>，重复跳过 <strong>' +
-        r.duplicates + '</strong>，失败 <strong>' + r.failed + '</strong>' +
-        (r.filled_my ? '；其中 <strong>' + r.filled_my + '</strong> 条补上了我方网格' : '') +
+      box.innerHTML = _('共 <strong>') + r.total + _('</strong> 条：新增 <strong>') + r.added + _('</strong>，重复跳过 <strong>') +
+        r.duplicates + _('</strong>，失败 <strong>') + r.failed + '</strong>' +
+        (r.filled_my ? _('；其中 <strong>') + r.filled_my + _('</strong> 条补上了我方网格') : '') +
         (r.errors.length ? '<ul>' + r.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '');
-      toast('导入完成：新增 ' + r.added + ' 条' + (r.duplicates ? '，跳过重复 ' + r.duplicates + ' 条' : '') + (r.failed ? '，失败 ' + r.failed + ' 条' : ''), r.failed ? 'err' : undefined);
+      toast(_('导入完成：新增 {0} 条{1}{2}', [r.added, r.duplicates ? '，跳过重复 ' + r.duplicates + ' 条' : '', r.failed ? '，失败 ' + r.failed + ' 条' : '']), r.failed ? 'err' : undefined);
     }, function (err) { box.textContent = err.message; toast(err.message, 'err'); });
   }
 
@@ -7945,7 +7953,7 @@
       var col = mhz != null && mhz >= 30 ? 'vhf' : 'hf';
       var v = ((rig.power || {})[g] || {})[col];
       if (v) {
-        Log.powerSrc = '按 ' + rig.name + ' ' + g + (col === 'hf' ? ' 短波' : ' 超短波');
+        Log.powerSrc = _('按 {0} {1}{2}', [rig.name, g, col === 'hf' ? ' 短波' : ' 超短波']);
         if (!Log.powerManual) els.power.value = v;
       }
     }
@@ -7976,20 +7984,20 @@
   function phoneticHtml(call) {
     var parts = String(call || '').toUpperCase().split('/');
     function chip(cls, label, word) {
-      return '<button type="button" class="ph' + cls + '" data-say="' + esc(word) + '" aria-label="念 ' + esc(word) + '"><b>' + label + '</b>' + esc(word.slice(label.length)) + '</button>';
+      return '<button type="button" class="ph' + cls + '" data-say="' + esc(word) + _('" aria-label="念 ') + esc(word) + '"><b>' + label + '</b>' + esc(word.slice(label.length)) + '</button>';
     }
     function chars(seg) {
       return seg.split('').map(function (c) {
         if (PHONETIC[c]) return chip('', c, PHONETIC[c]);
-        if (/[0-9]/.test(c)) return '<button type="button" class="ph ph-d" data-say="' + DIGIT_READ[+c] + '" aria-label="念 ' + DIGIT_READ[+c] + '"><b>' + c + '</b>' + DIGIT_READ[+c] + '</button>';
+        if (/[0-9]/.test(c)) return '<button type="button" class="ph ph-d" data-say="' + DIGIT_READ[+c] + _('" aria-label="念 ') + DIGIT_READ[+c] + '"><b>' + c + '</b>' + DIGIT_READ[+c] + '</button>';
         return '';
       }).join('');
     }
-    var speak = Speech.ok() ? '<button type="button" class="ph ph-say" data-say-all title="完整念一遍" aria-label="完整念一遍呼号的读法">' + icon('i-speaker') + '</button>' : '';
+    var speak = Speech.ok() ? _('<button type="button" class="ph ph-say" data-say-all title="完整念一遍" aria-label="完整念一遍呼号的读法">') + icon('i-speaker') + '</button>' : '';
     return speak + parts.map(function (seg, i) {
       if (i === 0) return chars(seg);
       if (i === parts.length - 1 && SUFFIX_READ[seg]) return '<button type="button" class="ph ph-s" data-say="' + SUFFIX_READ[seg] + '"><b>/' + seg + '</b>' + SUFFIX_READ[seg] + '</button>';
-      return '<button type="button" class="ph ph-s ph-slash" data-slash title="斜杠的读法：点按在 Stroke / Slash / Portable 之间切换"><b>/</b>' + slashWord() + '</button>' + chars(seg);
+      return _('<button type="button" class="ph ph-s ph-slash" data-slash title="斜杠的读法：点按在 Stroke / Slash / Portable 之间切换"><b>/</b>') + slashWord() + '</button>' + chars(seg);
     }).join('');
   }
   // 朗读：用浏览器自带的语音（离线也能用，取决于系统装了哪些英语语音）
@@ -8002,7 +8010,7 @@
     // 字母解释法里几个词按标准读音拼写给语音引擎（Tree、Fower、Fife、Niner 照字面读会怪）
     fix: { Tree: 'tree', Fower: 'fow er', Fife: 'fife', Niner: 'niner', Juliett: 'Juliet', Alfa: 'Alpha', 'X-ray': 'X ray' },
     say: function (words, btns) {
-      if (!Speech.ok()) { toast('这个浏览器不支持朗读', 'warn'); return; }
+      if (!Speech.ok()) { toast(_('这个浏览器不支持朗读'), 'warn'); return; }
       var synth = window.speechSynthesis, v = Speech.voice();
       synth.cancel();
       $$('.ph.speaking').forEach(function (b) { b.classList.remove('speaking'); });
@@ -8031,7 +8039,7 @@
     var w = SLASH_WORDS[(SLASH_WORDS.indexOf(slashWord()) + 1) % SLASH_WORDS.length];
     store('slashWord', w);
     updatePhonetic();
-    toast('斜杠读作 ' + w);
+    toast(_('斜杠读作 {0}', [w]));
     Speech.say([w]);
   });
 
@@ -8183,18 +8191,17 @@
     var issue = data.qso_type === 'SWL' ? null : updatePowerHint(form);
     var confirmIt = Promise.resolve(true);
     if (!data.freq || !data.mode) {
-      confirmIt = ask('缺少' + (!data.freq ? '通信频率' : '通信模式'), '《业余无线电台管理办法》第三十六条要求日志如实记入通信时间、频率、模式和对象。' +
-        (!data.freq && data.band ? '目前只填了波段。' : '') + '仍要保存吗？', '仍然保存');
+      confirmIt = ask(_('缺少{0}', [!data.freq ? '通信频率' : '通信模式']), _('《业余无线电台管理办法》第三十六条要求日志如实记入通信时间、频率、模式和对象。{0}仍要保存吗？', [!data.freq && data.band ? '目前只填了波段。' : '']), _('仍然保存'));
     }
     if (contestDupe(Contest.worked) && Contest.worked.id === (data.contest_id || '').toUpperCase()) {
       confirmIt = confirmIt.then(function (ok) {
-        return ok ? ask('比赛内重复', data.call + ' 在本比赛中' + ({ band: '本波段', bandmode: '本波段本模式', once: '' }[contestState().dupe]) + '已经联络过，通常不计分。仍要保存吗？', '仍然保存') : false;
+        return ok ? ask(_('比赛内重复'), _('{0} 在本比赛中{1}已经联络过，通常不计分。仍要保存吗？', [data.call, { band: '本波段', bandmode: '本波段本模式', once: '' }[contestState().dupe]]), _('仍然保存')) : false;
       });
     }
     // 同一种超限在本次打开页面期间只确认一次；功率框下方的红字提示一直保留
     if (issue && !Log.powerOk[issue]) {
       confirmIt = confirmIt.then(function (ok) {
-        return ok ? ask('功率可能不合规', issue + '。请核对实际发射功率；如果确实如此，仍可如实保存。本次打开页面期间同样的情况不再询问。', '仍然保存', true)
+        return ok ? ask(_('功率可能不合规'), _('{0}。请核对实际发射功率；如果确实如此，仍可如实保存。本次打开页面期间同样的情况不再询问。', [issue]), _('仍然保存'), true)
           .then(function (yes) { if (yes) Log.powerOk[issue] = true; return yes; }) : false;
       });
     }
@@ -8211,13 +8218,13 @@
           mem[data.band] = fmtOff(parseOff(form.elements._offset.value));
           store('offsets', mem);
         }
-        toast((q.qso_type === 'SWL' ? '已保存守听 ' : '已保存 ') + q.call, 'ok', {
-          label: '撤销', fn: function () { api('DELETE', '/api/qso/' + q.id).then(function () { toast('已撤销'); loadRecent(); }); }
+        toast((q.qso_type === 'SWL' ? _('已保存守听 ') : _('已保存 ')) + q.call, 'ok', {
+          label: _('撤销'), fn: function () { api('DELETE', '/api/qso/' + q.id).then(function () { toast(_('已撤销')); loadRecent(); }); }
         });
         if (Log.linkImage) {
           var imgId = Log.linkImage;
           Log.linkImage = null;
-          api('PUT', '/api/images/' + imgId, { qso_id: q.id, call: q.call }).catch(function (e) { toast('图片没能关联到这条通联：' + e.message, 'err'); });
+          api('PUT', '/api/images/' + imgId, { qso_id: q.id, call: q.call }).catch(function (e) { toast(_('图片没能关联到这条通联：{0}', [e.message]), 'err'); });
         }
         resetLog();
         loadRecent();
@@ -8230,7 +8237,7 @@
         outboxAdd(data);
         setOffline(true);
         store('last', lastPrefs());
-        toast('已离线保存 ' + data.call + '，恢复连接后自动同步', 'warn');
+        toast(_('已离线保存 {0}，恢复连接后自动同步', [data.call]), 'warn');
         resetLog();
         if (contestState().on) { var c = Contest.info; if (c) { c.next_serial = (c.next_serial || 1) + 1; c.count = (c.count || 0) + 1; } applyContestToForm(); renderContestFoot(); }
       })
@@ -8256,7 +8263,7 @@
     Log.prefilled = {};
     AUTO_KEYS.forEach(function (k) { if (els[k].tagName !== 'SELECT') { els[k].placeholder = ''; els[k].removeAttribute('data-auto'); } });
     if (!r) {
-      box.innerHTML = '<div class="lookup-empty">' + icon('i-search') + '<p>输入呼号后，这里会显示该电台的历史通联、所在地区与距离。</p></div>';
+      box.innerHTML = '<div class="lookup-empty">' + icon('i-search') + _('<p>输入呼号后，这里会显示该电台的历史通联、所在地区与距离。</p></div>');
       meta.innerHTML = '';
       applyState(Log.form);
       return;
@@ -8268,19 +8275,19 @@
     var band = els.band.value, mode = els.mode.value, swl = els.qso_type.value === 'SWL';
     var dupe = !swl && r.worked.some(function (w) { return w[0] === band && w[1] === mode; });
     var badge = r.count === 0
-      ? '<span class="badge badge-new">' + (swl ? '首次守听' : '首次通联') + '</span>'
-      : dupe ? '<span class="badge badge-dupe">' + icon('i-alert') + '本波段模式已联络</span>'
-        : '<span class="badge badge-worked">已通联 ' + r.count + ' 次</span>';
-    var region = r.mobile ? (r.mobile === 'MM' ? '海上移动' : '航空移动') + '（不属于任何国家/地区）' : [r.country, r.province].filter(Boolean).join(' · ');
-    var mini = r.count === 0 ? '<span class="badge badge-new">' + (swl ? '首次守听' : '首次') + '</span>'
-      : dupe ? '<span class="badge badge-dupe">' + icon('i-alert') + '重复</span>'
-        : '<span class="badge badge-worked">联过 ' + r.count + ' 次</span>';
+      ? '<span class="badge badge-new">' + (swl ? _('首次守听') : _('首次通联')) + '</span>'
+      : dupe ? '<span class="badge badge-dupe">' + icon('i-alert') + _('本波段模式已联络</span>')
+        : _('<span class="badge badge-worked">已通联 ') + r.count + _(' 次</span>');
+    var region = r.mobile ? _('{0}（不属于任何国家/地区）', [r.mobile === 'MM' ? '海上移动' : '航空移动']) : [r.country, r.province].filter(Boolean).join(' · ');
+    var mini = r.count === 0 ? '<span class="badge badge-new">' + (swl ? _('首次守听') : _('首次')) + '</span>'
+      : dupe ? '<span class="badge badge-dupe">' + icon('i-alert') + _('重复</span>')
+        : _('<span class="badge badge-worked">联过 ') + r.count + _(' 次</span>');
     var fe = fameEntry(r.call);
-    var special = beaconCall(r.call) ? '<span class="badge badge-special">信标</span>' : fe ? '<span class="badge badge-special">' + esc(fe.badge) + '</span>' : fameRare(r.dxcc) ? '<span class="badge badge-special">稀有实体</span>' : TIME_STATIONS[r.call] ? '<span class="badge badge-special">授时台</span>' : /^BR\d[A-Z]{1,4}$/.test(r.call) ? '<span class="badge badge-special">中继台？</span>' : '';
+    var special = beaconCall(r.call) ? _('<span class="badge badge-special">信标</span>') : fe ? '<span class="badge badge-special">' + esc(fe.badge) + '</span>' : fameRare(r.dxcc) ? _('<span class="badge badge-special">稀有实体</span>') : TIME_STATIONS[r.call] ? _('<span class="badge badge-special">授时台</span>') : /^BR\d[A-Z]{1,4}$/.test(r.call) ? _('<span class="badge badge-special">中继台？</span>') : '';
     meta.innerHTML = '<div class="meta-line">' + (region ? '<span class="country">' + esc(region) + '</span>' : '') + special + mini + '</div>' +
-      (region && !r.mobile ? '<div class="country-sub">' + (r.zone_hint ? '在 ' + r.zone_hint.area + ' 区操作：' + r.zone_hint.provinces.join(' / ') + ' · ' : '') +
-        (r.cty_source === 'builtin' ? '前缀估算' : 'DXCC ' + (r.dxcc || '—') + ' · CQ ' + (r.cqz || '—') + ' · ITU ' + (r.ituz || '—')) +
-        (dupe ? ' · 本波段模式已联络' : '') + '</div>' : '');
+      (region && !r.mobile ? '<div class="country-sub">' + (r.zone_hint ? _('在 {0} 区操作：{1} · ', [r.zone_hint.area, r.zone_hint.provinces.join(' / ')]) : '') +
+        (r.cty_source === 'builtin' ? _('前缀估算') : 'DXCC ' + (r.dxcc || '—') + ' · CQ ' + (r.cqz || '—') + ' · ITU ' + (r.ituz || '—')) +
+        (dupe ? _(' · 本波段模式已联络') : '') + '</div>' : '');
 
     var facts = [];
     if (r.cqz) facts.push('CQ ' + r.cqz);
@@ -8288,11 +8295,11 @@
     if (r.cont_name) facts.push(r.cont_name);
     if (r.distance != null) facts.push(fmtKm(r.distance));
     var html = specialCallCard(r) + '<div class="lookup-top"><p class="lookup-call">' + esc(r.call) + '</p>' + badge + '</div>' +
-      '<div class="lookup-country">' + esc(region || '未知地区') + (facts.length ? '<span class="facts">' + esc(facts.join(' · ')) + '</span>' : '') + '</div>' +
+      '<div class="lookup-country">' + esc(region || _('未知地区')) + (facts.length ? '<span class="facts">' + esc(facts.join(' · ')) + '</span>' : '') + '</div>' +
       // 带前缀 / 后缀时说明主呼号：首次、重复、历史都按主呼号算
-      (r.parts && r.parts.base && r.parts.base !== r.call ? '<p class="lookup-parts">主呼号 <b class="mono">' + esc(r.parts.base) + '</b>' +
+      (r.parts && r.parts.base && r.parts.base !== r.call ? _('<p class="lookup-parts">主呼号 <b class="mono">') + esc(r.parts.base) + '</b>' +
         (r.parts.notes.length ? ' · ' + esc(r.parts.notes.join(' · ')) : '') + '</p>' : '') +
-      (r.variants && r.variants.length ? '<p class="lookup-parts">也用过：' + r.variants.slice(0, 6).map(function (v) { return '<span class="mono">' + esc(v) + '</span>'; }).join('、') + '</p>' : '');
+      (r.variants && r.variants.length ? _('<p class="lookup-parts">也用过：') + r.variants.slice(0, 6).map(function (v) { return '<span class="mono">' + esc(v) + '</span>'; }).join('、') + '</p>' : '');
     if (r.count || r.swl_count) {
       if (r.worked.length) {
         html += '<div class="worked">' + r.worked.map(function (w) {
@@ -8302,7 +8309,7 @@
       }
       html += '<ul class="mini-list">' + r.recent.map(function (q) {
         return '<li><span class="d">' + esc(q.ts.slice(0, 16)) + '</span><span class="m">' +
-          esc([q.call !== r.call ? q.call : '', q.qso_type === 'SWL' ? '守听' : '', q.via ? VIA_NAME[q.via] : '', q.band, q.mode].filter(Boolean).join(' ')) + '</span></li>';
+          esc([q.call !== r.call ? q.call : '', q.qso_type === 'SWL' ? _('守听') : '', q.via ? VIA_NAME[q.via] : '', q.band, q.mode].filter(Boolean).join(' ')) + '</span></li>';
       }).join('') + '</ul>';
       var filled = [];
       ['name', 'grid', 'province', 'city', 'district', 'rig', 'antenna'].forEach(function (k) {
@@ -8310,24 +8317,24 @@
           els[k].value = r.latest[k]; Log.prefilled[k] = r.latest[k]; filled.push(k);
         }
       });
-      if (filled.length) html += '<p class="prefill-note">已从历史记录带出姓名、位置等信息</p>';
+      if (filled.length) html += _('<p class="prefill-note">已从历史记录带出姓名、位置等信息</p>');
     }
     updatePlaceSummary(Log.form);
     var hq = Online.cfg && Online.cfg.hamqth;
-    if (callbookEnabled()) html += '<div class="callbook" id="callbook"><p class="cb-none">正在查询 HamQTH…</p></div>';
-    else if (hq && hq.enabled) html += '<div class="callbook" id="callbook"><button type="button" class="link-btn" id="cb-manual">查询 HamQTH</button></div>';
+    if (callbookEnabled()) html += _('<div class="callbook" id="callbook"><p class="cb-none">正在查询 HamQTH…</p></div>');
+    else if (hq && hq.enabled) html += _('<div class="callbook" id="callbook"><button type="button" class="link-btn" id="cb-manual">查询 HamQTH</button></div>');
     box.innerHTML = html;
     var mb = $('#cb-manual');
-    if (mb) mb.addEventListener('click', function () { $('#callbook').innerHTML = '<p class="cb-none">正在查询 HamQTH…</p>'; callbook(r.call, Log.lookupSeq, true); });
+    if (mb) mb.addEventListener('click', function () { $('#callbook').innerHTML = _('<p class="cb-none">正在查询 HamQTH…</p>'); callbook(r.call, Log.lookupSeq, true); });
     applyState(Log.form);
   }
 
   function loadRecent() {
     api('GET', '/api/qso?limit=8').then(function (r) {
       var list = $('#recent-list');
-      if (!r.items.length) { list.innerHTML = '<li class="recent-empty">还没有记录。</li>'; return; }
+      if (!r.items.length) { list.innerHTML = _('<li class="recent-empty">还没有记录。</li>'); return; }
       list.innerHTML = r.items.map(function (q) {
-        var tag = q.qso_type === 'SWL' ? '守听' : q.via ? VIA_NAME[q.via] : '';
+        var tag = q.qso_type === 'SWL' ? _('守听') : q.via ? VIA_NAME[q.via] : '';
         return '<li><button type="button" data-edit="' + q.id + '">' +
           '<span class="c">' + esc(q.call) + (tag ? '<i class="mini-tag">' + tag + '</i>' : '') + '</span><span class="t">' + esc(q.ts.slice(5, 16)) + '</span>' +
           '<span class="s">' + esc(q.name || place(q) || q.country || '') + '</span>' +
@@ -8413,7 +8420,7 @@
   function copyRecord(q) {
     var text = recordJson(q);
     copyText(text).then(function (ok) {
-      if (ok) { toast('已复制 ' + q.call + ' 的 JSON'); return; }
+      if (ok) { toast(_('已复制 {0} 的 JSON', [q.call])); return; }
       $('#jsonbox-text').value = text;
       $('#jsonbox').hidden = false;
       setTimeout(function () { $('#jsonbox-text').select(); }, 30);
@@ -8496,14 +8503,14 @@
       var c = v === 'Y' ? 'y' : (v === 'R' || v === 'Q') ? 'r' : '';
       return '<span class="' + c + '" title="' + title + '">' + label + '</span>';
     }
-    var lotw = q.lotw_rcvd === 'Y' ? '<span class="y" title="LoTW 已确认">L</span>' : '';
-    var eqsl = q.eqsl_rcvd === 'Y' ? '<span class="y" title="eQSL 已确认">E</span>' : '';
-    return '<span class="qsl">' + s(q.qsl_sent, '发', 'QSL 卡已发') + s(q.qsl_rcvd, '收', 'QSL 卡已收') + lotw + eqsl + '</span>';
+    var lotw = q.lotw_rcvd === 'Y' ? _('<span class="y" title="LoTW 已确认">L</span>') : '';
+    var eqsl = q.eqsl_rcvd === 'Y' ? _('<span class="y" title="eQSL 已确认">E</span>') : '';
+    return '<span class="qsl">' + s(q.qsl_sent, _('发'), _('QSL 卡已发')) + s(q.qsl_rcvd, _('收'), _('QSL 卡已收')) + lotw + eqsl + '</span>';
   }
 
   function shortPlaceholders() {
     var q = $('#flt-q');
-    if (q && window.matchMedia('(max-width: 720px)').matches) q.placeholder = '搜索呼号、姓名…';
+    if (q && window.matchMedia('(max-width: 720px)').matches) q.placeholder = _('搜索呼号、姓名…');
   }
 
   function rowHtml(q) {
@@ -8516,18 +8523,18 @@
       ? '<span class="n">' + esc(whoParts[0]) + '</span>' + (whoParts.length > 1 ? '<span class="q">' + esc(whoParts.slice(1).join(' · ')) + '</span>' : '')
       : '<span class="dim">—</span>';
     var tags = '';
-    if (swl) tags += '<span class="mini-tag swl">守听</span>';
+    if (swl) tags += _('<span class="mini-tag swl">守听</span>');
     if (q.via) tags += '<span class="mini-tag">' + VIA_NAME[q.via] + '</span>';
-    if (q.power_issue) tags += '<span class="mini-tag bad" title="' + esc(q.power_issue) + '">功率</span>';
+    if (q.power_issue) tags += '<span class="mini-tag bad" title="' + esc(q.power_issue) + _('">功率</span>');
     tags += fameBadge(q);
     var freqHtml = q.freq ? esc(fmtFreq(q.freq)) : '<span class="dim">—</span>';
     if ((q.via === 'RPT' || q.via === 'SAT') && q.freq_rx) {
-      freqHtml = '<span class="fx" title="接收（下行）">' + esc(fmtFreq(q.freq_rx)) + '</span>' +
-        '<span class="q">' + (q.freq ? '<span class="nw">发 ' + esc(fmtFreq(q.freq)) + '</span>' : '') + (q.freq && q.via === 'RPT' ? '<span class="nw">（' + fmtOff(q.freq - q.freq_rx) + '）</span>' : '') +
+      freqHtml = _('<span class="fx" title="接收（下行）">') + esc(fmtFreq(q.freq_rx)) + '</span>' +
+        '<span class="q">' + (q.freq ? _('<span class="nw">发 ') + esc(fmtFreq(q.freq)) + '</span>' : '') + (q.freq && q.via === 'RPT' ? '<span class="nw">（' + fmtOff(q.freq - q.freq_rx) + '）</span>' : '') +
         (q.ctcss ? ' <span class="nw">· ' + esc(q.ctcss) + '</span>' : '') + '</span>';
     }
     var on = Book.selMode && Book.sel[q.id];
-    var box = Book.selMode ? '<input type="checkbox" class="row-sel" data-sel="' + q.id + '"' + (on ? ' checked' : '') + ' aria-label="选择 ' + esc(q.call) + ' ' + esc(q.ts.slice(0, 16)) + '">' : '';
+    var box = Book.selMode ? '<input type="checkbox" class="row-sel" data-sel="' + q.id + '"' + (on ? ' checked' : '') + _(' aria-label="选择 ') + esc(q.call) + ' ' + esc(q.ts.slice(0, 16)) + '">' : '';
     return '<tr data-id="' + q.id + '" tabindex="0"' + (on ? ' class="sel"' : '') + '>' +
       '<td class="td-date"><span class="d">' + esc(q.ts.slice(0, 10)) + '</span><span class="t">' + esc(q.ts.slice(11, 16)) + '</span></td>' +
       '<td class="td-call">' + box + '<span class="cs">' + esc(q.call) + '</span>' + tags + '</td>' +
@@ -8539,7 +8546,7 @@
       '<td class="td-who">' + who + '</td>' +
       '<td class="td-country">' + esc(q.country || '') + '</td>' +
       '<td class="td-qsl">' + qslCell(q) + '</td>' +
-      '<td class="td-act"><button type="button" class="icon-btn" data-json="' + q.id + '" title="复制 JSON" aria-label="复制 JSON">' + icon('i-copy') + '</button></td></tr>';
+      '<td class="td-act"><button type="button" class="icon-btn" data-json="' + q.id + _('" title="复制 JSON" aria-label="复制 JSON">') + icon('i-copy') + '</button></td></tr>';
   }
 
   // ---- 批量操作：多选后统一修改 QSL / LoTW / eQSL 状态、导出、补我方网格或删除
@@ -8552,12 +8559,12 @@
   }
   function updateBatch() {
     var n = selCount(), page = Book.items.length && Book.items.every(function (q) { return Book.sel[q.id]; });
-    $('#batch-count').textContent = n ? '已选 ' + n.toLocaleString() + ' 条' : '未选择';
+    $('#batch-count').textContent = n ? _('已选 {0} 条', [n.toLocaleString()]) : _('未选择');
     var pg = $('#batch-page');
     pg.checked = !!page;
     pg.indeterminate = !page && Book.items.some(function (q) { return Book.sel[q.id]; });
     $('#batch-all').hidden = !(Book.total > Book.items.length) || n >= Book.total;
-    $('#batch-all').textContent = '选择全部 ' + Book.total.toLocaleString() + ' 条筛选结果';
+    $('#batch-all').textContent = _('选择全部 {0} 条筛选结果', [Book.total.toLocaleString()]);
     ['batch-apply', 'batch-export', 'batch-fillmy', 'batch-delete'].forEach(function (id) { $('#' + id).disabled = !n; });
   }
   function setSelMode(on) {
@@ -8572,7 +8579,7 @@
   function batchValues() {
     var f = $('#batch-field').value, sel = $('#batch-value');
     var opts = f === 'qsl_sent_via' ? QSL_VIA_OPTS : QSL_OPTS;
-    sel.innerHTML = opts.map(function (o) { return '<option value="' + o[0] + '">' + (o[0] ? esc(o[1]) : '清空') + '</option>'; }).join('');
+    sel.innerHTML = opts.map(function (o) { return '<option value="' + o[0] + '">' + (o[0] ? esc(o[1]) : _('清空')) + '</option>'; }).join('');
     sel.value = f === 'qsl_sent_via' ? 'B' : 'Y';
   }
   function batchCall(body) {
@@ -8596,7 +8603,7 @@
         r.ids.forEach(function (id) { Book.sel[id] = true; });
         $$('#book-body tr[data-id]').forEach(function (tr) { tr.classList.add('sel'); $('[data-sel]', tr).checked = true; });
         updateBatch();
-        if (r.more) toast('一次最多选择 5000 条，已选前 5000 条', 'err');
+        if (r.more) toast(_('一次最多选择 5000 条，已选前 5000 条'), 'err');
       }, function (err) { toast(err.message, 'err'); });
     });
     $('#batch-field').addEventListener('change', batchValues);
@@ -8604,15 +8611,15 @@
     $('#batch-apply').addEventListener('click', function () {
       var f = $('#batch-field'), v = $('#batch-value'), n = selCount(), set = {};
       set[f.value] = v.value;
-      var what = f.options[f.selectedIndex].text + '设为“' + v.options[v.selectedIndex].text + '”';
-      ask('批量修改 ' + n + ' 条记录？', '把所选 ' + n + ' 条记录的' + what + '。', '修改').then(function (ok) {
+      var what = _('{0}设为“{1}”', [f.options[f.selectedIndex].text, v.options[v.selectedIndex].text]);
+      ask(_('批量修改 {0} 条记录？', [n]), _('把所选 {0} 条记录的{1}。', [n, what]), _('修改')).then(function (ok) {
         if (!ok) return;
-        batchCall({ action: 'set', set: set }).then(function (r) { toast('已修改 ' + r.changed + ' 条：' + what); loadBook(true); },
+        batchCall({ action: 'set', set: set }).then(function (r) { toast(_('已修改 {0} 条：{1}', [r.changed, what])); loadBook(true); },
           function (err) { toast(err.message, 'err'); });
       });
     });
     $('#batch-fillmy').addEventListener('click', function () {
-      batchCall({ action: 'fill_my' }).then(function (r) { toast(r.changed ? '已为 ' + r.changed + ' 条记录补上我方网格' : '所选记录都已有我方网格'); loadBook(true); },
+      batchCall({ action: 'fill_my' }).then(function (r) { toast(r.changed ? _('已为 {0} 条记录补上我方网格', [r.changed]) : _('所选记录都已有我方网格')); loadBook(true); },
         function (err) { toast(err.message, 'err'); });
     });
     $('#batch-export').addEventListener('click', function () {
@@ -8620,24 +8627,23 @@
       btn.disabled = true;
       fetch('/api/qsobatch', { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'QSOLog', 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'export', ids: selIds() }) }).then(function (res) {
-        if (!res.ok) return res.json().then(function (j) { throw new Error((j && j.error) || '导出失败'); });
+        if (!res.ok) return res.json().then(function (j) { throw new Error((j && j.error) || _('导出失败')); });
         var name = ((res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/) || [])[1] || 'qsolog-selected.adi';
         return res.blob().then(function (b) {
           var a = document.createElement('a');
           a.href = URL.createObjectURL(b); a.download = name;
           document.body.appendChild(a); a.click(); document.body.removeChild(a);
           setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-          toast('已导出 ' + selCount() + ' 条记录');
+          toast(_('已导出 {0} 条记录', [selCount()]));
         });
       }).catch(function (err) { toast(err.message, 'err'); }).then(function () { btn.disabled = !selCount(); });
     });
     $('#batch-delete').addEventListener('click', function () {
       var n = selCount();
       var young = Book.items.some(function (q) { return Book.sel[q.id] && daysUntil(q.ts.slice(0, 10)) > -730; });
-      ask('删除 ' + n + ' 条记录？', '所选 ' + n + ' 条记录将被删除，无法撤销（建议先在“设置 → 备份”里下载完整备份）。' +
-        (young ? '注意：《业余无线电台管理办法》第三十六条要求电台日志保留 2 年以上，其中有不满 2 年的记录。' : ''), '删除 ' + n + ' 条', true).then(function (ok) {
+      ask(_('删除 {0} 条记录？', [n]), _('所选 {0} 条记录将被删除，无法撤销（建议先在“设置 → 备份”里下载完整备份）。{1}', [n, young ? '注意：《业余无线电台管理办法》第三十六条要求电台日志保留 2 年以上，其中有不满 2 年的记录。' : '']), _('删除 {0} 条', [n]), true).then(function (ok) {
         if (!ok) return;
-        batchCall({ action: 'delete' }).then(function (r) { toast('已删除 ' + r.changed + ' 条记录'); Book.sel = {}; loadBook(true); },
+        batchCall({ action: 'delete' }).then(function (r) { toast(_('已删除 {0} 条记录', [r.changed])); Book.sel = {}; loadBook(true); },
           function (err) { toast(err.message, 'err'); });
       });
     });
@@ -8666,13 +8672,13 @@
       $('.qso-table thead').hidden = Book.items.length === 0;
       var more = $('#book-more');
       more.hidden = Book.items.length >= r.total;
-      more.textContent = '加载更多（剩余 ' + (r.total - Book.items.length) + ' 条）';
+      more.textContent = _('加载更多（剩余 {0} 条）', [r.total - Book.items.length]);
       var filtered = FILTERS.some(function (k) { return p[k]; });
       var nf = FILTERS.slice(1).filter(function (k) { return p[k]; }).length;
       $('#flt-badge').textContent = nf ? String(nf) : '';
       if (nf && !$('.filters').classList.contains('open') && p.issue) $('.filters').classList.add('open');
-      $('.empty-title', $('#book-empty')).textContent = filtered ? '没有符合条件的记录' : '暂无通联记录';
-      $('.empty-desc', $('#book-empty')).textContent = filtered ? '试试调整或重置筛选条件。' : '去“记录”页添加第一条，或在“设置”中导入 ADIF。';
+      $('.empty-title', $('#book-empty')).textContent = filtered ? _('没有符合条件的记录') : _('暂无通联记录');
+      $('.empty-desc', $('#book-empty')).textContent = filtered ? _('试试调整或重置筛选条件。') : _('去“记录”页添加第一条，或在“设置”中导入 ADIF。');
     }).catch(function (err) { if (err.status !== 401) toast(err.message, 'err'); });
   }
 
@@ -8692,10 +8698,10 @@
       err.textContent = msg;
       if (msg) return;
       var issue = data.qso_type === 'SWL' ? null : updatePowerHint(form);
-      (issue && !Log.powerOk[issue] ? ask('功率可能不合规', issue + '。仍要保存吗？', '仍然保存', true).then(function (yes) { if (yes) Log.powerOk[issue] = true; return yes; }) : Promise.resolve(true)).then(function (ok) {
+      (issue && !Log.powerOk[issue] ? ask(_('功率可能不合规'), _('{0}。仍要保存吗？', [issue]), _('仍然保存'), true).then(function (yes) { if (yes) Log.powerOk[issue] = true; return yes; }) : Promise.resolve(true)).then(function (ok) {
         if (!ok) return;
         api('PUT', '/api/qso/' + Edit.id, data).then(function () {
-          toast('已更新 ' + data.call);
+          toast(_('已更新 {0}', [data.call]));
           closeEdit();
           refreshAfterChange();
         }, function (e2) { err.textContent = e2.message; });
@@ -8722,16 +8728,16 @@
       L.call.value = '';
       renderLookup(null);
       setTimeout(function () { L.call.focus(); }, 50);
-      toast('已把频率、模式和' + (q.via ? VIA_NAME[q.via] : '') + '信息带到记录页');
+      toast(_('已把频率、模式和{0}信息带到记录页', [q.via ? VIA_NAME[q.via] : '']));
     });
     $('#edit-delete').addEventListener('click', function () {
       var call = form.elements.call.value, snapshot = Edit.data;
       var young = snapshot && snapshot.ts && daysUntil(snapshot.ts.slice(0, 10)) > -730;
-      ask('删除这条记录？', '与 ' + call + ' 的这条记录将被删除。' + (young ? '注意：《业余无线电台管理办法》第三十六条要求电台日志保留 2 年以上，这条记录还不满 2 年。' : ''), '删除', true).then(function (ok) {
+      ask(_('删除这条记录？'), _('与 {0} 的这条记录将被删除。{1}', [call, young ? '注意：《业余无线电台管理办法》第三十六条要求电台日志保留 2 年以上，这条记录还不满 2 年。' : '']), _('删除'), true).then(function (ok) {
         if (!ok) return;
         api('DELETE', '/api/qso/' + Edit.id).then(function () {
-          toast('已删除 ' + call, 'ok', snapshot ? { label: '撤销', fn: function () {
-            api('POST', '/api/qso', snapshot).then(function () { toast('已恢复 ' + call); refreshAfterChange(); }, function (e3) { toast(e3.message, 'err'); });
+          toast(_('已删除 {0}', [call]), 'ok', snapshot ? { label: _('撤销'), fn: function () {
+            api('POST', '/api/qso', snapshot).then(function () { toast(_('已恢复 {0}', [call])); refreshAfterChange(); }, function (e3) { toast(e3.message, 'err'); });
           } } : null);
           closeEdit();
           refreshAfterChange();
@@ -8775,7 +8781,7 @@
       $('.form-error', form).textContent = '';
       fillForm(form, q);
       $('#edit-title').textContent = q.call;
-      $('#edit-sub').textContent = (q.qso_type === 'SWL' ? '编辑守听' : '编辑通联') + ' · #' + q.id;
+      $('#edit-sub').textContent = (q.qso_type === 'SWL' ? _('编辑守听') : _('编辑通联')) + ' · #' + q.id;
       showLinkedImages(id);
       $('#modal').hidden = false;
       document.body.style.overflow = 'hidden';
@@ -8815,26 +8821,26 @@
       if (m.home && view === 'world') lines += '<path d="M' + m.home.lon + ' ' + (-m.home.lat) + 'L' + p.lon + ' ' + (-p.lat) + '"/>';
       dots += '<circle data-pt="' + i + '" cx="' + p.lon + '" cy="' + (-p.lat) + '" r="' + r.toFixed(2) + '" class="' +
         (p.ok ? 'ok' : 'no') + (p.kind === 'grid' ? '' : ' est') + '" stroke-width="' + (0.35 * k).toFixed(2) + '"><title>' +
-        esc(p.g + ' · ' + p.n + ' 次') + '</title></circle>';
+        esc(_('{0} · {1} 次', [p.g, p.n])) + '</title></circle>';
     });
     var home = m.home ? '<g class="home" transform="translate(' + m.home.lon + ' ' + (-m.home.lat) + ') scale(' + k + ')"><circle r="3.2"/><circle r="1.3" class="c"/></g>' : '';
-    box.innerHTML = '<svg viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="通联地图">' +
+    box.innerHTML = '<svg viewBox="' + vb.join(' ') + _('" preserveAspectRatio="xMidYMid meet" role="img" aria-label="通联地图">') +
       '<rect x="-180" y="-90" width="360" height="180" class="sea"/><path class="grat" d="' + grat + '" stroke-width="' + (0.15 * k) + '"/>' +
       '<path class="land" id="land" d="' + w.land + '" stroke-width="' + (0.25 * k) + '"/>' +
       '<use href="#land" xlink:href="#land" class="land" x="-360"/><use href="#land" xlink:href="#land" class="land" x="360"/>' +
       '<g class="arcs" stroke-width="' + (0.18 * k) + '">' + lines + '</g><g class="dots">' + dots + '</g>' + home + '</svg>';
     $('#map-info').textContent = m.points.length
-      ? '共 ' + m.points.length + ' 个位置。点按圆点查看详情' + (m.unplaced ? '；另有 ' + m.unplaced + ' 条无法定位' : '') + '。示意图，只画陆地轮廓，不含国界。'
-      : '还没有可以在地图上显示的通联。填写对方网格后位置最准确。';
+      ? _('共 {0} 个位置。点按圆点查看详情{1}。示意图，只画陆地轮廓，不含国界。', [m.points.length, m.unplaced ? '；另有 ' + m.unplaced + ' 条无法定位' : ''])
+      : _('还没有可以在地图上显示的通联。填写对方网格后位置最准确。');
   }
 
   function mapInfo(i) {
     var p = App.awards.map.points[i];
     if (!p) return;
-    var kind = { grid: '网格 ' + p.g, prov: p.g + '（按省会估算）', country: p.g + '（按国家中心估算）' }[p.kind];
-    $('#map-info').innerHTML = '<b>' + esc(kind) + '</b> · ' + p.n + ' 次通联' + (p.ok ? ' · 有确认' : '') + ' · ' +
-      esc(p.calls.join('、') + (p.n > p.calls.length ? ' 等' : '')) + (p.bands.length ? ' · ' + esc(p.bands.join(' ')) : '') +
-      ' · 最近 ' + esc(p.last.slice(0, 10));
+    var kind = { grid: _('网格 {0}', [p.g]), prov: _('{0}（按省会估算）', [p.g]), country: _('{0}（按国家中心估算）', [p.g]) }[p.kind];
+    $('#map-info').innerHTML = '<b>' + esc(kind) + '</b> · ' + p.n + _(' 次通联') + (p.ok ? _(' · 有确认') : '') + ' · ' +
+      esc(p.calls.join('、') + (p.n > p.calls.length ? _(' 等') : '')) + (p.bands.length ? ' · ' + esc(p.bands.join(' ')) : '') +
+      _(' · 最近 ') + esc(p.last.slice(0, 10));
     $$('#map circle.sel').forEach(function (c) { c.classList.remove('sel'); });
     var c = $('#map [data-pt="' + i + '"]');
     if (c) c.classList.add('sel');
@@ -8842,11 +8848,11 @@
 
   // ================================================================== 奖状进度
   var AWARD_NOTES = {
-    provinces: '按对方省份统计，包括港澳台共 34 个省级行政区。',
-    dxcc: '按国家 / 地区统计；上传 AD1C cty.dat 后按 DXCC 实体统计更准确。',
-    waz: 'CQ 分区（WAZ）共 40 个。',
-    wac: '六大洲（WAC）。没有 cty.dat 时按国家估算大洲。',
-    grids: '按对方网格前 4 位统计；VUCC 只计 6m 及以上波段，基础奖为 100 个网格。'
+    provinces: _('按对方省份统计，包括港澳台共 34 个省级行政区。'),
+    dxcc: _('按国家 / 地区统计；上传 AD1C cty.dat 后按 DXCC 实体统计更准确。'),
+    waz: _('CQ 分区（WAZ）共 40 个。'),
+    wac: _('六大洲（WAC）。没有 cty.dat 时按国家估算大洲。'),
+    grids: _('按对方网格前 4 位统计；VUCC 只计 6m 及以上波段，基础奖为 100 个网格。')
   };
   function renderAwards() {
     var box = $('#awards'), a = App.awards;
@@ -8856,33 +8862,33 @@
     function bar(label, x, total) {
       var w = total ? Math.min(100, x.worked / total * 100) : 0, c = total ? Math.min(100, x.confirmed / total * 100) : 0;
       return '<div class="aw-head"><div class="aw-nums"><b>' + x.worked + '</b>' + (total ? '<span>/ ' + total + '</span>' : '') +
-        '<em>' + esc(label) + ' · 已确认 ' + x.confirmed + '</em></div>' +
+        '<em>' + esc(label) + _(' · 已确认 ') + x.confirmed + '</em></div>' +
         (total ? '<div class="aw-bar"><i class="w" data-w="' + w + '"></i><i class="c" data-w="' + c + '"></i></div>' : '') + '</div>';
     }
     function chip(text, n, ok, sub) {
-      return '<span class="aw-chip' + (n ? (ok ? ' ok' : ' w') : '') + '" title="' + esc(text + (n ? '：' + n + ' 次' + (ok ? '，已确认' : '') : '：未通联')) + '">' +
+      return '<span class="aw-chip' + (n ? (ok ? ' ok' : ' w') : '') + '" title="' + esc(text + (n ? _('：{0} 次{1}', [n, ok ? '，已确认' : '']) : _('：未通联'))) + '">' +
         esc(text) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>';
     }
     var html = '';
     if (tab === 'provinces') {
-      html = bar('个省级行政区', d, 34) + '<div class="aw-grid">' + d.all.map(function (p) { return chip(p.s, p.n, p.ok, p.n ? String(p.n) : ''); }).join('') + '</div>';
+      html = bar(_('个省级行政区'), d, 34) + '<div class="aw-grid">' + d.all.map(function (p) { return chip(p.s, p.n, p.ok, p.n ? String(p.n) : ''); }).join('') + '</div>';
     } else if (tab === 'waz') {
-      html = bar('个 CQ 分区', d, 40);
+      html = bar(_('个 CQ 分区'), d, 40);
       html += !d.worked && a.cty_source === 'builtin'
-        ? '<p class="aw-empty">需要 CQ 分区数据：到“设置 → 数据 → 国家 / 地区数据”上传 AD1C 的 cty.dat，然后点“重新识别已有记录”。</p>'
+        ? _('<p class="aw-empty">需要 CQ 分区数据：到“设置 → 数据 → 国家 / 地区数据”上传 AD1C 的 cty.dat，然后点“重新识别已有记录”。</p>')
         : '<div class="aw-grid zones">' + d.all.map(function (z) { return chip(String(z.k), z.n, z.ok); }).join('') + '</div>';
     } else if (tab === 'wac') {
-      html = bar('个大洲', d, 6) + '<div class="aw-grid conts">' + d.all.map(function (c) { return chip(c.label, c.n, c.ok, c.n ? String(c.n) : ''); }).join('') + '</div>';
+      html = bar(_('个大洲'), d, 6) + '<div class="aw-grid conts">' + d.all.map(function (c) { return chip(c.label, c.n, c.ok, c.n ? String(c.n) : ''); }).join('') + '</div>';
     } else if (tab === 'dxcc') {
-      html = bar('个国家 / 地区', d, null) + (d.items.length ? '<div class="aw-grid list">' + d.items.map(function (x) { return chip(x.label, x.n, x.ok, String(x.n)); }).join('') + '</div>' : '<p class="aw-empty">还没有通联。</p>');
-      html += '<p class="aw-sub">DXCC 奖起点为 100 个实体（已确认）：当前已确认 <b>' + d.confirmed + '</b> / 100</p>';
+      html = bar(_('个国家 / 地区'), d, null) + (d.items.length ? '<div class="aw-grid list">' + d.items.map(function (x) { return chip(x.label, x.n, x.ok, String(x.n)); }).join('') + '</div>' : _('<p class="aw-empty">还没有通联。</p>'));
+      html += _('<p class="aw-sub">DXCC 奖起点为 100 个实体（已确认）：当前已确认 <b>') + d.confirmed + '</b> / 100</p>';
     } else {
       var v = a.vucc;
-      html = bar('个网格（全部波段）', d, null) +
-        '<p class="aw-sub">VUCC（6m 及以上）：已通联 <b>' + v.worked + '</b>，已确认 <b>' + v.confirmed + '</b> / 100</p>' +
-        (d.items.length ? '<div class="aw-grid list mono">' + d.items.map(function (x) { return chip(x.k, x.n, x.ok, String(x.n)); }).join('') + '</div>' : '<p class="aw-empty">还没有填写网格的通联。</p>');
+      html = bar(_('个网格（全部波段）'), d, null) +
+        _('<p class="aw-sub">VUCC（6m 及以上）：已通联 <b>') + v.worked + _('</b>，已确认 <b>') + v.confirmed + '</b> / 100</p>' +
+        (d.items.length ? '<div class="aw-grid list mono">' + d.items.map(function (x) { return chip(x.k, x.n, x.ok, String(x.n)); }).join('') + '</div>' : _('<p class="aw-empty">还没有填写网格的通联。</p>'));
     }
-    box.innerHTML = html + '<p class="aw-note">' + esc(AWARD_NOTES[tab]) + ' 确认指纸质 QSL、LoTW 或 eQSL 任一收到。</p>';
+    box.innerHTML = html + '<p class="aw-note">' + esc(AWARD_NOTES[tab]) + _(' 确认指纸质 QSL、LoTW 或 eQSL 任一收到。</p>');
     $$('[data-w]', box).forEach(function (el) { el.style.width = el.getAttribute('data-w') + '%'; });
   }
 
@@ -8890,9 +8896,9 @@
     document.addEventListener('click', function (e) {
       var fm = e.target.closest('[data-fillmy]');
       if (fm) {
-        ask('补上我方网格', '导入的旧日志常常没有我方网格，因而算不出距离。将用“设置 → 台站配置”里本台常用地址的网格和台址，补到所有缺少我方网格的记录上（已填写的不动）。', '补上').then(function (ok) {
+        ask(_('补上我方网格'), _('导入的旧日志常常没有我方网格，因而算不出距离。将用“设置 → 台站配置”里本台常用地址的网格和台址，补到所有缺少我方网格的记录上（已填写的不动）。'), _('补上')).then(function (ok) {
           if (!ok) return;
-          api('POST', '/api/fillmy', {}).then(function (r) { toast('已为 ' + r.changed + ' 条记录补上我方网格 ' + r.grid); loadStats(); },
+          api('POST', '/api/fillmy', {}).then(function (r) { toast(_('已为 {0} 条记录补上我方网格 {1}', [r.changed, r.grid])); loadStats(); },
             function (err) { toast(err.message, 'err'); });
         });
         return;
@@ -8910,13 +8916,13 @@
     var pct = s.total ? Math.round(s.confirmed / s.total * 100) : 0;
     var useDxcc = s.dxcc > 0;
     var kpis = [
-      ['通联', s.total, s.this_month + ' 本月' + (s.swl ? ' · 守听 ' + s.swl : '')],
-      ['独立呼号', s.calls, s.total ? (s.total / Math.max(s.calls, 1)).toFixed(1) + ' 次 / 呼号' : '—'],
-      [useDxcc ? 'DXCC 实体' : '国家 / 地区', useDxcc ? s.dxcc : s.countries, s.cty_source === 'builtin' ? '按呼号前缀估算' : '按 AD1C 数据识别'],
-      ['中国省份', s.provinces_worked, '共 ' + (s.provinces || []).length + ' 个省级行政区（含港澳台）'],
-      ['QSL 确认', s.confirmed, pct + '% · 含 LoTW/eQSL'],
-      ['最远距离', s.farthest ? Math.round(s.farthest.distance) : 0, s.farthest ? 'km · ' + s.farthest.call : '填写双方网格后计算',
-        s.no_my_grid ? '<button type="button" class="linklike kpi-fix" data-fillmy>' + s.no_my_grid + ' 条缺少我方网格，用本台网格补上</button>' : '']
+      [_('通联'), s.total, _('{0} 本月{1}', [s.this_month, s.swl ? ' · 守听 ' + s.swl : ''])],
+      [_('独立呼号'), s.calls, s.total ? _('{0} 次 / 呼号', [(s.total / Math.max(s.calls, 1)).toFixed(1)]) : '—'],
+      [useDxcc ? _('DXCC 实体') : _('国家 / 地区'), useDxcc ? s.dxcc : s.countries, s.cty_source === 'builtin' ? _('按呼号前缀估算') : _('按 AD1C 数据识别')],
+      [_('中国省份'), s.provinces_worked, _('共 {0} 个省级行政区（含港澳台）', [(s.provinces || []).length])],
+      [_('QSL 确认'), s.confirmed, _('{0}% · 含 LoTW/eQSL', [pct])],
+      [_('最远距离'), s.farthest ? Math.round(s.farthest.distance) : 0, s.farthest ? 'km · ' + s.farthest.call : _('填写双方网格后计算'),
+        s.no_my_grid ? '<button type="button" class="linklike kpi-fix" data-fillmy>' + s.no_my_grid + _(' 条缺少我方网格，用本台网格补上</button>') : '']
     ];
     $('#kpis').innerHTML = kpis.map(function (k) {
       return '<div class="card kpi"><div class="kpi-label">' + k[0] + '</div><div class="kpi-value">' +
@@ -8927,28 +8933,28 @@
     barList($('#chart-modes'), s.modes.map(function (m) { return { k: modeLabel(m.k), n: m.n }; }), true);
     barList($('#chart-countries'), s.countries_top, true);
     barList($('#chart-via'), s.via, true);
-    colChart($('#chart-months'), s.months.map(function (m) { return { k: m.k.slice(5) === '01' ? m.k.slice(2, 4) + '年' : String(+m.k.slice(5)) + '月', n: m.n, t: m.k }; }));
+    colChart($('#chart-months'), s.months.map(function (m) { return { k: m.k.slice(5) === '01' ? _('{0}年', [m.k.slice(2, 4)]) : _('{0}月', [String(+m.k.slice(5))]), n: m.n, t: m.k }; }));
     colChart($('#chart-hours'), s.hours.map(function (h) { return { k: pad(h.k), n: h.n, t: pad(h.k) + ':00 UTC' }; }));
-    $('#prov-note').textContent = '已通联 ' + s.provinces_worked + ' / ' + s.provinces.length + '（含港澳台）';
+    $('#prov-note').textContent = _('已通联 {0} / {1}（含港澳台）', [s.provinces_worked, s.provinces.length]);
     $('#chart-provinces').innerHTML = s.provinces.map(function (p) {
-      return '<div class="prov' + (p.n ? ' on' : '') + '" title="' + esc(p.k) + '：' + p.n + ' 次"><span class="pk">' + esc(p.s || provShort(p.k)) +
+      return '<div class="prov' + (p.n ? ' on' : '') + '" title="' + esc(p.k) + '：' + p.n + _(' 次"><span class="pk">') + esc(p.s || provShort(p.k)) +
         '</span><span class="pn">' + (p.n || '—') + '</span></div>';
     }).join('');
     var c = $('#compliance');
     if (!s.license_set) {
-      c.innerHTML = '<p class="muted">还没有设置操作证类别或执照功率。</p><button class="btn btn-ghost btn-sm" data-goto="settings">去设置</button>';
+      c.innerHTML = _('<p class="muted">还没有设置操作证类别或执照功率。</p><button class="btn btn-ghost btn-sm" data-goto="settings">去设置</button>');
     } else if (!s.power_issues) {
-      c.innerHTML = '<div class="ok-line">' + icon('i-check') + '所有填写了功率的记录都在上限之内</div>';
+      c.innerHTML = '<div class="ok-line">' + icon('i-check') + _('所有填写了功率的记录都在上限之内</div>');
     } else {
-      c.innerHTML = '<div class="kpi-value bad-text">' + s.power_issues + '</div><p class="muted">条记录的功率超出了当前执照的上限</p>' +
-        '<button class="btn btn-ghost btn-sm" data-goto="book" data-issue="power">查看这些记录</button>';
+      c.innerHTML = '<div class="kpi-value bad-text">' + s.power_issues + _('</div><p class="muted">条记录的功率超出了当前执照的上限</p>') +
+        _('<button class="btn btn-ghost btn-sm" data-goto="book" data-issue="power">查看这些记录</button>');
     }
   }
 
   // 波段按 ITU 频段归类（长中波 / 短波 / VHF / UHF / 微波），点开看具体波段
   var BAND_CLASSES = [
-    ['lf', '长波 / 中波', 'LF · MF', 0, 3], ['hf', '短波', 'HF', 3, 30], ['vhf', '甚高频 V 段', 'VHF', 30, 300],
-    ['uhf', '特高频 U 段', 'UHF', 300, 3000], ['shf', '微波', 'SHF 及以上', 3000, 1e9]
+    ['lf', _('长波 / 中波'), 'LF · MF', 0, 3], ['hf', _('短波'), 'HF', 3, 30], ['vhf', _('甚高频 V 段'), 'VHF', 30, 300],
+    ['uhf', _('特高频 U 段'), 'UHF', 300, 3000], ['shf', _('微波'), _('SHF 及以上'), 3000, 1e9]
   ];
   function bandGroupOf(band) {
     var lo = BAND_LOW[band];
@@ -8957,8 +8963,8 @@
     return 'other';
   }
   function bandGroups(el, rows) {
-    if (!rows.length) { el.innerHTML = '<div class="chart-empty">暂无数据</div>'; return; }
-    var defs = BAND_CLASSES.concat([['other', '其他', '未识别', 0, 0]]), groups = {};
+    if (!rows.length) { el.innerHTML = _('<div class="chart-empty">暂无数据</div>'); return; }
+    var defs = BAND_CLASSES.concat([['other', _('其他'), _('未识别'), 0, 0]]), groups = {};
     rows.forEach(function (r) { var g = bandGroupOf(r.k); (groups[g] = groups[g] || []).push(r); });
     var list = defs.filter(function (d) { return groups[d[0]]; }).map(function (d) {
       var items = groups[d[0]].sort(function (a, b) { return (BAND_LOW[a.k] || 0) - (BAND_LOW[b.k] || 0); });
@@ -8969,13 +8975,13 @@
     el.innerHTML = list.map(function (g) {
       var isOpen = !!open[g.id], subMax = Math.max.apply(null, g.items.map(function (r) { return r.n; }));
       return '<div class="bg-group' + (isOpen ? ' open' : '') + '">' +
-        '<button type="button" class="bar-row bg-head" data-bgroup="' + g.id + '" aria-expanded="' + isOpen + '" aria-controls="bg-' + g.id + '" title="' + esc(g.name) + '：' + g.n + ' 次，' + g.items.length + ' 个波段">' +
+        '<button type="button" class="bar-row bg-head" data-bgroup="' + g.id + '" aria-expanded="' + isOpen + '" aria-controls="bg-' + g.id + '" title="' + esc(g.name) + '：' + g.n + _(' 次，') + g.items.length + _(' 个波段">') +
           '<span class="k"><svg class="bg-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           '<b>' + esc(g.name) + '</b><small>' + esc(g.tag) + '</small></span>' +
           '<span class="bar-track"><span class="bar-fill" data-w="' + (g.n / max * 100).toFixed(1) + '"></span></span>' +
           '<span class="v">' + g.n.toLocaleString() + '<small>' + Math.round(g.n / total * 100) + '%</small></span></button>' +
         '<div class="bg-sub" id="bg-' + g.id + '"' + (isOpen ? '' : ' hidden') + '>' + g.items.map(function (r) {
-          return '<div class="bar-row" title="' + esc(r.k) + '：' + r.n + ' 次"><span class="k">' + esc(r.k) + '</span>' +
+          return '<div class="bar-row" title="' + esc(r.k) + '：' + r.n + _(' 次"><span class="k">') + esc(r.k) + '</span>' +
             '<span class="bar-track"><span class="bar-fill sub" data-w="' + (r.n / subMax * 100).toFixed(1) + '"></span></span>' +
             '<span class="v">' + r.n.toLocaleString() + '</span></div>';
         }).join('') + '</div></div>';
@@ -9001,10 +9007,10 @@
   }
 
   function barList(el, rows, textKey) {
-    if (!rows.length) { el.innerHTML = '<div class="chart-empty">暂无数据</div>'; return; }
+    if (!rows.length) { el.innerHTML = _('<div class="chart-empty">暂无数据</div>'); return; }
     var max = Math.max.apply(null, rows.map(function (r) { return r.n; }));
     el.innerHTML = rows.map(function (r) {
-      return '<div class="bar-row' + (textKey ? ' text-k' : '') + '" title="' + esc(r.k) + '：' + r.n + ' 次">' +
+      return '<div class="bar-row' + (textKey ? ' text-k' : '') + '" title="' + esc(r.k) + '：' + r.n + _(' 次">') +
         '<span class="k">' + esc(r.k) + '</span><span class="bar-track"><span class="bar-fill"></span></span>' +
         '<span class="v">' + r.n.toLocaleString() + '</span></div>';
     }).join('');
@@ -9018,7 +9024,7 @@
     var max = Math.max.apply(null, rows.map(function (r) { return r.n; }).concat([1]));
     var peak = rows.reduce(function (a, r, i) { return r.n > rows[a].n ? i : a; }, 0);
     el.innerHTML = rows.map(function (r, i) {
-      return '<div class="col' + (i === peak && r.n ? ' peak' : '') + '" title="' + esc(r.t) + '：' + r.n + ' 次">' +
+      return '<div class="col' + (i === peak && r.n ? ' peak' : '') + '" title="' + esc(r.t) + '：' + r.n + _(' 次">') +
         '<span class="col-v">' + r.n + '</span><span class="col-bar' + (r.n ? '' : ' zero') + '"></span>' +
         '<span class="col-k">' + esc(r.k) + '</span></div>';
     }).join('');
@@ -9060,7 +9066,7 @@
   function initToTop() {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'to-top'; b.id = 'to-top'; b.hidden = true;
-    b.setAttribute('aria-label', '回到顶部'); b.title = '回到顶部（可拖动）';
+    b.setAttribute('aria-label', _('回到顶部')); b.title = _('回到顶部（可拖动）');
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-top" xlink:href="#i-top"/></svg>';
     document.body.appendChild(b);
     var pos = Object.assign({ side: 'r', y: 1 }, store('toTop') || {}), S = 44, M = 14, drag = null;
@@ -9153,6 +9159,23 @@
     });
   }
 
+  // ---- 设置 → 系统 → 语言与地区
+  function initLangCard() {
+    var I = window.QSOI18n, sel = $('#locale-select'), reg = $('#reg-select');
+    if (!sel || !I) return;
+    var cur = I.chosen(), auto = I.LOCALES.filter(function (l) { return l.id === I.locale(); })[0];
+    sel.innerHTML = '<option value="auto">' + esc(_('跟随浏览器')) + (auto ? '（' + esc(auto.name) + '）' : '') + '</option>' +
+      I.LOCALES.map(function (l) { return '<option value="' + l.id + '" lang="' + l.lang + '">' + esc(l.name) + '</option>'; }).join('');
+    sel.value = cur;
+    sel.addEventListener('change', function () { store('locale', sel.value); location.reload(); });
+    if (reg) {
+      reg.addEventListener('change', function () {
+        var v = reg.value;
+        api('PUT', '/api/settings', { reg_region: v }).then(function (s) { App.settings = s; store('settingsCache', s); onSettingsChanged(); toast(_('已保存')); },
+          function (e) { toast(e.message, 'err'); reg.value = regRegion(); });
+      });
+    }
+  }
   function boot() {
     initToTop();
     initArrowKeys();
@@ -9177,6 +9200,7 @@
     initMcp();
     initRepDir();
     initAccount();
+    initLangCard();
     // 图片文件缺失（例如只恢复了数据库）时显示占位
     document.addEventListener('error', function (e) {
       var t = e.target;
@@ -9223,4 +9247,4 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
-})();
+});

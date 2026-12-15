@@ -1,0 +1,8970 @@
+{
+ "\n主控 ": [
+  "app.js"
+ ],
+ "\n请求头：Authorization=Bearer ": [
+  "app.js"
+ ],
+ " <button type=\"button\" class=\"link-btn\" data-ks-weak-go>专练这些</button> <button type=\"button\" class=\"link-btn\" data-ks-weak-reset>清空记录</button>": [
+  "app.js"
+ ],
+ " <button type=\"button\" class=\"link-btn\" data-midi-reset>重新识别</button>": [
+  "app.js"
+ ],
+ " <span class=\"muted\">（复制来源的行首时间）</span>": [
+  "app.js"
+ ],
+ " Hz，超出能可靠识别的范围（±600 Hz），请把收信机调准后再试": [
+  "dsp.js"
+ ],
+ " MHz 不在常见业余波段内。</p>": [
+  "app.js"
+ ],
+ " UTC</span><span>第 ": [
+  "app.js"
+ ],
+ " W · 天线高 ": [
+  "app.js"
+ ],
+ " aria-label=\"启用 ": [
+  "app.js"
+ ],
+ " aria-label=\"选择 ": [
+  "app.js"
+ ],
+ " disabled title=\"先保存用户名和密码\"": [
+  "app.js"
+ ],
+ " disabled title=\"先启用并保存\"": [
+  "app.js"
+ ],
+ " km · 方位 ": [
+  "app.js"
+ ],
+ " ppm · 正在接收…": [
+  "app.js"
+ ],
+ " title=\"也可能是：{0}\"": [
+  "cwlang.js"
+ ],
+ " {0} 级": [
+  "app.js"
+ ],
+ " · <button type=\"button\" class=\"linklike\" data-g-try>放到上面解码看看</button>": [
+  "app.js"
+ ],
+ " · <span class=\"bad-text\">超过 60 秒，注意手台发射超时（TOT）</span>": [
+  "app.js"
+ ],
+ " · 下一个流水号 <b class=\"mono\">": [
+  "app.js"
+ ],
+ " · 不稳定": [
+  "app.js"
+ ],
+ " · 亚音 {0}": [
+  "app.js"
+ ],
+ " · 允许域名 {0}": [
+  "app.js"
+ ],
+ " · 共 ": [
+  "app.js"
+ ],
+ " · 叠加×{0}": [
+  "app.js"
+ ],
+ " · 已保存": [
+  "app.js"
+ ],
+ " · 已确认 ": [
+  "app.js"
+ ],
+ " · 常用于{0}": [
+  "app.js"
+ ],
+ " · 当前 ": [
+  "app.js"
+ ],
+ " · 手动开始": [
+  "app.js"
+ ],
+ " · 接收中</span></button>": [
+  "app.js"
+ ],
+ " · 日志 {0}": [
+  "app.js"
+ ],
+ " · 时钟偏差 ": [
+  "app.js"
+ ],
+ " · 时钟校正 ": [
+  "app.js"
+ ],
+ " · 最近 ": [
+  "app.js"
+ ],
+ " · 有确认": [
+  "app.js"
+ ],
+ " · 未找到定相信号，请用“左右平移”拉正，或换一个“同步信号长度”重新解码": [
+  "app.js"
+ ],
+ " · 本次 ": [
+  "app.js"
+ ],
+ " · 本波段模式已联络": [
+  "app.js"
+ ],
+ " · 正在定相…": [
+  "app.js"
+ ],
+ " · 第 ": [
+  "app.js"
+ ],
+ " · 等待下一幅…": [
+  "app.js"
+ ],
+ " · 结尾 CW：DE {0}": [
+  "app.js"
+ ],
+ " · 缓存": [
+  "app.js"
+ ],
+ " · 频偏 {0}{1} Hz": [
+  "app.js"
+ ],
+ " Ω 线，接 50 Ω 电台和天线需要匹配（或用作阻抗变换段）。</p>": [
+  "app.js"
+ ],
+ " 不常见，请确认</span></p>": [
+  "app.js"
+ ],
+ " 个</em></h3><div class=\"aprs-sym-grid\">": [
+  "app.js"
+ ],
+ " 个</em></h3><div class=\"tone-grid dcs\">": [
+  "app.js"
+ ],
+ " 个</em></h3><div class=\"tone-grid\">": [
+  "app.js"
+ ],
+ " 个呼号 · ": [
+  "app.js"
+ ],
+ " 个呼号、": [
+  "app.js"
+ ],
+ " 个国家 / 地区。</p><div class=\"sum-grid\">": [
+  "app.js"
+ ],
+ " 个波段\">": [
+  "app.js"
+ ],
+ " 个登录<br>单次上传 ≤ ": [
+  "app.js"
+ ],
+ " 代为转发）</h4><div class=\"mono ap-line\">": [
+  "app.js"
+ ],
+ " 份 · 每天自动备份<br>完整备份（含图片）请在“数据”页下载": [
+  "app.js"
+ ],
+ " 份，保留 ": [
+  "app.js"
+ ],
+ " 分</td><td class=\"mono\">": [
+  "app.js"
+ ],
+ " 分钟）": [
+  "app.js"
+ ],
+ " 台：\n": [
+  "app.js"
+ ],
+ " 和网格 ": [
+  "app.js"
+ ],
+ " 声\">": [
+  "cwlang.js"
+ ],
+ " 多半是中继台</b>": [
+  "app.js"
+ ],
+ " 天 · ": [
+  "app.js"
+ ],
+ " 幅，刷新页面前请保存</em></h3><div class=\"dec-thumbs\">": [
+  "app.js"
+ ],
+ " 年 ": [
+  "app.js"
+ ],
+ " 座</b><p>": [
+  "app.js"
+ ],
+ " 张</em></div><div class=\"edit-thumbs\">": [
+  "app.js"
+ ],
+ " 张图片": [
+  "app.js"
+ ],
+ " 把属于其他地址（只能在添加时的地址上使用）。</p>": [
+  "app.js"
+ ],
+ " 换成服务器的局域网 IP。</p>": [
+  "app.js"
+ ],
+ " 新建记录</button>": [
+  "app.js"
+ ],
+ " 日 ": [
+  "aprs.js"
+ ],
+ " 月 ": [
+  "aprs.js"
+ ],
+ " 月</span>": [
+  "app.js"
+ ],
+ " 月均</em></div>": [
+  "app.js"
+ ],
+ " 条缺少我方网格，用本台网格补上</button>": [
+  "app.js"
+ ],
+ " 条记录（通联 ": [
+  "app.js"
+ ],
+ " 核对）。</p></div></div>": [
+  "app.js"
+ ],
+ " 次\">": [
+  "app.js"
+ ],
+ " 次\"><b>": [
+  "app.js"
+ ],
+ " 次\"><span class=\"k\">": [
+  "app.js"
+ ],
+ " 次\"><span class=\"pk\">": [
+  "app.js"
+ ],
+ " 次</small>": [
+  "app.js"
+ ],
+ " 次</span>": [
+  "app.js"
+ ],
+ " 次通联": [
+  "app.js"
+ ],
+ " 次，": [
+  "app.js"
+ ],
+ " 次，错 ": [
+  "app.js"
+ ],
+ " 生成于 ": [
+  "app.js"
+ ],
+ " 确认指纸质 QSL、LoTW 或 eQSL 任一收到。</p>": [
+  "app.js"
+ ],
+ " 秒</span></button>": [
+  "app.js"
+ ],
+ " 等": [
+  "app.js"
+ ],
+ " 米 · 增益 ": [
+  "app.js"
+ ],
+ " 至 ": [
+  "app.js"
+ ],
+ " 节）</span>": [
+  "app.js"
+ ],
+ " 行": [
+  "app.js"
+ ],
+ " 行 · 时钟偏差 ": [
+  "app.js"
+ ],
+ " 行（约 ": [
+  "app.js"
+ ],
+ " 解码得到 ": [
+  "app.js"
+ ],
+ " 通常用 ": [
+  "app.js"
+ ],
+ " 页</div></header>": [
+  "app.js"
+ ],
+ " 页</span></div></footer>": [
+  "app.js"
+ ],
+ " 题，正确率 ": [
+  "app.js"
+ ],
+ "\" aria-hidden=\"true\"><span>以下空白</span></div>": [
+  "app.js"
+ ],
+ "\" aria-label=\"复制 Dire Wolf 配置\">": [
+  "app.js"
+ ],
+ "\" aria-label=\"复制数据包\">": [
+  "app.js"
+ ],
+ "\" aria-label=\"复制网格\">": [
+  "app.js"
+ ],
+ "\" aria-label=\"开始日期\"><span>至</span><input class=\"input mono\" type=\"date\" data-pv-to value=\"": [
+  "app.js"
+ ],
+ "\" aria-label=\"念 ": [
+  "app.js"
+ ],
+ "\" aria-label=\"结束日期\"></span>": [
+  "app.js"
+ ],
+ "\" aria-label=\"编辑\">": [
+  "app.js"
+ ],
+ "\" aria-label=\"证书包含的地址\">": [
+  "app.js"
+ ],
+ "\" class=\"empty\">这个期间没有记录</td></tr>": [
+  "app.js"
+ ],
+ "\" class=\"input select\" data-preset><option value=\"\">选择常用中继…</option></select>": [
+  "app.js"
+ ],
+ "\" download>导出 Cabrillo</a>": [
+  "app.js"
+ ],
+ "\" preserveAspectRatio=\"xMidYMid meet\" role=\"img\" aria-label=\"通联地图\">": [
+  "app.js"
+ ],
+ "\" role=\"group\" aria-label=\"常用模式\"><span class=\"chips-label\">常用模式</span>": [
+  "app.js"
+ ],
+ "\" target=\"_blank\" rel=\"noopener noreferrer\">在 OpenStreetMap 上打开 ": [
+  "app.js"
+ ],
+ "\" target=\"_blank\" rel=\"noopener noreferrer\">在 OpenStreetMap 上看 ": [
+  "app.js"
+ ],
+ "\" title=\"原始像素：放大时不做平滑，看得清每个像素\">像素</button>": [
+  "app.js"
+ ],
+ "\" title=\"复制 JSON\" aria-label=\"复制 JSON\">": [
+  "app.js"
+ ],
+ "\" title=\"点一下换成主解码\"><b>": [
+  "app.js"
+ ],
+ "\" title=\"点按播放\"><b>": [
+  "app.js"
+ ],
+ "\">A4 横向</button><button type=\"button\" role=\"radio\" data-v=\"portrait\" aria-checked=\"": [
+  "app.js"
+ ],
+ "\">A4 纵向</button></div>": [
+  "app.js"
+ ],
+ "\">主控（登记报到的台）</button>": [
+  "app.js"
+ ],
+ "\">今天不再提示</button>": [
+  "app.js"
+ ],
+ "\">今天（UTC）</button>": [
+  "app.js"
+ ],
+ "\">全程一次</button></div></div>": [
+  "app.js"
+ ],
+ "\">全部 ": [
+  "app.js"
+ ],
+ "\">删</button></li>": [
+  "app.js"
+ ],
+ "\">删除</button></div>": [
+  "app.js"
+ ],
+ "\">功率</span>": [
+  "app.js"
+ ],
+ "\">吊销</button></td></tr>": [
+  "app.js"
+ ],
+ "\">同波段</button>": [
+  "app.js"
+ ],
+ "\">同波段同模式</button>": [
+  "app.js"
+ ],
+ "\">固定 ": [
+  "app.js"
+ ],
+ "\">固定内容</button></div></div>": [
+  "app.js"
+ ],
+ "\">待核实</span>": [
+  "app.js"
+ ],
+ "\">报到</button></div></div>": [
+  "app.js"
+ ],
+ "\">按卫星通联填写（": [
+  "app.js"
+ ],
+ "\">描边</button>": [
+  "app.js"
+ ],
+ "\">改</button><button type=\"button\" class=\"link-btn danger\" data-ob-del=\"": [
+  "app.js"
+ ],
+ "\">流水号</button>": [
+  "app.js"
+ ],
+ "\">记录 ": [
+  "app.js"
+ ],
+ "+ 添加": [
+  "index.html"
+ ],
+ "/mcp/messages</code> 发送消息。": [
+  "app.js"
+ ],
+ "0 区": [
+  "app.js"
+ ],
+ "1 区": [
+  "app.js"
+ ],
+ "1 小时 {0} mm": [
+  "app.js"
+ ],
+ "1 年": [
+  "app.js"
+ ],
+ "1/4λ 垂直": [
+  "app.js"
+ ],
+ "10 米上行": [
+  "famous.js"
+ ],
+ "100 行/分（rpm）": [
+  "app.js"
+ ],
+ "120 行/分（rpm）· 常用": [
+  "app.js"
+ ],
+ "145.8–146.0 MHz 为卫星业务段": [
+  "app.js"
+ ],
+ "180 行/分（rpm）": [
+  "app.js"
+ ],
+ "1958 年设立，1982 年恢复开台，开启了国内集体台时代。": [
+  "famous.js"
+ ],
+ "2 区": [
+  "app.js"
+ ],
+ "200 bps 遥测会盖过下行，打断通联": [
+  "famous.js"
+ ],
+ "2003 年南京首次参赛（B4HQ），2005 年扩展到北京、沈阳、天津、上海、东莞等地，由各地竞赛台分别承担。2003–2013 年以 CRSA 名义参赛，2014 年因协会更替空缺一年，2015 年起由中国无线电协会（CRAC）代表。": [
+  "famous.js"
+ ],
+ "2014 年中国没有 HQ 台参赛": [
+  "famous.js"
+ ],
+ "2015 年 2 月获准登岛两周，共约 13.8 万次通联。": [
+  "famous.js"
+ ],
+ "2023 年 2 月 6 日至 13 日在布韦岛活动，因天气恶劣提前结束，约 7000 次通联。": [
+  "famous.js"
+ ],
+ "2026 年 3 月在布韦岛活动（首个通联 3 月 1 日），已结束。": [
+  "famous.js"
+ ],
+ "24 小时 {0} mm": [
+  "app.js"
+ ],
+ "240 行/分（rpm）": [
+  "app.js"
+ ],
+ "29.3–29.51 MHz 常用于卫星下行": [
+  "app.js"
+ ],
+ "3 分钟轮一遍，从 UTC 整 3 分钟开始。按本机时钟计算，系统时间要准；部分信标可能停播。</p>": [
+  "app.js"
+ ],
+ "3 区": [
+  "app.js"
+ ],
+ "3 单元八木": [
+  "app.js"
+ ],
+ "30 天": [
+  "app.js"
+ ],
+ "30MHz 以上": [
+  "app.js"
+ ],
+ "30MHz 以下": [
+  "app.js"
+ ],
+ "3Y0K 远征官网": [
+  "famous.js"
+ ],
+ "4 位": [
+  "app.js"
+ ],
+ "4 区": [
+  "app.js"
+ ],
+ "435–438 MHz 为卫星业务段；国际划分为 420–450 MHz": [
+  "app.js"
+ ],
+ "49:1 变压器": [
+  "app.js"
+ ],
+ "4U1ITU / IARC 官网": [
+  "famous.js"
+ ],
+ "5 区": [
+  "app.js"
+ ],
+ "5/8λ 垂直": [
+  "app.js"
+ ],
+ "50 Ω 电压": [
+  "app.js"
+ ],
+ "576 · 常用": [
+  "app.js"
+ ],
+ "6 区": [
+  "app.js"
+ ],
+ "60 行/分（rpm）": [
+  "app.js"
+ ],
+ "7 区": [
+  "app.js"
+ ],
+ "7 月第二个完整周末，周六 12:00 UTC 起 24 小时": [
+  "famous.js"
+ ],
+ "8 位": [
+  "app.js"
+ ],
+ "8 区": [
+  "app.js"
+ ],
+ "9 区": [
+  "app.js"
+ ],
+ "90 天": [
+  "app.js"
+ ],
+ "90 行/分（rpm）": [
+  "app.js"
+ ],
+ "</b> · 正在接收…": [
+  "app.js"
+ ],
+ "</b> · 第 ": [
+  "app.js"
+ ],
+ "</b> 台": [
+  "app.js"
+ ],
+ "</b> 条": [
+  "app.js"
+ ],
+ "</b><em>当日累计</em></div>": [
+  "app.js"
+ ],
+ "</b><span class=\"fame-tag\">已失效</span></div><p class=\"fame-one\">这颗卫星已不在 AMSAT 在用列表上，只用于补记旧通联。</p></div></div>": [
+  "app.js"
+ ],
+ "</b>，已确认 <b>": [
+  "app.js"
+ ],
+ "</button><button type=\"button\" class=\"btn btn-ghost btn-sm btn-danger-text\" data-sprite-clear>删除图集</button>": [
+  "app.js"
+ ],
+ "</code> 换成第 1 步生成的完整密钥。</li></ul></li>": [
+  "app.js"
+ ],
+ "</code>），再用 https 地址打开本页。录音文件解码不受影响。</p></div>": [
+  "app.js"
+ ],
+ "</code>），再用 https 地址打开本页，详见 README。录音文件解码不受影响。</p></div>": [
+  "app.js"
+ ],
+ "</div><div class=\"cp-bar\"><button type=\"button\" class=\"cp-k cp-wide\" data-cp=\"hide\">收起</button>": [
+  "app.js"
+ ],
+ "</div><div class=\"cw-row\"><span class=\"cw-lab\">你抄的</span>": [
+  "app.js"
+ ],
+ "</div><div class=\"pg-no\">第 ": [
+  "app.js"
+ ],
+ "</div><div class=\"pv-pages\" data-pv-pages><p class=\"pv-loading\">正在生成…</p></div>": [
+  "app.js"
+ ],
+ "</div><p class=\"hint-text onb-pw\" data-onb-pw aria-live=\"polite\"></p><p class=\"hint-text\">不知道网格？电脑上搜索“Maidenhead grid locator”，在地图上点你的位置即可得到。</p></section>": [
+  "app.js"
+ ],
+ "</div><p class=\"muted\">条记录的功率超出了当前执照的上限</p>": [
+  "app.js"
+ ],
+ "</div><p class=\"tl-hint\">最近约 2 天的 Kp（每 3 小时）。≥4 活跃，≥5 为地磁暴。</p>": [
+  "app.js"
+ ],
+ "</div><p class=\"tl-hint\">速度因子：实心 PE 约 0.66，发泡约 0.82，以电缆规格为准。</p><div class=\"tl-cards\" data-r=\"more\"></div></details>": [
+  "app.js"
+ ],
+ "</dl><p class=\"pg-note\">时间均为 UTC。频率为发射频率（中继、卫星的接收频率见备注）。依据《业余无线电台管理办法》第三十六条记录，日志保存不少于两年。</p></section>": [
+  "app.js"
+ ],
+ "</span> <span class=\"muted\">（Dire Wolf 等软件的通道 / 电平标记）</span>": [
+  "app.js"
+ ],
+ "</span> <span class=\"muted\">（模拟手台麦克风、话音带通、过载、噪声和时钟偏差后解码）</span></p>": [
+  "app.js"
+ ],
+ "</span><button type=\"button\" class=\"link-btn\" data-cr-add>+ 添加</button></div>": [
+  "app.js"
+ ],
+ "</span><em>我方台站、对方设备、活动、QSL 卡与 LoTW/eQSL、DXCC 分区等</em></summary><div class=\"form-fields\">": [
+  "app.js"
+ ],
+ "</span>。摘要按本期全部记录的编号、时间、呼号、频率、波段、模式、功率、信号报告、使用呼号与操作员计算；日后用同一期间重新打印，摘要不变即说明这些记录没有被改动。</p>": [
+  "app.js"
+ ],
+ "</strong> 条确认，匹配 <strong>": [
+  "app.js"
+ ],
+ "</strong> 条补上了我方网格": [
+  "app.js"
+ ],
+ "</strong> 条：新增 <strong>": [
+  "app.js"
+ ],
+ "</strong>，失败 <strong>": [
+  "app.js"
+ ],
+ "</strong>，新确认 <strong>": [
+  "app.js"
+ ],
+ "</strong>，此前已确认 ": [
+  "app.js"
+ ],
+ "</strong>，重复跳过 <strong>": [
+  "app.js"
+ ],
+ "</tbody></table></div><div class=\"tl-actions\"><button type=\"button\" class=\"linklike\" data-p-clear>清空成绩</button></div>": [
+  "app.js"
+ ],
+ "<b class=\"good\">地面增益</b>": [
+  "app.js"
+ ],
+ "<b class=\"good\">处于灰线时段</b>": [
+  "app.js"
+ ],
+ "<b>检测中</b> <button type=\"button\" class=\"link-btn\" data-mic-off>关闭</button>": [
+  "app.js"
+ ],
+ "<button class=\"btn btn-ghost btn-sm\" data-goto=\"book\" data-issue=\"power\">查看这些记录</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost btn-sm btn-danger-text\" data-l=\"del\">删除</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost btn-sm btn-danger-text\" data-pk-del>删除</button></li>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost btn-sm btn-danger-text\" id=\"repdir-clear\">清空导入</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-d-hint-no>不是</button></div>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-l=\"center\">居中</button><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-l=\"fill\">铺满</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-l=\"hcenter\">水平居中</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-l=\"smaller\" aria-label=\"字小一点\">A−</button><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-l=\"bigger\" aria-label=\"字大一点\">A+</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-relayout>复位布局</button></div>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost btn-sm\" data-save-preset title=\"把当前中继信息存为常用\">存为常用</button></span>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost\" data-close>取消</button><button type=\"button\" class=\"btn btn-primary\" id=\"mcp-create\">生成</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost\" data-cw-stop>停止</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost\" data-live-tab title=\"在这台电脑上用浏览器放视频时：直接取那个标签页的声音，不经过扬声器和麦克风，没有回声\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost\" data-p-again disabled>再听一遍</button><button type=\"button\" class=\"btn btn-ghost\" data-p-stop>停止</button></div></section>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-ghost\" data-stop>停止</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-primary btn-block\" id=\"https-paste\">使用这个证书</button></div>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-primary\" data-close>我已保存</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"btn btn-primary\" data-solar-on>开启</button></div>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"contest-btn\" data-beacon-toggle aria-pressed=\"false\" title=\"NCDXF/IARU 国际信标：现在谁在发，听到了记为守听\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"contest-btn\" data-net-toggle aria-pressed=\"false\" title=\"中继点名：连续登记报到的台\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"cp-k cp-fn\" data-cp=\"del\" aria-label=\"退格\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"cp-k cp-fn\" data-cp=\"sys\" aria-label=\"改用系统键盘\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"cp-k cp-wide cp-go\" data-cp=\"next\">下一项 →</button></div><p class=\"sr-only cp-say\" aria-live=\"polite\"></p>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"dec-rxbar\" data-rxbar hidden><span class=\"lsn\" data-st=\"live\"></span><span data-rxbar-t>正在接收</span><b>回到接收画面</b></button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"dec-zoom\" data-zoom title=\"放大查看（也可以直接点图）\" aria-label=\"放大查看\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"icon-btn pk-rename\" data-pk-rename aria-label=\"重命名\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"icon-btn\" data-cal=\"1\" aria-label=\"下个月\">›</button></div><div class=\"cal-grid\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"icon-btn\" data-cr-del aria-label=\"删除\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"icon-btn\" data-gal-close aria-label=\"关闭\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"iv-btn iv-pct\" data-iv=\"fit\" title=\"适应窗口（0）\"><span data-iv-pct>适应</span></button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"iv-btn iv-txt\" data-iv=\"one\" title=\"原始大小，一个像素对一个像素（1）\">1:1</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"iv-btn\" data-iv=\"close\" aria-label=\"关闭\" title=\"关闭（Esc）\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"iv-btn\" data-iv=\"in\" aria-label=\"放大\" title=\"放大（+）\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"ks-pad ks-straight\" data-pad=\"straight\">按住发报<em>鼠标、触屏，或键盘 / USB 电键</em></button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"ks-pad\" data-pad=\"dit\">点<em>左桨</em></button><button type=\"button\" class=\"ks-pad\" data-pad=\"dah\">划<em>右桨</em></button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-beacon-open>打开信标模式（看现在谁在发）</button></div></div>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-clock-mute>知道了</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-cs-end>结束比赛</button></span>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-cw-tpl=\"hz\">把框里的汉字转成拼音报文</button></div>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-day=\"\">清除</button></div>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-learn=\"dit\">改点</button><button type=\"button\" class=\"link-btn\" data-learn=\"dah\">改划</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-learn=\"straight\">改键</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-mic>开启</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-midi>连接</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-net-copy>复制名单</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-net-end>结束点名</button></span></div>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"link-btn\" data-ob-sync>立即同步</button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"ph ph-s ph-slash\" data-slash title=\"斜杠的读法：点按在 Stroke / Slash / Portable 之间切换\"><b>/</b>": [
+  "app.js"
+ ],
+ "<button type=\"button\" class=\"ph ph-say\" data-say-all title=\"完整念一遍\" aria-label=\"完整念一遍呼号的读法\">": [
+  "app.js"
+ ],
+ "<button type=\"button\" role=\"radio\" data-v=\"\">通联</button><button type=\"button\" role=\"radio\" data-v=\"SWL\">守听</button></div>": [
+  "app.js"
+ ],
+ "<button type=\"button\" role=\"radio\" data-v=\"all\" aria-checked=\"true\">完整</button><button type=\"button\" role=\"radio\" data-v=\"a\" aria-checked=\"false\">通道 A</button><button type=\"button\" role=\"radio\" data-v=\"b\" aria-checked=\"false\">通道 B（红外）</button></div>": [
+  "app.js"
+ ],
+ "<button type=\"button\" role=\"radio\" data-v=\"read\" aria-checked=\"true\"><b>只读</b><span>只能查询日志和统计</span></button>": [
+  "app.js"
+ ],
+ "<button type=\"button\" role=\"radio\" data-v=\"write\" aria-checked=\"false\"><b>读写</b><span>还可以新增、修改、删除记录</span></button></div></div>": [
+  "app.js"
+ ],
+ "<canvas class=\"dec-canvas\" data-canvas width=\"320\" height=\"256\" role=\"img\" aria-label=\"收到的 SSTV 图像\" hidden></canvas>": [
+  "app.js"
+ ],
+ "<canvas class=\"ks-tl\" data-ks-tl height=\"60\" role=\"img\" aria-label=\"最近几秒的点划时间条（节奏评价见下方统计）\"></canvas><p class=\"hint-text ks-tl-hint\">最近 6 秒：下面的细灰条是标准长度，长短偏差超过 30% 的点划标成橙色</p>": [
+  "app.js"
+ ],
+ "<details class=\"tl-more\" data-cmp><summary>同样长度、频率下各种电缆对比</summary><div class=\"tl-table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"表格（可左右滚动）\"><table class=\"tl-table\" data-r=\"cmp\"></table></div></details>": [
+  "app.js"
+ ],
+ "<details class=\"tl-more\"><summary>波长表、同轴线电长度、缩短系数</summary><div class=\"tl-grid\">": [
+  "app.js"
+ ],
+ "<details class=\"tl-note tl-fold\"><summary>EME 怎么约、怎么发</summary><p>EME 常见做法：双方约好先后发射（例如 144 MHz 常按约定由东边的台先发 2 分钟、430 MHz 由西边的台先发 2.5 分钟，具体以对方或网上约定为准）；报告用 T（能听出信号）、M（抄到部分呼号）、O（双方呼号都抄到）、RO、RRR；144 MHz 的 JT65 / Q65 等数字模式多在 144.100–144.160 MHz。": [
+  "app.js"
+ ],
+ "<details class=\"tl-note tl-fold\"><summary>使用说明</summary><ul>": [
+  "app.js"
+ ],
+ "<details class=\"tl-note tl-fold\"><summary>手法要点与外接电键</summary><p>手键：按住就是发，松开就停，点约 1 个单位、划约 3 个，点划之间停 1 个，字与字之间停 3 个，词之间停 7 个。双桨：左桨（点）、右桨（划）由程序按设定速度自动出点划，两桨同时按会点划交替；Iambic B 在挤压后松开时还会补一个相反的点划，A 不补。": [
+  "app.js"
+ ],
+ "<details class=\"tl-note tl-fold\"><summary>支持的模式与使用说明</summary><p>支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p></details>": [
+  "app.js"
+ ],
+ "<details><summary>怎样在手机、电脑上信任本地 CA</summary><ul>": [
+  "app.js"
+ ],
+ "<details><summary>查看未匹配</summary><ul>": [
+  "app.js"
+ ],
+ "<div class=\"ant-bands\" role=\"group\" aria-label=\"波段\">": [
+  "app.js"
+ ],
+ "<div class=\"ant-types\" role=\"radiogroup\" aria-label=\"天线类型\">": [
+  "app.js"
+ ],
+ "<div class=\"ap-legend\"><i class=\"ap-src\">源呼号</i><i class=\"ap-dst\">目的地址（tocall）</i><i class=\"ap-path\">路径</i><i class=\"ap-q\">q 标记 / iGate</i><i class=\"ap-dti\">数据类型与内容</i></div></section>": [
+  "app.js"
+ ],
+ "<div class=\"aprs-out\"><div class=\"aprs-out-h\"><b>Dire Wolf 配置（每 30 分钟发一次）</b><button type=\"button\" class=\"icon-btn\" data-copy=\"": [
+  "app.js"
+ ],
+ "<div class=\"aprs-out\"><div class=\"aprs-out-h\"><b>数据包（TNC2）</b><button type=\"button\" class=\"icon-btn\" data-copy=\"": [
+  "app.js"
+ ],
+ "<div class=\"aprs-sp-h\"><b>使用 aprs.fi 的符号图集（可选）</b><span class=\"muted\">": [
+  "app.js"
+ ],
+ "<div class=\"aprs-try\"><span>试试：</span>": [
+  "app.js"
+ ],
+ "<div class=\"bcn-steps\"><span class=\"field-label\">最低听到</span><div class=\"seg seg-sm\" role=\"radiogroup\" aria-label=\"最低听到的功率档\">": [
+  "app.js"
+ ],
+ "<div class=\"cal-head\"><button type=\"button\" class=\"icon-btn\" data-cal=\"-1\" aria-label=\"上个月\">‹</button>": [
+  "app.js"
+ ],
+ "<div class=\"call-row-item\"><input class=\"input mono upper\" data-cr=\"call\" maxlength=\"20\" autocapitalize=\"characters\" spellcheck=\"false\" placeholder=\"例如 VR2/BG1ABC\" value=\"": [
+  "app.js"
+ ],
+ "<div class=\"callbook\" id=\"callbook\"><button type=\"button\" class=\"link-btn\" id=\"cb-manual\">查询 HamQTH</button></div>": [
+  "app.js"
+ ],
+ "<div class=\"callbook\" id=\"callbook\"><p class=\"cb-none\">正在查询 HamQTH…</p></div>": [
+  "app.js"
+ ],
+ "<div class=\"cert-pane\"><p class=\"muted\">由“QSO Log 本地 CA”签发，有效期 825 天（iPhone 也认）。在手机、电脑上<b>信任一次本地 CA</b>，以后重新签发、加内网地址都不用再导入。</p>": [
+  "app.js"
+ ],
+ "<div class=\"cert-pane\"><p class=\"muted\">粘贴你自己的证书（例如其他 CA 签发的），证书链按“网站证书 → 中间证书 → 根证书”的顺序。</p>": [
+  "app.js"
+ ],
+ "<div class=\"chart-empty\">暂无数据</div>": [
+  "app.js"
+ ],
+ "<div class=\"cw-l-hz\"><span class=\"cw-l-tag\">汉字</span> ": [
+  "cwlang.js"
+ ],
+ "<div class=\"cw-meter\"><span class=\"lsn\" data-d-led data-st=\"idle\">未开始</span><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span></div>": [
+  "app.js"
+ ],
+ "<div class=\"cw-out mono ks-out\" data-ks-out role=\"log\" aria-live=\"polite\" aria-label=\"译出的文字\"></div>": [
+  "app.js"
+ ],
+ "<div class=\"cw-out mono\" data-d-out tabindex=\"0\" role=\"region\" aria-label=\"解码结果\"></div>": [
+  "app.js"
+ ],
+ "<div class=\"cw-pick\"><span class=\"hint-text\" data-d-pickhint>点瀑布图上的信号，只解那一路</span><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-d-auto hidden>改回自动</button>": [
+  "app.js"
+ ],
+ "<div class=\"cw-row\"><span class=\"cw-lab\">原文</span>": [
+  "app.js"
+ ],
+ "<div class=\"cw-trans\" data-d-trans hidden tabindex=\"0\" role=\"region\" aria-label=\"译文（拼音 / 和文 / 电码）\"></div>": [
+  "app.js"
+ ],
+ "<div class=\"dec-bar\"><div class=\"seg\" role=\"radiogroup\" aria-label=\"类型\" data-kind>": [
+  "app.js"
+ ],
+ "<div class=\"dec-stage\"><div class=\"dec-status\" data-status data-st=\"idle\">点“开始收听”或选择录音文件</div>": [
+  "app.js"
+ ],
+ "<div class=\"dec-stage\"><div class=\"dec-status\" data-status data-st=\"idle\">点“开始收听”或选择录音文件</div><canvas class=\"dec-canvas fax idle\" data-canvas width=\"1810\" height=\"60\" role=\"img\" aria-label=\"正在解码的气象传真图像（进度见上方状态）\"></canvas></div>": [
+  "app.js"
+ ],
+ "<div class=\"dec-stage\"><div class=\"dec-status\" data-status data-st=\"idle\">选择录音文件开始</div><canvas class=\"dec-canvas apt\" data-canvas width=\"1040\" height=\"200\" role=\"img\" aria-label=\"解码出的 NOAA 卫星云图（结果见上方状态）\"></canvas></div>": [
+  "app.js"
+ ],
+ "<div class=\"dec-view\"><canvas class=\"dec-canvas\" data-rxcanvas width=\"320\" height=\"256\" role=\"img\" aria-label=\"正在接收的 SSTV 图像（进度见上方状态）\"></canvas>": [
+  "app.js"
+ ],
+ "<div class=\"fax-sw\"><label class=\"switch\"><input type=\"checkbox\" name=\"invert\"><span class=\"switch-ui\"></span><span>反色</span></label>": [
+  "app.js"
+ ],
+ "<div class=\"field tl-field ks-type\"><span class=\"field-label\">电键</span><div class=\"seg seg-sm\" data-ks=\"type\">": [
+  "app.js"
+ ],
+ "<div class=\"field tl-field\"><span class=\"field-label\">我知道的是</span><div class=\"seg seg-sm\" data-inp>": [
+  "app.js"
+ ],
+ "<div class=\"field tl-field\"><span class=\"field-label\">材料</span><div class=\"seg seg-sm\" data-am>": [
+  "app.js"
+ ],
+ "<div class=\"field tl-field\"><span class=\"field-label\">频段</span><div class=\"seg seg-sm\" data-sband><button type=\"button\" role=\"radio\" data-v=\"hf\" aria-checked=\"true\">短波</button><button type=\"button\" role=\"radio\" data-v=\"vhf\" aria-checked=\"false\">超短波</button></div></div>": [
+  "app.js"
+ ],
+ "<div class=\"field\"><span class=\"field-label\">发出交换</span><div class=\"seg seg-sm\">": [
+  "app.js"
+ ],
+ "<div class=\"field\"><span class=\"field-label\">我是</span><div class=\"seg seg-sm\">": [
+  "app.js"
+ ],
+ "<div class=\"field\"><span class=\"field-label\">有效期</span><div class=\"seg\" role=\"radiogroup\" aria-label=\"有效期\" id=\"mcp-days\">": [
+  "app.js"
+ ],
+ "<div class=\"field\"><span class=\"field-label\">权限</span><div class=\"mcp-choice\" role=\"radiogroup\" aria-label=\"权限\" id=\"mcp-scope\">": [
+  "app.js"
+ ],
+ "<div class=\"field\"><span class=\"field-label\">查重</span><div class=\"seg seg-sm\">": [
+  "app.js"
+ ],
+ "<div class=\"gal-grid\" data-grid><p class=\"tl-hint\">读取中…</p></div><div data-detail></div>": [
+  "app.js"
+ ],
+ "<div class=\"gray-legend\"><span><i class=\"lg day\"></i>白天</span><span><i class=\"lg tw\"></i>晨昏（灰线）</span><span><i class=\"lg nt\"></i>夜间</span><span><i class=\"lg sun\"></i>太阳直射点</span><span><i class=\"lg moon\"></i>月下点</span><span class=\"gray-time\" data-r=\"gtime\"></span></div>": [
+  "app.js"
+ ],
+ "<div class=\"group-label\">关联图片 <em>": [
+  "app.js"
+ ],
+ "<div class=\"iv-tools\"><button type=\"button\" class=\"iv-btn\" data-iv=\"out\" aria-label=\"缩小\" title=\"缩小（-）\">": [
+  "app.js"
+ ],
+ "<div class=\"kp-chart\" aria-label=\"最近 Kp 变化\">": [
+  "app.js"
+ ],
+ "<div class=\"ks-bulb-wrap\"><div class=\"ks-bulb\" data-ks-bulb aria-hidden=\"true\"></div><span class=\"ks-state\" data-ks-state>断开</span></div>": [
+  "app.js"
+ ],
+ "<div class=\"mcp-kv\"><span>服务地址</span><code>": [
+  "app.js"
+ ],
+ "<div class=\"mcp-kv\"><span>认证请求头</span><code>Authorization: Bearer ": [
+  "app.js"
+ ],
+ "<div class=\"pg-final\"><p class=\"pg-digest\">数据摘要（SHA-256）：<span class=\"mono\">": [
+  "app.js"
+ ],
+ "<div class=\"pg-meta\"><span>数据摘要 SHA-256：": [
+  "app.js"
+ ],
+ "<div class=\"pg-sign\"><span>本日志如实记录，以上内容无误。</span><span>操作员签名：<i></i></span><span>日期：<i></i></span></div></div>": [
+  "app.js"
+ ],
+ "<div class=\"pv-bar no-print\" role=\"toolbar\" aria-label=\"打印选项\">": [
+  "app.js"
+ ],
+ "<div class=\"pv-title\"><b>打印日志 / 导出 PDF</b><span>浏览器打印时选择“另存为 PDF”即可得到 PDF 文件</span></div>": [
+  "app.js"
+ ],
+ "<div class=\"repdir-row\"><div><b>内置目录 ": [
+  "app.js"
+ ],
+ "<div class=\"seg seg-sm mcp-clients\" role=\"tablist\" aria-label=\"客户端\">": [
+  "app.js"
+ ],
+ "<div class=\"seg seg-sm\" role=\"radiogroup\" aria-label=\"期间\" data-pv-preset>": [
+  "app.js"
+ ],
+ "<div class=\"seg seg-sm\" role=\"radiogroup\" aria-label=\"纸张方向\" data-pv-orient><button type=\"button\" role=\"radio\" data-v=\"landscape\" aria-checked=\"": [
+  "app.js"
+ ],
+ "<div class=\"seg\" role=\"radiogroup\" aria-label=\"记录类型\" data-seg=\"qso_type\">": [
+  "app.js"
+ ],
+ "<div class=\"seg\" role=\"radiogroup\" aria-label=\"输入方式\" data-src>": [
+  "app.js"
+ ],
+ "<div class=\"seg\" role=\"radiogroup\" aria-label=\"通联方式\" data-seg=\"via\">": [
+  "app.js"
+ ],
+ "<div class=\"seg\" role=\"radiogroup\" aria-label=\"通道\" data-ch>": [
+  "app.js"
+ ],
+ "<div class=\"segmented dec-mode\" role=\"radiogroup\" aria-label=\"来源\"><button type=\"button\" role=\"radio\" data-src=\"live\" aria-checked=\"true\">实时收听</button><button type=\"button\" role=\"radio\" data-src=\"file\" aria-checked=\"false\">录音文件</button></div>": [
+  "app.js"
+ ],
+ "<div class=\"sol-kpi\"><span>A 指数</span><b>": [
+  "app.js"
+ ],
+ "<div class=\"sol-kpi\"><span>K 指数（Kp）</span><b>": [
+  "app.js"
+ ],
+ "<div class=\"sol-kpi\"><span>X 射线</span><b>": [
+  "app.js"
+ ],
+ "<div class=\"sol-kpi\"><span>太阳通量 SFI</span><b>": [
+  "app.js"
+ ],
+ "<div class=\"sol-kpi\"><span>太阳黑子数</span><b>": [
+  "app.js"
+ ],
+ "<div class=\"sub-head\"><span>我的操作证</span><em>等级决定功率上限检查</em></div><div id=\"onb-cert\">": [
+  "app.js"
+ ],
+ "<div class=\"tl-actions cw-acts\"><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-d-clear>清空</button><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-d-copy>复制</button><span class=\"cw-calls\" data-d-calls></span>": [
+  "app.js"
+ ],
+ "<div class=\"tl-actions cw-tpl\"><span class=\"hint-text\">范例：</span><button type=\"button\" class=\"link-btn\" data-cw-tpl=\"py\">中文拼音报文</button><button type=\"button\" class=\"link-btn\" data-cw-tpl=\"wb\">日文和文</button>": [
+  "app.js"
+ ],
+ "<div class=\"tl-actions\"><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-ks-clear>清空</button><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-ks-next hidden>换一题</button><span class=\"hint-text\" data-ks-score></span></div>": [
+  "app.js"
+ ],
+ "<div class=\"tl-actions\"><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-solar-refresh>立即更新</button><button type=\"button\" class=\"link-btn\" data-solar-off>停止联网获取</button></div>": [
+  "app.js"
+ ],
+ "<div class=\"tl-card\"><h3 class=\"tl-card-h\">EME 路径</h3>": [
+  "app.js"
+ ],
+ "<div class=\"tl-card\"><h3 class=\"tl-card-h\">传播</h3>": [
+  "app.js"
+ ],
+ "<div class=\"tl-card\"><h3 class=\"tl-card-h\">发射</h3>": [
+  "app.js"
+ ],
+ "<div class=\"tl-card\"><h3 class=\"tl-card-h\">同轴线电长度</h3>": [
+  "app.js"
+ ],
+ "<div class=\"tl-card\"><h3 class=\"tl-card-h\">月亮 · ": [
+  "app.js"
+ ],
+ "<div class=\"tl-card\"><h3 class=\"tl-card-h\">波长</h3>": [
+  "app.js"
+ ],
+ "<div class=\"tl-grid ks-what\"><label class=\"field tl-field\"><span class=\"field-label\">练习内容</span><select class=\"input select\" data-ks=\"what\">": [
+  "app.js"
+ ],
+ "<div class=\"tl-grid\"><label class=\"field tl-field span-2\"><span class=\"field-label\">电缆</span><select class=\"input select\" name=\"cable\">": [
+  "app.js"
+ ],
+ "<div class=\"tl-search\"><input class=\"input\" type=\"search\" data-qs placeholder=\"搜索：QSL、天气、73、谢谢…\" aria-label=\"搜索 Q 简语与缩语\" autocomplete=\"off\"></div>": [
+  "app.js"
+ ],
+ "<div class=\"tl-search\"><input class=\"input\" type=\"search\" data-sym-q placeholder=\"搜索：汽车、气象、>、#…\" aria-label=\"搜索 APRS 符号\" autocomplete=\"off\"></div>": [
+  "app.js"
+ ],
+ "<div class=\"tl-search\"><input class=\"input\" type=\"search\" data-ts placeholder=\"搜索：88.5、023、D754…\" aria-label=\"搜索亚音\" autocomplete=\"off\"></div><div data-r=\"tones\"></div>": [
+  "app.js"
+ ],
+ "<div class=\"tl-table-wrap aprs-list\" tabindex=\"0\" role=\"region\" aria-label=\"数据包列表\"><table class=\"tl-table\"><thead><tr><th>#</th><th></th><th>呼号</th><th>类型</th><th>位置</th><th>内容</th></tr></thead><tbody>": [
+  "app.js"
+ ],
+ "<div class=\"tl-table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"最近的成绩\"><table class=\"tl-table\"><thead><tr><th>时间</th><th>内容</th><th>速度</th><th>正确率</th></tr></thead><tbody>": [
+  "app.js"
+ ],
+ "<div class=\"tl-table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"表格（可左右滚动）\"><table class=\"tl-table bandplan\"><thead><tr><th>波段</th><th>频率范围 MHz</th>": [
+  "app.js"
+ ],
+ "<div class=\"tl-table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"表格（可左右滚动）\"><table class=\"tl-table\"><thead><tr><th>开始（UTC）</th><th>结束（UTC）</th><th>时长</th><th>最佳时刻</th><th>": [
+  "app.js"
+ ],
+ "<div class=\"tx-check\"><canvas data-chk></canvas><div><b>自检</b><p>模式识别（VIS）：<span class=\"": [
+  "app.js"
+ ],
+ "<div class=\"tx-preview\" data-stage tabindex=\"0\" role=\"group\" aria-roledescription=\"图片编辑区\" aria-label=\"图片预览。键盘：回车或空格依次选中文字和图片，方向键移动（加 Shift 移动更快），加号、减号调大小，Delete 删除附加文字，Esc 取消选中\" aria-describedby=\"tx-sel-say\"><canvas data-pv aria-hidden=\"true\"></canvas><div class=\"tx-sel\" data-sel hidden><i class=\"tx-h\" data-handle aria-hidden=\"true\"></i></div></div>": [
+  "app.js"
+ ],
+ "<div class=\"tx-row\"><label class=\"field\"><span class=\"field-label\">VOX 前导</span><select class=\"input select\" data-tx=\"vox\"><option value=\"0\">不加（手动按 PTT）</option><option value=\"500\">0.5 秒</option><option value=\"1000\">1 秒（声控启动慢时）</option></select></label>": [
+  "app.js"
+ ],
+ "<div class=\"tx-row\"><label class=\"field\"><span class=\"field-label\">文字位置</span><select class=\"input select\" data-tx=\"pos\"><option value=\"top\">顶部</option><option value=\"bottom\">底部</option><option value=\"none\">不加文字</option></select></label>": [
+  "app.js"
+ ],
+ "<div class=\"tx-row\"><label class=\"field\"><span class=\"field-label\">第一行（呼号）</span><input class=\"input mono upper\" data-tx=\"t1\" maxlength=\"20\" value=\"": [
+  "app.js"
+ ],
+ "<div class=\"tx-xrow\"><label class=\"field\"><span class=\"field-label\">文字</span><input class=\"input\" data-xt=\"": [
+  "app.js"
+ ],
+ "<div class=\"wf-box cw-wf\"><canvas class=\"dec-wf cw-wfc\" data-d-wf role=\"img\" aria-label=\"音频瀑布图（300–2500 Hz）：点一个信号只解那一路\"></canvas>": [
+  "app.js"
+ ],
+ "<div class=\"wf-box\"><canvas class=\"dec-wf\" data-wf role=\"img\" aria-label=\"音频瀑布图（1000–2500 Hz）\"></canvas>": [
+  "app.js"
+ ],
+ "<div class=\"wf-scale\" aria-hidden=\"true\"><span data-style=\"left:13.33%\">1200<em>同步</em></span><span data-style=\"left:33.33%\">1500<em>黑</em></span><span data-style=\"left:60%\">1900</span><span data-style=\"left:86.67%\">2300<em>白</em></span></div></div></div>": [
+  "app.js"
+ ],
+ "<div data-r=\"sol\"><p class=\"tl-hint\">读取中…</p></div>": [
+  "app.js"
+ ],
+ "<div><b>NCDXF / IARU 国际信标</b> · ": [
+  "app.js"
+ ],
+ "<div><b>业余无线电台通信日志</b><span>Amateur Radio Station Log</span></div></div>": [
+  "app.js"
+ ],
+ "<div><b>发射与图片合规提示</b><ul>": [
+  "app.js"
+ ],
+ "<div><b>注意</b><ul>": [
+  "app.js"
+ ],
+ "<div><div class=\"fame-h\"><b>稀有 DXCC 实体</b><span class=\"fame-tag t-dx\">稀有</span></div>": [
+  "app.js"
+ ],
+ "<div><dt>IOC（合作指数）</dt><dd>决定每行的像素数和图的宽高比（每行约 π × IOC 个像素）。几乎都是 <b>576</b>；开始信号 300 Hz 表示 576、675 Hz 表示 288。设错时图会被横向拉长或压扁。</dd></div>": [
+  "app.js"
+ ],
+ "<div><dt>SHA-256 指纹</dt><dd class=\"chips\"><code class=\"fp\">": [
+  "app.js"
+ ],
+ "<div><dt>同步信号长度</dt><dd>定相信号里每行行首那一小段脉冲的宽度，用来对齐每行的起点。各台不完全相同，常见 15–25 ms。“自动测量”会量出实际宽度并显示在上方；如果图像左右错位，可以换成 15 ms、20 ms 等再解一次。</dd></div>": [
+  "app.js"
+ ],
+ "<div><dt>有效期</dt><dd><b>": [
+  "app.js"
+ ],
+ "<div><dt>签发者（CA）</dt><dd><b>": [
+  "app.js"
+ ],
+ "<div><dt>行速（旋转速度）</dt><dd>每分钟扫描的行数，也就是传真机转鼓每分钟的转数（行/分 = rpm）。绝大多数台用 <b>120</b>。设错时图会严重倾斜、模糊；保持“自动识别”或选 120 即可。</dd></div>": [
+  "app.js"
+ ],
+ "<dt>QSL 经由</dt><dd class=\"mono\">": [
+  "app.js"
+ ],
+ "<dt>姓名</dt><dd>": [
+  "app.js"
+ ],
+ "<dt>网格</dt><dd class=\"mono\">": [
+  "app.js"
+ ],
+ "<em>你</em>": [
+  "app.js"
+ ],
+ "<em>其他操作员：": [
+  "app.js"
+ ],
+ "<em>另用：": [
+  "app.js"
+ ],
+ "<em>已暂停</em>": [
+  "app.js"
+ ],
+ "<h3 class=\"acct-h\">当前证书</h3>": [
+  "app.js"
+ ],
+ "<h3 class=\"acct-h\">证书</h3><div class=\"seg cert-tabs\" role=\"tablist\"><button type=\"button\" role=\"tab\" data-https-tab=\"gen\" aria-selected=\"": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">CTCSS 模拟亚音 <em>": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">DCS 数字亚音 <em>": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">Q 简语 <em>加问号为询问，不加为陈述</em></h3><dl class=\"qlist\">": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">S 表</h3><div class=\"tl-grid\">": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">保存</h3>": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">保存云图</h3>": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">保存这幅图</h3>": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">功率单位<em>任填一项，其余自动换算</em></h3><div class=\"tl-grid tl-4\">": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">参数说明</h3><dl class=\"fax-params\">": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">发射设置</h3>": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">字母解释法（ICAO）</h3><div class=\"phon-grid\">": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">常用缩语</h3><dl class=\"qlist abbr\">": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">常见气象传真台</h3><div class=\"tl-table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"常见气象传真台\"><table class=\"tl-table fax-st\"><thead><tr><th>电台</th><th>频率（公布频率）</th><th>内容</th></tr></thead><tbody>": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">未来 24 小时": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">本次收到 <em>": [
+  "app.js"
+ ],
+ "<h3 class=\"sol-h\">短波传播估算</h3><div class=\"tl-table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"表格（可左右滚动）\"><table class=\"tl-table cond\"><thead><tr><th>波段</th><th>白天</th><th>夜间</th></tr></thead><tbody>": [
+  "app.js"
+ ],
+ "<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ": [
+  "app.js"
+ ],
+ "<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风，你现在是用 http 地址打开的。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ": [
+  "app.js"
+ ],
+ "<h3>还没有图片</h3><p>在“SSTV 解码”或“气象卫星 APT”里解码后保存，或者点“导入图片”。</p></div>": [
+  "app.js"
+ ],
+ "<h3>需要联网获取</h3><p>开启后由服务器从 NOAA 空间天气预报中心（SWPC）获取太阳通量、K 指数等公开数据，每 30 分钟最多更新一次。服务器需要能访问外网。</p>": [
+  "app.js"
+ ],
+ "<i class=\"mini-tag swl\">守听</i>": [
+  "app.js"
+ ],
+ "<i class=\"mini-tag\">已关联</i>": [
+  "app.js"
+ ],
+ "<input class=\"input\" data-cr=\"label\" maxlength=\"40\" placeholder=\"地区 / 说明，例如 香港、日本\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field cs-fixed\"><span class=\"field-label\">主控呼号</span><input class=\"input mono upper\" data-net=\"ctrl\" maxlength=\"20\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"例如 BG1XXX\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field cs-fixed\"><span class=\"field-label\">固定内容</span><input class=\"input mono upper\" data-cs=\"fixed\" maxlength=\"40\" placeholder=\"例如 24 或 BJ\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field cs-id\"><span class=\"field-label\">比赛</span><input class=\"input mono upper\" data-cs=\"id\" data-combo=\"contest\" maxlength=\"40\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"例如 CQ-WW-CW\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field cs-id\"><span class=\"field-label\">点名名称</span><input class=\"input\" data-net=\"name\" data-combo=\"net\" maxlength=\"60\" autocomplete=\"off\" placeholder=\"例如 北京周三晚点名\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field dec-mode\"><span class=\"field-label\">模式</span><select class=\"input select\" name=\"mode\"><option value=\"0\">自动识别（VIS）</option>": [
+  "app.js"
+ ],
+ "<label class=\"field span-all\"><span class=\"field-label\">核发机构</span><input class=\"input\" data-cert=\"authority\" data-combo=\"authority\" maxlength=\"60\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field span-all\"><span class=\"field-label\">注释</span><input class=\"input\" data-g=\"comment\" maxlength=\"43\" autocomplete=\"off\" placeholder=\"例如 QTH、设备、联系频率\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\" data-p-koch><span class=\"field-label\">Koch 级别<em data-p-kset></em></span><input class=\"input mono\" data-p=\"koch\" type=\"number\" min=\"2\" max=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\" title=\"Farnsworth：字符按设定的速度发，字符和词之间按较慢的整体速度拉长\"><span class=\"field-label\">间隔放慢（Farnsworth）</span><select class=\"input select\" data-cw=\"eff\"><option value=\"0\">不放慢</option>": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\" data-ks-wl>速度<em>WPM</em></span><input class=\"input mono\" data-ks=\"wpm\" inputmode=\"numeric\" maxlength=\"2\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">侧音<em>Hz</em></span><input class=\"input mono\" data-ks=\"hz\" inputmode=\"numeric\" maxlength=\"4\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">倾斜校正<em data-ppm-v></em></span><input type=\"range\" name=\"ppm\" min=\"-3000\" max=\"3000\" step=\"5\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">关联通联记录</span><select class=\"input select\" name=\"qso_id\"><option value=\"\">不关联</option></select></label>": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">备注</span><input class=\"input\" name=\"note\" maxlength=\"500\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">对方呼号</span><input class=\"input mono upper\" name=\"call\" maxlength=\"20\" autocapitalize=\"characters\" spellcheck=\"false\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">左右平移<em data-shift-v></em></span><input type=\"range\" name=\"shift\" min=\"0\" max=\"999\" step=\"1\" value=\"0\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">数量<em>组 / 个</em></span><input class=\"input mono\" data-p=\"n\" type=\"number\" min=\"1\" max=\"50\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">时间（UTC）</span><input class=\"input mono\" name=\"ts\" maxlength=\"16\" placeholder=\"YYYY-MM-DD HH:MM\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">标题</span><input class=\"input\" name=\"title\" maxlength=\"80\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">类型</span><select class=\"input select\" name=\"kind_sel\">": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">练习内容</span><select class=\"input select\" data-p=\"kind\">": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">要发的内容<em>勤务符号写成 &lt;SK&gt;、&lt;AR&gt;、&lt;KN&gt;、&lt;BT&gt;；中文报头 &lt;CH&gt;，和文 &lt;DO&gt; … &lt;SN&gt;，假名直接写</em></span>": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">语种<em>另出译文</em></span><select class=\"input select\" data-d=\"lang\">": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">速度<em>WPM</em></span><input class=\"input mono\" data-cw=\"wpm\" inputmode=\"numeric\" maxlength=\"2\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">音调</span><select class=\"input select\" data-d=\"hz\"><option value=\"0\">自动寻找（300–2500 Hz）</option>": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">音调<em>Hz</em></span><input class=\"input mono\" data-cw=\"hz\" inputmode=\"numeric\" maxlength=\"4\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">音量<em data-cw-lv>": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">音量<em data-ks-volv>": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">音量<em data-lvl-v></em></span><input type=\"range\" data-tx=\"level\" min=\"10\" max=\"100\" step=\"1\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field tl-field\"><span class=\"field-label\">频率</span><input class=\"input mono\" name=\"freq\" inputmode=\"decimal\" maxlength=\"12\" placeholder=\"MHz\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">位置精度</span><select class=\"input select\" data-g=\"amb\"><option value=\"0\">精确</option><option value=\"1\">约 0.1′（约 180 米）</option><option value=\"2\">约 1′（约 1.8 公里）</option><option value=\"3\">约 10′（约 18 公里）</option><option value=\"4\">约 1°（约 110 公里）</option></select></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">发证日期</span><input class=\"input mono\" type=\"date\" data-cert=\"date\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">台址（省 市）</span><input class=\"input\" name=\"place\" maxlength=\"60\" placeholder=\"例如 北京市 海淀区\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">名称</span><input class=\"input\" id=\"mcp-name\" maxlength=\"40\" placeholder=\"例如：笔记本上的 Claude\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">呼号</span><input class=\"input mono upper\" data-g=\"call\" maxlength=\"9\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"BG1ABC-9\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">图片适配</span><select class=\"input select\" data-tx=\"fit\"><option value=\"cover\">裁剪铺满</option><option value=\"contain\">完整显示（留黑边）</option></select></label></div>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">姓名</span><input class=\"input\" name=\"name\" maxlength=\"30\" placeholder=\"可选\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">常用功率 · 短波</span><input class=\"input mono\" name=\"rig_pw\" inputmode=\"decimal\" maxlength=\"6\" placeholder=\"W\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">常用功率 · 超短波（V/U 段）</span><input class=\"input mono\" name=\"rig_pw_v\" inputmode=\"decimal\" maxlength=\"6\" placeholder=\"W\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">开始前倒计时</span><select class=\"input select\" data-tx=\"cd\"><option value=\"3\">3 秒（留时间按 PTT）</option><option value=\"5\">5 秒</option><option value=\"0\">不倒计时</option></select></label></div>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">我的呼号</span><input class=\"input mono upper input-lg\" name=\"call\" maxlength=\"20\" autocapitalize=\"characters\" spellcheck=\"false\" placeholder=\"BG1ABC\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">我的网格</span><input class=\"input mono\" name=\"grid\" maxlength=\"8\" placeholder=\"例如 OM89\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">或网格</span><input class=\"input mono\" data-g=\"grid\" maxlength=\"8\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"OM89ev\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">执照编号</span><input class=\"input mono\" name=\"lic_number\" maxlength=\"40\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">数据包（TNC2 格式，可一次粘贴多行）</span>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">有效期至</span><input class=\"input mono\" type=\"date\" name=\"lic_expires\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">核定功率 · 短波</span><input class=\"input mono\" name=\"lic_hf\" inputmode=\"decimal\" maxlength=\"6\" placeholder=\"W，可空\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">核定功率 · 超短波</span><input class=\"input mono\" name=\"lic_vhf\" inputmode=\"decimal\" maxlength=\"6\" placeholder=\"W，可空\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">模式</span><select class=\"input select\" data-tx=\"mode\">": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">海拔<em>米，可空</em></span><input class=\"input mono\" data-g=\"alt\" inputmode=\"decimal\" autocomplete=\"off\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">电台型号</span><input class=\"input\" name=\"rig\" maxlength=\"60\" placeholder=\"例如 IC-7300、FT-991A\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">私钥（PEM，不带密码）</span><textarea class=\"input mono\" id=\"https-key\" rows=\"5\" placeholder=\"-----BEGIN PRIVATE KEY-----\" autocomplete=\"off\" spellcheck=\"false\"></textarea></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">符号<em>表 + 代码，如 /> 、/-、/[</em></span><input class=\"input mono\" data-g=\"sym\" maxlength=\"2\" autocomplete=\"off\" spellcheck=\"false\" value=\"/-\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">第二行</span><input class=\"input\" data-tx=\"t2\" maxlength=\"32\" placeholder=\"例如 UR 595、OM89、73\"></label></div>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">等级</span><select class=\"input select\" data-cert=\"class\">": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">纬度<em>度，北正南负</em></span><input class=\"input mono\" data-g=\"lat\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"39.9020\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">经度<em>度，东正西负</em></span><input class=\"input mono\" data-g=\"lon\" inputmode=\"decimal\" autocomplete=\"off\" placeholder=\"116.3908\"></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">证书版本</span><select class=\"input select\" data-cert=\"version\">": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">证书编号</span><input class=\"input mono\" data-cert=\"number\" maxlength=\"40\" value=\"": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">证书链（PEM）</span><textarea class=\"input mono\" id=\"https-cert\" rows=\"6\" placeholder=\"-----BEGIN CERTIFICATE-----\"></textarea></label>": [
+  "app.js"
+ ],
+ "<label class=\"field\"><span class=\"field-label\">路径</span><select class=\"input select\" data-g=\"path\"><option value=\"WIDE1-1,WIDE2-1\">WIDE1-1,WIDE2-1（移动台常用）</option><option value=\"WIDE2-1\">WIDE2-1（固定台常用）</option><option value=\"WIDE1-1\">WIDE1-1</option><option value=\"\">不经中继</option></select></label>": [
+  "app.js"
+ ],
+ "<label class=\"live-toggle\" title=\"实时跟随当前 UTC 时间\"><input type=\"checkbox\" data-live checked>": [
+  "app.js"
+ ],
+ "<label class=\"profile-pick\" title=\"当前台站配置\">": [
+  "app.js"
+ ],
+ "<label class=\"switch dec-dn\"><input type=\"checkbox\" name=\"manual\"><span class=\"switch-ui\"></span><span>不等开始信号</span></label>": [
+  "app.js"
+ ],
+ "<label class=\"switch span-all\"><input type=\"checkbox\" data-g=\"msg\" checked><span class=\"switch-ui\"></span><span>可以接收消息（报告类型 =，不勾为 !）</span></label>": [
+  "app.js"
+ ],
+ "<label class=\"switch\"><input type=\"checkbox\" data-tx=\"cw\" checked><span class=\"switch-ui\"></span><span>结尾发 CW 呼号（DE ": [
+  "app.js"
+ ],
+ "<label class=\"switch\"><input type=\"checkbox\" name=\"flip\"><span class=\"switch-ui\"></span><span>旋转 180°（北向过境）</span></label>": [
+  "app.js"
+ ],
+ "<label class=\"switch\"><input type=\"checkbox\" name=\"rot\"><span class=\"switch-ui\"></span><span>旋转 180°</span></label></div>": [
+  "app.js"
+ ],
+ "<li class=\"item-empty\">还没有": [
+  "app.js"
+ ],
+ "<li class=\"none\">还没有自动记录</li>": [
+  "app.js"
+ ],
+ "<li class=\"recent-empty\">还没有记录。</li>": [
+  "app.js"
+ ],
+ "<li><b>Android</b>：下载后到“设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书”，选择下载的文件（各品牌菜单名称略有不同）。</li>": [
+  "app.js"
+ ],
+ "<li><b>Firefox</b> 用自己的证书库：设置 → 隐私与安全 → 证书 → 查看证书 → 证书颁发机构 → 导入。</li></ul>": [
+  "app.js"
+ ],
+ "<li><b>Windows</b>：双击证书 → 安装证书 → 本地计算机 → 将所有证书放入下列存储 → 受信任的根证书颁发机构。</li>": [
+  "app.js"
+ ],
+ "<li><b>iPhone / iPad</b>：用 Safari 打开本页，点“下载 CA 证书”并允许；到“设置 → 已下载描述文件”安装；再到“设置 → 通用 → 关于本机 → 证书信任设置”，打开“QSO Log 本地 CA”的完全信任。</li>": [
+  "app.js"
+ ],
+ "<li><b>macOS</b>：双击证书加入“钥匙串访问”的“系统”钥匙串，再双击它 → 信任 → 使用此证书时选“始终信任”。</li>": [
+  "app.js"
+ ],
+ "<li><b>发射超时</b>：很多手台默认 60–180 秒自动断开（TOT），请选时长更短的模式，或在电台菜单里调整。</li>": [
+  "app.js"
+ ],
+ "<li><b>外放对着手台麦克风时</b>：扬声器距离麦克风 2–5 厘米、正对；环境安静；关掉手机的音效增强、降噪和“音量平衡”。</li>": [
+  "app.js"
+ ],
+ "<li><b>按 PTT</b>：点“播放”后有倒计时，在倒计时内按住 PTT，播完再松开。用声控（VOX）时打开“VOX 前导”，让电台先启动再开始发图。</li>": [
+  "app.js"
+ ],
+ "<li><b>接收方</b>：对方用 QSO Log 的“SSTV 解码”、MMSSTV、Robot36 App 等都能自动识别模式。</li>": [
+  "app.js"
+ ],
+ "<li><b>智能校正</b>：只改本来就听不准的地方，改过的有底色，点一下看原文。</li>": [
+  "app.js"
+ ],
+ "<li><b>最好用音频线</b>：电脑 / 手机耳机口接电台的麦克风输入（或数据口），比外放对着麦克风清晰得多，也不受环境噪音影响。</li>": [
+  "app.js"
+ ],
+ "<li><b>语种</b>：收到 CH + = 按中文拼音转写并转成汉字，收到 DO 转成日文假名；原文不改。没有报头但很像时只提示，点了才转。</li>": [
+  "app.js"
+ ],
+ "<li><b>读屏</b>：打开“读屏播报新词”，每隔两三秒念一次新收完的词。</li>": [
+  "app.js"
+ ],
+ "<li><b>音量</b>：先用“测试音”，让对方（或另一台电台）听起来响亮但<b>不失真</b>。太大会削波，画面出现条纹；太小会噪点多。一般 50%–70% 合适。</li>": [
+  "app.js"
+ ],
+ "<li><h3>填入 AI 客户端</h3>": [
+  "app.js"
+ ],
+ "<li><h3>生成密钥</h3><p>点右上角“生成新密钥”。只查询选“只读”；需要 AI 帮你记录、修改通联时选“读写”。密钥只显示一次，请立即保存。</p></li>": [
+  "app.js"
+ ],
+ "<li><h3>试一试</h3><p>重启或刷新 AI 客户端后，对它说：“用 qso-log 查一下我最近 5 条通联”。更多说法见“对话示例”。</p></li>": [
+  "app.js"
+ ],
+ "<li><span>暂无自动备份</span><span></span></li>": [
+  "app.js"
+ ],
+ "<li>使用他人的照片或作品须有权使用，注意肖像权和著作权；不要发送身份证、住址、车牌等个人隐私。</li>": [
+  "app.js"
+ ],
+ "<li>依据工信部《业余无线电台管理办法》（工信部令第 67 号，2024 年 3 月 1 日起施行）。条款内容以官方文本与你的证书、执照为准。</li></ul>": [
+  "app.js"
+ ],
+ "<li>发射需要持有有效的业余无线电台<b>操作证和电台执照</b>，只能在执照核准的频率范围和功率内发射，并遵守《业余无线电台管理办法》等规定。</li>": [
+  "app.js"
+ ],
+ "<li>只接收面向所有船舶播发的气象传真，不要用来收听船舶与海岸电台之间的通信。</li>": [
+  "app.js"
+ ],
+ "<li>图片内容只限业余无线电相关（本台呼号、信号报告、设备、风景等）。<b>不得</b>含广告或商业信息，不得含违法、淫秽、暴力或虚假内容，不得加密或隐藏信息。</li>": [
+  "app.js"
+ ],
+ "<li>天气图的著作权归发布的气象、海事部门所有；图上的海岸线和界线仅为示意，不能当作地图使用或发布。</li>": [
+  "app.js"
+ ],
+ "<li>把 <code>": [
+  "app.js"
+ ],
+ "<li>拼音词典、电码表第一次用到时下载，之后断网也能用。</li></ul></details>": [
+  "app.js"
+ ],
+ "<li>按当地频率规划选择 SSTV 频率（短波常用 14.230 MHz USB 等；V/U 段按当地的话音 / 图像频率），<b>不要占用中继台和卫星频率</b>（例如 145.800 MHz 是国际空间站的下行频率，只能接收）。发射前先守听，确认频率空闲。</li>": [
+  "app.js"
+ ],
+ "<li>操作证等级按人设置；记录时按所选操作员的等级检查，实习或未登记等级时按本人。</li>": [
+  "app.js"
+ ],
+ "<li>日志应如实记入通信时间、频率、模式和对象，并保留 2 年以上（第三十六条）；每次通信开始、结束时发送呼号，通信中间隔不超过 10 分钟（第三十七条）。</li>": [
+  "app.js"
+ ],
+ "<li>每次发射都要表明本台呼号：图片上带呼号，结尾可加 CW 呼号。</li>": [
+  "app.js"
+ ],
+ "<li>气象传真属于非业余业务，只用于个人收听和学习研究。收到的天气图<b>不要公开转发或发布</b>（朋友圈、群聊、论坛、网站等）：《业余无线电台管理办法》规定，业余无线电台不得传播、公布无意接收的非业余业务信息。</li>": [
+  "app.js"
+ ],
+ "<li>电台执照有效期不超过 5 年（第二十条）；到期前 60 天起在这里提醒。</li>": [
+  "app.js"
+ ],
+ "<li>电台执照载明的核定功率优先，与操作证上限取更严格的值": [
+  "app.js"
+ ],
+ "<li>自动找最强的单音，跟踪 5–50 WPM；听不清的字显示为 *，结果只作参考。“DE”后面的呼号点一下就填进记录。</li>": [
+  "app.js"
+ ],
+ "<li>解码结果仅供参考，航行与出海安全请以官方发布的天气预报和航行警告为准。</li>": [
+  "app.js"
+ ],
+ "<li>设置、使用 15 瓦以上的短波业余无线电台，需向国家无线电管理机构申请（第十条）。</li>": [
+  "app.js"
+ ],
+ "<option value=\"\">不关联</option>": [
+  "app.js"
+ ],
+ "<option value=\"\">跟随第一个台站配置</option>": [
+  "app.js"
+ ],
+ "<p class=\"aw-empty\">还没有填写网格的通联。</p>": [
+  "app.js"
+ ],
+ "<p class=\"aw-empty\">还没有通联。</p>": [
+  "app.js"
+ ],
+ "<p class=\"aw-empty\">需要 CQ 分区数据：到“设置 → 数据 → 国家 / 地区数据”上传 AD1C 的 cty.dat，然后点“重新识别已有记录”。</p>": [
+  "app.js"
+ ],
+ "<p class=\"aw-sub\">DXCC 奖起点为 100 个实体（已确认）：当前已确认 <b>": [
+  "app.js"
+ ],
+ "<p class=\"aw-sub\">VUCC（6m 及以上）：已通联 <b>": [
+  "app.js"
+ ],
+ "<p class=\"cb-none\">HamQTH 未收录 ": [
+  "app.js"
+ ],
+ "<p class=\"cb-none\">正在查询 HamQTH…</p>": [
+  "app.js"
+ ],
+ "<p class=\"fame-src\">资料：": [
+  "app.js"
+ ],
+ "<p class=\"hint-text\">AI 客户端在别的电脑上时，请把地址里的 ": [
+  "app.js"
+ ],
+ "<p class=\"hint-text\">AI 新增、修改、删除记录前，通常会先把内容给你确认；请看清再同意。</p>": [
+  "app.js"
+ ],
+ "<p class=\"hint-text\">另有 ": [
+  "app.js"
+ ],
+ "<p class=\"hint-text\">填你平时在浏览器里输入的地址（主机名或 IP），用逗号分隔。只有写进证书的地址才能用 HTTPS 正常打开。通行密钥需要用主机名（如 xxx.local）访问。</p>": [
+  "app.js"
+ ],
+ "<p class=\"hint-text\">来源：": [
+  "app.js"
+ ],
+ "<p class=\"hint-text\">这个本地 CA 带名称约束：只能给内网地址（.local、.lan、私有 IP、Tailscale 等）和你填写的域名签发证书，就算 CA 私钥泄露，也无法冒充银行等其他网站。以后添加新的公网域名时会自动换一个新的 CA，需要重新信任一次。</p></details></div>": [
+  "app.js"
+ ],
+ "<p class=\"iv-hint\">滚轮或双指缩放 · 拖动平移 · 双击放大 / 还原</p>": [
+  "app.js"
+ ],
+ "<p class=\"lic-intro\">QSO Log 用到了下面这些开源项目、公开数据和服务，感谢它们的作者。程序本身不依赖任何第三方运行库：后端只用 Python 标准库，前端是原生 JavaScript。各项目的许可证全文见对应链接。</p>": [
+  "app.js"
+ ],
+ "<p class=\"lookup-parts\">主呼号 <b class=\"mono\">": [
+  "app.js"
+ ],
+ "<p class=\"lookup-parts\">也用过：": [
+  "app.js"
+ ],
+ "<p class=\"mcp-sub\">已填好密钥的配置</p>": [
+  "app.js"
+ ],
+ "<p class=\"muted mcp-lead\">只读密钥只能使用查询类工具；读写密钥还可以新增、修改和删除通联记录。</p><div class=\"mcp-tools\">": [
+  "app.js"
+ ],
+ "<p class=\"muted mcp-lead\">接入后直接用中文对 AI 说就行。下面是一些例子：</p>": [
+  "app.js"
+ ],
+ "<p class=\"muted\">还没有设置操作证类别或执照功率。</p><button class=\"btn btn-ghost btn-sm\" data-goto=\"settings\">去设置</button>": [
+  "app.js"
+ ],
+ "<p class=\"muted\">还没有证书。</p>": [
+  "app.js"
+ ],
+ "<p class=\"net-hint\">点正在发的信标，把它填进下面的表单（记为守听，CW），再选最低听到的功率档、填收听报告后保存。每个台 10 秒：22 WPM 的呼号，然后 100 W、10 W、1 W、0.1 W 四个 1 秒长划；": [
+  "app.js"
+ ],
+ "<p class=\"prefill-note\">已从 HamQTH 填入空白的": [
+  "app.js"
+ ],
+ "<p class=\"prefill-note\">已从历史记录带出姓名、位置等信息</p>": [
+  "app.js"
+ ],
+ "<p class=\"pv-loading\">正在生成…</p>": [
+  "app.js"
+ ],
+ "<p class=\"special-lock\">已按这颗卫星填好模式和": [
+  "app.js"
+ ],
+ "<p class=\"special-lock\">已自动改为守听并锁定，频率、位置已补全。播发时段、功率以国家授时中心公布为准。</p></div></div>": [
+  "app.js"
+ ],
+ "<p class=\"special-lock\">已自动改为守听并锁定；模式、频率、对方位置和设备已补全（手动改过的不会被覆盖）。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">FM 手台常用 <b>Robot 36</b>（36 秒）、PD 90、Martin M2；短波 SSB 常用 Martin M1、Scottie S1、PD 120。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">一次剪掉算出来的七八成，再测一次，避免剪过头。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">半波偶极子相对理想点源的增益为 2.15 dB：dBi = dBd + 2.15。比较天线时先统一单位。</p></section>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">发射信标需要有效的操作证和电台执照，并在当地规定的 APRS 频率上发射（国内常用 144.640 MHz，以当地无线电管理机构和频率规划为准）。APRS 数据会被公开显示在网上地图上，在意隐私时请调低位置精度。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">只列出前 500 行。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">图标默认用系统自带的 emoji 和自绘的几何图形（数字中继的星形、网关的菱形、数字圆等），不同系统的 emoji 外观略有差别。叠加字符显示在图标右下角或图形中间。点按符号可复制代码。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">地图加载中…</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">填上实测谐振频率，就能算出要剪短还是加长多少。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">填写我的网格后显示月亮方位、仰角和 EME 条件。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">填写网格后显示当地日出日落时间。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">填好呼号、位置和符号，生成标准的 APRS 位置报告，可以复制到 Dire Wolf、APRSdroid 或支持 APRS 的电台里当信标。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">已保存为图片库 #": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">想要和 aprs.fi 一模一样的图标，可以自己下载 OH7LZB 的 aprs-symbols 图集（github.com/hessu/aprs-symbols 的 png 目录），选择 <code>aprs-symbols-24-0@2x.png</code>、<code>-1@2x.png</code>、<code>-2@2x.png</code> 三个文件导入（分别是主表、备用表和叠加字符，其他尺寸也可以）。图集只保存在这台设备的浏览器里，不会上传；图集的版权归其作者，QSO Log 不附带这套图片。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">把电台的音频接到电脑或手机的麦克风 / 声卡输入，音量调到电平条在中间偏右。收到 VIS 码后自动开始，一幅图结束后继续等下一幅；没收到 VIS（从图像中间开始）时，认出连续的同步脉冲也会自动开始。": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">收完这幅图后可以保存。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">未来 24 小时没有": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">正在生成音频并模拟手台信道自检…": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">正在获取…</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">没有找到“": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">点选图上的文字或图片可以拖动；拖右下角的小方块改大小；选中后可换颜色、加描边，方向键微调。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">用于 1/4 波长阻抗变换、短截线和巴伦，已乘速度因子。</p></div>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">电台用 USB，调到公布频率减 1.9 kHz（例如 JMH 7795 kHz 调 7793.1 kHz），关掉降噪和窄滤波。收到开始信号后自动开始，收到结束信号自动结束。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">粘贴一行 APRS 数据包，例如从 aprs.fi 的原始数据、APRS-IS、Dire Wolf 的输出里复制。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">自由空间波长，未乘缩短系数。</p></div>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">输入经纬度，或在手机上用当前位置。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">输入长度与频率。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">输入频率、距离和发射功率。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">还没有数据。</p><div class=\"tl-actions\"><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-solar-refresh>立即获取</button><button type=\"button\" class=\"link-btn\" data-solar-off>停止联网获取</button></div>": [
+  "app.js"
+ ],
+ "<p class=\"tl-hint\">还没有练习记录。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">APT 每秒 2 行、每行 2080 像素，左半为通道 A（通常是可见光或近红外），右半为通道 B（热红外）。程序按同步 A 信号逐行对齐，可自动跟踪多普勒和声卡时钟偏差。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">Koch 法：一开始就用目标速度（建议 20 WPM 以上）听两个字符，正确率稳定在 90% 以上再升一级、加一个新字符。速度不变、间隔拉长可以配合 Farnsworth 使用。正确率按字符计（不含空格）。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">传播估算按太阳通量和 K 指数的经验规律粗略推断，只作参考，实际以收听为准。数据来源：": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">全部在浏览器里解析，不联网、不发送任何数据。支持位置（含压缩格式、位置模糊、DAO 精度扩展）、Mic-E、对象、物品、消息与确认、公告、状态、气象、遥测、原始 NMEA、第三方转发等。格式依据 APRS 协议规范 1.0.1 及 1.1/1.2 补充。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">功率上限按《业余无线电台管理办法》（工信部令第 67 号）：A 类只能在 30–3000 MHz 发射，不大于 25 W；B 类 30 MHz 以下小于 15 W（2024-03-01 前取得的 B 类不大于 100 W）；C 类 30 MHz 以下不大于 1000 W；30 MHz 以上均不大于 25 W；未成年人按 A 类范围。频率范围为常见划分，国内具体频段以《中华人民共和国无线电频率划分规定》和你的电台执照核定为准。FT8 / FT4 为 WSJT-X 默认拨号频率（USB）。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">可以导入 SatDump 等软件解出的气象卫星云图，或其他软件收到的 SSTV 图片（PNG / JPEG / WebP，每张不超过 20 MB）。图片保存在服务器数据目录的 images 文件夹里。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">按经典公式算出的起始尺寸，实际长度受线径、架设高度和周围物体影响：先留几厘米余量，再按“修剪”结果逐步剪短。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">时间按 PARIS 标准：点长 = 1200 ÷ WPM 毫秒，划 = 3 个点长，点划之间 1 个点长，字符之间 3 个，词之间 7 个。": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">灰线（晨昏线）附近 D 层吸收弱，低波段（160 / 80 / 40 m）远距离通联的机会更好。双方同时处在日出或日落前后时最理想。示意图，只画陆地轮廓，不含国界。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">点按即可复制。CTCSS 为模拟亚音（单位 Hz）；DCS 为数字亚音，D023N 为正码、D023I 为反码。不少电台用序号表示亚音，但各品牌的序号顺序不同，写频时请以频率或码值为准，对照电台说明书。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">自由空间路径损耗 FSPL = 20·lg d(km) + 20·lg f(MHz) + 32.45，只适用于无遮挡的视距传播；短波靠电离层反射，不能用它估算。视距按地球半径算出的是光学视距（3.57·(√h₁+√h₂)），考虑大气折射（等效地球半径 4/3）的无线电视距要远约 15%（4.12·(√h₁+√h₂)）。月面反射（EME）的路径损耗、月亮位置和共同可见时段见 <a href=\"#tools/gray\">日月与灰线</a>。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">衰减按厂家典型数据估算，未计入接头；国产型号对应关系大致如此，以实际规格书为准。驻波会让馈线额外损耗一些，而且馈线越长越“美化”驻波：电台那头看到的比天线端低。</p></div>": [
+  "app.js"
+ ],
+ "<p class=\"tl-note\">频率与节目表会调整，收听前请查看各气象机构公布的最新节目表。制式：副载波调频，1500 Hz 黑、2300 Hz 白；开始信号 300 Hz（IOC 576）/ 675 Hz（IOC 288），结束信号 450 Hz。没有收到定相信号时，用上面的“左右平移”滑块手动拉正。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-warn\">实时收听需要用 HTTPS 打开本页（浏览器只在安全连接下允许使用麦克风）。可以先用“录音文件”。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-warn\">纬度应在 −90 到 90 之间，经度在 −180 到 180 之间。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-warn\">网格格式应为 2、4、6 或 8 位，例如 OM89、OM89aw。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-warn\">请输入有效的频率（MHz）。</p>": [
+  "app.js"
+ ],
+ "<p class=\"tl-warn\">这是 ": [
+  "app.js"
+ ],
+ "<p class=\"tl-warn\">连不上服务器，下面是这台设备上次看到的数据（": [
+  "app.js"
+ ],
+ "<p class=\"tool-none\">没有找到匹配的工具</p>": [
+  "app.js"
+ ],
+ "<p>BR 开头的呼号在国内绝大多数分配给中继台。通过中继通联时，呼号栏填<em>对方台</em>的呼号，中继台填在“中继名称”里": [
+  "app.js"
+ ],
+ "<p>NOAA-15/18/19 已于 2025 年先后退役，137 MHz 的 APT 广播已停止。这个工具用来解码以前录下的 APT 录音。现役的 Meteor-M 系列使用 LRPT 数字信号，需要 SDR 和 <b>SatDump</b> 软件解码；解出的云图可以在“图片库”里导入保存。</p></div>": [
+  "app.js"
+ ],
+ "<p>信标只发不收，不能通联。听到了请记为“守听”：14.100 / 18.110 / 21.150 / 24.930 / 28.200 MHz 每 3 分钟轮一遍，每个台 10 秒——呼号后面是 100 W、10 W、1 W、0.1 W 四个长划，": [
+  "app.js"
+ ],
+ "<p>授时台只发不收，不能通联，听到了记为“守听”。频率：": [
+  "app.js"
+ ],
+ "<p>支持 CHIRP 导出的 CSV，或带表头（呼号、下行、上行、亚音、模式、地区、备注）的表格。导入会替换上一次导入的内容，不影响“常用中继”。</p></div>": [
+  "app.js"
+ ],
+ "<p>时长 ": [
+  "app.js"
+ ],
+ "<p>添加于 ": [
+  "app.js"
+ ],
+ "<p>画面还原：<span class=\"": [
+  "app.js"
+ ],
+ "<p>输入呼号后，这里会显示该电台的历史通联、所在地区与距离。</p></div>": [
+  "app.js"
+ ],
+ "<p>还没有密钥。点右上角“生成新密钥”，再按下面的指南把它填进 AI 客户端。</p></div>": [
+  "app.js"
+ ],
+ "<section class=\"pg-sum\"><h2>统计汇总</h2><p>": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec ant-trim\"><h3 class=\"sol-h\">修剪<em>天线架好后用驻波表 / 分析仪找到驻波最低的频率</em></h3><div class=\"tl-grid\">": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><h3 class=\"sol-h\">月亮与 EME（月面反射）</h3><div class=\"tl-grid\">": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><h3>位置 → 网格</h3><div class=\"tl-grid\">": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><h3>发报</h3>": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><h3>天线增益换算</h3><div class=\"tl-grid\">": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><h3>最近的成绩</h3><div data-p-hist></div></section>": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><h3>网格 → 位置</h3><div class=\"tl-grid\">": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><h3>视距</h3><div class=\"tl-grid\">": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><h3>距离与天线方位</h3><div class=\"tl-grid\">": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><h3>速度换算</h3><div class=\"tl-result\" data-cw-calc></div></section>": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><h3>链路</h3><div class=\"tl-grid tl-4\">": [
+  "app.js"
+ ],
+ "<section class=\"tl-sec\"><label class=\"field tl-field\"><span class=\"field-label\">抄下来的内容<em>用空格分组，抄不出的字可以留空</em></span>": [
+  "app.js"
+ ],
+ "<section data-step=\"0\"><p class=\"muted\">先填最常用的信息，其余以后在“设置”里随时补充。</p><div class=\"grid-2\">": [
+  "app.js"
+ ],
+ "<section data-step=\"1\" hidden><p class=\"muted\">电台执照用于核定功率和到期提醒。还没有执照可以直接跳过。</p><div class=\"grid-2\">": [
+  "app.js"
+ ],
+ "<section data-step=\"2\" hidden><p class=\"muted\">告诉我你最常用的电台，记录时会自动填入设备、功率与我方位置。</p>": [
+  "app.js"
+ ],
+ "<select class=\"select-bare\" data-profile aria-label=\"台站配置\"></select></label>": [
+  "app.js"
+ ],
+ "<span class=\"bad\">离太阳太近，太阳噪声很大</span>": [
+  "app.js"
+ ],
+ "<span class=\"bad-text\">未能解出</span>": [
+  "app.js"
+ ],
+ "<span class=\"bad-text\">自检失败：": [
+  "app.js"
+ ],
+ "<span class=\"badge badge-new\">当前</span>": [
+  "app.js"
+ ],
+ "<span class=\"badge badge-special\">中继台？</span>": [
+  "app.js"
+ ],
+ "<span class=\"badge badge-special\">信标</span>": [
+  "app.js"
+ ],
+ "<span class=\"badge badge-special\">授时台</span>": [
+  "app.js"
+ ],
+ "<span class=\"badge badge-special\">稀有实体</span>": [
+  "app.js"
+ ],
+ "<span class=\"badge badge-worked\">已通联 ": [
+  "app.js"
+ ],
+ "<span class=\"badge badge-worked\">联过 ": [
+  "app.js"
+ ],
+ "<span class=\"cw-l-bad\" title=\"这个音节没有第 ": [
+  "cwlang.js"
+ ],
+ "<span class=\"cw-l-fix\" title=\"原读法：": [
+  "cwlang.js"
+ ],
+ "<span class=\"cw-l-pause\" title=\"停顿\">": [
+  "cwlang.js"
+ ],
+ "<span class=\"fx\" title=\"接收（下行）\">": [
+  "app.js"
+ ],
+ "<span class=\"good-text\">（你现在就是用 HTTPS 打开的）</span>": [
+  "app.js"
+ ],
+ "<span class=\"hint-text\">电台音频接到电脑 / 手机的麦克风输入，或对着扬声器；收 CW 时滤波器开窄一些（500 Hz 左右）效果更好</span></div>": [
+  "app.js"
+ ],
+ "<span class=\"ks-in ks-learn\">请按一下要用的键（或电键）…</span>": [
+  "app.js"
+ ],
+ "<span class=\"ks-in\">声音输入：": [
+  "app.js"
+ ],
+ "<span class=\"ks-wc mono\" title=\"发过 ": [
+  "app.js"
+ ],
+ "<span class=\"live-dot\"></span><span>实时</span></label>": [
+  "app.js"
+ ],
+ "<span class=\"mini-tag fame t-dx\" title=\"稀有 DXCC 实体\">稀有</span>": [
+  "app.js"
+ ],
+ "<span class=\"mini-tag swl\">守听</span>": [
+  "app.js"
+ ],
+ "<span class=\"muted\">容易发错：</span>": [
+  "app.js"
+ ],
+ "<span class=\"nw\">发 ": [
+  "app.js"
+ ],
+ "<span class=\"pk-tag warn\">自签名</span>": [
+  "app.js"
+ ],
+ "<span class=\"pv-logo\"><span class=\"pv-label\">以下空白</span><div class=\"seg seg-sm\" role=\"radiogroup\" aria-label=\"以下空白的样式\" data-pv-blankstyle>": [
+  "app.js"
+ ],
+ "<span class=\"pv-logo\"><span class=\"pv-label\">标志</span><div class=\"seg seg-sm\" role=\"radiogroup\" aria-label=\"标题前的标志\" data-pv-logomode>": [
+  "app.js"
+ ],
+ "<span class=\"saved-chip\">已保存</span>": [
+  "app.js"
+ ],
+ "<span class=\"tx-lname\">图片</span><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-l=\"zout\">缩小</button><button type=\"button\" class=\"btn btn-ghost btn-sm\" data-l=\"zin\">放大</button>": [
+  "app.js"
+ ],
+ "<span class=\"y\" title=\"LoTW 已确认\">L</span>": [
+  "app.js"
+ ],
+ "<span class=\"y\" title=\"eQSL 已确认\">E</span>": [
+  "app.js"
+ ],
+ "<span>你现在用“": [
+  "app.js"
+ ],
+ "<span>信标</span></button>": [
+  "app.js"
+ ],
+ "<span>密钥<b>只显示这一次</b>，关闭后无法再查看。请现在复制保存（例如粘贴进 AI 客户端的配置）。</span></div>": [
+  "app.js"
+ ],
+ "<span>服务器的时间比这台设备": [
+  "app.js"
+ ],
+ "<span>比赛</span></button>": [
+  "app.js"
+ ],
+ "<span>点名</span></button>": [
+  "app.js"
+ ],
+ "<svg class=\"ant-svg\" viewBox=\"0 0 320 156\" role=\"img\" aria-label=\"天线示意图（不按比例）\">": [
+  "app.js"
+ ],
+ "<svg viewBox=\"-180 -84 360 144\" role=\"img\" aria-label=\"昼夜分布图\">": [
+  "app.js"
+ ],
+ "<table class=\"mcp-table\"><thead><tr><th>名称</th><th>权限</th><th>到期</th><th>最近使用</th><th>状态</th><th><span class=\"sr-only\">操作</span></th></tr></thead><tbody>": [
+  "app.js"
+ ],
+ "<table class=\"power-grid\"><thead><tr><th>模式</th><th>短波 HF<em>30MHz 以下</em></th><th>超短波 V/UHF<em>30MHz 以上</em></th></tr></thead><tbody>": [
+  "app.js"
+ ],
+ "<table class=\"rules-table\"><thead><tr><th>操作证</th><th>30MHz 以下</th><th>30MHz 以上</th><th>适用人员</th></tr></thead><tbody>": [
+  "app.js"
+ ],
+ "<textarea class=\"input mono upper cw-text\" data-p-ans rows=\"3\" maxlength=\"800\" spellcheck=\"false\" autocapitalize=\"characters\" autocomplete=\"off\" placeholder=\"边听边写，播完再核对\"></textarea></label>": [
+  "app.js"
+ ],
+ "<th class=\"l\">备注</th></tr></thead><tbody>": [
+  "app.js"
+ ],
+ "<th>FT8 / FT4</th><th>说明</th></tr></thead><tbody>": [
+  "app.js"
+ ],
+ "<th>使用呼号</th>": [
+  "app.js"
+ ],
+ "<thead><tr><th>信标</th>": [
+  "app.js"
+ ],
+ "<thead><tr><th>序号</th><th>日期</th><th>时间</th><th>频率 MHz</th><th>波段</th><th>模式</th><th>功率 W</th><th>对方呼号</th><th>RST 发/收</th><th class=\"l\">对方 QTH · 网格</th>": [
+  "app.js"
+ ],
+ "<thead><tr><th>电缆</th><th>损耗</th><th>到天线</th></tr></thead><tbody>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>包含守听</span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>原始像素<em>放大时不模糊</em></span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>发完自动换题<em>停顿 1.5 秒后出下一题</em></span></label></div>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>发射完成后把这幅图存进图片库</span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>同时解其他信号<em>最多 3 路，点一行换成主解码</em></span></label></div>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>图像后发 FSK ID（MMSSTV、QSSTV 和本程序会自动显示呼号）</span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>我持有有效的操作证和电台执照，发射频率、功率和图片内容符合上面的提示</span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>显示电码提示<em>当前要发的字符的点划</em></span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>智能校正<em class=\"muted\">改过的词有底色</em></span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>未成年人（只能使用 30–3000MHz、不大于 25W，第八条）</span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>概率解码<em class=\"muted\">实验：手键节奏乱、信号弱时更准，强衰落时可能稍差</em></span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>自动降噪<em>雪花、彩色波纹</em></span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>读屏播报新词</span></label></div>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>附统计页</span></label>": [
+  "app.js"
+ ],
+ "><span class=\"switch-ui\"></span><span>隐藏执照与操作证编号</span></label>": [
+  "app.js"
+ ],
+ "><summary>收听记录（各信标 × 波段）</summary><div class=\"tl-table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"表格（可左右滚动）\"><table class=\"tl-table bcn-grid\" data-bcn-grid></table></div></details>": [
+  "app.js"
+ ],
+ ">整体 ": [
+  "app.js"
+ ],
+ ">测试</button>": [
+  "app.js"
+ ],
+ "A 类": [
+  "app.js"
+ ],
+ "ADIF 可与 LoTW、QRZ、ClubLog 等互通": [
+  "index.html"
+ ],
+ "AI 客户端会把查询到的日志内容交给它使用的大模型处理。如果用的是云端模型，这些内容会发送到模型提供商；不希望数据离开本机，请使用本地模型。": [
+  "app.js"
+ ],
+ "AM 调幅": [
+  "app.js"
+ ],
+ "APRS 解码": [
+  "app.js"
+ ],
+ "APRS-IS q 标记": [
+  "aprs.js"
+ ],
+ "APRStt / 单向追踪器": [
+  "app.js"
+ ],
+ "ARRL / ARES / WinLink（叠加）": [
+  "aprs.js"
+ ],
+ "ARRL 总部纪念电台": [
+  "famous.js"
+ ],
+ "ARRL 理事会表决将黄岩岛列入 DXCC 实体表": [
+  "famous.js"
+ ],
+ "ATV（业余电视）": [
+  "aprs.js"
+ ],
+ "B 类": [
+  "app.js"
+ ],
+ "B 类（2024-03-01 前取得）": [
+  "app.js"
+ ],
+ "B 类（旧）": [
+  "app.js"
+ ],
+ "BA4AA 徐儒老师也出自这个台。": [
+  "famous.js"
+ ],
+ "BA5CW《IARU HF HQ 在中国——BxHQ》": [
+  "famous.js"
+ ],
+ "Base91（精确到约 0.0001 分）": [
+  "aprs.js"
+ ],
+ "C 类": [
+  "app.js"
+ ],
+ "C 类由国家层面组织：中国无线电协会业余无线电分会组织考核和换发，工业和信息化部无线电管理局监督。核发机构以证书上印的为准。": [
+  "app.js"
+ ],
+ "C 类考核与换发组织单位": [
+  "app.js"
+ ],
+ "CQ 分区": [
+  "app.js",
+  "index.html"
+ ],
+ "CQ 分区（WAZ）共 40 个。": [
+  "app.js"
+ ],
+ "CRAC 徽标": [
+  "app.js"
+ ],
+ "CTCSS 亚音频率与 DCS 数字码": [
+  "app.js"
+ ],
+ "CTCSS 模拟亚音（Hz）": [
+  "app.js"
+ ],
+ "CW 中 599 的简写（N = 9）": [
+  "app.js"
+ ],
+ "CW 信标 435.605": [
+  "famous.js"
+ ],
+ "CW 电报": [
+  "app.js"
+ ],
+ "CW 等幅报": [
+  "app.js"
+ ],
+ "CW 解码": [
+  "app.js"
+ ],
+ "CW 解码拼音转汉字词典的常用词与词频（打包时生成）。Copyright (c) 2013 Sun Junyi": [
+  "app.js"
+ ],
+ "CW 解码拼音转汉字词典里多音词的读音（打包时生成）。Copyright (c) 2017 mozillazg": [
+  "app.js"
+ ],
+ "CW 解码的四位中文电码表（大陆标准电码本）和汉语拼音音节表（打包时生成）。Copyright © 1991-2026 Unicode, Inc.": [
+  "app.js"
+ ],
+ "Cherry Studio：设置 → MCP 服务器 → 添加服务器，按上面三项填写，保存后启用。": [
+  "app.js"
+ ],
+ "Claude Code 命令行": [
+  "app.js"
+ ],
+ "DCS 数字亚音": [
+  "app.js"
+ ],
+ "DDH/DDK 汉堡（德国气象局）": [
+  "app.js"
+ ],
+ "DX 报告": [
+  "aprs.js"
+ ],
+ "DXCC 实体": [
+  "app.js",
+  "famous.js"
+ ],
+ "DXCC 实体、CQ / ITU 分区、大洲与特殊呼号数据，由 Jim Reisert AD1C 整理维护": [
+  "app.js"
+ ],
+ "DXCC 编号": [
+  "app.js"
+ ],
+ "Docker 运行环境，基于 Alpine Linux，所含系统软件各按其许可发布": [
+  "app.js"
+ ],
+ "EIRP、路径损耗、接收电平与视距": [
+  "app.js"
+ ],
+ "Es 偶发 E 层": [
+  "app.js"
+ ],
+ "F2 电离层": [
+  "app.js"
+ ],
+ "FM / 数字话音": [
+  "app.js"
+ ],
+ "FM 中继": [
+  "app.js"
+ ],
+ "FM 中继 ": [
+  "app.js"
+ ],
+ "FM 中继；宇航员语音 下 145.800 · 上 144.490；APRS 145.825": [
+  "famous.js"
+ ],
+ "FM 转发没有固定时间，不开时 437.200 是遥测信标": [
+  "famous.js"
+ ],
+ "Farnsworth：字符按设定的速度发，字符和词之间的间隔按较慢的“整体速度”拉长，适合初学时先记住每个字符的节奏。声音的起落各有 5 毫秒的渐变，听起来不会“咔嗒”响。</p>": [
+  "app.js"
+ ],
+ "GPS 未定位（RMC 状态不是 A）": [
+  "aprs.js"
+ ],
+ "HF · 短波": [
+  "app.js"
+ ],
+ "HQ 台只在 IARU 短波锦标赛期间出现，这个时间不在比赛内": [
+  "famous.js"
+ ],
+ "HTTP 和 HTTPS 共用当前端口：把地址里的 http 换成 https 就行": [
+  "app.js"
+ ],
+ "HTTPS 已关闭": [
+  "app.js"
+ ],
+ "HTTPS 已开启": [
+  "app.js"
+ ],
+ "HamQTH 用于输入呼号时自动查询姓名、QTH 与网格；eQSL 和 LoTW 用于下载对方的确认，自动更新日志里的确认状态。账号密码保存在服务器的数据库里，不会发回浏览器；不开启时日志照常使用。": [
+  "index.html"
+ ],
+ "Hiram Percy Maxim 纪念电台，位于 ARRL 总部院内。紧急通信期间每小时播发一次公告。听它的 CW 练习很适合练抄收。": [
+  "famous.js"
+ ],
+ "IARU 短波锦标赛中代表中国协会的总部台，2003 年起每年参赛（2014 年除外）。": [
+  "famous.js"
+ ],
+ "IOC（合作指数）": [
+  "app.js"
+ ],
+ "IOTA 岛屿": [
+  "aprs.js"
+ ],
+ "ITU 分区": [
+  "app.js"
+ ],
+ "JA1ABC 以前和我联络过吗？用过哪些波段？": [
+  "app.js"
+ ],
+ "JMH 东京（日本气象厅）": [
+  "app.js"
+ ],
+ "JMH 天气图": [
+  "app.js"
+ ],
+ "JMH 等短波气象传真天气图": [
+  "app.js"
+ ],
+ "Kenwood 手台 / 车台": [
+  "aprs.js"
+ ],
+ "Koch 法（逐步加字符）": [
+  "app.js"
+ ],
+ "LF / MF · 长波与中波": [
+  "app.js"
+ ],
+ "LoTW 上传": [
+  "app.js",
+  "index.html"
+ ],
+ "LoTW 确认": [
+  "app.js",
+  "index.html"
+ ],
+ "MCP 密钥": [
+  "index.html"
+ ],
+ "MCP 能做的事有限": [
+  "app.js"
+ ],
+ "MCP（AI 助手）": [
+  "index.html"
+ ],
+ "Mic-E 中继": [
+  "aprs.js"
+ ],
+ "Mic-E 位置": [
+  "aprs.js"
+ ],
+ "Mic-E 设备（带短信功能）": [
+  "aprs.js"
+ ],
+ "Mic-E 设备（追踪器）": [
+  "aprs.js"
+ ],
+ "NCDXF / IARU 信标发射机": [
+  "app.js"
+ ],
+ "NCDXF / IARU 国际信标 · {0}": [
+  "app.js"
+ ],
+ "NCDXF/IARU 信标": [
+  "app.js"
+ ],
+ "NCDXF/IARU 信标 {0}": [
+  "app.js"
+ ],
+ "NCDXF/IARU 信标{0}": [
+  "app.js"
+ ],
+ "NMC 旧金山 / NMG 新奥尔良 / NOJ 阿拉斯加（美国）": [
+  "app.js"
+ ],
+ "NOAA APT 云图": [
+  "app.js"
+ ],
+ "NTS 电台": [
+  "aprs.js"
+ ],
+ "PM95 或 JA1XYZ": [
+  "app.js"
+ ],
+ "Q 简语与缩语": [
+  "app.js"
+ ],
+ "QSL 与确认": [
+  "app.js"
+ ],
+ "QSL 全部": [
+  "index.html"
+ ],
+ "QSL 卡发": [
+  "app.js",
+  "index.html"
+ ],
+ "QSL 卡已发": [
+  "app.js"
+ ],
+ "QSL 卡已收": [
+  "app.js"
+ ],
+ "QSL 卡收": [
+  "app.js",
+  "index.html"
+ ],
+ "QSL 卡经由……寄送": [
+  "app.js"
+ ],
+ "QSL 寄送方式": [
+  "index.html"
+ ],
+ "QSL 确认": [
+  "app.js"
+ ],
+ "QSL 经由": [
+  "app.js"
+ ],
+ "QSO Log · 版本 {0}": [
+  "app.js"
+ ],
+ "QSO Log · 通联日志": [
+  "index.html"
+ ],
+ "QSO Log 以 MIT 许可证开源，Copyright (c) 2026 Akari。可以自由使用、修改和再分发，再分发时请保留版权和许可声明。": [
+  "app.js"
+ ],
+ "QSO Log 需要 JavaScript 才能运行": [
+  "index.html"
+ ],
+ "QTH 昵称（可选）": [
+  "app.js"
+ ],
+ "RST 发": [
+  "app.js"
+ ],
+ "RST 收": [
+  "app.js"
+ ],
+ "S 表读数": [
+  "app.js"
+ ],
+ "SHF · 微波": [
+  "app.js"
+ ],
+ "SHF 及以上": [
+  "app.js"
+ ],
+ "SN、型号核准码与各模式发射功率": [
+  "index.html"
+ ],
+ "SSB / CW / 数字": [
+  "famous.js"
+ ],
+ "SSB 单边带": [
+  "app.js"
+ ],
+ "SSE（旧版）": [
+  "app.js"
+ ],
+ "SSTV 与卫星云图，可关联通联记录": [
+  "app.js"
+ ],
+ "SSTV 发图": [
+  "app.js"
+ ],
+ "SSTV 解码": [
+  "app.js"
+ ],
+ "SSTV、气象传真、卫星云图等图像的版权归发送方所有（例如日本气象厅、中国各海岸电台），仅供个人接收、学习与研究使用。气象传真属于非业余业务，《业余无线电台管理办法》要求业余无线电台不得传播、公布无意接收的非业余业务信息，请不要把收到的天气图公开转发或发布。": [
+  "app.js"
+ ],
+ "UHF · 特高频": [
+  "app.js"
+ ],
+ "UTC {0} · 直射点 {1}{2}°": [
+  "app.js"
+ ],
+ "UTC 小时": [
+  "index.html"
+ ],
+ "VHF · 甚高频": [
+  "app.js"
+ ],
+ "VORTAC 导航台": [
+  "aprs.js"
+ ],
+ "WAL 日志 · 每次保存立即写入（{0}）": [
+  "app.js"
+ ],
+ "WSJT-X / JTDX 自动记录": [
+  "index.html"
+ ],
+ "W，留空表示不支持或不确定": [
+  "app.js"
+ ],
+ "XSG 上海海岸电台": [
+  "app.js"
+ ],
+ "XSQ 广州海岸电台": [
+  "app.js"
+ ],
+ "bad-text\">未通过": [
+  "app.js"
+ ],
+ "band plan 频段 ft4 ft8 频率 功率 操作证": [
+  "app.js"
+ ],
+ "ctcss dcs 哑音 亚音频 中继": [
+  "app.js"
+ ],
+ "cw morse decode 解码 抄报 自动": [
+  "app.js"
+ ],
+ "cw morse koch 练习 抄收 发报 电键 手键 双桨 iambic 听力 考试 vail midi": [
+  "app.js"
+ ],
+ "cw morse 摩尔斯 莫尔斯 电码 wpm farnsworth 发报 勤务符号": [
+  "app.js"
+ ],
+ "dipole yagi gp 波长 振子 同轴 馈线 巴伦": [
+  "app.js"
+ ],
+ "eQSL 上传": [
+  "index.html"
+ ],
+ "eQSL 发": [
+  "app.js"
+ ],
+ "eQSL 收": [
+  "app.js"
+ ],
+ "eQSL 确认": [
+  "index.html"
+ ],
+ "eirp erp fspl dbi 增益 视距 自由空间": [
+  "app.js"
+ ],
+ "good-text\">通过": [
+  "app.js"
+ ],
+ "greyline grayline 日出 日落 晨昏 月亮 eme 月面反射 moon 多普勒": [
+  "app.js"
+ ],
+ "iGate / 服务器": [
+  "app.js"
+ ],
+ "maidenhead locator 经纬度 距离 方位 qth 坐标": [
+  "app.js"
+ ],
+ "mcpServers 格式": [
+  "app.js"
+ ],
+ "m（海拔差）": [
+  "app.js"
+ ],
+ "noaa 卫星 云图 137": [
+  "app.js"
+ ],
+ "python:3.12-alpine 镜像": [
+  "app.js"
+ ],
+ "q 标记": [
+  "app.js"
+ ],
+ "qso qth qsl qrz 73 88 cw 缩写": [
+  "app.js"
+ ],
+ "rigctld 或 flrig 和 QSO Log 运行在同一台服务器上（用 Docker 部署）时，主机填": [
+  "index.html"
+ ],
+ "sfi flux k a 指数 黑子 muf 电离层 传播": [
+  "app.js"
+ ],
+ "swr vswr dbm dbw mw 回波 衰减 s表 s meter": [
+  "app.js"
+ ],
+ "wefax hf fax 天气图 jmh xsg": [
+  "app.js"
+ ],
+ "{0} S9 = {1} dBm，每级 6 dB": [
+  "app.js"
+ ],
+ "{0} UTC 起": [
+  "app.js"
+ ],
+ "{0} · {1} 次": [
+  "app.js"
+ ],
+ "{0} · 以证书为准": [
+  "app.js"
+ ],
+ "{0} · 升级前自动备份": [
+  "app.js"
+ ],
+ "{0} · 接收中": [
+  "app.js"
+ ],
+ "{0} · 登录保护": [
+  "app.js"
+ ],
+ "{0} · 记录以这台设备的时间为准": [
+  "app.js"
+ ],
+ "{0} Ω · 速度因子 {1}": [
+  "app.js"
+ ],
+ "{0} 不是 16×6 排列的符号图集": [
+  "app.js"
+ ],
+ "{0} 不是有效的 PNG 图片": [
+  "app.js"
+ ],
+ "{0} 分 {1} 秒": [
+  "app.js"
+ ],
+ "{0} 分钟": [
+  "app.js"
+ ],
+ "{0} 分钟前": [
+  "app.js"
+ ],
+ "{0} 单位": [
+  "app.js"
+ ],
+ "{0} 可用": [
+  "app.js"
+ ],
+ "{0} 同步完成：新确认 {1} 条": [
+  "app.js"
+ ],
+ "{0} 在本比赛中{1}已经联络过，通常不计分。仍要保存吗？": [
+  "app.js"
+ ],
+ "{0} 天 {1} 小时": [
+  "app.js"
+ ],
+ "{0} 天前": [
+  "app.js"
+ ],
+ "{0} 太大": [
+  "app.js"
+ ],
+ "{0} 小时": [
+  "app.js"
+ ],
+ "{0} 小时 ": [
+  "app.js"
+ ],
+ "{0} 小时前": [
+  "app.js"
+ ],
+ "{0} 已记录 {1} {2}": [
+  "app.js"
+ ],
+ "{0} 按日志里的网格 {1}": [
+  "app.js"
+ ],
+ "{0} 本月{1}": [
+  "app.js"
+ ],
+ "{0} 条": [
+  "app.js"
+ ],
+ "{0} 条记录保存在这台设备上，{1}": [
+  "app.js"
+ ],
+ "{0} 条通联": [
+  "app.js"
+ ],
+ "{0} 核": [
+  "app.js"
+ ],
+ "{0} 次 / 呼号": [
+  "app.js"
+ ],
+ "{0} 点长": [
+  "app.js"
+ ],
+ "{0} 秒": [
+  "app.js"
+ ],
+ "{0} 秒前": [
+  "app.js"
+ ],
+ "{0} 秒后开始，请按住 PTT…": [
+  "app.js"
+ ],
+ "{0} 米{1}": [
+  "app.js"
+ ],
+ "{0} 至 {1}": [
+  "app.js"
+ ],
+ "{0} 行": [
+  "app.js"
+ ],
+ "{0} 超过 20 MB，已跳过": [
+  "app.js"
+ ],
+ "{0} 还没有同步到服务器，删除后无法找回。": [
+  "app.js"
+ ],
+ "{0} 通常用 {1}，{2} 不常见，请确认": [
+  "app.js"
+ ],
+ "{0} 重复，已跳过": [
+  "app.js"
+ ],
+ "{0}% · 含 LoTW/eQSL": [
+  "app.js"
+ ],
+ "{0}。仍要保存吗？": [
+  "app.js"
+ ],
+ "{0}。请填实际常用的发射功率，否则每条记录都会提示。": [
+  "app.js"
+ ],
+ "{0}。请核对实际发射功率；如果确实如此，仍可如实保存。本次打开页面期间同样的情况不再询问。": [
+  "app.js"
+ ],
+ "{0}下载失败：{1}": [
+  "app.js"
+ ],
+ "{0}主机共 {1}{2}": [
+  "app.js"
+ ],
+ "{0}信息": [
+  "app.js"
+ ],
+ "{0}停止收听": [
+  "app.js"
+ ],
+ "{0}年": [
+  "app.js"
+ ],
+ "{0}开始收听": [
+  "app.js"
+ ],
+ "{0}操作证": [
+  "app.js"
+ ],
+ "{0}操作证不能在 30MHz 以下发射": [
+  "app.js"
+ ],
+ "{0}操作证只能在 30–3000MHz 发射": [
+  "app.js"
+ ],
+ "{0}月": [
+  "app.js"
+ ],
+ "{0}本次 {1} 题，正确率 {2}%": [
+  "app.js"
+ ],
+ "{0}的旧版操作证书{1}": [
+  "app.js"
+ ],
+ "{0}结束": [
+  "app.js"
+ ],
+ "{0}设为“{1}”": [
+  "app.js"
+ ],
+ "{0}（不属于任何国家/地区）": [
+  "app.js"
+ ],
+ "{0}（按国家中心估算）": [
+  "app.js"
+ ],
+ "{0}（按省会估算）": [
+  "app.js"
+ ],
+ "{0}（无报头）": [
+  "cwlang.js"
+ ],
+ "{0}，{1}，在新窗口打开": [
+  "app.js"
+ ],
+ "{0}，可以在译文区按它显示": [
+  "app.js"
+ ],
+ "{0}：日志里没有网格。可以直接输入对方网格。": [
+  "app.js"
+ ],
+ "· 业余无线电通联日志": [
+  "index.html"
+ ],
+ "λ/2 段": [
+  "app.js"
+ ],
+ "λ/4 段": [
+  "app.js"
+ ],
+ "”访问：<b>不在证书里</b>，用 HTTPS 打开时浏览器会报错。请把它加进上面的地址里重新签发。</span></div>": [
+  "app.js"
+ ],
+ "”访问：在证书里，可以直接用 HTTPS 打开</span></div>": [
+  "app.js"
+ ],
+ "→ 主瓣方向（引向器一侧）": [
+  "app.js"
+ ],
+ "、守听 ": [
+  "app.js"
+ ],
+ "。JTDX 在同名位置设置。": [
+  "index.html"
+ ],
+ "。下面是 {0}获取的数据{1}。": [
+  "app.js"
+ ],
+ "《业余无线电台管理办法》第三十六条要求日志如实记入通信时间、频率、模式和对象。{0}仍要保存吗？": [
+  "app.js"
+ ],
+ "〔例：": [
+  "cwlang.js"
+ ],
+ "一": [
+  "app.js"
+ ],
+ "一根杆子就能架，两臂下垂": [
+  "app.js"
+ ],
+ "一次最多选择 5000 条，已选前 5000 条": [
+  "app.js"
+ ],
+ "一端馈电，便携常用": [
+  "app.js"
+ ],
+ "一般": [
+  "app.js"
+ ],
+ "三": [
+  "app.js"
+ ],
+ "三步换浏览器": [
+  "index.html"
+ ],
+ "三角形每边 {0}；阻抗约 100–120 Ω，用 1/4λ 75 Ω 线匹配": [
+  "app.js"
+ ],
+ "三角（叠加）": [
+  "aprs.js"
+ ],
+ "上 145.990（亚音 67.0）/ 下 437.800": [
+  "famous.js"
+ ],
+ "上一步": [
+  "index.html"
+ ],
+ "上传 cty.dat / cty.csv": [
+  "index.html"
+ ],
+ "上传失败，请检查网络": [
+  "app.js"
+ ],
+ "上传：eQSL / LoTW 请用“导出全部 ADIF”后在其网站或 TQSL 中上传。": [
+  "index.html"
+ ],
+ "上月": [
+  "app.js"
+ ],
+ "上次为正常关机": [
+  "app.js"
+ ],
+ "上次同步 {0}{1}": [
+  "app.js"
+ ],
+ "上海": [
+  "famous.js"
+ ],
+ "上海市无线电运动协会；爱好者回忆": [
+  "famous.js"
+ ],
+ "上海第一座集体业余电台开台": [
+  "famous.js"
+ ],
+ "上海第一座集体业余电台，1985 年与 BY1PK 同一场比赛首次参加 CQ WW SSB。": [
+  "famous.js"
+ ],
+ "上海集体台": [
+  "famous.js"
+ ],
+ "上行": [
+  "app.js"
+ ],
+ "上行 MHz": [
+  "app.js"
+ ],
+ "上边带": [
+  "app.js"
+ ],
+ "上限 {0}W（执照）": [
+  "app.js"
+ ],
+ "上限 {0}{1}W": [
+  "app.js"
+ ],
+ "上面的距离": [
+  "app.js"
+ ],
+ "下 145.800 · 上 144.490 FM": [
+  "famous.js"
+ ],
+ "下一次": [
+  "app.js"
+ ],
+ "下一次按下的键当点，再下一个当划": [
+  "app.js"
+ ],
+ "下一步": [
+  "app.js",
+  "index.html"
+ ],
+ "下午好": [
+  "app.js"
+ ],
+ "下班（Off Duty）": [
+  "aprs.js"
+ ],
+ "下行": [
+  "app.js"
+ ],
+ "下行 MHz": [
+  "app.js"
+ ],
+ "下载 CA 证书</a>": [
+  "app.js"
+ ],
+ "下载 LoTW 确认（上传仍用 TQSL）": [
+  "app.js"
+ ],
+ "下载 LoTW 确认，需要自备账号": [
+  "app.js"
+ ],
+ "下载 PNG</button>": [
+  "app.js"
+ ],
+ "下载 WAV</button></div>": [
+  "app.js"
+ ],
+ "下载 WAV</button><span class=\"tl-hint\" data-cw-dur></span></div>": [
+  "app.js"
+ ],
+ "下载</a><button type=\"button\" class=\"btn btn-ghost btn-sm btn-danger-text\" data-del>删除</button>": [
+  "app.js"
+ ],
+ "下载完整备份（含图片）": [
+  "index.html"
+ ],
+ "下载收件箱里的电子 QSL 确认": [
+  "app.js"
+ ],
+ "下载新浏览器：": [
+  "index.html"
+ ],
+ "下载电子 QSL 确认，需要自备账号": [
+  "app.js"
+ ],
+ "下边带": [
+  "app.js"
+ ],
+ "不加": [
+  "app.js"
+ ],
+ "不可发射": [
+  "app.js"
+ ],
+ "不大于 ": [
+  "app.js"
+ ],
+ "不支持": [
+  "app.js"
+ ],
+ "不是 TNC2 格式。应为“源呼号>目的地址,路径:信息”，例如 BG1ABC-9>APRS,WIDE1-1:!3954.12N/11623.45E>": [
+  "aprs.js"
+ ],
+ "不是可识别的 NMEA 语句": [
+  "aprs.js"
+ ],
+ "不是合法拼音": [
+  "cwlang.js"
+ ],
+ "不标": [
+  "app.js"
+ ],
+ "不稳定": [
+  "app.js"
+ ],
+ "不能发射": [
+  "app.js"
+ ],
+ "不超过 5 年": [
+  "app.js"
+ ],
+ "不足": [
+  "app.js"
+ ],
+ "与 BY5RT、BY4WNG 先后和 BV5ML 通联，一度被看作 1949 年后两岸首次直接通联；事后得知 BV5ML 呼号系私造，不被承认": [
+  "famous.js"
+ ],
+ "与 {0} 的这条记录将被删除。{1}": [
+  "app.js"
+ ],
+ "与中继": [
+  "index.html"
+ ],
+ "与人员": [
+  "index.html"
+ ],
+ "与这台设备一致": [
+  "app.js"
+ ],
+ "世界协调时": [
+  "app.js"
+ ],
+ "业余无线电实体（DXCC，非 ISO 国家）": [
+  "app.js"
+ ],
+ "业余无线电通联日志": [
+  "index.html"
+ ],
+ "东": [
+  "calc.js"
+ ],
+ "东为正": [
+  "app.js"
+ ],
+ "东偏北": [
+  "calc.js"
+ ],
+ "东偏南": [
+  "calc.js"
+ ],
+ "东北": [
+  "calc.js"
+ ],
+ "东南": [
+  "calc.js"
+ ],
+ "东沙群岛": [
+  "famous.js"
+ ],
+ "东经 ": [
+  "app.js"
+ ],
+ "两次输入的密码不一致": [
+  "app.js"
+ ],
+ "两次输入的新密码不一致": [
+  "app.js"
+ ],
+ "两遍不一致，按 {0} 理解": [
+  "cwlang.js"
+ ],
+ "个 CQ 分区": [
+  "app.js"
+ ],
+ "个国家 / 地区": [
+  "app.js"
+ ],
+ "个大洲": [
+  "app.js"
+ ],
+ "个省级行政区": [
+  "app.js"
+ ],
+ "个网格（全部波段）": [
+  "app.js"
+ ],
+ "中国": [
+  "index.html"
+ ],
+ "中国 34 个省份里，我还差哪几个没通联？": [
+  "app.js"
+ ],
+ "中国 HQ 台 2003 年才开始参赛": [
+  "famous.js"
+ ],
+ "中国东南沿海、北太平洋": [
+  "app.js"
+ ],
+ "中国台湾地区": [
+  "index.html"
+ ],
+ "中国大陆": [
+  "index.html"
+ ],
+ "中国总部电台 BxHQ": [
+  "famous.js"
+ ],
+ "中国无线电协会": [
+  "app.js"
+ ],
+ "中国无线电协会《中国业余无线电大事纪要》；BA5CW《中国业余无线电竞赛历史》": [
+  "famous.js"
+ ],
+ "中国无线电协会《中国业余无线电大事纪要》；Wikipedia「BS7H Scarborough Reef DXpedition」": [
+  "famous.js"
+ ],
+ "中国无线电协会《中国业余无线电大事纪要》；爱好者回忆": [
+  "famous.js"
+ ],
+ "中国无线电协会业余无线电分会": [
+  "app.js"
+ ],
+ "中国无线电运动协会组织首次 BS7H 远征": [
+  "famous.js"
+ ],
+ "中国澳门": [
+  "index.html"
+ ],
+ "中国省份": [
+  "app.js",
+  "index.html"
+ ],
+ "中国第一个青少年集体台": [
+  "famous.js"
+ ],
+ "中国香港": [
+  "index.html"
+ ],
+ "中国黄岩岛远征": [
+  "famous.js"
+ ],
+ "中心": [
+  "app.js"
+ ],
+ "中心馈电（可加 1:1 巴伦）": [
+  "app.js"
+ ],
+ "中文拼音报文": [
+  "app.js"
+ ],
+ "中等": [
+  "app.js"
+ ],
+ "中继": [
+  "app.js",
+  "famous.js",
+  "index.html"
+ ],
+ "中继{0}{1}{2}": [
+  "app.js"
+ ],
+ "中继台": [
+  "aprs.js"
+ ],
+ "中继名称 / 呼号": [
+  "app.js"
+ ],
+ "中继目录": [
+  "index.html"
+ ],
+ "中途岛": [
+  "famous.js"
+ ],
+ "中间证书": [
+  "app.js"
+ ],
+ "为了": [
+  "app.js"
+ ],
+ "为来京参加国际快速收发报友谊赛的保加利亚队临时设立，邮电部长王铮命名": [
+  "famous.js"
+ ],
+ "主呼号": [
+  "app.js",
+  "index.html"
+ ],
+ "主呼号{0}": [
+  "app.js"
+ ],
+ "主导航": [
+  "index.html"
+ ],
+ "主执照": [
+  "app.js"
+ ],
+ "主机": [
+  "index.html"
+ ],
+ "主符号表 ": [
+  "aprs.js"
+ ],
+ "主符号表（/）": [
+  "app.js"
+ ],
+ "主题": [
+  "index.html"
+ ],
+ "之前": [
+  "app.js"
+ ],
+ "之后记录的通联不再带比赛名称和交换。已记录的不受影响，可以随时再次打开导出 Cabrillo。": [
+  "app.js"
+ ],
+ "之后记录的通联不再带点名名称。已记录的不受影响，在日志里可以按点名名称筛选。": [
+  "app.js"
+ ],
+ "也可以放在项目目录的 <code>.cursor/mcp.json</code> 里，只对这个项目生效。": [
+  "app.js"
+ ],
+ "事故指挥所": [
+  "aprs.js"
+ ],
+ "事故现场": [
+  "aprs.js"
+ ],
+ "二": [
+  "app.js"
+ ],
+ "互联网、iGate、EchoLink": [
+  "app.js"
+ ],
+ "五": [
+  "app.js"
+ ],
+ "亚洲": [
+  "app.js",
+  "index.html"
+ ],
+ "亚音": [
+  "app.js"
+ ],
+ "亚音 {0}": [
+  "app.js"
+ ],
+ "亚音请填写 CTCSS 频率（如 88.5）或 DCS 码（如 D023N）": [
+  "app.js"
+ ],
+ "亚音速查": [
+  "app.js"
+ ],
+ "交换": [
+  "famous.js"
+ ],
+ "亲爱的": [
+  "app.js"
+ ],
+ "人工可读（精确到 0.001 分）": [
+  "aprs.js"
+ ],
+ "仅守听": [
+  "index.html"
+ ],
+ "仅文字": [
+  "app.js"
+ ],
+ "仅此设备": [
+  "app.js"
+ ],
+ "仅用于不支持 Streamable HTTP 的旧客户端；客户端向 <code>": [
+  "app.js"
+ ],
+ "仅通联": [
+  "index.html"
+ ],
+ "今年": [
+  "app.js"
+ ],
+ "仍然保存": [
+  "app.js"
+ ],
+ "从中途开始（没收到 VIS，上方缺 {0} 行）": [
+  "app.js"
+ ],
+ "从备份恢复": [
+  "index.html"
+ ],
+ "从备份恢复？": [
+  "app.js"
+ ],
+ "从我家到 PM95 有多远？天线该朝哪个方向？": [
+  "app.js"
+ ],
+ "从未使用": [
+  "app.js"
+ ],
+ "从标签页取声音</button>": [
+  "app.js"
+ ],
+ "以后再说": [
+  "app.js",
+  "index.html"
+ ],
+ "仰角": [
+  "app.js"
+ ],
+ "优先（Priority）": [
+  "aprs.js"
+ ],
+ "优秀": [
+  "app.js"
+ ],
+ "传播": [
+  "app.js"
+ ],
+ "传播方式": [
+  "app.js"
+ ],
+ "位置": [
+  "app.js"
+ ],
+ "位置不明": [
+  "aprs.js"
+ ],
+ "位置报告": [
+  "aprs.js"
+ ],
+ "位置（汽车）": [
+  "app.js"
+ ],
+ "低于 S0": [
+  "calc.js"
+ ],
+ "低于 S1": [
+  "app.js"
+ ],
+ "低仰角": [
+  "app.js"
+ ],
+ "低仰角增益更高，需匹配": [
+  "app.js"
+ ],
+ "低倾角轨道（南北纬 30° 以内），我国南方才看得到；按计划开": [
+  "famous.js"
+ ],
+ "低损耗 50 Ω": [
+  "calc.js"
+ ],
+ "低频时码发射机": [
+  "app.js"
+ ],
+ "作用范围": [
+  "app.js"
+ ],
+ "你": [
+  "app.js"
+ ],
+ "你什么时候再呼叫我？": [
+  "app.js"
+ ],
+ "你准备好了吗？": [
+  "app.js"
+ ],
+ "你受到人为干扰吗？": [
+  "app.js"
+ ],
+ "你受到天电干扰吗？": [
+  "app.js"
+ ],
+ "你在收听……吗？": [
+  "app.js"
+ ],
+ "你忙吗？这个频率有人用吗？": [
+  "app.js"
+ ],
+ "你有几份电报要发？": [
+  "app.js"
+ ],
+ "你有给我的信息吗？": [
+  "app.js"
+ ],
+ "你的": [
+  "app.js"
+ ],
+ "你的位置在哪里？": [
+  "app.js"
+ ],
+ "你的信号可辨度是……（1–5）": [
+  "app.js"
+ ],
+ "你的信号强度是……（1–5）": [
+  "app.js"
+ ],
+ "你的信号有衰落": [
+  "app.js"
+ ],
+ "你的准确频率是……": [
+  "app.js"
+ ],
+ "你的拍发有问题": [
+  "app.js"
+ ],
+ "你的电台名称是什么？": [
+  "app.js"
+ ],
+ "你的证书": [
+  "app.js"
+ ],
+ "你的音调是……（1 好 2 一般 3 差）": [
+  "app.js"
+ ],
+ "你的频率有变化": [
+  "app.js"
+ ],
+ "你能在发报间隙收听吗？": [
+  "app.js"
+ ],
+ "你能替我转告……吗？": [
+  "app.js"
+ ],
+ "你能直接和……联络吗？": [
+  "app.js"
+ ],
+ "你能确认收到吗？": [
+  "app.js"
+ ],
+ "你被……呼叫": [
+  "app.js"
+ ],
+ "你还没有通联过这个实体。": [
+  "app.js"
+ ],
+ "使用主执照": [
+  "app.js"
+ ],
+ "使用呼号": [
+  "app.js"
+ ],
+ "使用当前位置</button><span class=\"hint-text\" data-geo-msg></span></div>": [
+  "app.js"
+ ],
+ "使用指南": [
+  "index.html"
+ ],
+ "使用频率": [
+  "app.js"
+ ],
+ "例如 1.8": [
+  "app.js"
+ ],
+ "例如 13.95": [
+  "app.js"
+ ],
+ "例如 14.074、439.46": [
+  "app.js"
+ ],
+ "例如 192.168.1.20（留空：只收内网）": [
+  "index.html"
+ ],
+ "例如 BG1ABC": [
+  "index.html"
+ ],
+ "例如 BR1XX 北京 439.460": [
+  "app.js"
+ ],
+ "例如 CQ-WW-SSB": [
+  "app.js"
+ ],
+ "例如 Diamond X-50、40m 偶极": [
+  "app.js"
+ ],
+ "例如 EchoLink 节点、网络房间": [
+  "app.js"
+ ],
+ "例如 IC-7300": [
+  "app.js"
+ ],
+ "例如 北京周三晚点名": [
+  "app.js"
+ ],
+ "例如 家、单位、香山": [
+  "app.js"
+ ],
+ "例如 家里、车上、山顶": [
+  "app.js"
+ ],
+ "供电正常，未检测到欠压": [
+  "app.js"
+ ],
+ "便携": [
+  "app.js"
+ ],
+ "便携（手台）": [
+  "app.js"
+ ],
+ "俄罗斯 新西伯利亚": [
+  "calc.js"
+ ],
+ "保存": [
+  "index.html"
+ ],
+ "保存 ·": [
+  "index.html"
+ ],
+ "保存修改": [
+  "app.js"
+ ],
+ "保存到图片库": [
+  "app.js"
+ ],
+ "保存守听": [
+  "app.js"
+ ],
+ "保存通联": [
+  "app.js",
+  "index.html"
+ ],
+ "保存通联记录、设置和图片索引的数据库（随 Python 提供）": [
+  "app.js"
+ ],
+ "保留最近 {0} 份": [
+  "app.js"
+ ],
+ "信号": [
+  "app.js"
+ ],
+ "信号中断，图像太短，已丢弃": [
+  "app.js"
+ ],
+ "信号报告（可读度、强度、音调）": [
+  "app.js"
+ ],
+ "信号电平": [
+  "app.js"
+ ],
+ "信息": [
+  "app.js"
+ ],
+ "信息亭": [
+  "aprs.js"
+ ],
+ "信息字段为空": [
+  "aprs.js"
+ ],
+ "信标只发不收，只能记为守听": [
+  "app.js"
+ ],
+ "修改": [
+  "app.js"
+ ],
+ "修改后其他设备都会退出登录。忘记密码：在服务器的项目目录里执行": [
+  "index.html"
+ ],
+ "修改密码": [
+  "index.html"
+ ],
+ "倒 V": [
+  "app.js"
+ ],
+ "借鉴说明": [
+  "app.js"
+ ],
+ "偏低": [
+  "app.js"
+ ],
+ "偏高：电台可能自动降功率，建议调天线或用天调": [
+  "app.js"
+ ],
+ "停车场": [
+  "aprs.js"
+ ],
+ "偶极子": [
+  "app.js"
+ ],
+ "偶极子、垂直、八木与同轴线长度": [
+  "app.js"
+ ],
+ "像是 SSTV 信号（没收到 VIS），但频率偏了约 ": [
+  "dsp.js"
+ ],
+ "充足": [
+  "app.js"
+ ],
+ "先发 2 秒带 74.4 Hz 亚音的载波激活，开 10 分钟": [
+  "famous.js"
+ ],
+ "先在“要发的内容”里输入汉字": [
+  "app.js"
+ ],
+ "先填写我的网格。": [
+  "app.js"
+ ],
+ "先填写比赛名称": [
+  "app.js"
+ ],
+ "先填写点名名称（例如“北京周三晚点名”），同一名称当天的记录算一场": [
+  "app.js"
+ ],
+ "光学视距": [
+  "app.js"
+ ],
+ "光照": [
+  "app.js"
+ ],
+ "克利珀顿岛": [
+  "famous.js"
+ ],
+ "克罗泽群岛": [
+  "famous.js"
+ ],
+ "免费呼号查询（需 HamQTH 账号）": [
+  "app.js"
+ ],
+ "全反射：天线断路或短路，不要发射": [
+  "app.js"
+ ],
+ "全向": [
+  "aprs.js"
+ ],
+ "全天": [
+  "app.js"
+ ],
+ "全局使用；记录时可切换到异地 / 海外呼号": [
+  "index.html"
+ ],
+ "全波环": [
+  "app.js"
+ ],
+ "全波长 λ": [
+  "app.js"
+ ],
+ "全球": [
+  "index.html"
+ ],
+ "全选": [
+  "index.html"
+ ],
+ "全部": [
+  "app.js"
+ ],
+ "全部 →": [
+  "index.html"
+ ],
+ "全部收到": [
+  "app.js"
+ ],
+ "全部方式": [
+  "index.html"
+ ],
+ "全部模式": [
+  "index.html"
+ ],
+ "全部波段": [
+  "index.html"
+ ],
+ "全部省份": [
+  "index.html"
+ ],
+ "全部记录": [
+  "index.html"
+ ],
+ "全部退出": [
+  "app.js"
+ ],
+ "八木天线（固定台）": [
+  "aprs.js"
+ ],
+ "八木的三个单元按同样比例调整。": [
+  "app.js"
+ ],
+ "公交车": [
+  "aprs.js"
+ ],
+ "公告": [
+  "app.js",
+  "aprs.js"
+ ],
+ "公告 {0}": [
+  "aprs.js"
+ ],
+ "公园 / 野餐": [
+  "aprs.js"
+ ],
+ "公园通联活动": [
+  "app.js"
+ ],
+ "公开规范": [
+  "app.js"
+ ],
+ "六": [
+  "app.js"
+ ],
+ "六大洲（WAC）。没有 cty.dat 时按国家估算大洲。": [
+  "app.js"
+ ],
+ "共 ": [
+  "app.js"
+ ],
+ "共 <strong>": [
+  "app.js"
+ ],
+ "共 {0} 个位置。点按圆点查看详情{1}。示意图，只画陆地轮廓，不含国界。": [
+  "app.js"
+ ],
+ "共 {0} 个省级行政区（含港澳台）": [
+  "app.js"
+ ],
+ "共 {0}{1}": [
+  "app.js"
+ ],
+ "共同可见": [
+  "app.js"
+ ],
+ "关于": [
+  "index.html"
+ ],
+ "关闭": [
+  "index.html"
+ ],
+ "关闭</button><button type=\"button\" class=\"btn btn-primary\" data-pv-print>": [
+  "app.js"
+ ],
+ "关闭电台": [
+  "app.js"
+ ],
+ "兴趣点（叠加）": [
+  "aprs.js"
+ ],
+ "其他": [
+  "app.js"
+ ],
+ "其他 / 数字中继": [
+  "app.js"
+ ],
+ "其他 / 未识别": [
+  "aprs.js"
+ ],
+ "其他固定台 / 数字中继": [
+  "app.js"
+ ],
+ "其他国家或地区": [
+  "index.html"
+ ],
+ "其他网络（D-STAR、手机 App 等）": [
+  "app.js"
+ ],
+ "内存": [
+  "app.js"
+ ],
+ "内容": [
+  "app.js"
+ ],
+ "内层数据包（由 ": [
+  "app.js"
+ ],
+ "内层数据包：{0}": [
+  "aprs.js"
+ ],
+ "内置中继目录（公开信息，仅供参考）": [
+  "app.js"
+ ],
+ "内置中继目录，由 bei（BG5FSN）从 CRAC、深圳市工业和信息化局等公开信息整理；本程序统一了字段写法": [
+  "app.js"
+ ],
+ "内置数据": [
+  "app.js"
+ ],
+ "内置简表覆盖约 150 个常见国家/地区，只按呼号前缀估算。需要准确的 DXCC 实体、CQ/ITU 分区和大洲时，到 country-files.com 下载 AD1C 的 cty.dat（或含 DXCC 编号的 cty.csv）后在这里上传。": [
+  "app.js"
+ ],
+ "再一次": [
+  "app.js"
+ ],
+ "再会": [
+  "app.js"
+ ],
+ "再多发几个字（点和划都要有），就能评估节奏。": [
+  "cwkey.js"
+ ],
+ "再见（See you later）": [
+  "app.js"
+ ],
+ "再输一次新密码": [
+  "index.html"
+ ],
+ "冰粒": [
+  "aprs.js"
+ ],
+ "冰雹": [
+  "aprs.js"
+ ],
+ "冻雨": [
+  "aprs.js"
+ ],
+ "准确时间是……": [
+  "app.js"
+ ],
+ "减少动效": [
+  "index.html"
+ ],
+ "凯尔盖朗群岛": [
+  "famous.js"
+ ],
+ "出题并播放</button>": [
+  "app.js"
+ ],
+ "切换呼号键盘 / 系统键盘": [
+  "app.js"
+ ],
+ "划 {0} ms": [
+  "app.js"
+ ],
+ "划偏短（只有点的 {0} 倍），把划拉长一些，标准是 3 倍": [
+  "cwkey.js"
+ ],
+ "划偏长（点的 {0} 倍），收短一些，标准是 3 倍": [
+  "cwkey.js"
+ ],
+ "列出 11 月所有还没收到确认的 FT8 通联。": [
+  "app.js"
+ ],
+ "刚刚": [
+  "app.js"
+ ],
+ "刚和 BG7ABC 在 145.500 FM 通联，互报 59，对方叫小王，在深圳，帮我记一下。": [
+  "app.js"
+ ],
+ "创建并进入": [
+  "app.js"
+ ],
+ "删除": [
+  "app.js",
+  "index.html"
+ ],
+ "删除 {0} 条": [
+  "app.js"
+ ],
+ "删除 {0} 条记录？": [
+  "app.js"
+ ],
+ "删除后无法恢复。": [
+  "app.js"
+ ],
+ "删除后这把通行密钥不能再登录 QSO Log。设备里保存的通行密钥需要在设备的密码管理里另行删除。": [
+  "app.js"
+ ],
+ "删除无法撤销": [
+  "app.js"
+ ],
+ "删除这张图片？": [
+  "app.js"
+ ],
+ "删除这条离线记录？": [
+  "app.js"
+ ],
+ "删除这条记录？": [
+  "app.js"
+ ],
+ "删除通行密钥“{0}”？": [
+  "app.js"
+ ],
+ "刷新": [
+  "index.html"
+ ],
+ "刷新运行状态": [
+  "index.html"
+ ],
+ "前端界面": [
+  "app.js"
+ ],
+ "前缀": [
+  "app.js"
+ ],
+ "前缀估算": [
+  "app.js"
+ ],
+ "剪短 ": [
+  "app.js"
+ ],
+ "功率": [
+  "app.js"
+ ],
+ "功率 ": [
+  "app.js"
+ ],
+ "功率上限、操作证等级、执照有效期等检查依据《业余无线电台管理办法》（工业和信息化部令第 67 号）整理，可能不完整或随法规修订而变化，一切以官方文本以及你的操作证书、电台执照上的内容为准。遵守法规是使用者自己的责任。": [
+  "app.js"
+ ],
+ "功率与 S 表": [
+  "app.js"
+ ],
+ "功率与合规规则": [
+  "index.html"
+ ],
+ "功率可能不合规": [
+  "app.js"
+ ],
+ "功率合规": [
+  "index.html"
+ ],
+ "功率合规检查、操作证等级和合规打印格式按中国大陆《业余无线电台管理办法》设计，只在“中国大陆”下启用。": [
+  "index.html"
+ ],
+ "功率请填写数字（单位 W）": [
+  "app.js"
+ ],
+ "加一行文字</button>": [
+  "app.js"
+ ],
+ "加拿大 努纳武特": [
+  "calc.js"
+ ],
+ "加油站": [
+  "aprs.js"
+ ],
+ "加载更多": [
+  "index.html"
+ ],
+ "加载更多（剩余 {0} 条）": [
+  "app.js"
+ ],
+ "加长 ": [
+  "app.js"
+ ],
+ "劣化": [
+  "app.js"
+ ],
+ "动效": [
+  "index.html"
+ ],
+ "勉强": [
+  "app.js"
+ ],
+ "勤务符号（连发，中间不留字间隔）": [
+  "app.js"
+ ],
+ "北": [
+  "calc.js"
+ ],
+ "北为正": [
+  "app.js"
+ ],
+ "北京": [
+  "famous.js"
+ ],
+ "北偏东": [
+  "calc.js"
+ ],
+ "北偏西": [
+  "calc.js"
+ ],
+ "北大西洋、欧洲天气图": [
+  "app.js"
+ ],
+ "北纬 ": [
+  "app.js"
+ ],
+ "北美洲": [
+  "app.js"
+ ],
+ "区 / 县": [
+  "app.js"
+ ],
+ "区域": [
+  "aprs.js"
+ ],
+ "医院": [
+  "aprs.js"
+ ],
+ "协会总部": [
+  "famous.js"
+ ],
+ "协议与格式（只按公开协议通信，不包含其代码）": [
+  "app.js"
+ ],
+ "单据号": [
+  "app.js"
+ ],
+ "单边带": [
+  "app.js"
+ ],
+ "南": [
+  "calc.js"
+ ],
+ "南乔治亚岛": [
+  "famous.js"
+ ],
+ "南偏东": [
+  "calc.js"
+ ],
+ "南偏西": [
+  "calc.js"
+ ],
+ "南奥克尼群岛": [
+  "famous.js"
+ ],
+ "南桑威奇群岛": [
+  "famous.js"
+ ],
+ "南海（广东省气象台南海预报中心）": [
+  "app.js"
+ ],
+ "南纬 ": [
+  "app.js"
+ ],
+ "南美洲": [
+  "app.js"
+ ],
+ "南鸟岛": [
+  "famous.js"
+ ],
+ "卡发": [
+  "app.js"
+ ],
+ "卡收": [
+  "app.js"
+ ],
+ "卡片局": [
+  "app.js"
+ ],
+ "卡片局单号、挂号信 / 快递单号等": [
+  "app.js"
+ ],
+ "卡片局（QSL 卡转发机构）": [
+  "app.js"
+ ],
+ "卡车": [
+  "aprs.js"
+ ],
+ "卡车停靠站": [
+  "aprs.js"
+ ],
+ "卡车（叠加）": [
+  "aprs.js"
+ ],
+ "卫星": [
+  "app.js",
+  "aprs.js",
+  "index.html"
+ ],
+ "卫星{0}{1}{2}": [
+  "app.js"
+ ],
+ "卫星模式": [
+  "app.js"
+ ],
+ "即将到期": [
+  "app.js"
+ ],
+ "历史与资料": [
+  "app.js"
+ ],
+ "历史电台": [
+  "famous.js"
+ ],
+ "压缩位置": [
+  "app.js"
+ ],
+ "压缩（Base91）": [
+  "app.js"
+ ],
+ "原创实现": [
+  "app.js"
+ ],
+ "原始 GPS（NMEA）": [
+  "aprs.js"
+ ],
+ "原生 JavaScript、HTML 与 CSS，没有使用第三方前端库；图标为本项目自绘，字体使用设备自带字体": [
+  "app.js"
+ ],
+ "去“记录”页添加第一条，或在“设置”中导入 ADIF。": [
+  "app.js",
+  "index.html"
+ ],
+ "去年": [
+  "app.js"
+ ],
+ "参加过的点名": [
+  "app.js"
+ ],
+ "叉号": [
+  "aprs.js"
+ ],
+ "双方都能看到月亮": [
+  "app.js"
+ ],
+ "双桨 Iambic A": [
+  "app.js"
+ ],
+ "双桨 Iambic B": [
+  "app.js"
+ ],
+ "反向功率": [
+  "app.js"
+ ],
+ "反向功率应小于正向功率。": [
+  "app.js"
+ ],
+ "反射功率": [
+  "app.js"
+ ],
+ "反射器 {0}": [
+  "app.js"
+ ],
+ "反射系数 |Γ|": [
+  "app.js"
+ ],
+ "发": [
+  "app.js"
+ ],
+ "发 {0} W，到天线约 {1} W（损失 {2}%）": [
+  "app.js"
+ ],
+ "发 {0}（{1}）": [
+  "app.js"
+ ],
+ "发出 · {0}": [
+  "app.js"
+ ],
+ "发出交换": [
+  "app.js"
+ ],
+ "发射": [
+  "app.js"
+ ],
+ "发射功率": [
+  "app.js"
+ ],
+ "发射功率（可选）": [
+  "app.js"
+ ],
+ "发射天线增益": [
+  "app.js"
+ ],
+ "发射完成": [
+  "app.js"
+ ],
+ "发射完成，但图片没能存进图片库：{0}": [
+  "app.js"
+ ],
+ "发射完成，已存进图片库": [
+  "app.js"
+ ],
+ "发射机": [
+  "app.js"
+ ],
+ "发射端馈线损耗": [
+  "app.js"
+ ],
+ "发射频率": [
+  "app.js"
+ ],
+ "发报": [
+  "app.js"
+ ],
+ "发报与抄收练习": [
+  "app.js"
+ ],
+ "发报：手键 / 双桨、外接电键、节奏评估；抄收：Koch 法、呼号、报文": [
+  "app.js"
+ ],
+ "发现问题": [
+  "app.js"
+ ],
+ "发证机关": [
+  "app.js"
+ ],
+ "取消": [
+  "index.html"
+ ],
+ "叠加 {0} 次（同一幅图重复发送，按各自噪声加权平均）· ": [
+  "app.js"
+ ],
+ "只下载数据库": [
+  "index.html"
+ ],
+ "只听到呼号": [
+  "app.js"
+ ],
+ "只在日照中工作。另有 B 模式：上 432.125–432.175 LSB / 下 145.925–145.975 USB（反相），信标 29.502": [
+  "famous.js"
+ ],
+ "只接受这些电脑（可选）": [
+  "index.html"
+ ],
+ "只清空导入的列表；内置目录和“常用中继”不受影响。": [
+  "app.js"
+ ],
+ "只用于 CW 和窄带数字模式": [
+  "app.js"
+ ],
+ "只看英文": [
+  "app.js"
+ ],
+ "只能查询和读写通联记录、查看台站概况（不含证件编号）；不能修改密码、设置、在线服务账号，也不能下载备份。": [
+  "app.js"
+ ],
+ "只解 {0} Hz 这一路": [
+  "app.js"
+ ],
+ "只读": [
+  "app.js"
+ ],
+ "只读密钥能看到全部通联记录；读写密钥还能新增、修改、删除记录。只给需要的权限，设置有效期，不用的及时吊销。": [
+  "app.js"
+ ],
+ "可以用；多数电台满功率无压力，有条件再调一调": [
+  "app.js"
+ ],
+ "可以辨认": [
+  "app.js"
+ ],
+ "可以随时在“设置 → 台站与人员”里补充": [
+  "app.js"
+ ],
+ "可选": [
+  "app.js",
+  "index.html"
+ ],
+ "可选 · 默认关闭 · 由服务器代为联网": [
+  "index.html"
+ ],
+ "台址 / 设置区域": [
+  "app.js"
+ ],
+ "台址 {0}": [
+  "app.js"
+ ],
+ "台站": [
+  "index.html"
+ ],
+ "台站与人员": [
+  "index.html"
+ ],
+ "台站呼号": [
+  "app.js"
+ ],
+ "台站配置": [
+  "app.js",
+  "index.html"
+ ],
+ "台风": [
+  "aprs.js"
+ ],
+ "台风预测路径": [
+  "aprs.js"
+ ],
+ "右 Alt": [
+  "app.js"
+ ],
+ "右 Ctrl": [
+  "app.js"
+ ],
+ "右 Shift": [
+  "app.js"
+ ],
+ "各模式发射功率": [
+  "app.js"
+ ],
+ "各组件许可不同": [
+  "app.js"
+ ],
+ "合规提示仅供参考": [
+  "app.js"
+ ],
+ "吉普车": [
+  "aprs.js"
+ ],
+ "吊销": [
+  "app.js"
+ ],
+ "吊销后立即失效，使用这个密钥的 AI 客户端将无法再访问日志。": [
+  "app.js"
+ ],
+ "吊销密钥“{0}”？": [
+  "app.js"
+ ],
+ "同一幅图重复收到，已叠加 {0} 次（噪声更小）": [
+  "app.js"
+ ],
+ "同时，WSJT-X 当前的频率和模式会显示在记录页上，没接电台也能用。": [
+  "index.html"
+ ],
+ "同步中…": [
+  "app.js"
+ ],
+ "同步信号长度": [
+  "app.js"
+ ],
+ "同步确认</button>": [
+  "app.js"
+ ],
+ "同轴线速度因子": [
+  "app.js"
+ ],
+ "同频": [
+  "app.js"
+ ],
+ "名字": [
+  "app.js"
+ ],
+ "名称": [
+  "app.js"
+ ],
+ "名称 / 呼号": [
+  "app.js"
+ ],
+ "名称 / 型号": [
+  "app.js"
+ ],
+ "后向散射": [
+  "app.js"
+ ],
+ "后端使用的编程语言及其标准库（本程序不依赖任何第三方 Python 包）": [
+  "app.js"
+ ],
+ "否": [
+  "app.js"
+ ],
+ "听到 {0} 次，最近 {1} UTC": [
+  "app.js"
+ ],
+ "启动{0}自检通过{1}": [
+  "app.js"
+ ],
+ "启用图集": [
+  "app.js"
+ ],
+ "启用电台联动": [
+  "index.html"
+ ],
+ "启用自动记录": [
+  "index.html"
+ ],
+ "吹雪": [
+  "aprs.js"
+ ],
+ "周长": [
+  "app.js"
+ ],
+ "周长 {0}": [
+  "app.js"
+ ],
+ "呼号": [
+  "app.js",
+  "index.html"
+ ],
+ "呼号信息与最近通联": [
+  "index.html"
+ ],
+ "呼号查询，需要自备账号": [
+  "app.js"
+ ],
+ "呼号格式不对（如 BG1ABC 或 BG1ABC-9，SSID 0–15）": [
+  "app.js"
+ ],
+ "呼号格式不正确": [
+  "app.js"
+ ],
+ "呼号键盘": [
+  "app.js"
+ ],
+ "命令行": [
+  "app.js"
+ ],
+ "和": [
+  "app.js"
+ ],
+ "和文": [
+  "cwlang.js"
+ ],
+ "商店 / 交易会": [
+  "aprs.js"
+ ],
+ "四": [
+  "app.js"
+ ],
+ "四位中文电码": [
+  "app.js"
+ ],
+ "四电平调频（数字话音）": [
+  "app.js"
+ ],
+ "回到顶部": [
+  "app.js"
+ ],
+ "回到顶部（可拖动）": [
+  "app.js"
+ ],
+ "回波": [
+  "app.js"
+ ],
+ "回波损耗": [
+  "app.js"
+ ],
+ "回车": [
+  "app.js"
+ ],
+ "固定台": [
+  "app.js"
+ ],
+ "固定台 / 车载 / 便携（手台）/ 野外，记录时一键切换": [
+  "index.html"
+ ],
+ "固定台 · ": [
+  "app.js"
+ ],
+ "固定台地址": [
+  "app.js"
+ ],
+ "固定台地址自动填入，其他可在记录时选择": [
+  "index.html"
+ ],
+ "固定台址": [
+  "app.js"
+ ],
+ "固定台用固定台地址，其他不填": [
+  "app.js"
+ ],
+ "固定台（不带 SSID）": [
+  "app.js"
+ ],
+ "国家 / 地区": [
+  "app.js"
+ ],
+ "国家 / 地区、DXCC 实体、分区、省份、距离等由呼号前缀和网格推算；太阳与传播指数来自外部数据源。结果仅供参考，可以手动更正。": [
+  "app.js"
+ ],
+ "国家 / 地区数据": [
+  "index.html"
+ ],
+ "国家 / 地区（前 15）": [
+  "app.js"
+ ],
+ "国家/地区": [
+  "index.html"
+ ],
+ "国家/地区 Top 10": [
+  "index.html"
+ ],
+ "国家与地区中文名、ISO 代码": [
+  "app.js"
+ ],
+ "国家与地区的拼音检索数据（打包时生成，运行时不需要）": [
+  "app.js"
+ ],
+ "国家与地区（按拼音排序）": [
+  "app.js"
+ ],
+ "国家层面 · C 类证书（新旧版）、15W 以上短波电台": [
+  "app.js"
+ ],
+ "国家层面，以证书为准": [
+  "app.js"
+ ],
+ "国家授时中心 BPC 低频时码台": [
+  "app.js"
+ ],
+ "国家授时中心 BPC 低频时码：68.5 kHz 调幅时间码（电波钟用）": [
+  "app.js"
+ ],
+ "国家授时中心 BPL 长波授时台": [
+  "app.js"
+ ],
+ "国家授时中心 BPL 长波授时：100 kHz，罗兰 C 制式脉冲": [
+  "app.js"
+ ],
+ "国家授时中心 BPM 短波授时台": [
+  "app.js"
+ ],
+ "国家授时中心 BPM 短波授时：秒信号与 UTC / UT1 时号，整点前后有呼号和语音报时": [
+  "app.js"
+ ],
+ "国家无线电管理机构 · 以证书为准": [
+  "app.js"
+ ],
+ "国家气象站点": [
+  "aprs.js"
+ ],
+ "国家气象站点（叠加）": [
+  "aprs.js"
+ ],
+ "国际划分 7.0–7.3 MHz（各区不同）": [
+  "app.js"
+ ],
+ "国际划分到 4.0 MHz，国内常见为 3.5–3.9 MHz": [
+  "app.js"
+ ],
+ "国际电信联盟总部电台": [
+  "famous.js"
+ ],
+ "国际空间站 ISS": [
+  "famous.js"
+ ],
+ "国际组织": [
+  "famous.js"
+ ],
+ "图像与数据": [
+  "app.js"
+ ],
+ "图像太短，已丢弃": [
+  "app.js"
+ ],
+ "图像尺寸应为 {0}×{1}": [
+  "dsp.js"
+ ],
+ "图片 相册 图库 云图": [
+  "app.js"
+ ],
+ "图片太大（上限 30 MB）": [
+  "app.js"
+ ],
+ "图片库": [
+  "app.js"
+ ],
+ "图片文件会从服务器上删除，无法恢复。": [
+  "app.js"
+ ],
+ "图片无法读取": [
+  "app.js"
+ ],
+ "图片无法读取（支持 JPG、PNG、WebP 等常见格式）": [
+  "app.js"
+ ],
+ "图片没能关联到这条通联：{0}": [
+  "app.js"
+ ],
+ "图集加载失败": [
+  "app.js"
+ ],
+ "圆圈（叠加数字）": [
+  "aprs.js"
+ ],
+ "圣保罗岛（加拿大）": [
+  "famous.js"
+ ],
+ "圣费利克斯岛": [
+  "famous.js"
+ ],
+ "在 Copilot Chat 的 Agent 模式下使用。": [
+  "app.js"
+ ],
+ "在 WSJT-X 打开": [
+  "index.html"
+ ],
+ "在 WSJT-X 里照常点“记录 QSO”（Log QSO），这里会自动收到并保存，频率、模式、报告、网格都会带上。": [
+  "index.html"
+ ],
+ "在 {0} 区操作：{1} · ": [
+  "app.js"
+ ],
+ "在北京天坛东里恢复开台": [
+  "famous.js"
+ ],
+ "在地平线下": [
+  "app.js"
+ ],
+ "在新浏览器里打开，照常登录": [
+  "index.html"
+ ],
+ "在用卫星（AMSAT，{0} 核对）": [
+  "app.js"
+ ],
+ "在线服务": [
+  "app.js",
+  "index.html"
+ ],
+ "在线服务（可选，默认关闭）": [
+  "app.js"
+ ],
+ "在终端里运行。加上 <code>--scope user</code> 对所有项目生效。": [
+  "app.js"
+ ],
+ "在视距内": [
+  "app.js"
+ ],
+ "在设置里填写": [
+  "app.js"
+ ],
+ "在轨宇航员操作的 ARISS 电台，同一套设备轮流用 NA1SS、RS0ISS、DP0ISS、OR4ISS、IR0ISS 等呼号。": [
+  "famous.js"
+ ],
+ "在这台电脑上用浏览器看视频时，点“从标签页取声音”，选中视频所在的标签页并勾选分享音频——不经过扬声器和麦克风，没有回声，图像最清楚。": [
+  "app.js"
+ ],
+ "地图": [
+  "app.js"
+ ],
+ "地图范围": [
+  "index.html"
+ ],
+ "地址": [
+  "app.js"
+ ],
+ "地影中开转发器": [
+  "famous.js"
+ ],
+ "地标 / 详细位置": [
+  "app.js"
+ ],
+ "地波": [
+  "app.js"
+ ],
+ "地球静止卫星，在东经 25.9°，我国西部可见，东部大多看不到": [
+  "famous.js"
+ ],
+ "地磁暴": [
+  "app.js"
+ ],
+ "地网 4 根，每根约 1/4λ": [
+  "app.js"
+ ],
+ "地网天线，全向": [
+  "app.js"
+ ],
+ "地网每根 {0}，2–4 根，下斜约 45°（阻抗接近 50 Ω）": [
+  "app.js"
+ ],
+ "地震": [
+  "aprs.js"
+ ],
+ "场向不规则体": [
+  "app.js"
+ ],
+ "型号核准码": [
+  "app.js"
+ ],
+ "填写双方网格后计算": [
+  "app.js"
+ ],
+ "墙云": [
+  "aprs.js"
+ ],
+ "增强": [
+  "index.html"
+ ],
+ "增益": [
+  "app.js"
+ ],
+ "声明": [
+  "index.html"
+ ],
+ "备份": [
+  "index.html"
+ ],
+ "备份文件过大（上限 2 GB）": [
+  "app.js"
+ ],
+ "备注": [
+  "app.js"
+ ],
+ "备用符号表 ": [
+  "aprs.js"
+ ],
+ "备用符号表（\\，可叠加字符）": [
+  "app.js"
+ ],
+ "复制 JSON": [
+  "index.html"
+ ],
+ "复制</button></div>": [
+  "app.js"
+ ],
+ "复制</button></div><pre>": [
+  "app.js"
+ ],
+ "复制失败": [
+  "app.js"
+ ],
+ "复制密钥</button></div>": [
+  "app.js"
+ ],
+ "复制这条记录的格式化 JSON": [
+  "index.html"
+ ],
+ "外接电键：USB 电键转接器多数模拟键盘（例如 Vail 转接器默认左 Ctrl 发点、右 Ctrl 发划），点“改键”按一下电键就记住；也支持 MIDI 方式。3.5 mm 插头的电键不能直接插电脑：可以用 USB 转接器，或者把练习振荡器 / 电台侧音的声音接进麦克风，用“声音输入”检测。</p></details>": [
+  "app.js"
+ ],
+ "外观": [
+  "index.html"
+ ],
+ "多个频率": [
+  "app.js"
+ ],
+ "多云": [
+  "aprs.js"
+ ],
+ "多普勒": [
+  "app.js"
+ ],
+ "多波段垂直天线": [
+  "app.js"
+ ],
+ "多选": [
+  "index.html"
+ ],
+ "多音频移键控": [
+  "app.js"
+ ],
+ "多频移键控": [
+  "app.js"
+ ],
+ "夜间": [
+  "app.js"
+ ],
+ "大型飞机": [
+  "aprs.js"
+ ],
+ "大洋洲": [
+  "app.js"
+ ],
+ "大洲": [
+  "app.js",
+  "index.html"
+ ],
+ "大约": [
+  "app.js"
+ ],
+ "大货车": [
+  "aprs.js"
+ ],
+ "大风旗": [
+  "aprs.js"
+ ],
+ "大风预警旗": [
+  "aprs.js"
+ ],
+ "天气": [
+  "app.js"
+ ],
+ "天气图、海浪、海温、台风": [
+  "app.js"
+ ],
+ "天空噪声": [
+  "app.js"
+ ],
+ "天线": [
+  "app.js",
+  "index.html"
+ ],
+ "天线端是 {0} : 1": [
+  "app.js"
+ ],
+ "天线端驻波（可选）": [
+  "app.js"
+ ],
+ "天线计算": [
+  "app.js"
+ ],
+ "太平洋、墨西哥湾、阿拉斯加": [
+  "app.js"
+ ],
+ "太阳与传播": [
+  "app.js"
+ ],
+ "太阳与地磁指数，开启后由服务器联网获取": [
+  "app.js"
+ ],
+ "太阳通量、K 指数与短波传播估算": [
+  "app.js"
+ ],
+ "太高：先检查天线、馈线和接头，别大功率发射": [
+  "app.js"
+ ],
+ "失败": [
+  "app.js"
+ ],
+ "失配损耗": [
+  "app.js"
+ ],
+ "奖状": [
+  "index.html"
+ ],
+ "奖状进度": [
+  "index.html"
+ ],
+ "女性业余家": [
+  "app.js"
+ ],
+ "女童子军": [
+  "aprs.js"
+ ],
+ "好": [
+  "app.js"
+ ],
+ "好 / 日安": [
+  "app.js"
+ ],
+ "好的": [
+  "app.js"
+ ],
+ "如果确实是和这个台本身通联（例如它是普通台），忽略这条提示即可。</p>": [
+  "app.js"
+ ],
+ "妻子": [
+  "app.js"
+ ],
+ "姓名": [
+  "app.js",
+  "index.html"
+ ],
+ "姓名 / 位置": [
+  "index.html"
+ ],
+ "威克岛": [
+  "famous.js"
+ ],
+ "威利斯岛": [
+  "famous.js"
+ ],
+ "字与字之间太紧（{0} 个点长），容易粘成一个字，标准是 3": [
+  "cwkey.js"
+ ],
+ "字号": [
+  "index.html"
+ ],
+ "字母": [
+  "app.js"
+ ],
+ "字母数字混合": [
+  "app.js"
+ ],
+ "字母，5 个一组": [
+  "app.js"
+ ],
+ "字符间隔": [
+  "app.js"
+ ],
+ "字间隔": [
+  "app.js"
+ ],
+ "字间隔偏长（{0} 个点长），标准是 3": [
+  "cwkey.js"
+ ],
+ "存储空间": [
+  "app.js"
+ ],
+ "学校": [
+  "aprs.js"
+ ],
+ "它同时是 NCDXF/IARU 信标之一：在 14.100、18.110、21.150、24.930、28.200 MHz 信标频点上听到的是信标，只能记为守听。": [
+  "famous.js"
+ ],
+ "宇航员一般 07:30–19:30 UTC 醒着，周末更常上线。我国在 ITU 第 3 区，语音上行用 144.490；欧洲（第 1 区）用 145.200。": [
+  "famous.js"
+ ],
+ "守听": [
+  "app.js"
+ ],
+ "守听 {0} · ": [
+  "app.js"
+ ],
+ "守听{0}": [
+  "app.js"
+ ],
+ "安全": [
+  "app.js"
+ ],
+ "安全须知": [
+  "index.html"
+ ],
+ "安诺本岛": [
+  "famous.js"
+ ],
+ "完成": [
+  "app.js",
+  "index.html"
+ ],
+ "完整备份是一个 zip 文件，包含全部记录、设置、图片库和上传的国家数据。恢复时上传 zip 或 .db 文件，当前数据会先自动另存到 data/backups/，可以随时找回。": [
+  "index.html"
+ ],
+ "定位失败：{0}": [
+  "app.js"
+ ],
+ "定位失败：需要用 HTTPS 打开并允许定位": [
+  "app.js"
+ ],
+ "定向，前向增益约 7 dBi": [
+  "app.js"
+ ],
+ "实习": [
+  "app.js"
+ ],
+ "实习{0}": [
+  "app.js"
+ ],
+ "实习可留空": [
+  "app.js"
+ ],
+ "实习操作员（无呼号或在指导下操作）": [
+  "app.js"
+ ],
+ "实时收听</button>": [
+  "app.js"
+ ],
+ "实时收听或录音文件解码慢扫描电视": [
+  "app.js"
+ ],
+ "实时收听或录音文件转成文字": [
+  "app.js"
+ ],
+ "实测谐振在": [
+  "app.js"
+ ],
+ "实测速度": [
+  "app.js"
+ ],
+ "实验性软件": [
+  "aprs.js"
+ ],
+ "客户端未校验": [
+  "aprs.js"
+ ],
+ "客户端直接登录服务器发来（已校验）": [
+  "aprs.js"
+ ],
+ "客户端直连": [
+  "aprs.js"
+ ],
+ "家": [
+  "app.js"
+ ],
+ "家人、俱乐部成员或实习操作员": [
+  "index.html"
+ ],
+ "寄出方式": [
+  "app.js"
+ ],
+ "密码": [
+  "app.js",
+  "index.html"
+ ],
+ "密码已修改，其他设备已退出登录": [
+  "app.js"
+ ],
+ "密码至少 8 位": [
+  "app.js"
+ ],
+ "密钥只显示一次": [
+  "app.js"
+ ],
+ "密钥已生成": [
+  "app.js"
+ ],
+ "密钥等同于密码": [
+  "app.js"
+ ],
+ "对不起": [
+  "app.js"
+ ],
+ "对方": [
+  "app.js"
+ ],
+ "对方 POTA": [
+  "app.js"
+ ],
+ "对方 SOTA": [
+  "app.js"
+ ],
+ "对方位置": [
+  "app.js"
+ ],
+ "对方呼号": [
+  "index.html"
+ ],
+ "对方天线高度": [
+  "app.js"
+ ],
+ "对方正在联络": [
+  "app.js"
+ ],
+ "对方网格或呼号": [
+  "app.js"
+ ],
+ "对方网格（可选）": [
+  "app.js"
+ ],
+ "对方设备": [
+  "app.js"
+ ],
+ "对比度": [
+  "index.html"
+ ],
+ "对比度选“跟随系统”时，系统打开“增强对比度”（macOS / iOS）就自动加深文字和边框；Windows 高对比度主题也会自动适配。": [
+  "index.html"
+ ],
+ "对流层": [
+  "app.js"
+ ],
+ "对话示例": [
+  "index.html"
+ ],
+ "对象": [
+  "app.js"
+ ],
+ "对象格式不对：应为 ;名称（9 位）*时间戳位置": [
+  "aprs.js"
+ ],
+ "对象（Object）": [
+  "aprs.js"
+ ],
+ "导入 / 导出": [
+  "index.html"
+ ],
+ "导入 ADIF 文件": [
+  "index.html"
+ ],
+ "导入图片</button><input type=\"file\" accept=\"image/png,image/jpeg,image/webp\" multiple hidden data-file></div>": [
+  "app.js"
+ ],
+ "导入完成：新增 {0} 条{1}{2}": [
+  "app.js"
+ ],
+ "导入的中继{0}": [
+  "app.js"
+ ],
+ "导入的旧日志常常没有我方网格，因而算不出距离。将用“设置 → 台站配置”里本台常用地址的网格和台址，补到所有缺少我方网格的记录上（已填写的不动）。": [
+  "app.js"
+ ],
+ "导入自己的中继列表": [
+  "app.js"
+ ],
+ "导出 2026 年 11 月的 ADIF，我要上传到 LoTW。": [
+  "app.js"
+ ],
+ "导出 CSV": [
+  "index.html"
+ ],
+ "导出全部 ADIF": [
+  "index.html"
+ ],
+ "导出失败": [
+  "app.js"
+ ],
+ "导出所选 ADIF": [
+  "index.html"
+ ],
+ "将删除已上传的 cty 文件，改用程序内置的 AD1C 数据。": [
+  "app.js"
+ ],
+ "将用“{0}”替换当前全部记录和设置{1}。当前数据会先另存到 data/backups/。恢复后可能需要用备份里的密码重新登录。": [
+  "app.js"
+ ],
+ "小于 ": [
+  "app.js"
+ ],
+ "小圆点": [
+  "aprs.js"
+ ],
+ "小型飞机": [
+  "aprs.js"
+ ],
+ "尚未同步": [
+  "app.js"
+ ],
+ "尽量在内网或 HTTPS 下使用": [
+  "app.js"
+ ],
+ "局部多云": [
+  "aprs.js"
+ ],
+ "展开": [
+  "app.js"
+ ],
+ "展开选项": [
+  "app.js"
+ ],
+ "山顶通联活动": [
+  "app.js"
+ ],
+ "工业和信息化部无线电管理局": [
+  "app.js"
+ ],
+ "工具": [
+  "index.html"
+ ],
+ "工具列表": [
+  "index.html"
+ ],
+ "工具列表（{0}）": [
+  "app.js"
+ ],
+ "左 Alt": [
+  "app.js"
+ ],
+ "左 Ctrl": [
+  "app.js"
+ ],
+ "左 Shift": [
+  "app.js"
+ ],
+ "差": [
+  "app.js"
+ ],
+ "已为 {0} 条记录补上我方网格": [
+  "app.js"
+ ],
+ "已为 {0} 条记录补上我方网格 {1}": [
+  "app.js"
+ ],
+ "已保存": [
+  "app.js"
+ ],
+ "已保存 ": [
+  "app.js"
+ ],
+ "已保存 WSJT-X 设置": [
+  "app.js"
+ ],
+ "已保存到图片库": [
+  "app.js"
+ ],
+ "已保存在线服务设置": [
+  "app.js"
+ ],
+ "已保存守听 ": [
+  "app.js"
+ ],
+ "已保存电台联动设置": [
+  "app.js"
+ ],
+ "已修改 {0} 条：{1}": [
+  "app.js"
+ ],
+ "已停止": [
+  "app.js"
+ ],
+ "已关闭强制跳转": [
+  "app.js"
+ ],
+ "已内置 AD1C Country Files（": [
+  "app.js"
+ ],
+ "已删除": [
+  "app.js"
+ ],
+ "已删除 {0}": [
+  "app.js"
+ ],
+ "已删除 {0} 条记录": [
+  "app.js"
+ ],
+ "已删除图集": [
+  "app.js"
+ ],
+ "已发 {0} 字，对 {1} / {2}": [
+  "app.js"
+ ],
+ "已取消共享": [
+  "app.js"
+ ],
+ "已取消，或没有可用的通行密钥": [
+  "app.js"
+ ],
+ "已吊销": [
+  "app.js"
+ ],
+ "已同步": [
+  "app.js"
+ ],
+ "已同步 {0} 条离线记录": [
+  "app.js"
+ ],
+ "已填入中继 {0} 的频率和亚音；请填对方呼号": [
+  "app.js"
+ ],
+ "已填入中继名称；请填对方呼号（频率、亚音按实际填）": [
+  "app.js"
+ ],
+ "已填入呼号 {0} 和网格 {1}，请补全其他内容": [
+  "app.js"
+ ],
+ "已填好模式和时间，请补充对方呼号": [
+  "app.js"
+ ],
+ "已填好模式和时间；保存后这幅图会关联到这条通联": [
+  "app.js"
+ ],
+ "已复制": [
+  "app.js"
+ ],
+ "已复制 {0} 的 JSON": [
+  "app.js"
+ ],
+ "已复制{0}": [
+  "app.js"
+ ],
+ "已复制点名名单": [
+  "app.js"
+ ],
+ "已失效（补记旧通联用）": [
+  "app.js"
+ ],
+ "已存为常用中继：{0}": [
+  "app.js"
+ ],
+ "已导入 {0} 座{1}": [
+  "app.js"
+ ],
+ "已导入 {0} 座中继": [
+  "app.js"
+ ],
+ "已导入 {0} 张图片": [
+  "app.js"
+ ],
+ "已导入并启用": [
+  "app.js"
+ ],
+ "已导入符号图集": [
+  "app.js"
+ ],
+ "已导入，当前未启用": [
+  "app.js"
+ ],
+ "已导出 {0} 条记录": [
+  "app.js"
+ ],
+ "已开启强制跳转": [
+  "app.js"
+ ],
+ "已开启，未发现设备": [
+  "app.js"
+ ],
+ "已恢复 {0}": [
+  "app.js"
+ ],
+ "已恢复 {0} 条记录{1}，原数据已另存为 {2}。请用备份里的密码重新登录": [
+  "app.js"
+ ],
+ "已恢复内置数据": [
+  "app.js"
+ ],
+ "已承诺（Committed）": [
+  "aprs.js"
+ ],
+ "已把频率、模式和{0}信息带到记录页": [
+  "app.js"
+ ],
+ "已按中继目录填入 {0} 的频率和亚音，请核对": [
+  "app.js"
+ ],
+ "已撤销": [
+  "app.js"
+ ],
+ "已改为卫星通联：{0}": [
+  "app.js"
+ ],
+ "已改为守听；记下收听报告，备注里可写听到的最低功率档": [
+  "app.js"
+ ],
+ "已改用系统键盘，可在呼号框右侧的键盘按钮切回": [
+  "app.js"
+ ],
+ "已放回表单，修改后点“保存”": [
+  "app.js"
+ ],
+ "已暂停跟随电台，点击恢复": [
+  "app.js"
+ ],
+ "已更新 {0}": [
+  "app.js"
+ ],
+ "已添加通行密钥：{0}": [
+  "app.js"
+ ],
+ "已清空": [
+  "app.js"
+ ],
+ "已清空易错字记录": [
+  "app.js"
+ ],
+ "已确认": [
+  "index.html"
+ ],
+ "已确认（含 LoTW/eQSL）": [
+  "index.html"
+ ],
+ "已离线保存 {0}，恢复连接后自动同步": [
+  "app.js"
+ ],
+ "已经在目标频率上，不用调。": [
+  "app.js"
+ ],
+ "已联络": [
+  "app.js"
+ ],
+ "已记住：{0}": [
+  "app.js"
+ ],
+ "已记录": [
+  "app.js"
+ ],
+ "已记录 <b>": [
+  "app.js"
+ ],
+ "已请求": [
+  "app.js"
+ ],
+ "已转成拼音报文，请核对多音字的读音": [
+  "app.js"
+ ],
+ "已载入 {0} 个国家/地区实体": [
+  "app.js"
+ ],
+ "已过期": [
+  "app.js"
+ ],
+ "已运行": [
+  "app.js"
+ ],
+ "已连接 ": [
+  "app.js"
+ ],
+ "已选 {0} 条": [
+  "app.js"
+ ],
+ "已选中文字：{0}": [
+  "app.js"
+ ],
+ "已选中：图片": [
+  "app.js"
+ ],
+ "已通联 {0} / {1}（含港澳台）": [
+  "app.js"
+ ],
+ "已通联过这个实体 {0} 次。": [
+  "app.js"
+ ],
+ "已重新识别，更新了 {0} 条记录": [
+  "app.js"
+ ],
+ "巴尔米拉和贾维斯": [
+  "famous.js"
+ ],
+ "巴纳巴岛": [
+  "famous.js"
+ ],
+ "市": [
+  "app.js"
+ ],
+ "布韦岛是挪威的南大西洋属地，被认为是地球上最偏远的无人岛之一。": [
+  "famous.js"
+ ],
+ "布韦岛远征 2023": [
+  "famous.js"
+ ],
+ "布韦岛远征 2026": [
+  "famous.js"
+ ],
+ "帆船": [
+  "aprs.js"
+ ],
+ "希望": [
+  "app.js"
+ ],
+ "带皮导线": [
+  "app.js"
+ ],
+ "带路由追踪": [
+  "aprs.js"
+ ],
+ "常用 50 Ω": [
+  "calc.js"
+ ],
+ "常用 Q 简语、缩语与数字代码": [
+  "app.js"
+ ],
+ "常用中继": [
+  "app.js",
+  "index.html"
+ ],
+ "常用地址": [
+  "app.js",
+  "index.html"
+ ],
+ "常用报文（一次通联）": [
+  "app.js"
+ ],
+ "常用频差（MHz，发射 − 接收）": [
+  "app.js"
+ ],
+ "常见业余卫星": [
+  "app.js"
+ ],
+ "常见比赛（Cabrillo 名称）": [
+  "app.js"
+ ],
+ "平衡线 / 地线约 {0}，馈线外皮加扼流": [
+  "app.js"
+ ],
+ "平衡馈线": [
+  "calc.js"
+ ],
+ "平静": [
+  "app.js"
+ ],
+ "序列号 SN": [
+  "app.js"
+ ],
+ "序号": [
+  "app.js"
+ ],
+ "库雷岛": [
+  "famous.js"
+ ],
+ "应急指挥中心": [
+  "aprs.js"
+ ],
+ "应用": [
+  "index.html"
+ ],
+ "底部匹配线圈": [
+  "app.js"
+ ],
+ "康韦礁": [
+  "famous.js"
+ ],
+ "开关量": [
+  "app.js"
+ ],
+ "开发与测试（不随程序运行）": [
+  "app.js"
+ ],
+ "开启 HTTPS": [
+  "app.js"
+ ],
+ "开始使用": [
+  "app.js"
+ ],
+ "开始对外呼叫，只用 CW，只能联络社会主义国家电台": [
+  "famous.js"
+ ],
+ "开始收听</button>": [
+  "app.js"
+ ],
+ "开始收听</button><div class=\"dec-meter\" aria-hidden=\"true\"><i data-level></i></div></div>": [
+  "app.js"
+ ],
+ "开始日期": [
+  "index.html"
+ ],
+ "开机以来出现过欠压，建议更换电源": [
+  "app.js"
+ ],
+ "开源数字话音": [
+  "app.js"
+ ],
+ "开源数字话音（短波）": [
+  "app.js"
+ ],
+ "开源许可": [
+  "index.html"
+ ],
+ "开源许可与声明": [
+  "index.html"
+ ],
+ "异地 / 海外": [
+  "app.js"
+ ],
+ "异地 / 海外呼号": [
+  "app.js",
+  "index.html"
+ ],
+ "异常时立即吊销": [
+  "app.js"
+ ],
+ "引向器 {0}": [
+  "app.js"
+ ],
+ "弱信号数字": [
+  "app.js"
+ ],
+ "弱信号数字（快速）": [
+  "app.js"
+ ],
+ "弱信号（散射 / 月面反射）": [
+  "app.js"
+ ],
+ "强制跳转 HTTPS": [
+  "app.js"
+ ],
+ "当前 GPS 数据": [
+  "app.js"
+ ],
+ "当前定位": [
+  "aprs.js"
+ ],
+ "当前密码": [
+  "index.html"
+ ],
+ "当前：上传的 {0}（{1} 个实体）": [
+  "app.js"
+ ],
+ "当前：内置 AD1C 数据 {0}（{1} 个 DXCC 实体）": [
+  "app.js"
+ ],
+ "当前：内置简表": [
+  "app.js"
+ ],
+ "录音文件</button></div>": [
+  "app.js"
+ ],
+ "彼得一世岛": [
+  "famous.js"
+ ],
+ "待同步": [
+  "app.js"
+ ],
+ "很多": [
+  "app.js"
+ ],
+ "很好": [
+  "app.js"
+ ],
+ "很好，可以放心发射": [
+  "app.js"
+ ],
+ "很高": [
+  "app.js"
+ ],
+ "微波": [
+  "app.js"
+ ],
+ "德塞切奥岛": [
+  "famous.js"
+ ],
+ "快": [
+  "app.js"
+ ],
+ "快速开始": [
+  "index.html"
+ ],
+ "快速设置": [
+  "index.html"
+ ],
+ "忽略": [
+  "app.js"
+ ],
+ "怎么样": [
+  "app.js"
+ ],
+ "总长": [
+  "app.js"
+ ],
+ "恢复": [
+  "app.js"
+ ],
+ "恢复内置数据": [
+  "index.html"
+ ],
+ "恢复内置数据？": [
+  "app.js"
+ ],
+ "恢复失败（{0}）": [
+  "app.js"
+ ],
+ "慢": [
+  "app.js"
+ ],
+ "慢扫描 发射 发送 编码 图像": [
+  "app.js"
+ ],
+ "慢扫描 接收 图像 robot martin scottie pd": [
+  "app.js"
+ ],
+ "慢扫描电视": [
+  "app.js"
+ ],
+ "我上个月一共通联了多少个国家？哪个波段最多？": [
+  "app.js"
+ ],
+ "我会替你转告……": [
+  "app.js"
+ ],
+ "我准备好了": [
+  "app.js"
+ ],
+ "我受到人为干扰": [
+  "app.js"
+ ],
+ "我受到天电（静电）干扰": [
+  "app.js"
+ ],
+ "我在收听……频率": [
+  "app.js"
+ ],
+ "我方": [
+  "app.js"
+ ],
+ "我方天线高度": [
+  "app.js"
+ ],
+ "我有……份电报": [
+  "app.js"
+ ],
+ "我正忙 / 这个频率有人在用": [
+  "app.js"
+ ],
+ "我没有给你的信息": [
+  "app.js"
+ ],
+ "我用 50 W 在 14.2 MHz 发射，合规吗？": [
+  "app.js"
+ ],
+ "我的 POTA": [
+  "app.js"
+ ],
+ "我的 SOTA": [
+  "app.js"
+ ],
+ "我的位置": [
+  "app.js",
+  "index.html"
+ ],
+ "我的位置是……": [
+  "app.js"
+ ],
+ "我的信号可辨度如何？": [
+  "app.js"
+ ],
+ "我的信号强度如何？": [
+  "app.js"
+ ],
+ "我的信号有衰落吗？": [
+  "app.js"
+ ],
+ "我的准确频率是多少？": [
+  "app.js"
+ ],
+ "我的呼号": [
+  "app.js",
+  "index.html"
+ ],
+ "我的天线": [
+  "app.js"
+ ],
+ "我的拍发有问题吗？": [
+  "app.js"
+ ],
+ "我的操作证": [
+  "index.html"
+ ],
+ "我的比赛": [
+  "app.js"
+ ],
+ "我的电台名称是……": [
+  "app.js"
+ ],
+ "我的网格": [
+  "app.js"
+ ],
+ "我的网格格式不正确": [
+  "app.js"
+ ],
+ "我的设备": [
+  "app.js"
+ ],
+ "我的音调怎么样？": [
+  "app.js"
+ ],
+ "我的频率有变化吗？": [
+  "app.js"
+ ],
+ "我确认收到；也指通联确认卡": [
+  "app.js"
+ ],
+ "我能插入收听（全插入）": [
+  "app.js"
+ ],
+ "我能直接和……联络；也指一次通联": [
+  "app.js"
+ ],
+ "房屋（固定台）": [
+  "aprs.js"
+ ],
+ "房屋（短波）": [
+  "aprs.js"
+ ],
+ "房车": [
+  "aprs.js"
+ ],
+ "所在省级无线电管理机构，以证书为准": [
+  "app.js"
+ ],
+ "所有填写了功率的记录都在上限之内</div>": [
+  "app.js"
+ ],
+ "所有设备（包括这一台）都需要重新登录。": [
+  "app.js"
+ ],
+ "所选 {0} 条记录将被删除，无法撤销（建议先在“设置 → 备份”里下载完整备份）。{1}": [
+  "app.js"
+ ],
+ "所选记录都已有我方网格": [
+  "app.js"
+ ],
+ "手台": [
+  "app.js"
+ ],
+ "手键": [
+  "app.js"
+ ],
+ "打印": [
+  "index.html"
+ ],
+ "打印 / PDF 的版式参照管理办法第三十六条和国内外纸质日志惯例。如果当地无线电管理机构对日志格式另有要求，请以其要求为准。": [
+  "app.js"
+ ],
+ "打印 / 存为 PDF</button></div>": [
+  "app.js"
+ ],
+ "打印日志时可选的 CRAC 徽标著作权归中国无线电协会业余无线电分会（CRAC）所有。CRAC 在其网站问答中答复（2013-05-13），业余电台的 QSL 卡片可以印制 CRAC 徽标；本程序参照这一答复，在业余电台自己的通信日志上提供该选项。": [
+  "app.js"
+ ],
+ "打开一个新浏览器": [
+  "index.html"
+ ],
+ "打开日历": [
+  "app.js"
+ ],
+ "打开记录页顶部的“比赛”后才显示": [
+  "app.js"
+ ],
+ "打开设置向导": [
+  "index.html"
+ ],
+ "打断 / 交给你": [
+  "app.js"
+ ],
+ "执勤中（In Service）": [
+  "aprs.js"
+ ],
+ "执照": [
+  "index.html"
+ ],
+ "执照 {0}": [
+  "app.js"
+ ],
+ "执照与中继": [
+  "index.html"
+ ],
+ "执照核定": [
+  "app.js"
+ ],
+ "执照编号": [
+  "app.js"
+ ],
+ "执照编号、台址、核定功率与有效期": [
+  "index.html"
+ ],
+ "扬沙 / 浮尘": [
+  "aprs.js"
+ ],
+ "批量修改 {0} 条记录？": [
+  "app.js"
+ ],
+ "批量操作": [
+  "index.html"
+ ],
+ "抄收": [
+  "app.js"
+ ],
+ "把 AD1C 数据转换为程序可用的格式": [
+  "app.js"
+ ],
+ "把 Natural Earth 数据转换为 TopoJSON": [
+  "app.js"
+ ],
+ "把刚才那条记录的功率改成 5 W。": [
+  "app.js"
+ ],
+ "把地址栏里的网址抄下来。": [
+  "index.html"
+ ],
+ "把所选 {0} 条记录的{1}。": [
+  "app.js"
+ ],
+ "把这个包转到互联网的 iGate": [
+  "aprs.js"
+ ],
+ "把频率、模式、中继等信息带到记录页，用于连续记录": [
+  "index.html"
+ ],
+ "报告；也指中继": [
+  "app.js"
+ ],
+ "报头": [
+  "app.js"
+ ],
+ "拒收（rej）": [
+  "aprs.js"
+ ],
+ "拖拉机 / 农用车": [
+  "aprs.js"
+ ],
+ "拼音": [
+  "cwlang.js"
+ ],
+ "拼音词典下载失败：{0}": [
+  "app.js"
+ ],
+ "按 AD1C 数据识别": [
+  "app.js"
+ ],
+ "按 ARISS 每次活动的公告": [
+  "famous.js"
+ ],
+ "按 {0} {1}{2}": [
+  "app.js"
+ ],
+ "按你的操作证与执照：短波 {0}，超短波 {1}。": [
+  "app.js"
+ ],
+ "按呼号前缀估算": [
+  "app.js"
+ ],
+ "按和文显示": [
+  "app.js"
+ ],
+ "按哪个台站配置补全我方信息": [
+  "index.html"
+ ],
+ "按国家 / 地区统计；上传 AD1C cty.dat 后按 DXCC 实体统计更准确。": [
+  "app.js"
+ ],
+ "按对方省份统计，包括港澳台共 34 个省级行政区。": [
+  "app.js"
+ ],
+ "按对方网格前 4 位统计；VUCC 只计 6m 及以上波段，基础奖为 100 个网格。": [
+  "app.js"
+ ],
+ "按平均 5 个字符一个词": [
+  "app.js"
+ ],
+ "按执照填写，例如 144–146MHz、430–440MHz": [
+  "app.js"
+ ],
+ "按拼音显示": [
+  "app.js"
+ ],
+ "按材料自动": [
+  "app.js"
+ ],
+ "按电码显示": [
+  "app.js"
+ ],
+ "按省会 / 国家估算位置": [
+  "index.html"
+ ],
+ "按计划开，卫星状态在变差": [
+  "famous.js"
+ ],
+ "按计划开，电压低于安全值时关闭；CW 信标 435.795": [
+  "famous.js"
+ ],
+ "按设置中的操作证 / 执照": [
+  "index.html"
+ ],
+ "按频率查询": [
+  "app.js"
+ ],
+ "振子": [
+  "app.js"
+ ],
+ "振子 {0}": [
+  "app.js"
+ ],
+ "损失 {0}% 功率": [
+  "app.js"
+ ],
+ "授时台只发不收，只能记为守听": [
+  "app.js"
+ ],
+ "排队中": [
+  "app.js"
+ ],
+ "接收": [
+  "app.js"
+ ],
+ "接收天线增益": [
+  "app.js"
+ ],
+ "接收时间": [
+  "app.js"
+ ],
+ "接收机": [
+  "app.js"
+ ],
+ "接收标记": [
+  "app.js"
+ ],
+ "接收灵敏度": [
+  "app.js"
+ ],
+ "接收电平": [
+  "app.js"
+ ],
+ "接收的图像": [
+  "app.js"
+ ],
+ "接收端馈线损耗": [
+  "app.js"
+ ],
+ "接收频率": [
+  "app.js"
+ ],
+ "提示": [
+  "app.js"
+ ],
+ "搜索": [
+  "index.html"
+ ],
+ "搜索呼号、姓名…": [
+  "app.js"
+ ],
+ "搜索呼号、姓名、位置、中继、备注…": [
+  "index.html"
+ ],
+ "搜索工具": [
+  "index.html"
+ ],
+ "搜索工具：驻波、亚音…": [
+  "index.html"
+ ],
+ "摩托车": [
+  "aprs.js"
+ ],
+ "撤销": [
+  "app.js"
+ ],
+ "播完了，写好后点“核对”": [
+  "app.js"
+ ],
+ "播放</button>": [
+  "app.js"
+ ],
+ "播放测试音：1500 / 1900 / 2300 Hz 各 1 秒，循环 6 秒": [
+  "app.js"
+ ],
+ "播放（发射）</button>": [
+  "app.js"
+ ],
+ "操作": [
+  "index.html"
+ ],
+ "操作不熟练的电台": [
+  "app.js"
+ ],
+ "操作员": [
+  "app.js",
+  "index.html"
+ ],
+ "操作员 {0}": [
+  "app.js"
+ ],
+ "操作员呼号": [
+  "app.js"
+ ],
+ "操作失败": [
+  "app.js"
+ ],
+ "操作证": [
+  "app.js"
+ ],
+ "支持": [
+  "app.js"
+ ],
+ "收": [
+  "app.js"
+ ],
+ "收 {0}": [
+  "app.js"
+ ],
+ "收件人": [
+  "app.js"
+ ],
+ "收到": [
+  "app.js"
+ ],
+ "收到 FSK ID：{0}": [
+  "app.js"
+ ],
+ "收到 SSTV 的 VIS 码，但频率偏了约 {0} Hz（超出 ±600 Hz），请把收信机调准后再试": [
+  "dsp.js"
+ ],
+ "收到一幅 {0} 图像": [
+  "app.js"
+ ],
+ "收到一幅气象传真图": [
+  "app.js"
+ ],
+ "收到交换": [
+  "app.js"
+ ],
+ "收到开始信号（IOC {0}）…": [
+  "app.js"
+ ],
+ "收到未知的 VIS 码 {0}，可以手动选择模式": [
+  "dsp.js"
+ ],
+ "收发信机": [
+  "app.js"
+ ],
+ "收听报告": [
+  "app.js"
+ ],
+ "收对方": [
+  "app.js"
+ ],
+ "收消息": [
+  "app.js"
+ ],
+ "收起": [
+  "app.js"
+ ],
+ "改为通过 {0} 中继": [
+  "app.js"
+ ],
+ "改成运行 QSO Log 的服务器 IP，端口": [
+  "index.html"
+ ],
+ "改用内置图标": [
+  "app.js"
+ ],
+ "放大查看：{0}": [
+  "app.js"
+ ],
+ "救护站": [
+  "aprs.js"
+ ],
+ "救护车": [
+  "aprs.js"
+ ],
+ "教堂": [
+  "aprs.js"
+ ],
+ "数字": [
+  "app.js"
+ ],
+ "数字 {0}": [
+  "aprs.js"
+ ],
+ "数字中继": [
+  "aprs.js"
+ ],
+ "数字中继（叠加）": [
+  "aprs.js"
+ ],
+ "数字模式（FT8 等）": [
+  "app.js"
+ ],
+ "数字移动无线电": [
+  "app.js"
+ ],
+ "数字话音": [
+  "app.js"
+ ],
+ "数字，5 个一组": [
+  "app.js"
+ ],
+ "数据": [
+  "app.js",
+  "index.html"
+ ],
+ "数据与隐私": [
+  "app.js"
+ ],
+ "数据会发给 AI 服务": [
+  "app.js"
+ ],
+ "数据包 / APRS": [
+  "app.js"
+ ],
+ "数据包 信标 位置 mic-e beacon packet": [
+  "app.js"
+ ],
+ "数据包</h4><div class=\"mono ap-line\">": [
+  "app.js"
+ ],
+ "数据库": [
+  "app.js"
+ ],
+ "数据库结构": [
+  "app.js"
+ ],
+ "数据类型": [
+  "app.js"
+ ],
+ "数据量": [
+  "app.js"
+ ],
+ "整体约 {0} 个": [
+  "app.js"
+ ],
+ "文件 → 设置 → 报告（Reporting）": [
+  "index.html"
+ ],
+ "文件太大（上限 3 MB）": [
+  "app.js"
+ ],
+ "文件服务器": [
+  "aprs.js"
+ ],
+ "文件过大（上限 200 MB）": [
+  "app.js"
+ ],
+ "文件过大（上限 32 MB）": [
+  "app.js"
+ ],
+ "文件过大（上限 400 MB）": [
+  "app.js"
+ ],
+ "文字": [
+  "app.js"
+ ],
+ "斜杠读作 {0}": [
+  "app.js"
+ ],
+ "斜线": [
+  "app.js"
+ ],
+ "断开": [
+  "app.js"
+ ],
+ "断电保护": [
+  "app.js"
+ ],
+ "斯温斯岛": [
+  "famous.js"
+ ],
+ "新中国第一个集体业余电台": [
+  "famous.js"
+ ],
+ "新增": [
+  "app.js"
+ ],
+ "新增中继": [
+  "index.html"
+ ],
+ "新增台站配置": [
+  "index.html"
+ ],
+ "新增地址": [
+  "index.html"
+ ],
+ "新增天线": [
+  "index.html"
+ ],
+ "新增操作员": [
+  "index.html"
+ ],
+ "新增电台执照": [
+  "index.html"
+ ],
+ "新增设备": [
+  "index.html"
+ ],
+ "新密码": [
+  "index.html"
+ ],
+ "新密码至少 8 位": [
+  "app.js"
+ ],
+ "新密码（至少 8 位）": [
+  "index.html"
+ ],
+ "新版 A、B 类按核发地向所在省级无线电管理机构换发": [
+  "app.js"
+ ],
+ "新版 A、B 类证书由省级无线电管理机构（各省工业和信息化厅、经济和信息化厅等）核发，以证书上印的为准。": [
+  "app.js"
+ ],
+ "新版 C 类由中国无线电协会统一组织换发": [
+  "app.js"
+ ],
+ "新版：业余无线电台操作技术能力验证证书": [
+  "app.js"
+ ],
+ "新的值": [
+  "index.html"
+ ],
+ "新窗口打开，点了才会联网": [
+  "app.js"
+ ],
+ "新胡安岛和欧罗巴岛": [
+  "famous.js"
+ ],
+ "新西兰亚南极群岛": [
+  "famous.js"
+ ],
+ "新记录会先保存在这台设备上": [
+  "app.js"
+ ],
+ "方位": [
+  "app.js"
+ ],
+ "方式": [
+  "index.html"
+ ],
+ "方框 / 三角，安静、较低噪声": [
+  "app.js"
+ ],
+ "方框每边 {0}": [
+  "app.js"
+ ],
+ "方框（叠加）": [
+  "aprs.js"
+ ],
+ "施工区": [
+  "aprs.js"
+ ],
+ "无位置气象报告应以 8 位时间（月日时分）开头": [
+  "aprs.js"
+ ],
+ "无市级": [
+  "app.js"
+ ],
+ "无担保": [
+  "app.js"
+ ],
+ "无法使用麦克风": [
+  "app.js"
+ ],
+ "无法使用麦克风：{0}": [
+  "app.js"
+ ],
+ "无法取得标签页声音：{0}": [
+  "app.js"
+ ],
+ "无法解析": [
+  "app.js"
+ ],
+ "无线电传": [
+  "app.js"
+ ],
+ "无线电视距": [
+  "app.js"
+ ],
+ "无线网络": [
+  "aprs.js"
+ ],
+ "日": [
+  "app.js"
+ ],
+ "日出": [
+  "app.js"
+ ],
+ "日志": [
+  "index.html"
+ ],
+ "日志交换格式规范": [
+  "app.js"
+ ],
+ "日志打印": [
+  "app.js"
+ ],
+ "日志期间（UTC）": [
+  "app.js"
+ ],
+ "日文和文": [
+  "app.js"
+ ],
+ "日月与灰线": [
+  "app.js"
+ ],
+ "日月角距": [
+  "app.js"
+ ],
+ "日期": [
+  "app.js"
+ ],
+ "日期 / UTC": [
+  "index.html"
+ ],
+ "日期范围": [
+  "index.html"
+ ],
+ "日本 三重": [
+  "calc.js"
+ ],
+ "日落": [
+  "app.js"
+ ],
+ "旧式中继别名": [
+  "aprs.js"
+ ],
+ "旧数据": [
+  "app.js"
+ ],
+ "旧数据（非当前定位）": [
+  "aprs.js"
+ ],
+ "旧浏览器大多已经停止安全更新，在里面登录、输入密码，可能泄露你的密码和日志数据；本应用用到的录音解码、深色主题等功能，它也做不到。": [
+  "index.html"
+ ],
+ "旧版 A、B、C 类证书都是中国无线电协会核发的《中国无线电协会业余电台操作证书》。{0}{1}。": [
+  "app.js"
+ ],
+ "旧版《中国无线电协会业余电台操作证书》": [
+  "app.js"
+ ],
+ "旧版证书 · A、B、C 类统一核发": [
+  "app.js"
+ ],
+ "旧版：中国无线电协会业余电台操作证书": [
+  "app.js"
+ ],
+ "早上好": [
+  "app.js"
+ ],
+ "时长 {0}": [
+  "app.js"
+ ],
+ "时间": [
+  "app.js"
+ ],
+ "时间戳格式不对（应为 7 位，如 092345z）": [
+  "aprs.js"
+ ],
+ "时间格式不正确，例如 1355 或 13:55": [
+  "app.js"
+ ],
+ "时间格式应为 YYYY-MM-DD HH:MM（UTC）": [
+  "app.js"
+ ],
+ "是": [
+  "app.js"
+ ],
+ "昼夜分界线、日出日落；月亮方位仰角、EME 共同可见时段与多普勒": [
+  "app.js"
+ ],
+ "显示密码": [
+  "app.js",
+  "index.html"
+ ],
+ "晚上好": [
+  "app.js"
+ ],
+ "晚安": [
+  "app.js"
+ ],
+ "普遍呼叫，任何电台请回答": [
+  "app.js"
+ ],
+ "晴": [
+  "aprs.js"
+ ],
+ "暂不解析这种 NMEA 语句": [
+  "aprs.js"
+ ],
+ "暂无常用中继": [
+  "app.js"
+ ],
+ "暂无通联记录": [
+  "app.js",
+  "index.html"
+ ],
+ "暂时无法联网更新": [
+  "app.js"
+ ],
+ "更多信息": [
+  "app.js"
+ ],
+ "更多频率与说明": [
+  "app.js"
+ ],
+ "更换图片": [
+  "app.js"
+ ],
+ "更新失败": [
+  "app.js"
+ ],
+ "最低仰角": [
+  "app.js"
+ ],
+ "最多约 +6 dB": [
+  "app.js"
+ ],
+ "最近一次异常关机：{0}": [
+  "app.js"
+ ],
+ "最近一次活动 2007-04-29 至 05-06。DXCC 单列实体仅为奖状统计，与领土归属无关。": [
+  "famous.js"
+ ],
+ "最近一次活动，曾是北美最想通联的实体之一": [
+  "famous.js"
+ ],
+ "最近使用 {0}": [
+  "app.js"
+ ],
+ "最近备份": [
+  "app.js"
+ ],
+ "最近自动记录": [
+  "index.html"
+ ],
+ "最近通联": [
+  "index.html"
+ ],
+ "最远距离": [
+  "app.js"
+ ],
+ "最高仰角": [
+  "app.js"
+ ],
+ "月亮位置为低精度计算（误差约 0.2° 以内），劣化、天空噪声为粗估，只作安排时间参考。</p></details>": [
+  "app.js"
+ ],
+ "月亮在仰角 {0}° 以上": [
+  "app.js"
+ ],
+ "月亮在银河附近，背景噪声大": [
+  "app.js"
+ ],
+ "月面反射": [
+  "app.js"
+ ],
+ "有效": [
+  "app.js"
+ ],
+ "有效期至": [
+  "app.js"
+ ],
+ "有效期至 {0}": [
+  "app.js"
+ ],
+ "有耀斑，日侧可能短波中断": [
+  "app.js"
+ ],
+ "服务器不再转发": [
+  "aprs.js"
+ ],
+ "服务器只保存密钥的哈希值，丢了只能重新生成。备份文件里不含 MCP 密钥，从备份恢复后需要重新生成。": [
+  "app.js"
+ ],
+ "服务器时间": [
+  "app.js"
+ ],
+ "服务器每天自动备份一次数据库。你也可以随时下载一份完整备份。": [
+  "index.html"
+ ],
+ "服务器生成": [
+  "aprs.js"
+ ],
+ "未启用": [
+  "app.js"
+ ],
+ "未填写": [
+  "app.js"
+ ],
+ "未填写详情": [
+  "app.js"
+ ],
+ "未填呼号": [
+  "app.js"
+ ],
+ "未填编号": [
+  "app.js"
+ ],
+ "未导入": [
+  "app.js"
+ ],
+ "未成年人": [
+  "app.js"
+ ],
+ "未成年人只能在 30–3000MHz 发射": [
+  "app.js"
+ ],
+ "未找到 CRAC 徽标文件，请把官方徽标放到 app/static/logo-crac.png": [
+  "app.js"
+ ],
+ "未知地区": [
+  "app.js"
+ ],
+ "未确认": [
+  "index.html"
+ ],
+ "未设置": [
+  "app.js"
+ ],
+ "未识别": [
+  "app.js"
+ ],
+ "未选择": [
+  "app.js",
+  "index.html"
+ ],
+ "本人": [
+  "app.js"
+ ],
+ "本台发射{0}": [
+  "app.js"
+ ],
+ "本台呼号": [
+  "app.js"
+ ],
+ "本地": [
+  "index.html"
+ ],
+ "本场已报到</span>": [
+  "app.js"
+ ],
+ "本场已登记 <b>": [
+  "app.js"
+ ],
+ "本场已记录 {0} 条": [
+  "app.js"
+ ],
+ "本月": [
+  "app.js"
+ ],
+ "本机 {0}": [
+  "app.js"
+ ],
+ "本次": [
+  "app.js"
+ ],
+ "本次发报结束": [
+  "app.js"
+ ],
+ "本次启动前检测到异常关机（可能是断电），数据已检查": [
+  "app.js"
+ ],
+ "本波段模式已联络</span>": [
+  "app.js"
+ ],
+ "本程序按“原样”提供，不附带任何明示或默示的担保，作者不对使用中出现的数据丢失、误判或其他损失承担责任。请定期下载完整备份，并另存一份到其他设备。": [
+  "app.js"
+ ],
+ "本程序是供业余无线电爱好者自行部署使用的通联日志工具，与工业和信息化部、各级无线电管理机构、中国无线电协会、ARRL、QRZ、HamQTH、eQSL 等任何机构均无隶属或合作关系。文中提到的名称与商标归各自所有者。": [
+  "app.js"
+ ],
+ "本程序的许可": [
+  "app.js"
+ ],
+ "本页全选": [
+  "index.html"
+ ],
+ "本项目原创": [
+  "app.js"
+ ],
+ "极光": [
+  "app.js"
+ ],
+ "极光 E": [
+  "app.js"
+ ],
+ "极夜": [
+  "app.js"
+ ],
+ "极昼": [
+  "app.js"
+ ],
+ "查看": [
+  "app.js"
+ ],
+ "查询": [
+  "app.js",
+  "aprs.js"
+ ],
+ "标准": [
+  "index.html"
+ ],
+ "标点": [
+  "app.js"
+ ],
+ "标识发送的软件或设备（tocall），不是收件人{0}": [
+  "app.js"
+ ],
+ "核准码 {0}": [
+  "app.js"
+ ],
+ "核定功率 {0}{1}": [
+  "app.js"
+ ],
+ "核定功率 · 30MHz 以上": [
+  "app.js"
+ ],
+ "核定功率 · 30MHz 以下": [
+  "app.js"
+ ],
+ "核对</button><span class=\"tl-hint\" data-p-msg></span></div>": [
+  "app.js"
+ ],
+ "根证书": [
+  "app.js"
+ ],
+ "格式": [
+  "app.js"
+ ],
+ "格洛里厄斯群岛": [
+  "famous.js"
+ ],
+ "检查": [
+  "index.html"
+ ],
+ "检测到数字 SSTV（HamDRM，EasyPal / QSSTV 的数字模式）。本应用暂不支持解码，请用 QSSTV（Linux）或 EasyPal（Windows）接收；模拟 SSTV 来了会照常自动开始。": [
+  "app.js"
+ ],
+ "检测到数字 SSTV，本应用暂不支持解码，请用 QSSTV 或 EasyPal 接收": [
+  "app.js"
+ ],
+ "模式": [
+  "app.js",
+  "index.html"
+ ],
+ "模拟量 {0}{1}": [
+  "app.js"
+ ],
+ "欢迎使用 QSO Log": [
+  "app.js"
+ ],
+ "欢迎回来": [
+  "app.js",
+  "index.html"
+ ],
+ "欧洲": [
+  "app.js"
+ ],
+ "正向 / 反向功率": [
+  "app.js"
+ ],
+ "正向功率": [
+  "app.js"
+ ],
+ "正在使用上传的 AD1C Country Files 识别国家/地区与分区（含特殊呼号例外）。手动填写过的国家/地区和省份不会被改动。": [
+  "app.js"
+ ],
+ "正在使用呼号键盘，点按改用系统键盘": [
+  "app.js"
+ ],
+ "正在使用系统键盘，点按改用呼号键盘": [
+  "app.js"
+ ],
+ "正在定位…": [
+  "app.js"
+ ],
+ "正在导入 {0} …": [
+  "app.js"
+ ],
+ "正在接收": [
+  "app.js"
+ ],
+ "正在接收 {0}": [
+  "app.js"
+ ],
+ "正在接收…": [
+  "app.js"
+ ],
+ "正在播放…": [
+  "app.js"
+ ],
+ "正在收听，等待 VIS 码…": [
+  "app.js"
+ ],
+ "正在收听，等待开始信号…": [
+  "app.js"
+ ],
+ "正在检查…": [
+  "app.js"
+ ],
+ "正在欠压！请检查电源": [
+  "app.js"
+ ],
+ "正在生成（树莓派上可能要十几秒）…": [
+  "app.js"
+ ],
+ "正在监听 UDP {0}，等待 WSJT-X / JTDX 发来数据": [
+  "app.js"
+ ],
+ "正在解码": [
+  "app.js"
+ ],
+ "正在解码 {0} 秒录音，请稍候…": [
+  "app.js"
+ ],
+ "正在解码（{0} 分钟录音）…": [
+  "app.js"
+ ],
+ "正在解码（{0} 秒录音）…": [
+  "app.js"
+ ],
+ "正在读取 {0} …": [
+  "app.js"
+ ],
+ "正在读取…": [
+  "index.html"
+ ],
+ "正在跟随电台频率与模式，点击暂停": [
+  "app.js"
+ ],
+ "正在连接…": [
+  "app.js"
+ ],
+ "正常": [
+  "app.js"
+ ],
+ "正确 <b>": [
+  "app.js"
+ ],
+ "每 100 m": [
+  "app.js"
+ ],
+ "每个密钥都记录最近使用时间和来源 IP；连续用错密钥会被暂时锁定。发现可疑使用，立即在上面吊销。": [
+  "app.js"
+ ],
+ "每分钟": [
+  "app.js"
+ ],
+ "每分钟字数（CW 速度）": [
+  "app.js"
+ ],
+ "每月通联数": [
+  "index.html"
+ ],
+ "每有一个台报到，填呼号（需要时加信号报告、姓名、地区）后保存，频率、中继、模式会保留，接着登记下一个；同一场重复报到会提示。": [
+  "app.js"
+ ],
+ "每臂": [
+  "app.js"
+ ],
+ "每臂 {0}": [
+  "app.js"
+ ],
+ "比最近时多的损耗": [
+  "app.js"
+ ],
+ "比赛": [
+  "app.js",
+  "famous.js"
+ ],
+ "比赛内重复": [
+  "app.js"
+ ],
+ "比赛日志提交格式": [
+  "app.js"
+ ],
+ "比赛重复</span>": [
+  "app.js"
+ ],
+ "比这台设备{0}{1}": [
+  "app.js"
+ ],
+ "毛毛雨": [
+  "aprs.js"
+ ],
+ "民防 / RACES（叠加）": [
+  "aprs.js"
+ ],
+ "气压": [
+  "app.js"
+ ],
+ "气球": [
+  "aprs.js"
+ ],
+ "气球、飞机": [
+  "app.js"
+ ],
+ "气象": [
+  "app.js"
+ ],
+ "气象传真": [
+  "app.js"
+ ],
+ "气象卫星": [
+  "app.js"
+ ],
+ "气象卫星 APT": [
+  "app.js"
+ ],
+ "气象报告": [
+  "aprs.js"
+ ],
+ "气象站": [
+  "app.js",
+  "aprs.js"
+ ],
+ "气象站（叠加）": [
+  "aprs.js"
+ ],
+ "气象观察员": [
+  "aprs.js"
+ ],
+ "水平半波，中心馈电，最基础": [
+  "app.js"
+ ],
+ "水站": [
+  "aprs.js"
+ ],
+ "永不过期": [
+  "app.js"
+ ],
+ "汽车": [
+  "aprs.js"
+ ],
+ "汽车（叠加）": [
+  "aprs.js"
+ ],
+ "没有": [
+  "app.js"
+ ],
+ "没有匹配项，可以直接输入": [
+  "app.js"
+ ],
+ "没有可以发的字符": [
+  "app.js"
+ ],
+ "没有可选项，可以直接输入": [
+  "app.js"
+ ],
+ "没有得到 MIDI 权限": [
+  "app.js"
+ ],
+ "没有找到 SSTV 图像。如果录音里没有 VIS 码（开头的“嘀嘟”声），请手动选择模式后重试。": [
+  "app.js"
+ ],
+ "没有找到开始信号。如果录音是从中途开始的，打开“不等开始信号”后重试。": [
+  "app.js"
+ ],
+ "没有符合条件的记录": [
+  "app.js"
+ ],
+ "没有解出图像：录音太短或不是 APT 信号": [
+  "app.js"
+ ],
+ "没有解出电码": [
+  "app.js"
+ ],
+ "没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。": [
+  "app.js"
+ ],
+ "没有识别出位置（既不是 4903.50N/07201.75W 这样的格式，也不是压缩格式）": [
+  "aprs.js"
+ ],
+ "没有识别出气象数据": [
+  "aprs.js"
+ ],
+ "法兰士约瑟夫地群岛": [
+  "famous.js"
+ ],
+ "法规地区": [
+  "index.html"
+ ],
+ "波段": [
+  "app.js",
+  "index.html"
+ ],
+ "波段、架设高度、方向等": [
+  "app.js"
+ ],
+ "波段速查": [
+  "app.js"
+ ],
+ "注释": [
+  "app.js"
+ ],
+ "注释与其他": [
+  "app.js"
+ ],
+ "泰莫图省": [
+  "famous.js"
+ ],
+ "洗手间": [
+  "aprs.js"
+ ],
+ "洪水": [
+  "aprs.js"
+ ],
+ "活动": [
+  "app.js"
+ ],
+ "活跃": [
+  "app.js"
+ ],
+ "活跃时段": [
+  "index.html"
+ ],
+ "流星余迹": [
+  "app.js"
+ ],
+ "浅色": [
+  "index.html"
+ ],
+ "浅色模式使用暖灰底色并控制对比度，长时间看屏更舒适；所有文字对比度不低于 WCAG AA（4.5:1）。界面支持键盘操作和读屏软件。": [
+  "index.html"
+ ],
+ "测向站（三角）": [
+  "aprs.js"
+ ],
+ "测试中…": [
+  "app.js"
+ ],
+ "测试图</button>": [
+  "app.js"
+ ],
+ "测试期间开，也发 SSTV": [
+  "famous.js"
+ ],
+ "测试连接": [
+  "index.html"
+ ],
+ "测试音": [
+  "app.js"
+ ],
+ "测试音（调音量）</button></div>": [
+  "app.js"
+ ],
+ "浏览器不允许自动复制（用 http 地址访问时常见），请全选后手动复制。": [
+  "index.html"
+ ],
+ "浏览器只在 HTTPS 或本机访问时允许定位。可以在手机地图里长按位置获取经纬度后填入。": [
+  "app.js"
+ ],
+ "浏览器存储空间不足，换小一点的尺寸（例如 aprs-symbols-24-0.png）": [
+  "app.js"
+ ],
+ "浏览器自动化测试": [
+  "app.js"
+ ],
+ "海岛通联活动": [
+  "app.js"
+ ],
+ "海岸警卫队": [
+  "aprs.js"
+ ],
+ "海拔": [
+  "app.js"
+ ],
+ "消息": [
+  "app.js",
+  "aprs.js"
+ ],
+ "消息格式不对：收件人应补足 9 位": [
+  "aprs.js"
+ ],
+ "消息编号": [
+  "app.js"
+ ],
+ "消防局": [
+  "aprs.js"
+ ],
+ "消防车": [
+  "aprs.js"
+ ],
+ "深色": [
+  "index.html"
+ ],
+ "添加通行密钥": [
+  "index.html"
+ ],
+ "清空": [
+  "app.js",
+  "index.html"
+ ],
+ "清空导入的中继？": [
+  "app.js"
+ ],
+ "温度": [
+  "app.js"
+ ],
+ "温度偏高，建议加散热": [
+  "app.js"
+ ],
+ "温度正常": [
+  "app.js"
+ ],
+ "温度过高，会降频": [
+  "app.js"
+ ],
+ "湿度": [
+  "app.js"
+ ],
+ "湿度 {0}%": [
+  "app.js"
+ ],
+ "源呼号": [
+  "app.js"
+ ],
+ "滑翔机": [
+  "aprs.js"
+ ],
+ "漏斗云": [
+  "aprs.js"
+ ],
+ "澳大利亚 西澳": [
+  "calc.js"
+ ],
+ "激光": [
+  "app.js"
+ ],
+ "瀑布图选的 {0} Hz": [
+  "app.js"
+ ],
+ "火情": [
+  "aprs.js"
+ ],
+ "火情监测（卫星）": [
+  "aprs.js"
+ ],
+ "火箭": [
+  "aprs.js"
+ ],
+ "火车": [
+  "aprs.js"
+ ],
+ "灯塔": [
+  "aprs.js"
+ ],
+ "点 {0} · 划 {1}": [
+  "app.js"
+ ],
+ "点击选择或拖放 .adi / .adif 文件": [
+  "index.html"
+ ],
+ "点划之间": [
+  "app.js"
+ ],
+ "点划之间停得太久（{0} 个点长），一个字里的点划要连贯，否则会被听成两个字": [
+  "cwkey.js"
+ ],
+ "点划之间太紧（{0} 个点长），松开要干脆、停够一个点长": [
+  "cwkey.js"
+ ],
+ "点划比": [
+  "app.js"
+ ],
+ "点划长短不太稳定，先放慢一点，跟着灯光和声音找节奏": [
+  "cwkey.js"
+ ],
+ "点名": [
+  "app.js"
+ ],
+ "点名 {0}": [
+  "app.js"
+ ],
+ "点按圆点查看详情。示意图，只画陆地轮廓，不含国界。": [
+  "index.html"
+ ],
+ "点瀑布图上的信号，只解那一路": [
+  "app.js"
+ ],
+ "点长": [
+  "app.js"
+ ],
+ "烟": [
+  "aprs.js"
+ ],
+ "爱与吻（多用于对女性业余家）": [
+  "app.js"
+ ],
+ "爱德华王子岛和马里恩岛": [
+  "famous.js"
+ ],
+ "物品": [
+  "app.js"
+ ],
+ "物品格式不对：应为 )名称!位置": [
+  "aprs.js"
+ ],
+ "物品（Item）": [
+  "aprs.js"
+ ],
+ "特别活动、卫星": [
+  "app.js"
+ ],
+ "特别（Special）": [
+  "aprs.js"
+ ],
+ "特大": [
+  "index.html"
+ ],
+ "特罗姆林岛": [
+  "famous.js"
+ ],
+ "特高频 U 段": [
+  "app.js"
+ ],
+ "状态": [
+  "app.js",
+  "aprs.js"
+ ],
+ "状态消息": [
+  "app.js"
+ ],
+ "狗": [
+  "aprs.js"
+ ],
+ "独木舟": [
+  "aprs.js"
+ ],
+ "独立呼号": [
+  "app.js"
+ ],
+ "现在": [
+  "app.js"
+ ],
+ "现在准确时间是几点？": [
+  "app.js"
+ ],
+ "现在太阳通量和 K 指数怎么样，适合上短波吗？": [
+  "app.js"
+ ],
+ "甚高频 V 段": [
+  "app.js"
+ ],
+ "生成 MCP 密钥": [
+  "app.js",
+  "index.html"
+ ],
+ "生成 SSTV 图像音频，用电台发出": [
+  "app.js"
+ ],
+ "生成信标</summary>": [
+  "app.js"
+ ],
+ "生成并自检</button>": [
+  "app.js"
+ ],
+ "生成新密钥": [
+  "index.html"
+ ],
+ "生成本地 CA 和证书": [
+  "app.js"
+ ],
+ "生成证书</button>": [
+  "app.js"
+ ],
+ "用 ": [
+  "app.js"
+ ],
+ "用 HTTP 打开页面时自动跳到 HTTPS（本机访问不跳转，方便救急；MCP 接口不跳转）": [
+  "app.js"
+ ],
+ "用 HTTPS 打开 QSO Log：和 HTTP 共用同一个端口，随时开关，不用重启": [
+  "index.html"
+ ],
+ "用 HTTPS 打开：": [
+  "app.js"
+ ],
+ "用 http 地址时，密钥在网络中是明文传输的。建议只在内网或 VPN（如 Tailscale）中使用，或者为 QSO Log 配置 HTTPS。": [
+  "app.js"
+ ],
+ "用三步向导重新填写呼号、操作证、执照和常用设备。": [
+  "index.html"
+ ],
+ "用作模板": [
+  "index.html"
+ ],
+ "用当前位置</button></div>": [
+  "app.js"
+ ],
+ "用我的网格</button>": [
+  "app.js"
+ ],
+ "用户名": [
+  "app.js"
+ ],
+ "用手台麦克风发射的要点</summary><ul class=\"tx-tips\">": [
+  "app.js"
+ ],
+ "用扬声器对着麦克风时，尽量靠近、调小房间回声（关窗帘、离开墙面），音量适中。": [
+  "app.js"
+ ],
+ "用指纹、面容或设备密码登录，不用输密码，也不怕钓鱼网站。苹果、安卓、Windows 都支持，同一账号的设备之间还能自动同步。": [
+  "app.js",
+  "index.html"
+ ],
+ "用新数据重新识别所有“自动识别”的国家/地区与分区。手动填写的不会改动。": [
+  "app.js"
+ ],
+ "用途": [
+  "app.js"
+ ],
+ "用通行密钥登录": [
+  "app.js",
+  "index.html"
+ ],
+ "由 iGate 从无线电接收后转发": [
+  "aprs.js"
+ ],
+ "由 iGate 从无线电转发（路径已裁剪）": [
+  "aprs.js"
+ ],
+ "由 iGate 从无线电转发（非标准）": [
+  "aprs.js"
+ ],
+ "由未校验的 iGate 从无线电转发": [
+  "aprs.js"
+ ],
+ "电厂": [
+  "aprs.js"
+ ],
+ "电台": [
+  "app.js",
+  "index.html"
+ ],
+ "电台 / 设备": [
+  "aprs.js"
+ ],
+ "电台执照": [
+  "app.js",
+  "index.html"
+ ],
+ "电台执照 {0} 将于 {1} 到期（还有 {2} 天）": [
+  "app.js"
+ ],
+ "电台执照 {0} 已于 {1} 到期": [
+  "app.js"
+ ],
+ "电台用数据线接到服务器或另一台电脑后，通过 Hamlib 的 rigctld 或 flrig 读取当前频率和模式，记录时自动填入。只读取，不会改动电台。电台不接时关掉即可。": [
+  "index.html"
+ ],
+ "电台端看到的驻波": [
+  "app.js"
+ ],
+ "电台联动": [
+  "index.html"
+ ],
+ "电台联动（CAT）": [
+  "index.html"
+ ],
+ "电台联动：读取频率与模式": [
+  "app.js"
+ ],
+ "电台联动：通过 XML-RPC 读取频率与模式": [
+  "app.js"
+ ],
+ "电台设备": [
+  "app.js"
+ ],
+ "电子": [
+  "app.js"
+ ],
+ "电池老化，进入地影后请勿使用": [
+  "famous.js"
+ ],
+ "电码": [
+  "cwlang.js"
+ ],
+ "电码与发报": [
+  "app.js"
+ ],
+ "电码本里没有 {0}": [
+  "cwlang.js"
+ ],
+ "电码表、文字转电码播放、速度换算": [
+  "app.js"
+ ],
+ "电码表还没载入": [
+  "cwlang.js"
+ ],
+ "电离层散射": [
+  "app.js"
+ ],
+ "电脑上用新版 Edge、Chrome 或 Firefox；手机上用系统自带的浏览器。老式按键手机（功能机）打不开本应用，请换用电脑或智能手机。": [
+  "index.html"
+ ],
+ "电脑用户": [
+  "aprs.js"
+ ],
+ "电话": [
+  "aprs.js"
+ ],
+ "界面语言": [
+  "index.html"
+ ],
+ "留空则不修改": [
+  "app.js"
+ ],
+ "登录": [
+  "app.js",
+  "index.html"
+ ],
+ "登录信息和日志都保存在服务器上，换浏览器不会丢。": [
+  "index.html"
+ ],
+ "登录有效 ": [
+  "app.js"
+ ],
+ "白": [
+  "app.js"
+ ],
+ "白天": [
+  "app.js"
+ ],
+ "的功率上限（应": [
+  "app.js"
+ ],
+ "的时段</h3>": [
+  "app.js"
+ ],
+ "的时段。</p>": [
+  "app.js"
+ ],
+ "目击 / 观察点": [
+  "aprs.js"
+ ],
+ "目标速度": [
+  "app.js"
+ ],
+ "目的地址": [
+  "app.js"
+ ],
+ "目的地址或信息字段长度不对，不是有效的 Mic-E": [
+  "aprs.js"
+ ],
+ "目的地址第 4–6 位不符合 Mic-E 规则": [
+  "aprs.js"
+ ],
+ "目的地址里有 Mic-E 不允许的字符：{0}": [
+  "aprs.js"
+ ],
+ "直升机": [
+  "aprs.js"
+ ],
+ "直辖市、特别行政区没有市一级，直接选择区": [
+  "app.js"
+ ],
+ "直邮": [
+  "app.js"
+ ],
+ "直频": [
+  "app.js",
+  "index.html"
+ ],
+ "相移键控": [
+  "app.js"
+ ],
+ "省": [
+  "app.js"
+ ],
+ "省 / 州": [
+  "app.js"
+ ],
+ "省、市、区县区划数据，源自国家统计局区划代码": [
+  "app.js"
+ ],
+ "省份": [
+  "index.html"
+ ],
+ "省级无线电管理机构 · 新版 A、B 类证书、电台执照": [
+  "app.js"
+ ],
+ "真正的两岸首次直通是 BY1PK/QRP 与 BV2FA": [
+  "famous.js"
+ ],
+ "知道了": [
+  "app.js"
+ ],
+ "短波": [
+  "app.js"
+ ],
+ "短波{0}": [
+  "app.js"
+ ],
+ "短波授时发射机": [
+  "app.js"
+ ],
+ "短波网关": [
+  "aprs.js"
+ ],
+ "短程方位": [
+  "app.js"
+ ],
+ "硬件": [
+  "app.js"
+ ],
+ "硬馈管 50 Ω": [
+  "calc.js"
+ ],
+ "确定": [
+  "app.js",
+  "index.html"
+ ],
+ "确定删除？": [
+  "app.js"
+ ],
+ "确认": [
+  "app.js"
+ ],
+ "确认密码": [
+  "index.html"
+ ],
+ "确认（ack）": [
+  "aprs.js"
+ ],
+ "碟形天线": [
+  "aprs.js"
+ ],
+ "祝你成功": [
+  "app.js"
+ ],
+ "祝好运": [
+  "app.js"
+ ],
+ "离线地图的陆地轮廓": [
+  "app.js"
+ ],
+ "离线记录模式": [
+  "app.js"
+ ],
+ "积雪": [
+  "app.js"
+ ],
+ "移到中继名称": [
+  "app.js"
+ ],
+ "移动卫星站": [
+  "aprs.js"
+ ],
+ "稀有实体": [
+  "famous.js"
+ ],
+ "稳定度": [
+  "app.js"
+ ],
+ "空": [
+  "app.js"
+ ],
+ "空格": [
+  "app.js"
+ ],
+ "空间站": [
+  "famous.js"
+ ],
+ "站点能力": [
+  "app.js",
+  "aprs.js"
+ ],
+ "童子军": [
+  "aprs.js"
+ ],
+ "端口": [
+  "index.html"
+ ],
+ "端馈半波": [
+  "app.js"
+ ],
+ "笑声": [
+  "app.js"
+ ],
+ "笔记本电脑": [
+  "aprs.js"
+ ],
+ "符号": [
+  "app.js"
+ ],
+ "符号图标与对照表</summary>": [
+  "app.js"
+ ],
+ "符号应为 2 个字符：符号表（/ 或 \\ 或叠加字符）+ 代码": [
+  "app.js"
+ ],
+ "第 {0} 版": [
+  "app.js"
+ ],
+ "第 {0}{1} / {2} 行": [
+  "app.js"
+ ],
+ "第 {0}{1} 跳": [
+  "app.js"
+ ],
+ "第一行": [
+  "app.js"
+ ],
+ "第三方转发": [
+  "app.js",
+  "aprs.js"
+ ],
+ "第二行": [
+  "app.js"
+ ],
+ "等幅报": [
+  "app.js"
+ ],
+ "等待信号": [
+  "app.js"
+ ],
+ "等效地球半径 4/3": [
+  "app.js"
+ ],
+ "筛选": [
+  "index.html"
+ ],
+ "简体原文": [
+  "app.js",
+  "aprs.js",
+  "calc.js",
+  "cwkey.js",
+  "cwlang.js",
+  "dsp.js",
+  "famous.js",
+  "i18n.js"
+ ],
+ "管理员": [
+  "index.html"
+ ],
+ "管理员呼号": [
+  "app.js"
+ ],
+ "类型": [
+  "app.js",
+  "index.html"
+ ],
+ "类型：可流式传输的 HTTP（streamableHttp）\nURL：": [
+  "app.js"
+ ],
+ "粘贴证书</button></div>": [
+  "app.js"
+ ],
+ "精度约 {0} m": [
+  "app.js"
+ ],
+ "系统": [
+  "index.html"
+ ],
+ "紧急": [
+  "aprs.js"
+ ],
+ "紧急（Emergency）": [
+  "aprs.js"
+ ],
+ "红": [
+  "app.js"
+ ],
+ "红十字": [
+  "aprs.js"
+ ],
+ "红点": [
+  "aprs.js"
+ ],
+ "约 <b>": [
+  "app.js"
+ ],
+ "约 {0} K": [
+  "app.js"
+ ],
+ "约 {0} W": [
+  "app.js"
+ ],
+ "约 {0} W 进入天线（不计馈线损耗）": [
+  "app.js"
+ ],
+ "约 {0} × {1} km": [
+  "app.js"
+ ],
+ "约 {0} 个字符": [
+  "app.js"
+ ],
+ "约翰斯顿岛": [
+  "famous.js"
+ ],
+ "纬度": [
+  "app.js"
+ ],
+ "纳弗沙岛": [
+  "famous.js"
+ ],
+ "纳弗沙岛是加勒比海上的美国无人岛，进入需要特别许可。": [
+  "famous.js"
+ ],
+ "纳弗沙岛远征 2015": [
+  "famous.js"
+ ],
+ "线性 ": [
+  "app.js"
+ ],
+ "线性转发{0}": [
+  "app.js"
+ ],
+ "经 UDP 发来": [
+  "aprs.js"
+ ],
+ "经互联网（APRS-IS）发出": [
+  "aprs.js"
+ ],
+ "经反向代理、用域名或从外网初始化时需要。在服务器日志里（docker compose logs），也保存在数据目录的 setup-code.txt。": [
+  "index.html"
+ ],
+ "经度": [
+  "app.js"
+ ],
+ "经此中继转发": [
+  "aprs.js"
+ ],
+ "经管理员": [
+  "app.js"
+ ],
+ "经纬度与网格互转，距离和天线方位": [
+  "app.js"
+ ],
+ "结束": [
+  "app.js"
+ ],
+ "结束日期": [
+  "index.html"
+ ],
+ "结束时间": [
+  "app.js"
+ ],
+ "结束时间格式不正确": [
+  "app.js"
+ ],
+ "结束比赛？": [
+  "app.js"
+ ],
+ "结束点名？": [
+  "app.js"
+ ],
+ "统计": [
+  "index.html"
+ ],
+ "绿": [
+  "app.js"
+ ],
+ "编号": [
+  "app.js"
+ ],
+ "编辑": [
+  "app.js"
+ ],
+ "编辑守听": [
+  "app.js"
+ ],
+ "编辑通联": [
+  "app.js",
+  "index.html"
+ ],
+ "缩短系数": [
+  "app.js"
+ ],
+ "缺少{0}": [
+  "app.js"
+ ],
+ "网关（I = iGate，R = 只收，T = 单向）": [
+  "aprs.js"
+ ],
+ "网格": [
+  "app.js",
+  "index.html"
+ ],
+ "网格 {0}": [
+  "app.js"
+ ],
+ "网格方块": [
+  "aprs.js"
+ ],
+ "网格方块（2×2）": [
+  "aprs.js"
+ ],
+ "网格格式不正确，例如 OL72 或 OL72bm": [
+  "app.js"
+ ],
+ "网格计算": [
+  "app.js"
+ ],
+ "网站证书": [
+  "app.js"
+ ],
+ "网络": [
+  "app.js",
+  "index.html"
+ ],
+ "网络{0}": [
+  "app.js"
+ ],
+ "网页 HTTPS": [
+  "index.html"
+ ],
+ "网页需要登录才能使用；登录保持 90 天，每次使用自动续期": [
+  "index.html"
+ ],
+ "网页需要登录才能使用；登录保持 {0} 天，每次使用自动续期": [
+  "app.js"
+ ],
+ "美国 加利福尼亚": [
+  "calc.js"
+ ],
+ "美国 夏威夷": [
+  "calc.js"
+ ],
+ "美国康涅狄格州纽因顿，1938 年落成，定时播发 CW 练习和公告。": [
+  "famous.js"
+ ],
+ "老朋友（对男性业余家的称呼）": [
+  "app.js"
+ ],
+ "联动": [
+  "index.html"
+ ],
+ "联动方式": [
+  "index.html"
+ ],
+ "联合国": [
+  "famous.js"
+ ],
+ "联合国总部电台": [
+  "famous.js"
+ ],
+ "联合国总部（纽约）": [
+  "calc.js"
+ ],
+ "能力": [
+  "app.js"
+ ],
+ "能听到最低哪一档就是很好的传播参考。</p>": [
+  "app.js"
+ ],
+ "自 {0}": [
+  "app.js"
+ ],
+ "自动": [
+  "app.js"
+ ],
+ "自动测量": [
+  "app.js"
+ ],
+ "自动记录失败：{0}": [
+  "app.js"
+ ],
+ "自动记录：与 WSJT-X 相同的 UDP 协议": [
+  "app.js"
+ ],
+ "自动记录：接收其 UDP 广播的通联记录": [
+  "app.js"
+ ],
+ "自动识别": [
+  "app.js"
+ ],
+ "自动识别可能有误": [
+  "app.js"
+ ],
+ "自动键速度": [
+  "app.js"
+ ],
+ "自动（按报头切换）": [
+  "app.js"
+ ],
+ "自定义": [
+  "app.js"
+ ],
+ "自定义格式": [
+  "aprs.js"
+ ],
+ "自定义消息 C{0}": [
+  "aprs.js"
+ ],
+ "自己的回波": [
+  "app.js"
+ ],
+ "自检发现问题：{0}": [
+  "app.js"
+ ],
+ "自检：": [
+  "app.js"
+ ],
+ "自由发报": [
+  "app.js"
+ ],
+ "自由空间损耗": [
+  "app.js"
+ ],
+ "自行车": [
+  "aprs.js"
+ ],
+ "自行部署的业余无线电通联日志": [
+  "index.html"
+ ],
+ "至": [
+  "index.html"
+ ],
+ "至少 8 位": [
+  "index.html"
+ ],
+ "至少需要主表（-0）和备用表（-1）两个文件": [
+  "app.js"
+ ],
+ "致以良好祝愿（通联结束常用）": [
+  "app.js"
+ ],
+ "致所有业余电台的通告": [
+  "app.js"
+ ],
+ "航向": [
+  "app.js"
+ ],
+ "航天飞机": [
+  "aprs.js"
+ ],
+ "航标": [
+  "aprs.js"
+ ],
+ "航点 / 目的地": [
+  "aprs.js"
+ ],
+ "船、房车、第二台车": [
+  "app.js"
+ ],
+ "船（叠加）": [
+  "aprs.js"
+ ],
+ "船（机动）": [
+  "aprs.js"
+ ],
+ "良好": [
+  "app.js"
+ ],
+ "色\" title=\"": [
+  "app.js"
+ ],
+ "色盲友好": [
+  "index.html"
+ ],
+ "色盲友好：“好 / 正常”用蓝色，“注意”用琥珀色，“错误 / 危险”用品红色，红色盲、绿色盲、蓝黄色盲都能分清；只靠颜色区分的地方（图表、电平表、对照结果等）另加花纹或符号。如果已经在手机或电脑的系统设置里打开了色盲用的“颜色滤镜 / 色彩校正”，这里保持“标准”即可，两个一起开颜色会被调两次。": [
+  "index.html"
+ ],
+ "色觉": [
+  "index.html"
+ ],
+ "节奏很好：点划比、间隔都接近标准，可以试着提速。": [
+  "cwkey.js"
+ ],
+ "节点": [
+  "aprs.js"
+ ],
+ "节点 / 房间": [
+  "app.js"
+ ],
+ "范围": [
+  "app.js"
+ ],
+ "药店": [
+  "aprs.js"
+ ],
+ "获取）。</p>": [
+  "app.js"
+ ],
+ "营地 / 便携操作": [
+  "aprs.js"
+ ],
+ "葡萄牙 马德拉": [
+  "calc.js"
+ ],
+ "行人": [
+  "aprs.js"
+ ],
+ "行速 {0} 行/分（rpm）· IOC {1}{2}": [
+  "app.js"
+ ],
+ "行速（旋转速度）": [
+  "app.js"
+ ],
+ "补上": [
+  "app.js"
+ ],
+ "补上我方网格": [
+  "app.js"
+ ],
+ "补我方网格": [
+  "index.html"
+ ],
+ "裸导线": [
+  "app.js"
+ ],
+ "西": [
+  "calc.js"
+ ],
+ "西偏北": [
+  "calc.js"
+ ],
+ "西偏南": [
+  "calc.js"
+ ],
+ "西北": [
+  "calc.js"
+ ],
+ "西南": [
+  "calc.js"
+ ],
+ "西经 ": [
+  "app.js"
+ ],
+ "要修改的项目": [
+  "index.html"
+ ],
+ "要我停止发射吗？": [
+  "app.js"
+ ],
+ "要我发快一点吗？": [
+  "app.js"
+ ],
+ "要我发慢一点吗？": [
+  "app.js"
+ ],
+ "要我增加发射功率吗？": [
+  "app.js"
+ ],
+ "要我改到别的频率吗？": [
+  "app.js"
+ ],
+ "要我降低发射功率吗？": [
+  "app.js"
+ ],
+ "要求 iGate 不要转发到互联网": [
+  "aprs.js"
+ ],
+ "覆盖范围、管理员等": [
+  "app.js"
+ ],
+ "见官网条款": [
+  "app.js"
+ ],
+ "视距": [
+  "app.js"
+ ],
+ "解析 APRS 数据包": [
+  "app.js"
+ ],
+ "解码 NOAA APT 录音": [
+  "app.js"
+ ],
+ "解码器按公开的模式规范、WMO 气象传真标准与 NOAA APT 格式说明自行实现": [
+  "app.js"
+ ],
+ "解码完成": [
+  "app.js"
+ ],
+ "解码结束": [
+  "app.js"
+ ],
+ "警察": [
+  "aprs.js"
+ ],
+ "警察局": [
+  "aprs.js"
+ ],
+ "计算": [
+  "app.js"
+ ],
+ "计算与检查": [
+  "app.js"
+ ],
+ "让 Claude、Cursor、Codex 等 AI 助手通过 MCP 查询或记录你的日志": [
+  "index.html"
+ ],
+ "记一条 SSTV 通联": [
+  "app.js"
+ ],
+ "记下本页地址": [
+  "index.html"
+ ],
+ "记录": [
+  "app.js",
+  "index.html"
+ ],
+ "记录 JSON": [
+  "index.html"
+ ],
+ "记录与主控的这次通联；呼号已按主控填好。通过中继点名时，上面的方式选“中继”并选好中继台。": [
+  "app.js"
+ ],
+ "记录中继通联时一键填入频率与亚音": [
+  "index.html"
+ ],
+ "记录守听": [
+  "app.js"
+ ],
+ "记录时自动检查": [
+  "index.html"
+ ],
+ "记录时间以这台设备为准，不受影响；但自动备份、WSJT-X 自动记录、图片时间等以服务器时间为准。请让服务器联网同步时间（没有电池时钟的设备如树莓派，断网开机后常会这样），或在服务器上运行 <code>sudo date -s \"": [
+  "app.js"
+ ],
+ "记录通联": [
+  "app.js",
+  "index.html"
+ ],
+ "记录里没有我方网格时，用本台常用地址的网格补上（用于计算距离）": [
+  "index.html"
+ ],
+ "记录（需要读写密钥）": [
+  "app.js"
+ ],
+ "设为": [
+  "index.html"
+ ],
+ "设为主执照": [
+  "app.js"
+ ],
+ "设为固定台地址": [
+  "app.js"
+ ],
+ "设台地点": [
+  "app.js"
+ ],
+ "设在北京宣武青少年科技馆，后来还帮助其他学校建台，培养了不少学生火腿。": [
+  "famous.js"
+ ],
+ "设在瑞士日内瓦 ITU 总部，由国际业余无线电俱乐部（IARC）运营；DXCC 算作单独实体。": [
+  "famous.js"
+ ],
+ "设在纽约联合国总部，1978 年获批，2010 年大楼翻修时拆除，之后恢复上线；DXCC 算作单独实体。": [
+  "famous.js"
+ ],
+ "设备": [
+  "app.js",
+  "index.html"
+ ],
+ "设备与台站": [
+  "app.js"
+ ],
+ "设备处理不过来：已关闭回声消除": [
+  "app.js"
+ ],
+ "设备处理不过来：已简化解调，画质会差一点": [
+  "app.js"
+ ],
+ "设置": [
+  "index.html"
+ ],
+ "设置分类": [
+  "index.html"
+ ],
+ "设置区域 {0}": [
+  "app.js"
+ ],
+ "设置区域（移动 / 便携）": [
+  "app.js"
+ ],
+ "设置向导": [
+  "index.html"
+ ],
+ "设置完成，开始记录吧": [
+  "app.js"
+ ],
+ "证书已更换{0}": [
+  "app.js"
+ ],
+ "证书已生成{0}": [
+  "app.js"
+ ],
+ "词间隔 {0} ms": [
+  "app.js"
+ ],
+ "试试调整或重置筛选条件。": [
+  "app.js"
+ ],
+ "话音": [
+  "app.js"
+ ],
+ "语言与地区": [
+  "index.html"
+ ],
+ "语言与运行环境": [
+  "app.js"
+ ],
+ "语音": [
+  "famous.js"
+ ],
+ "请": [
+  "app.js"
+ ],
+ "请停止发射 / 我要关机了": [
+  "app.js"
+ ],
+ "请先填写中继名称和接收频率": [
+  "app.js"
+ ],
+ "请先确认合规提示": [
+  "app.js"
+ ],
+ "请发快一点": [
+  "app.js"
+ ],
+ "请发慢一点": [
+  "app.js"
+ ],
+ "请发（邀请任何电台回答）": [
+  "app.js"
+ ],
+ "请填写中继频率": [
+  "app.js"
+ ],
+ "请填写日期": [
+  "app.js"
+ ],
+ "请填写有效的呼号": [
+  "app.js"
+ ],
+ "请填写有效的经纬度，或网格（如 OM89ev）": [
+  "app.js"
+ ],
+ "请增加发射功率": [
+  "app.js"
+ ],
+ "请寄 QSL 卡": [
+  "app.js"
+ ],
+ "请开启 JavaScript": [
+  "index.html"
+ ],
+ "请指定的电台发，其他电台勿插入": [
+  "app.js"
+ ],
+ "请换一个浏览器打开": [
+  "index.html"
+ ],
+ "请改到……频率": [
+  "app.js"
+ ],
+ "请求失败（{0}）": [
+  "app.js"
+ ],
+ "请稍等，我会在……再呼叫你": [
+  "app.js"
+ ],
+ "请输入对方呼号": [
+  "app.js"
+ ],
+ "请输入有效数值（驻波比 ≥ 1）。": [
+  "app.js"
+ ],
+ "请选择图片文件": [
+  "app.js"
+ ],
+ "请降低发射功率；也指小功率（CW ≤ 5 W）": [
+  "app.js"
+ ],
+ "读写": [
+  "app.js"
+ ],
+ "读写 · 会删除": [
+  "app.js"
+ ],
+ "读取中…": [
+  "app.js"
+ ],
+ "读取失败": [
+  "app.js"
+ ],
+ "谁在呼叫我？": [
+  "app.js"
+ ],
+ "调幅": [
+  "app.js"
+ ],
+ "调频": [
+  "app.js"
+ ],
+ "谐振偏低（天线偏长），": [
+  "app.js"
+ ],
+ "谐振偏高（天线偏短），": [
+  "app.js"
+ ],
+ "谢谢": [
+  "app.js"
+ ],
+ "贝克和豪兰岛": [
+  "famous.js"
+ ],
+ "账号与安全": [
+  "index.html"
+ ],
+ "货车": [
+  "app.js"
+ ],
+ "赫德岛": [
+  "famous.js"
+ ],
+ "起始日期": [
+  "index.html"
+ ],
+ "超出 ": [
+  "app.js"
+ ],
+ "超出功率上限": [
+  "index.html"
+ ],
+ "超出未成年人的功率上限（应不大于 25W）": [
+  "app.js"
+ ],
+ "超出视距，需要中继、反射或其他传播方式": [
+  "app.js"
+ ],
+ "超短波{0}": [
+  "app.js"
+ ],
+ "越野车": [
+  "aprs.js"
+ ],
+ "距离": [
+  "app.js"
+ ],
+ "跟着发：Koch 字符组": [
+  "app.js"
+ ],
+ "跟着发：Q 简语与缩语": [
+  "app.js"
+ ],
+ "跟着发：一段通联": [
+  "app.js"
+ ],
+ "跟着发：呼号": [
+  "app.js"
+ ],
+ "跟着发：字母组": [
+  "app.js"
+ ],
+ "跟着发：我的易错字": [
+  "app.js"
+ ],
+ "跟着发：数字组": [
+  "app.js"
+ ],
+ "跟随浏览器": [
+  "app.js"
+ ],
+ "跟随系统": [
+  "index.html"
+ ],
+ "跨赤道": [
+  "app.js"
+ ],
+ "路径与来源": [
+  "app.js"
+ ],
+ "路径损耗": [
+  "app.js"
+ ],
+ "跳到主要内容": [
+  "index.html"
+ ],
+ "跳过这一步": [
+  "app.js"
+ ],
+ "跳过重复记录（同呼号、同分钟、同波段与模式）": [
+  "index.html"
+ ],
+ "车载": [
+  "app.js"
+ ],
+ "车载台": [
+  "app.js"
+ ],
+ "转发器时断时续（约开 2 秒停 5 秒）；CW 信标 145.910": [
+  "famous.js"
+ ],
+ "轮椅（无障碍）": [
+  "aprs.js"
+ ],
+ "软件标识 {0}": [
+  "aprs.js"
+ ],
+ "软件问题导致随机重启，转发器不稳定": [
+  "famous.js"
+ ],
+ "较低一方仰角": [
+  "app.js"
+ ],
+ "较大": [
+  "index.html"
+ ],
+ "较差": [
+  "app.js"
+ ],
+ "较高": [
+  "app.js"
+ ],
+ "辐射体": [
+  "app.js"
+ ],
+ "辐射体 {0}": [
+  "app.js"
+ ],
+ "输入中继呼号时自动匹配频率与亚音": [
+  "index.html"
+ ],
+ "输入呼号后，这里会显示该电台的历史通联。": [
+  "index.html"
+ ],
+ "输入呼号时自动查询": [
+  "app.js"
+ ],
+ "输入密码以继续。": [
+  "app.js",
+  "index.html"
+ ],
+ "输入对方网格，或已联络过、填写过网格的呼号。": [
+  "app.js"
+ ],
+ "输入音量过大（削波），把电台或电脑的音量调小一点，电平条停在中间偏右最好": [
+  "app.js"
+ ],
+ "运动与电台": [
+  "app.js"
+ ],
+ "运行 <code>claude mcp list</code> 可以看到 qso-log 已连接。": [
+  "app.js"
+ ],
+ "运行环境": [
+  "app.js"
+ ],
+ "运行解码器回归测试与浏览器测试": [
+  "app.js"
+ ],
+ "近 12 个月": [
+  "index.html"
+ ],
+ "近两年": [
+  "app.js"
+ ],
+ "近地点差": [
+  "app.js"
+ ],
+ "返回中（Returning）": [
+  "aprs.js"
+ ],
+ "还剩 {0} 天": [
+  "app.js"
+ ],
+ "还没听到": [
+  "app.js"
+ ],
+ "还没有": [
+  "app.js"
+ ],
+ "还没有可以在地图上显示的通联。填写对方网格后位置最准确。": [
+  "app.js"
+ ],
+ "还没有记录": [
+  "app.js"
+ ],
+ "还没有设置固定台网格（设置 → 常用地址）": [
+  "app.js"
+ ],
+ "还没用过": [
+  "app.js"
+ ],
+ "这一段像是中文拼音报文（没收到 CH 报头）": [
+  "app.js"
+ ],
+ "这一段像是四位中文电码": [
+  "app.js"
+ ],
+ "这一段像是日文和文（没收到 DO）": [
+  "app.js"
+ ],
+ "这个台只发不收，只能记为守听": [
+  "app.js"
+ ],
+ "这个地址不能使用通行密钥（需要 HTTPS 和主机名）": [
+  "app.js"
+ ],
+ "这个地址已添加 {0} 把通行密钥": [
+  "app.js"
+ ],
+ "这个日期不在已知活动期内，可能是盗用呼号，建议核实后再记": [
+  "famous.js"
+ ],
+ "这个浏览器不支持 MIDI（可以用 Chrome 或 Edge）": [
+  "app.js"
+ ],
+ "这个浏览器不支持定位": [
+  "app.js"
+ ],
+ "这个浏览器不支持朗读": [
+  "app.js"
+ ],
+ "这个浏览器不支持通行密钥。": [
+  "app.js"
+ ],
+ "这个浏览器不支持页面缩放，“字号”设置不起作用；可以用浏览器自带的缩放（电脑上按 Ctrl 和加号，手机上双指放大）。": [
+  "index.html"
+ ],
+ "这个浏览器不能播放音频": [
+  "app.js"
+ ],
+ "这个浏览器关掉了 JavaScript（脚本）。请在浏览器设置里开启，或者把本站加入允许运行脚本的名单，然后刷新本页。用了屏蔽脚本的插件的话，也请对本站放行。": [
+  "index.html"
+ ],
+ "这个浏览器太旧，打不开 QSO Log": [
+  "index.html"
+ ],
+ "这个浏览器（旧版 Edge）不支持用通行密钥登录，请输入密码登录，或换用新版 Edge": [
+  "app.js"
+ ],
+ "这台设备已经添加过通行密钥了": [
+  "app.js"
+ ],
+ "这台设备没有提供温度与供电信息": [
+  "app.js"
+ ],
+ "这是……（呼号前）": [
+  "app.js"
+ ],
+ "这里": [
+  "app.js"
+ ],
+ "这里的 6 位字符编码了纬度和 Mic-E 消息，不是收件人": [
+  "app.js"
+ ],
+ "这题对 ": [
+  "app.js"
+ ],
+ "远征": [
+  "famous.js"
+ ],
+ "远距离通联 / 远方电台": [
+  "app.js"
+ ],
+ "连不上服务器，进入离线记录模式": [
+  "app.js"
+ ],
+ "连接成功：{0} MHz {1}": [
+  "app.js"
+ ],
+ "迪西岛": [
+  "famous.js"
+ ],
+ "退出所有设备": [
+  "index.html"
+ ],
+ "退出所有设备？": [
+  "app.js"
+ ],
+ "退出登录": [
+  "index.html"
+ ],
+ "适应": [
+  "app.js"
+ ],
+ "适用于大多数支持 mcpServers 配置的客户端。有的客户端把 type 写作 <code>streamableHttp</code> 或 <code>streamable-http</code>。": [
+  "app.js"
+ ],
+ "选择 APT 录音</button><span class=\"hint-text\">建议 11025 Hz 以上采样率的 WAV；一次过境约 10–15 分钟</span><input type=\"file\" accept=\"audio/*,.wav,.mp3,.flac,.ogg\" hidden data-file></div>": [
+  "app.js"
+ ],
+ "选择 CSV 文件<input type=\"file\" accept=\".csv,text/csv\" id=\"repdir-file\" hidden></label>": [
+  "app.js"
+ ],
+ "选择全部 {0} 条筛选结果": [
+  "app.js"
+ ],
+ "选择全部筛选结果": [
+  "index.html"
+ ],
+ "选择后填入下面的位置": [
+  "app.js"
+ ],
+ "选择图片": [
+  "app.js"
+ ],
+ "选择图片<input type=\"file\" accept=\"image/*\" hidden data-pick></label>": [
+  "app.js"
+ ],
+ "选择图集文件<input type=\"file\" accept=\"image/png\" multiple hidden data-sprite-file></label>": [
+  "app.js"
+ ],
+ "选择常用中继…": [
+  "app.js"
+ ],
+ "选择录音文件</button><span class=\"hint-text\">WAV、MP3、M4A、OGG 都可以</span><input type=\"file\" accept=\"audio/*,.wav,.mp3,.m4a,.ogg,.flac\" hidden data-file></div></div>": [
+  "app.js"
+ ],
+ "选择录音文件</button><span class=\"hint-text\">WAV、MP3、M4A、OGG 都可以；一个文件里有多幅图会依次解出</span><input type=\"file\" accept=\"audio/*,.wav,.mp3,.m4a,.ogg,.flac\" hidden data-file></div>": [
+  "app.js"
+ ],
+ "选择录音文件</button><span class=\"hint-text\">一幅图约 10–20 分钟；录音没有从开始信号录起时，打开“不等开始信号”</span><input type=\"file\" accept=\"audio/*,.wav,.mp3,.m4a,.ogg,.flac\" hidden data-file></div>": [
+  "app.js"
+ ],
+ "途中（En Route）": [
+  "aprs.js"
+ ],
+ "通带中点": [
+  "app.js"
+ ],
+ "通用 JSON": [
+  "app.js"
+ ],
+ "通用 JSON（mcpServers）": [
+  "app.js"
+ ],
+ "通用中继（已用完）": [
+  "aprs.js"
+ ],
+ "通用中继：最多 {0} 跳，还剩 {1} 跳": [
+  "aprs.js"
+ ],
+ "通用（未注明软件）": [
+  "aprs.js"
+ ],
+ "通联": [
+  "app.js"
+ ],
+ "通联 + 守听": [
+  "index.html"
+ ],
+ "通联 {0} 条{1}": [
+  "app.js"
+ ],
+ "通联地图": [
+  "index.html"
+ ],
+ "通联方式": [
+  "app.js",
+  "index.html"
+ ],
+ "通联日志": [
+  "app.js",
+  "index.html"
+ ],
+ "通联结束": [
+  "app.js"
+ ],
+ "通联记录、设置和图片保存在部署 QSO Log 的服务器上（数据目录 data/）；断网时新记录会暂存在当前浏览器里，同步后删除。程序本身不收集、不上报使用数据，不含统计或广告代码。服务器只在你开启相应功能后访问外部网站：在线服务（HamQTH、eQSL、LoTW）和太阳指数（NOAA SWPC）；电台联动只连接你填写的地址。在线服务的账号密码保存在服务器的数据库里，数据库备份中也包含这些密码。数据的安全、访问控制与备份由部署者负责。": [
+  "app.js"
+ ],
+ "通行密钥": [
+  "index.html"
+ ],
+ "通过 MCP 删除的记录不能在网页里撤销，只能从每日自动备份恢复。": [
+  "app.js"
+ ],
+ "速度": [
+  "app.js"
+ ],
+ "速查": [
+  "app.js"
+ ],
+ "遥测": [
+  "app.js",
+  "aprs.js"
+ ],
+ "遥测单位": [
+  "aprs.js"
+ ],
+ "遥测开关量定义": [
+  "aprs.js"
+ ],
+ "遥测换算公式": [
+  "aprs.js"
+ ],
+ "遥测格式不对：应为 T#序号,模拟1,…,模拟5,8 位开关量": [
+  "aprs.js"
+ ],
+ "遥测通道名称": [
+  "aprs.js"
+ ],
+ "避难所": [
+  "aprs.js"
+ ],
+ "避难所（叠加）": [
+  "aprs.js"
+ ],
+ "邮局": [
+  "aprs.js"
+ ],
+ "部分内容据爱好者回忆，尚无公开档案佐证</p>": [
+  "app.js"
+ ],
+ "部分国家开放，国内请以规定为准": [
+  "app.js"
+ ],
+ "部分小工具的选题参考了 xiaoshen17 的 HAM 计算器页面，只借鉴思路，没有使用其代码。": [
+  "app.js"
+ ],
+ "酒店": [
+  "aprs.js"
+ ],
+ "里程碑 / 数值标牌": [
+  "aprs.js"
+ ],
+ "重复</span>": [
+  "app.js"
+ ],
+ "重复跳过": [
+  "app.js"
+ ],
+ "重大会议期间也用 4U1WRC 等特别呼号。QSL 只由 IARC 签发。": [
+  "famous.js"
+ ],
+ "重新签发证书": [
+  "app.js"
+ ],
+ "重新识别": [
+  "app.js"
+ ],
+ "重新识别已有记录": [
+  "index.html"
+ ],
+ "重新识别已有记录？": [
+  "app.js"
+ ],
+ "重置": [
+  "index.html"
+ ],
+ "野外": [
+  "app.js"
+ ],
+ "野外 / 临时": [
+  "app.js"
+ ],
+ "铝管": [
+  "app.js"
+ ],
+ "银纬 {0}°": [
+  "app.js"
+ ],
+ "银行 / ATM": [
+  "aprs.js"
+ ],
+ "链路余量": [
+  "app.js"
+ ],
+ "链路预算": [
+  "app.js"
+ ],
+ "键盘 / USB 电键：<b>": [
+  "app.js"
+ ],
+ "键盘通信数字": [
+  "app.js"
+ ],
+ "长度": [
+  "app.js"
+ ],
+ "长期少有电台活动，通联机会难得。": [
+  "app.js"
+ ],
+ "长期担任台长兼教练的是童效勇。": [
+  "famous.js"
+ ],
+ "长波 / 中波": [
+  "app.js"
+ ],
+ "长波授时发射机": [
+  "app.js"
+ ],
+ "长程方位": [
+  "app.js"
+ ],
+ "闪电": [
+  "aprs.js"
+ ],
+ "闭合": [
+  "app.js"
+ ],
+ "阵雨": [
+  "aprs.js"
+ ],
+ "阵雪": [
+  "aprs.js"
+ ],
+ "阵风": [
+  "app.js"
+ ],
+ "阿索斯山": [
+  "famous.js"
+ ],
+ "阿维斯岛": [
+  "famous.js"
+ ],
+ "附注": [
+  "app.js"
+ ],
+ "附近还有 {0} Hz 的信号，点瀑布图上的信号可以只解那一路": [
+  "app.js"
+ ],
+ "除“太阳与传播”外都在本地计算，不需要联网": [
+  "index.html"
+ ],
+ "隐藏密码": [
+  "app.js"
+ ],
+ "障碍 / 事故": [
+  "aprs.js"
+ ],
+ "雨": [
+  "aprs.js"
+ ],
+ "雨散射": [
+  "app.js"
+ ],
+ "雨量": [
+  "app.js"
+ ],
+ "雪": [
+  "aprs.js"
+ ],
+ "雪地摩托": [
+  "aprs.js"
+ ],
+ "零点以来 {0} mm": [
+  "app.js"
+ ],
+ "雷暴": [
+  "aprs.js"
+ ],
+ "雾": [
+  "aprs.js"
+ ],
+ "需要支持 Streamable HTTP 的较新版本 Codex。": [
+  "app.js"
+ ],
+ "需要注意": [
+  "app.js"
+ ],
+ "需要用 HTTPS 打开本页才能使用麦克风": [
+  "app.js"
+ ],
+ "霾": [
+  "aprs.js"
+ ],
+ "青": [
+  "app.js"
+ ],
+ "非压缩": [
+  "app.js"
+ ],
+ "非常": [
+  "app.js"
+ ],
+ "非洲": [
+  "app.js"
+ ],
+ "面包车": [
+  "aprs.js"
+ ],
+ "面包车（叠加）": [
+  "aprs.js"
+ ],
+ "顶角约 90°–120°，两端离地 ≥ 2 m": [
+  "app.js"
+ ],
+ "颁发日期": [
+  "app.js"
+ ],
+ "频差": [
+  "app.js"
+ ],
+ "频率": [
+  "app.js",
+  "index.html"
+ ],
+ "频率范围、各类证书可用功率、FT8 频率": [
+  "app.js"
+ ],
+ "频率需为数字（MHz）": [
+  "app.js"
+ ],
+ "频率，请按多普勒实际收发修改；用其他模式也可以照记。卫星状态变化快，以 AMSAT 状态页为准（": [
+  "app.js"
+ ],
+ "风": [
+  "app.js"
+ ],
+ "风 {0}{1}": [
+  "app.js"
+ ],
+ "飞机（叠加）": [
+  "aprs.js"
+ ],
+ "餐厅": [
+  "aprs.js"
+ ],
+ "馈线损耗": [
+  "app.js"
+ ],
+ "首次": [
+  "app.js"
+ ],
+ "首次使用，请设置登录密码。之后在任何设备上都用它登录。": [
+  "app.js"
+ ],
+ "首次参加 CQ WW SSB，带队的是解放前从事过上海地下电台工作的谢棣华老先生": [
+  "famous.js"
+ ],
+ "首次参加 CQ WW 比赛": [
+  "famous.js"
+ ],
+ "首次守听": [
+  "app.js"
+ ],
+ "首次设置码": [
+  "index.html"
+ ],
+ "首次通联": [
+  "app.js"
+ ],
+ "马匹": [
+  "aprs.js"
+ ],
+ "驻波": [
+  "app.js"
+ ],
+ "驻波、回波损耗、dBm、馈线损耗、S 表": [
+  "app.js"
+ ],
+ "驻波与功率": [
+  "app.js"
+ ],
+ "驻波比": [
+  "app.js"
+ ],
+ "驻波比 SWR": [
+  "app.js"
+ ],
+ "驻波额外损耗": [
+  "app.js"
+ ],
+ "麦夸里岛": [
+  "famous.js"
+ ],
+ "黄": [
+  "app.js"
+ ],
+ "黄岩岛": [
+  "famous.js"
+ ],
+ "黄岩岛是中国领土，位于南海中沙群岛。DXCC 把它单列为一个实体，只是奖状统计的地理规则。": [
+  "famous.js"
+ ],
+ "黑": [
+  "app.js"
+ ],
+ "默认取自当前台站配置，可逐项修改": [
+  "app.js"
+ ],
+ "默认操作员": [
+  "app.js"
+ ],
+ "龙卷风": [
+  "aprs.js"
+ ],
+ "（TNC 保留）": [
+  "aprs.js"
+ ],
+ "（{0} 以来）": [
+  "app.js"
+ ],
+ "（主执照）": [
+  "app.js"
+ ],
+ "（保留）": [
+  "aprs.js"
+ ],
+ "（全部）": [
+  "app.js"
+ ],
+ "（叠加字符 {0}）": [
+  "app.js"
+ ],
+ "（另有 {0} 项提醒，见设置 → 执照与中继）": [
+  "app.js"
+ ],
+ "（固定台）": [
+  "app.js"
+ ],
+ "（实习）": [
+  "app.js"
+ ],
+ "（当前主执照：{0}{1}{2}）": [
+  "app.js"
+ ],
+ "（当地时间）": [
+  "aprs.js"
+ ],
+ "（总共 {0}）": [
+  "app.js"
+ ],
+ "（无名称）": [
+  "app.js"
+ ],
+ "（旧版证书）": [
+  "app.js"
+ ],
+ "（未定义）": [
+  "aprs.js"
+ ],
+ "（长模式需要几秒钟）": [
+  "app.js"
+ ],
+ "）<span class=\"muted\">（相对我的网格 ": [
+  "app.js"
+ ],
+ "），可识别全部 DXCC 实体、CQ / ITU 分区和大洲，包括特殊呼号例外。数据每隔几个月会更新：到 country-files.com 下载新的 cty.dat 后在这里上传即可覆盖内置数据。中国呼号的省份按分区号与后缀首字母推断；带 /数字 的异地操作只提示所在分区。": [
+  "app.js"
+ ],
+ "），涉及 ": [
+  "app.js"
+ ],
+ "，位置模糊 {0} 位": [
+  "app.js"
+ ],
+ "，位置模糊 {0} 位（只精确到约 {1}）": [
+  "app.js"
+ ],
+ "，共 ": [
+  "app.js"
+ ],
+ "，再打开网页重新设置（通行密钥也会一并清空，通联记录不受影响）。": [
+  "index.html"
+ ],
+ "，可以升一级了": [
+  "app.js"
+ ],
+ "，带时间戳": [
+  "app.js"
+ ],
+ "，把": [
+  "index.html"
+ ],
+ "，报到 ": [
+  "app.js"
+ ],
+ "，按上下文改过，原读法 {0}": [
+  "cwlang.js"
+ ],
+ "，改到约 ": [
+  "app.js"
+ ],
+ "，方式选“中继”。": [
+  "app.js"
+ ],
+ "，更新于 ": [
+  "app.js"
+ ],
+ "，有效期至 {0}": [
+  "app.js"
+ ],
+ "，未匹配 ": [
+  "app.js"
+ ],
+ "，约 ": [
+  "app.js"
+ ],
+ "，解码正确</span>": [
+  "app.js"
+ ],
+ "，黑白": [
+  "app.js"
+ ],
+ "：{0} 次{1}": [
+  "app.js"
+ ],
+ "：下载 <strong>": [
+  "app.js"
+ ],
+ "：未通联": [
+  "app.js"
+ ],
+ "；不用 Docker 时填": [
+  "index.html"
+ ],
+ "；其中 <strong>": [
+  "app.js"
+ ],
+ "；经 cn-repeater-index（MIT）整理，本程序统一了频率、亚音与模式写法。</p></div></div>": [
+  "app.js"
+ ],
+ "；运行在另一台电脑上时填那台电脑的 IP。启动方法见 README“电台联动”一节。": [
+  "index.html"
+ ]
+}

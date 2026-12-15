@@ -38,6 +38,21 @@
   --safe-t: env(safe-area-inset-top, 0px);
   color-scheme: light;
 }
+/* 界面语言对应的字体：繁体（中国台湾 / 中国香港）、日文用各自地区的字体，同一个字码会按当地字形显示；打印同样适用 */
+:root[data-locale="zh-Hant-TW"] {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei",
+          "Noto Sans CJK TC", "Noto Sans TC", "Source Han Sans TC", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+:root[data-locale="zh-Hant-HK"] {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang HK", "Microsoft JhengHei UI", "Microsoft JhengHei",
+          "Noto Sans CJK HK", "Noto Sans HK", "Source Han Sans HC", "PingFang TC", "Noto Sans CJK TC", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+:root[data-locale="ja"] {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic",
+          "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans JP", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+:root[data-locale="ja"] body { line-break: strict; }
+:root[data-locale="en"] body, :root[data-locale="en-GB"] body { hyphens: manual; }
 
 :root[data-theme="dark"] {
   --bg: #0d0e10;

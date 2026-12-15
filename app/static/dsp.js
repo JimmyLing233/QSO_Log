@@ -2,6 +2,8 @@
  * 纯 JavaScript，在浏览器本地运行；不依赖任何外部库。 */
 (function (root) {
   'use strict';
+  // 界面文字：_('简体原文', { 占位符 })，见 i18n.js
+  var _ = function (s, v) { var I = root.QSOI18n; return I ? I.t(s, v) : (v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s); };
 
   // ================================================================== 通用 DSP
   // 加窗 sinc 低通 FIR（Blackman 窗）
@@ -679,13 +681,13 @@
     }
     if (!best) { this.scanFrom = Math.max(this.scanFrom, end); return; }
     if (Math.abs(best.off) > 600) {
-      if (this.cb.onError && (this.lastErr || 0) < best.t - 5000 * ms) { this.lastErr = best.t; this.cb.onError('收到 SSTV 的 VIS 码，但频率偏了约 ' + Math.round(best.off) + ' Hz（超出 ±600 Hz），请把收信机调准后再试'); }
+      if (this.cb.onError && (this.lastErr || 0) < best.t - 5000 * ms) { this.lastErr = best.t; this.cb.onError(_('收到 SSTV 的 VIS 码，但频率偏了约 {0} Hz（超出 ±600 Hz），请把收信机调准后再试', [Math.round(best.off)])); }
       this.scanFrom = best.t + Math.round(best.len);
       return;
     }
     var m = this.forced || MODES[best.code];
     if (!m) {
-      if (this.cb.onError && (this.lastErr || 0) < best.t - 5000 * ms) { this.lastErr = best.t; this.cb.onError('收到未知的 VIS 码 ' + (best.code > 255 ? '0x' + best.code.toString(16).toUpperCase() : best.code) + '，可以手动选择模式'); }
+      if (this.cb.onError && (this.lastErr || 0) < best.t - 5000 * ms) { this.lastErr = best.t; this.cb.onError(_('收到未知的 VIS 码 {0}，可以手动选择模式', [best.code > 255 ? '0x' + best.code.toString(16).toUpperCase() : best.code])); }
       this.scanFrom = best.t + Math.round(best.len);
       return;
     }
@@ -897,7 +899,7 @@
     if (root.QSODSP_DEBUG) root.QSODSP_DEBUG('novis', best.m.name, best.hits, 'F', Math.round(off), 'sh', sh && Math.round(sh.low), sh && Math.round(sh.pulse), 'cur', this.off);
     var nvSkip = function (self) {
       // 等间隔的脉冲对上了某种模式，但频率偏得太多：硬解只会出错图，提示调准
-      if (self.cb.onError && (self.lastErr || 0) < best.t - 10000 * ms) { self.lastErr = best.t; self.cb.onError('像是 SSTV 信号（没收到 VIS），但频率偏了约 ' + Math.round(o2) + ' Hz，超出能可靠识别的范围（±600 Hz），请把收信机调准后再试'); }
+      if (self.cb.onError && (self.lastErr || 0) < best.t - 10000 * ms) { self.lastErr = best.t; self.cb.onError(_('像是 SSTV 信号（没收到 VIS），但频率偏了约 ') + Math.round(o2) + _(' Hz，超出能可靠识别的范围（±600 Hz），请把收信机调准后再试')); }
       self.nvPulses = []; self.nvFrom = Math.round(best.t + 8 * best.m.line * ms); self.nvRetune = 0;
     };
     if (Math.abs(o2) > 600) { nvSkip(this); return; }
@@ -2510,7 +2512,7 @@
     opts = opts || {};
     var m = MODES[vis];
     if (!m) throw new Error('不支持的 SSTV 模式');
-    if (!img || img.width !== m.w || img.height !== m.h) throw new Error('图像尺寸应为 ' + m.w + '×' + m.h);
+    if (!img || img.width !== m.w || img.height !== m.h) throw new Error(_('图像尺寸应为 {0}×{1}', [m.w, m.h]));
     var fs = opts.fs || 22050, amp = Math.max(0.05, Math.min(1, opts.level == null ? 0.7 : opts.level));
     var W = m.w, H = m.h, px = img.data, segs = [];   // [频率 Hz（0 为静音）, 时长 ms]
     var tone = function (f, ms) { if (ms > 0) segs.push([f, ms]); };

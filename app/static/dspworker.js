@@ -16,7 +16,7 @@ function sstvMsg(m) {
       },
       onDone: function (r) {
         var data = new Uint8ClampedArray(r.data), clean = r.rows >= 16 ? D.cleanImage(data, r.width, r.height, 1) : null;
-        var out = { vis: r.mode.vis, width: r.width, height: r.height, rows: r.rows, data: data, reason: r.reason, noVis: r.noVis, missingTop: r.missingTop, slant: r.slant, offset: r.offset,
+        var out = { vis: r.mode.vis, width: r.width, height: r.height, rows: r.rows, data: data, reason: r.reason, noVis: r.noVis, missingTop: r.missingTop, slant: r.slant, offset: r.offset, stacked: r.stacked || 0,
           clean: clean ? new Uint8ClampedArray(clean.buffer) : null };
         self.postMessage({ sstv: 'done', r: out }, clean ? [data.buffer, clean.buffer] : [data.buffer]);
       },

@@ -3833,8 +3833,16 @@
         '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2000 Hz）</option>' +
           [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + '">固定 ' + v + ' Hz</option>'; }).join('') + '</select></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + '><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>' +
+        '<label class="switch cw-fix-sw"><input type="checkbox" data-d-prob' + (store('cwProb') ? ' checked' : '') + '><span class="switch-ui"></span><span>概率解码<em class="muted">实验：手键节奏乱、信号弱时更准，强衰落时可能稍差</em></span></label>' +
       '</div>' +
       '<div class="cw-meter"><span class="lsn" data-d-led data-st="idle">未开始</span><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span></div>' +
+      '<div class="cw-wf-wrap" data-d-wfwrap hidden>' +
+        '<div class="wf-box cw-wf"><canvas class="dec-wf cw-wfc" data-d-wf role="img" aria-label="音频瀑布图（300–2000 Hz）：点一个信号只解那一路"></canvas>' +
+          '<div class="wf-scale" aria-hidden="true">' + [500, 1000, 1500].map(function (f) { return '<span data-style="left:' + ((f - 300) / 1700 * 100).toFixed(1) + '%">' + f + '</span>'; }).join('') + '<span data-style="left:97%">Hz</span></div></div>' +
+        '<div class="cw-pick"><span class="hint-text" data-d-pickhint>点瀑布图上的信号，只解那一路</span><button type="button" class="btn btn-ghost btn-sm" data-d-auto hidden>改回自动</button>' +
+          '<label class="switch"><input type="checkbox" data-d-multi' + (store('cwMulti') ? ' checked' : '') + '><span class="switch-ui"></span><span>同时解其他信号<em>最多 3 路，点一行换成主解码</em></span></label></div>' +
+      '</div>' +
+      '<div class="cw-multi" data-d-multiout hidden></div>' +
       '<div class="cw-out mono" data-d-out tabindex="0" role="log" aria-live="polite" aria-label="解码结果"></div>' +
       '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span data-d-calls></span></div>' +
       '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。' +
@@ -3850,15 +3858,16 @@
       return list.filter(Boolean);
     }
     function fixedText() {
-      return (fx.base + ' ' + fx.words.map(function (w) { return w.out; }).join(' ') + ' ' + text.slice(fx.at)).replace(/\s+/g, ' ').trim();
+      return (fx.base + ' ' + fx.words.map(function (w, i) { return (i && w.nl ? '\n' : ' ') + w.out; }).join('') + ' ' + text.slice(fx.at)).replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
     }
     function fixedHtml() {
-      return esc(fx.base) + (fx.base ? ' ' : '') + fx.words.map(function (w) {
-        return w.changed ? '<mark class="cw-fix" tabindex="0" title="原文：' + esc(w.raw) + '" data-raw="' + esc(w.raw) + '" data-out="' + esc(w.out) + '">' + esc(w.out) + '</mark>' : esc(w.out);
-      }).join(' ') + ' ' + esc(text.slice(fx.at));
+      return esc(fx.base) + (fx.base ? ' ' : '') + fx.words.map(function (w, i) {
+        return (i ? (w.nl ? '\n' : ' ') : '') + (w.changed ? '<mark class="cw-fix" tabindex="0" title="原文：' + esc(w.raw) + '" data-raw="' + esc(w.raw) + '" data-out="' + esc(w.out) + '">' + esc(w.out) + '</mark>' : esc(w.out));
+      }).join('') + ' ' + esc(text.slice(fx.at));
     }
     function shown() { return fx.on ? fixedText() : text; }
     $('[data-d-fix]', box).addEventListener('change', function (e) { fx.on = e.target.checked; store('cwFix', fx.on); render(); });
+    $('[data-d-prob]', box).addEventListener('change', function (e) { store('cwProb', e.target.checked); if (live) live.dec.cb.prob = e.target.checked; });   // 收听中切换：从下一个词起生效
     function render(st) {
       if (fx.on) out.innerHTML = fixedHtml(); else out.textContent = text;
       out.scrollTop = out.scrollHeight;
@@ -3875,17 +3884,28 @@
     function makeDec() {
       var hz = +$('[data-d="hz"]', box).value || 0;
       fx.fixer = window.QSOCWFix ? new QSOCWFix.Fixer({ calls: myCalls() }) : null;
-      return new QSODSP.CWDecoder(CW_DEC_RATE, { hz: hz,
+      return new QSODSP.CWDecoder(CW_DEC_RATE, { hz: hz, prob: !!store('cwProb'),
         onChar: function (c, st) {
           text += c;
-          if (text.length > 4000) { var cut = text.length - 3000; text = text.slice(cut); fx.at = Math.max(0, fx.at - cut); fx.base = ''; fx.words = fx.words.slice(-400); }
+          if (text.length > 4000) { var cut = text.length - 3000; text = text.slice(cut); fx.at = Math.max(0, fx.at - cut); fx.base = ''; fx.words = fx.words.slice(-400); fx.words.forEach(function (w) { w.end -= cut; }); }
           render(st);
         },
-        onRewrite: function (t, st) { if (text.length <= t.length + 50) { var cut = t.lastIndexOf(' ') + 1; text = t; fx.base = t.slice(0, cut).trim(); fx.words = []; fx.at = cut; render(st); } },   // 摸清速度和间隔规律后重断开头（还没收完的那个词留着，收完再交给校正）
+        // 解码器改写了末尾的一段（摸清这一段的速度和间隔规律后重断开头、换人另起一行、去掉噪声冒出的字）：
+        // rw.cut 是末尾被替换的字数、rw.text 是新内容；这一段之前已经校正好的词保留，这一段里的词按原文显示
+        onRewrite: function (t, st, rw) {
+          if (!rw) { if (text.length <= t.length + 50) { var c0 = t.lastIndexOf(' ') + 1; text = t; fx.base = t.slice(0, c0).trim(); fx.words = []; fx.at = c0; render(st); } return; }
+          var P = Math.max(0, text.length - rw.cut);
+          text = text.slice(0, P) + rw.text;
+          while (fx.words.length && fx.words[fx.words.length - 1].end > P) fx.words.pop();
+          if (fx.words.length) fx.at = fx.words[fx.words.length - 1].end;
+          else if (fx.at > P) { fx.at = P; fx.base = fx.base ? text.slice(0, P).trim() : ''; }
+          render(st);
+        },
         onWord: function (pk) {   // 一个词收完：交给智能校正（开关关着也照样算，打开时立即可用）
           if (!fx.fixer) return;
           var r = fx.fixer.word(pk);
           for (var k = 0; k < (r.mergePrev || 0) && fx.words.length; k++) fx.words.pop();
+          r.nl = fx.words.length > 0 && text.charAt(fx.at) === '\n'; r.end = text.length;   // 前面是换行（换了人）
           fx.words.push(r); fx.at = text.length;
         } });
     }
@@ -3894,7 +3914,9 @@
       try { live.proc.disconnect(); live.src.disconnect(); live.stream.getTracks().forEach(function (t) { t.stop(); }); live.ctx.close(); } catch (e) { /* ignore */ }
       clearInterval(live.timer);
       live.dec.finish();
+      live.multi.forEach(function (m) { m.dec.finish(); });
       live = null;
+      $('[data-d-wfwrap]', box).hidden = true; $('[data-d-multiout]', box).hidden = true;
       var b = $('[data-live]', box); if (b) { b.innerHTML = icon('i-wave') + '开始收听'; b.classList.remove('btn-danger'); }
       stSet($('[data-d-led]', box), 'idle', '已停止', true);
       Tools.cleanup = null;
@@ -3912,8 +3934,15 @@
       navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
         var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
         var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1), rs = new QSODSP.Resampler(actx.sampleRate, CW_DEC_RATE), d = makeDec();
-        live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d };
-        proc.onaudioprocess = function (ev) { if (live) live.dec.push(rs.process(ev.inputBuffer.getChannelData(0))); };
+        var wrap = $('[data-d-wfwrap]', box); wrap.hidden = false;
+        live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d, wf: makeWaterfall($('[data-d-wf]', box), CW_DEC_RATE, 300, 2000, []), multi: [], scan: null, mAt: 0 };
+        proc.onaudioprocess = function (ev) {
+          if (!live) return;
+          var y = rs.process(ev.inputBuffer.getChannelData(0));
+          live.dec.push(y); live.wf.push(y);
+          if (live.scan) live.scan.push(y);
+          live.multi.forEach(function (m) { m.dec.push(y); });
+        };
         live.timer = setInterval(function () {
           if (!live) return;
           var st = live.dec.status(), led = $('[data-d-led]', box), now = Date.now();
@@ -3921,6 +3950,8 @@
           var want = live.lastOn && now - live.lastOn < 3000 ? 'live' : 'wait';
           if (led.getAttribute('data-st') !== want) stSet(led, want, want === 'live' ? '正在接收' : '等待信号', true);
           render(st);
+          multiTick(now);
+          live.wf.setMarks([st.hz].concat(live.multi.map(function (m) { return m.hz; })).filter(Boolean));
         }, 150);
         src.connect(proc); proc.connect(actx.destination);
         lb.innerHTML = icon('i-x') + '停止收听'; lb.classList.add('btn-danger');
@@ -3967,7 +3998,52 @@
         }, 60);
       }
     });
-    $('[data-d="hz"]', box).addEventListener('change', function () { if (live) { live.dec.finish(); live.dec = makeDec(); } });
+    $('[data-d="hz"]', box).addEventListener('change', function () { if (live) { live.dec.setHz(+this.value || 0); pickUi(+this.value || 0, false); } });
+    // 瀑布图上点一个信号：只解那一路（对准点击处 ±40 Hz 内最强的频率）
+    function pickUi(hz, fromWf) {
+      $('[data-d-auto]', box).hidden = !hz;
+      $('[data-d-pickhint]', box).textContent = hz ? '只解 ' + hz + ' Hz 这一路' : '点瀑布图上的信号，只解那一路';
+      var sel = $('[data-d="hz"]', box);
+      if (fromWf) { var op = $('option[data-wf-pick]', sel); if (!op) { op = document.createElement('option'); op.setAttribute('data-wf-pick', ''); sel.appendChild(op); } op.value = hz; op.textContent = '瀑布图选的 ' + hz + ' Hz'; sel.value = String(hz); }
+      else if (!hz) sel.value = '0';
+    }
+    function setMain(hz) { if (!live) return; live.dec.setHz(hz); pickUi(hz, !!hz); live.multi = live.multi.filter(function (m) { if (hz && Math.abs(m.hz - hz) < 50) { m.dec.finish(); return false; } return true; }); renderMulti(); }
+    $('[data-d-wf]', box).addEventListener('click', function (e) { if (live) setMain(live.wf.pick(e.clientX, 40)); });
+    $('[data-d-auto]', box).addEventListener('click', function () { setMain(0); });
+    var multiOn = !!store('cwMulti');
+    $('[data-d-multi]', box).addEventListener('change', function () {
+      multiOn = this.checked; store('cwMulti', multiOn);
+      if (!multiOn && live) { live.multi.forEach(function (m) { m.dec.finish(); }); live.multi = []; live.scan = null; renderMulti(); }
+    });
+    // 同时解其他信号：每 2 秒看通带里有哪些正在键控的信号，给主解码以外的每一路开一个解码器（最多 3 路）；安静超过 30 秒的撤掉
+    function multiTick(now) {
+      if (!live || !multiOn) return;
+      var main = live.dec;
+      if (main.fixedHz && !live.scan) live.scan = new QSODSP.CWDecoder(CW_DEC_RATE, {});   // 主解码固定了频率：另开一个只找信号、不出字的
+      if (!main.fixedHz) live.scan = null;
+      if (now - live.mAt >= 2000) {
+        live.mAt = now;
+        var mh = main.status().hz;
+        (live.scan || main).peaks(5).forEach(function (pk) {
+          if (live.multi.length >= 3 || (mh && Math.abs(pk.hz - mh) < 50) || live.multi.some(function (m) { return Math.abs(m.hz - pk.hz) < 50; })) return;
+          var m = { hz: pk.hz, text: '', good: now };
+          m.dec = new QSODSP.CWDecoder(CW_DEC_RATE, { hz: pk.hz, onChar: function (c) { m.text = (m.text + c).slice(-300); }, onRewrite: function (t, st, rw) { m.text = rw ? m.text.slice(0, Math.max(0, m.text.length - rw.cut)) + rw.text : t.slice(-300); } });
+          live.multi.push(m);
+        });
+        // 安静超过 30 秒的、和主解码撞在同一个信号上的（主解码改回自动后锁到了它）撤掉
+        live.multi = live.multi.filter(function (m) { if (m.dec.lockQ >= 2.5) m.good = now; if (now - m.good > 30000 || (mh && Math.abs(m.hz - mh) < 50)) { m.dec.finish(); return false; } return true; });
+      }
+      renderMulti();
+    }
+    function renderMulti() {
+      var o = $('[data-d-multiout]', box), ms = live ? live.multi : [];
+      o.hidden = !ms.length;
+      o.innerHTML = ms.map(function (m) {
+        var st = m.dec.status(), t = m.text.replace(/\s+/g, ' ').trim().slice(-90);
+        return '<button type="button" class="cw-mrow" data-d-mhz="' + m.hz + '" title="点一下换成主解码"><b>' + m.hz + ' Hz</b><span>' + (st.wpm ? st.wpm + ' WPM' : '—') + '</span><span class="mono">' + esc(t || '…') + '</span></button>';
+      }).join('');
+    }
+    $('[data-d-multiout]', box).addEventListener('click', function (e) { var b = e.target.closest('[data-d-mhz]'); if (b) setMain(+b.getAttribute('data-d-mhz')); });
   }
 
   // ---------------------------------------------------------------- 亚音速查
@@ -4515,7 +4591,7 @@
   // 瀑布图：按屏幕实际像素画（高分屏不糊）；加汉宁窗（频率分得清）；按分贝显示并自动定上下限（信号强弱都看得清）；
   // 颜色从黑到紫、橙、黄白，亮的就是有信号；关键频率画细竖线
   function makeWaterfall(cv, rate, lo, hi, marks) {
-    var ctx = cv.getContext('2d'), N = 512, win = new Float32Array(N), floor = null, top = null, tab = null, W = 0, H = 0, dpr = 1;
+    var ctx = cv.getContext('2d'), N = 512, win = new Float32Array(N), floor = null, top = null, tab = null, W = 0, H = 0, dpr = 1, avg = null;
     for (var i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
     var stops = [[0, 0, 4], [40, 11, 84], [101, 21, 110], [159, 42, 99], [212, 72, 66], [245, 125, 21], [250, 193, 39], [252, 255, 164]];
     function color(v) { v = Math.max(0, Math.min(1, v)) * (stops.length - 1); var k = Math.min(stops.length - 2, Math.floor(v)), f = v - k, a = stops[k], b = stops[k + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
@@ -4552,6 +4628,16 @@
         }
         (marks || []).forEach(function (m) { var cx = Math.round((m - lo) / (hi - lo) * W); for (var r = 0; r < rh; r++) { var o = (r * W + cx) * 4; if (cx >= 0 && cx < W && row.data[o] + row.data[o + 1] < 120) { row.data[o] = 70; row.data[o + 1] = 80; row.data[o + 2] = 110; } } });
         ctx.putImageData(row, 0, H - rh);
+        if (!avg || avg.length !== W) avg = new Float32Array(db); else for (c = 0; c < W; c++) avg[c] += (db[c] - avg[c]) * 0.15;   // 最近约 1 秒的平均：点选时对准最强的那一列
+      },
+      setMarks: function (m) { marks = m; },
+      // 点在画布上的位置 → 频率；span 内取最近一段时间最强的频率（点得稍偏也能对准信号）
+      pick: function (clientX, span) {
+        var rc = cv.getBoundingClientRect(), f = lo + Math.max(0, Math.min(1, (clientX - rc.left) / rc.width)) * (hi - lo);
+        if (!avg) return Math.round(f);
+        var c0 = Math.max(0, Math.round((f - span - lo) / (hi - lo) * W)), c1 = Math.min(W - 1, Math.round((f + span - lo) / (hi - lo) * W)), best = c0;
+        for (var c = c0; c <= c1; c++) if (avg[c] > avg[best]) best = c;
+        return Math.round(lo + (best + 0.5) / W * (hi - lo));
       }
     };
   }
@@ -4628,7 +4714,7 @@
           Img.session.unshift({ r: r, time: nowUtcInput(), freq: curFreq });
           showResult(0);
           renderList();
-          toast('收到一幅 ' + r.mode.name + ' 图像');
+          toast(r.stacked ? '同一幅图重复收到，已叠加 ' + r.stacked + ' 次（噪声更小）' : '收到一幅 ' + r.mode.name + ' 图像');
         },
         // 图像后面的 FSK ID：对方呼号，自动填进保存表单
         onFskId: function (call) {
@@ -4652,7 +4738,7 @@
       Img.cur = i;
       var r = it.r;
       drawRGBA(canvas, r.width, r.height, r.data, dn.checked, r.clean);
-      status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + (r.noVis ? '从中途开始（没收到 VIS，上方缺 ' + r.missingTop + ' 行）' : r.rows + ' 行') + ' · ' + esc(it.time) + ' UTC' +
+      status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + (r.stacked ? '叠加 ' + r.stacked + ' 次（同一幅图重复发送，按各自噪声加权平均）· ' : '') + (r.noVis ? '从中途开始（没收到 VIS，上方缺 ' + r.missingTop + ' 行）' : r.rows + ' 行') + ' · ' + esc(it.time) + ' UTC' +
         (r.offset ? ' · 频偏 ' + (r.offset > 0 ? '+' : '') + r.offset + ' Hz' : '') + ' · 时钟校正 ' + ((r.slant - 1) * 1e6).toFixed(0) + ' ppm' +
         (it.fsk ? ' · FSK ID <b>' + esc(it.fsk) + '</b>' : '');
       var sv = $('[data-save]', box);
@@ -4673,7 +4759,7 @@
     function renderList() {
       var list = $('[data-list]', box);
       list.innerHTML = Img.session.length ? '<h3 class="sol-h">本次收到 <em>' + Img.session.length + ' 幅，刷新页面前请保存</em></h3><div class="dec-thumbs">' + Img.session.map(function (it, i) {
-        return '<button type="button" class="dec-thumb' + (i === Img.cur ? ' on' : '') + '" data-pick-img="' + i + '"><canvas width="' + it.r.width + '" height="' + it.r.height + '"></canvas><span>' + esc(it.r.mode.name) + (it.saved ? ' · 已保存' : '') + '</span></button>';
+        return '<button type="button" class="dec-thumb' + (i === Img.cur ? ' on' : '') + '" data-pick-img="' + i + '"><canvas width="' + it.r.width + '" height="' + it.r.height + '"></canvas><span>' + esc(it.r.mode.name) + (it.r.stacked ? ' · 叠加×' + it.r.stacked : '') + (it.saved ? ' · 已保存' : '') + '</span></button>';
       }).join('') + '</div>' : '';
       $$('[data-pick-img]', list).forEach(function (b) {
         var it = Img.session[+b.getAttribute('data-pick-img')];

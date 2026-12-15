@@ -2341,6 +2341,19 @@ body:has(.modal:not([hidden])) .toast.keep, body.printing-view .toast.keep { opa
 .cw-c.miss { color: var(--bad); text-decoration: underline; }
 .cw-c.extra { color: var(--warn); }
 .cw-meter { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 14px 0 8px; font-size: 13px; color: var(--ink-3); }
+
+/* CW 解码：瀑布图点选、同时解其他信号 */
+.cw-wf-wrap { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; margin: 0 0 12px; }
+.cw-wf { width: 420px; }
+.cw-wfc { cursor: crosshair; height: 80px; }
+.cw-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; flex: 1 1 220px; }
+.cw-pick .switch { width: auto; align-self: flex-start; }
+.cw-multi { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
+.cw-mrow { display: grid; grid-template-columns: 72px 64px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink-2); font-size: 13px; text-align: left; cursor: pointer; }
+.cw-mrow:hover { border-color: var(--accent); }
+.cw-mrow b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.cw-mrow .mono { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 560px) { .cw-wf { width: 100%; } .cw-mrow { grid-template-columns: 64px 56px minmax(0, 1fr); padding: 8px 10px; } }
 .cw-meter b { color: var(--ink); font-family: var(--mono); }
 .cw-out { min-height: 140px; max-height: 320px; overflow-y: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); font-size: 15px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
 .cw-dec-opts { margin-top: 14px; }

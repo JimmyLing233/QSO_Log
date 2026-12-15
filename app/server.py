@@ -42,7 +42,7 @@ import refdata as R
 import repeaters as RP
 import seal
 
-APP_VERSION = "1.8.0"
+APP_VERSION = "1.8.1"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 DB_PATH = os.path.join(DATA_DIR, "qsolog.db")
 BACKUP_DIR = os.path.join(DATA_DIR, "backups")

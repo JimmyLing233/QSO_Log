@@ -20,6 +20,7 @@
   <script src="/static/famous.js" defer></script>
   <script src="/static/dsp.js" defer></script>
   <script src="/static/cwfix.js" defer></script>
+  <script src="/static/cwview.js" defer></script>
   <script src="/static/cwkey.js" defer></script>
   <script src="/static/aprs.js" defer></script>
   <script src="/static/app.js" defer></script>
@@ -81,6 +82,11 @@
         <label class="field" id="auth-confirm-wrap" hidden>
           <span class="field-label">确认密码</span>
           <input id="auth-confirm" class="input" type="password" autocomplete="new-password">
+        </label>
+        <label class="field" id="auth-code-wrap" hidden>
+          <span class="field-label">首次设置码</span>
+          <input id="auth-code" class="input mono upper" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX">
+          <span class="hint">经反向代理、用域名或从外网初始化时需要。在服务器日志里（docker compose logs），也保存在数据目录的 setup-code.txt。</span>
         </label>
         <p id="auth-error" class="form-error" role="alert"></p>
         <button class="btn btn-primary btn-block" type="submit" id="auth-submit">登录</button>

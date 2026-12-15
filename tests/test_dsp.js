@@ -191,8 +191,9 @@ function runFax(opt) {
   return { res, rows: img.height, mae: err / n, H: enc.H };
 }
 
-// ---- SSTV：全部模式，含时钟误差与噪声
-for (const vis of [8, 12, 44, 40, 60, 56, 93, 99, 95, 98, 96,
+// ---- SSTV：全部模式，含时钟误差与噪声（QUICK=1 时只跑几种代表模式，超长模式留给完整测试）
+const QUICK = !!process.env.QUICK, QUICK_MODES = [8, 44, 95, 0x2523];
+for (const vis of QUICK ? QUICK_MODES : [8, 12, 44, 40, 60, 56, 93, 99, 95, 98, 96,
   76, 97, 4, 2, 6, 10, 59, 63, 55, 113, 114, 115, 94, 0x2523, 0x2923, 0x2A23, 0x2C23]) {
   const r = runSSTV(vis, { noise: 0.15, clock: 1.0015 });
   check('SSTV ' + r.name + ' 识别 VIS', r.started === vis, 'got ' + r.started);
@@ -204,6 +205,10 @@ r = runSSTV(95, { noise: 0.15, clock: 1.0015, shift: 90 });
 check('SSTV 偏调 +90 Hz', r.started === 95 && Math.abs(r.result.offset - 90) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
 r = runSSTV(44, { noise: 0.15, clock: 0.9985, shift: -110 });
 check('SSTV 偏调 -110 Hz', r.started === 44 && Math.abs(r.result.offset + 110) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
+r = runSSTV(8, { noise: 0.15, clock: 1, shift: 320 });
+check('SSTV 偏调 +320 Hz（调谐偏得多）', r.started === 8 && Math.abs(r.result.offset - 320) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
+r = runSSTV(95, { noise: 0.15, clock: 1, shift: -330 });
+check('SSTV 偏调 -330 Hz', r.started === 95 && Math.abs(r.result.offset + 330) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
 r = runSSTV(8, { noise: 0.15, clock: 1, carrier: 1700, lead: 4 });
 check('SSTV 图像频带内有一样强的载波（干扰单音消除）', r.result && r.mae < 35, 'MAE ' + r.mae.toFixed(1));
 r = runSSTV(95, { noise: 0.15, clock: 1, carrier: 1000, lead: 4 });
@@ -227,7 +232,7 @@ function txRoundTrip(vis, chan) {
   dec.finish();
   return { name: m.name, vis: started === vis, mae: res ? compare(img.rgb, res, m) : Infinity };
 }
-for (const vis of Object.keys(D.MODES).map(Number)) {
+for (const vis of QUICK ? QUICK_MODES : Object.keys(D.MODES).map(Number)) {
   const r = txRoundTrip(vis, {});
   check('SSTV 发图 ' + r.name + '（模拟手台信道）', r.vis && r.mae < 40, 'VIS ' + r.vis + ' MAE ' + r.mae.toFixed(1));
 }

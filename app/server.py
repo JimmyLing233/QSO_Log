@@ -53,6 +53,33 @@ COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0") == "1"
 # 额外允许的访问主机名（逗号分隔）。默认已允许 IP、localhost、单段主机名和 .local/.lan/.home/.internal/.ts.net
 ALLOWED_HOSTS = {h.strip().lower() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()}
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
+# 只有直接连进来的一方（TCP 对端）在这些网段里时，才相信它转发来的 X-Forwarded-* 头；默认是本机和内网（反向代理通常和本程序在同一台机器或同一个局域网）
+TRUSTED_PROXIES = []
+for _n in os.environ.get("TRUSTED_PROXIES", "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,169.254.0.0/16,100.64.0.0/10").split(","):
+    try:
+        if _n.strip():
+            TRUSTED_PROXIES.append(ipaddress.ip_network(_n.strip(), strict=False))
+    except ValueError:
+        pass
+
+
+def ip_trusted_proxy(ip):
+    try:
+        a = ipaddress.ip_address(str(ip).strip())
+    except ValueError:
+        return False
+    if getattr(a, "ipv4_mapped", None):
+        a = a.ipv4_mapped
+    return any(a in n for n in TRUSTED_PROXIES)
+
+
+def uint(value, hi=(1 << 63) - 1):
+    """只认 ASCII 数字（不认“²”“٣”之类也算 isdigit 的字符），超出范围返回 None。"""
+    v = str(value if value is not None else "").strip()
+    if not v or len(v) > 19 or not (v.isascii() and v.isdigit()):
+        return None
+    n = int(v)
+    return n if n <= hi else None
 BACKUP_KEEP = max(1, int(os.environ.get("BACKUP_KEEP", "14")))
 SESSION_DAYS = 90
 MAX_BODY = 32 * 1024 * 1024
@@ -433,6 +460,32 @@ def init_db():
         else:
             set_setting("password_hash", hash_password(preset))
             log.info("已使用 ADMIN_PASSWORD 初始化登录密码")
+    new_setup_code()
+
+
+# 首次设置码：还没设密码时随机生成，写进日志和数据目录。经过反向代理、用自己的域名或从外网打开初始化页面时必须填它，
+# 证明操作的人能看到这台服务器——否则端口一旦暴露，陌生人可能抢先设置密码
+SETUP = {"code": ""}
+
+
+def new_setup_code():
+    path = os.path.join(DATA_DIR, "setup-code.txt")
+    if get_setting("password_hash"):
+        SETUP["code"] = ""
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return
+    abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # 去掉容易看错的 0 O 1 I
+    code = "-".join("".join(secrets.choice(abc) for _ in range(4)) for _ in range(2))
+    SETUP["code"] = code
+    try:
+        write_file_atomic(path, (code + "\n").encode())
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    log.warning("尚未设置密码。首次设置码：%s（经反向代理、用域名或从外网初始化时需要填写；也保存在数据目录的 setup-code.txt）", code)
 
 
 def get_setting(key, default=""):
@@ -648,10 +701,16 @@ def host_allowed(host_header):
     host = (host_header or "").strip().lower()
     if not host:
         return False
+    port = ""
     if host.startswith("["):                      # [IPv6]:port
-        host = host[1:].split("]")[0]
+        host, _, rest = host[1:].partition("]")
+        if rest and not rest.startswith(":"):
+            return False
+        port = rest[1:]
     elif host.count(":") == 1:
-        host = host.split(":")[0]
+        host, port = host.split(":")
+    if port and not (port.isascii() and port.isdigit() and len(port) <= 5):
+        return False
     try:
         ipaddress.ip_address(host)
         return True
@@ -681,18 +740,24 @@ class LoginLimiter:
         self.fails = {}
         self.lock = threading.Lock()
 
-    GLOBAL_LIMIT = 30   # 所有来源合计 10 分钟内失败 30 次，暂停全部登录
+    # 所有来源合计 10 分钟内失败 30 次（有人在多处同时猜）：此后每个来源只要错过一次就锁定 10 分钟。
+    # 不再一刀切暂停全部登录——那样攻击者不用知道密码，就能让真正的主人一直登不进来
+    GLOBAL_LIMIT = 30
 
     def blocked(self, ip):
         with self.lock:
             now = time.time()
             recent = [t for t in self.fails.get(ip, []) if now - t < self.WINDOW]
-            self.fails[ip] = recent
+            if recent:
+                self.fails[ip] = recent
+            else:
+                self.fails.pop(ip, None)
             if len(recent) >= self.LIMIT:
                 return int(self.WINDOW - (now - recent[0])) + 1
-            allf = sorted(t for v in self.fails.values() for t in v if now - t < self.WINDOW)
-            if len(allf) >= self.GLOBAL_LIMIT:
-                return int(self.WINDOW - (now - allf[-self.GLOBAL_LIMIT])) + 1
+            if recent:
+                total = sum(1 for v in self.fails.values() for t in v if now - t < self.WINDOW)
+                if total >= self.GLOBAL_LIMIT:
+                    return int(self.WINDOW - (now - recent[-1])) + 1
             return 0
 
     def fail(self, ip):
@@ -807,7 +872,7 @@ def clean_value(col, kind, arg, raw):
         v = clean_text(raw, 6)
         if not v:
             return ""
-        if not v.isdigit() or not arg[0] <= int(v) <= arg[1]:
+        if uint(v) is None or not arg[0] <= int(v) <= arg[1]:
             raise ApiError(400, f"{label}超出范围")
         return str(int(v))
     if kind == "callopt":
@@ -1329,8 +1394,14 @@ IMAGE_KINDS = {"sstv": "SSTV", "fax": "气象传真", "apt": "NOAA APT", "weathe
 IMAGE_MAX = 20 * 1024 * 1024
 
 
+IMAGE_TOTAL_MAX = int(os.environ.get("IMAGE_TOTAL_MB", "4096")) * 1024 * 1024   # 图片库总容量上限
+IMAGE_COUNT_MAX = int(os.environ.get("IMAGE_COUNT_MAX", "20000"))
+
+
 def image_type(data):
-    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 24:
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 33:
+        if data[12:16] != b"IHDR":
+            return None
         return "image/png", "png", int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
     if data[:3] == b"\xff\xd8\xff":
         w = h = None
@@ -1345,8 +1416,19 @@ def image_type(data):
                 break
             i += 2 + seg
         return "image/jpeg", "jpg", w, h
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp", "webp", None, None
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP" and len(data) >= 30:
+        # 读出真实宽高：有损 VP8、无损 VP8L、扩展 VP8X 三种
+        fourcc, w, h = data[12:16], None, None
+        if fourcc == b"VP8 " and data[23:26] == b"\x9d\x01\x2a":
+            w, h = int.from_bytes(data[26:28], "little") & 0x3FFF, int.from_bytes(data[28:30], "little") & 0x3FFF
+        elif fourcc == b"VP8L" and data[20] == 0x2F:
+            b = int.from_bytes(data[21:25], "little")
+            w, h = (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+        elif fourcc == b"VP8X":
+            w, h = int.from_bytes(data[24:27], "little") + 1, int.from_bytes(data[27:30], "little") + 1
+        if not w or not h or int.from_bytes(data[4:8], "little") + 8 > len(data) + 1:
+            return None
+        return "image/webp", "webp", w, h
     return None
 
 
@@ -1370,7 +1452,7 @@ def clean_image_meta(data, partial=False):
         out["ts"] = parse_ts(v) if v else ""
     if "qso_id" in data or not partial:
         v = data.get("qso_id")
-        out["qso_id"] = int(v) if str(v or "").isdigit() else None
+        out["qso_id"] = uint(v)
     return out
 
 
@@ -1426,7 +1508,7 @@ def awards():
         if cont in R.CONTINENTS:
             mark(conts, cont, ok, R.CONTINENTS[cont])
         z = str(r["cqz"] or i.get("cqz") or "")
-        if z.isdigit() and 1 <= int(z) <= 40:
+        if uint(z) is not None and 1 <= int(z) <= 40:
             mark(zones, int(z), ok)
         g = (r["grid"] or "")[:4].upper()
         loc = None
@@ -1624,7 +1706,7 @@ def build_full_backup(dest_zip):
                 z.write(os.path.join(IMAGE_DIR, name), "images/" + name, compress_type=zipfile.ZIP_STORED)
     finally:
         if os.path.exists(tmpdb):
-            os.remove(tmpdb)
+            retry_locked(os.remove, tmpdb)
 
 
 def check_db_file(path):
@@ -1643,6 +1725,19 @@ def check_db_file(path):
     except sqlite3.DatabaseError:
         raise ApiError(400, "这不是有效的数据库文件") from None
     return n
+
+
+def retry_locked(fn, *args):
+    """Windows 上文件被别的连接短暂占用时，替换 / 删除会报 PermissionError：稍等再试几次（Linux 不会出现）。"""
+    for i in range(30):
+        try:
+            return fn(*args)
+        except PermissionError:
+            if i == 29:
+                raise
+            import gc
+            gc.collect()   # 让已经用完、还没回收的数据库连接尽快关掉
+            time.sleep(0.1)
 
 
 def restore_from(upload_path):
@@ -1699,13 +1794,16 @@ def restore_from(upload_path):
             # 1. 当前数据另存一份
             make_backup(os.path.join(BACKUP_DIR, f"qsolog-before-restore-{stamp}.db"))
             # 2. 替换数据库：先把当前 WAL 写回主文件，再原子替换，最后删掉旧的 WAL / SHM
-            with connect() as conn:
+            conn = connect()   # 用完立即关掉：Windows 上数据库文件开着时不能被替换
+            try:
                 conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            finally:
+                conn.close()
             keep_wrap = get_setting(WRAP_SETTING)   # 证书私钥还在本机，恢复数据库后要能继续解开
             staged = DB_PATH + ".restore"
             shutil.copyfile(db_path, staged)
             fsync_path(staged)
-            os.replace(staged, DB_PATH)
+            retry_locked(os.replace, staged, DB_PATH)
             fsync_dir(DATA_DIR)
             for ext in ("-wal", "-shm"):
                 try:
@@ -2358,11 +2456,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return  # 健康检查太频繁，不写日志
         log.info("%s %s", self.client_ip(), fmt % args)
 
+    def via_proxy(self):
+        """开了 TRUST_PROXY，而且直接连进来的是受信代理（TRUSTED_PROXIES）：这时才读 X-Forwarded-* 头。"""
+        return TRUST_PROXY and ip_trusted_proxy(self.client_address[0])
+
     def client_ip(self):
-        if TRUST_PROXY:
-            fwd = self.headers.get("X-Forwarded-For", "")
-            if fwd:
-                return fwd.split(",")[0].strip()
+        if self.via_proxy():
+            # 代理通常把来源追加在末尾，最左边的值可能是客户端自己伪造的：从右往左跳过受信代理，取第一个不是代理的地址
+            hops = [h.strip() for h in self.headers.get("X-Forwarded-For", "").split(",") if h.strip()][-20:]
+            for h in reversed(hops):
+                if not ip_trusted_proxy(h):
+                    return h[:64]
+            if hops:
+                return hops[0][:64]
+            real = self.headers.get("X-Real-IP", "").strip()
+            if real:
+                return real[:64]
         return self.client_address[0]
 
     def send(self, status, body=b"", ctype="application/json; charset=utf-8", headers=None):
@@ -2387,7 +2496,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         # HSTS 只在外部反向代理 / 固定 HTTPS 部署时发送：内置 HTTPS 可以随时关闭，发 HSTS 会让浏览器一年内都无法回到 HTTP
-        if COOKIE_SECURE or (TRUST_PROXY and self.headers.get("X-Forwarded-Proto", "").lower() == "https"):
+        if COOKIE_SECURE or (self.via_proxy() and self.headers.get("X-Forwarded-Proto", "").lower() == "https"):
             self.send_header("Strict-Transport-Security", "max-age=31536000")
         if getattr(self, "_renew_token", None) and "Set-Cookie" not in headers:
             headers["Set-Cookie"] = self.session_cookie(self._renew_token, SESSION_DAYS * 86400)
@@ -2422,7 +2531,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             raise ApiError(415, "需要 JSON")
         try:
             data = json.loads(self.read_body(limit) or b"{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             raise ApiError(400, "JSON 格式错误")
         if not isinstance(data, dict):
             raise ApiError(400, "JSON 格式错误")
@@ -2437,11 +2546,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def is_https(self):
         return (COOKIE_SECURE or isinstance(self.connection, ssl.SSLSocket)
-                or (TRUST_PROXY and self.headers.get("X-Forwarded-Proto", "").lower() == "https"))
+                or (self.via_proxy() and self.headers.get("X-Forwarded-Proto", "").lower() == "https"))
 
     def req_host(self):
         """浏览器地址栏里的主机（含端口）与不含端口的主机名。"""
-        host = (self.headers.get("X-Forwarded-Host") if TRUST_PROXY and self.headers.get("X-Forwarded-Host") else self.headers.get("Host", "")).strip()
+        host = (self.headers.get("X-Forwarded-Host") if self.via_proxy() and self.headers.get("X-Forwarded-Host") else self.headers.get("Host", "")).strip()
         name = host[1:].split("]")[0] if host.startswith("[") else host.rsplit(":", 1)[0] if host.count(":") == 1 else host
         return host, name.lower()
 
@@ -2467,7 +2576,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin:
             host = urllib.parse.urlsplit(origin).netloc
-            expected = self.headers.get("X-Forwarded-Host") if TRUST_PROXY else None
+            expected = self.headers.get("X-Forwarded-Host") if self.via_proxy() else None
             if host not in {self.headers.get("Host", ""), expected}:
                 raise ApiError(403, "跨站请求被拒绝")
 
@@ -2496,7 +2605,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except ValueError:
             params = {}
         try:
-            host = self.headers.get("X-Forwarded-Host") if TRUST_PROXY and self.headers.get("X-Forwarded-Host") else self.headers.get("Host", "")
+            # 请求走私的经典条件：两个不一致的 Content-Length，或带 Transfer-Encoding（本程序不支持分块上传）
+            cls = {v.strip() for v in (self.headers.get_all("Content-Length") or [])}
+            if len(cls) > 1 or self.headers.get("Transfer-Encoding"):
+                self._body_read = True
+                self.close_connection = True
+                raise ApiError(400, "请求头不合法")
+            host = self.headers.get("X-Forwarded-Host") if self.via_proxy() and self.headers.get("X-Forwarded-Host") else self.headers.get("Host", "")
             if not host_allowed(host):
                 log.warning("拒绝未知主机名的请求：%r（如需通过域名访问，请在 ALLOWED_HOSTS 里添加）", host[:100])
                 raise ApiError(421, "不允许通过这个主机名访问。如需用域名访问，请在环境变量 ALLOWED_HOSTS 中添加它。")
@@ -2577,7 +2692,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         cred = data.get("credential") if isinstance(data.get("credential"), dict) else {}
         try:
             cd = json.loads(W.b64u_dec((cred.get("response") or {}).get("clientDataJSON", "")))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             raise ApiError(400, "通行密钥数据格式不正确") from None
         passkey_take(str(cd.get("challenge", "")), "create", sess)
         try:
@@ -2635,7 +2750,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         cred = data.get("credential") if isinstance(data.get("credential"), dict) else {}
         try:
             cd = json.loads(W.b64u_dec((cred.get("response") or {}).get("clientDataJSON", "")))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             raise ApiError(400, "通行密钥数据格式不正确") from None
         passkey_take(str(cd.get("challenge", "")), "get")
         with connect() as conn:
@@ -2775,7 +2890,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin:
             host = urllib.parse.urlsplit(origin).netloc
-            expected = self.headers.get("X-Forwarded-Host") if TRUST_PROXY else None
+            expected = self.headers.get("X-Forwarded-Host") if self.via_proxy() else None
             if host not in {self.headers.get("Host", ""), expected}:
                 raise ApiError(403, "跨站请求被拒绝")
         ip = self.client_ip()
@@ -2821,7 +2936,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         """读取并处理一条或一批 JSON-RPC 消息；全是通知时返回 None。"""
         try:
             body = json.loads(self.read_body(JSON_MAX) or b"null")
-        except ValueError:
+        except (ValueError, RecursionError):
             return {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
         call = lambda name, args: mcp_call_tool(name, args, key)  # noqa: E731
         if isinstance(body, list):
@@ -2932,7 +3047,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def api_get_health(self, route, params):
         with connect() as conn:
             conn.execute("SELECT 1").fetchone()
-        self.json(200, {"ok": True, "version": APP_VERSION})
+        self.json(200, {"ok": True})
 
     def api_get_state(self, route, params):
         authed = check_session(self.cookie_token())
@@ -2942,9 +3057,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 pk = conn.execute("SELECT COUNT(*) FROM passkeys WHERE rp_id=?", (rp,)).fetchone()[0]
         except ApiError:
             pk = 0
-        self.json(200, {"setup_needed": not get_setting("password_hash"), "passkey_login": pk > 0,
-                        "authenticated": authed, "version": APP_VERSION,
-                        "server_time": time.time(), "warnings": system_warnings() if authed else []})
+        setup = not get_setting("password_hash")
+        out = {"setup_needed": setup, "passkey_login": pk > 0, "authenticated": authed,
+               "server_time": time.time(), "warnings": system_warnings() if authed else []}
+        if setup:
+            out["setup_code"] = self.setup_needs_code()
+        if authed:
+            out["version"] = APP_VERSION
+        self.json(200, out)
 
     # ---- 关于：运行状态、数据量、断电保护、安全 ----
     def api_get_about(self, route, params):
@@ -3002,13 +3122,36 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "warnings": system_warnings(),
         })
 
+    def setup_needs_code(self):
+        """首次设置要不要填设置码：确定是从内网直接打开的不用；经过来路不明的代理、用自己的域名、来自外网的都要。"""
+        fwd = any(self.headers.get(h) for h in ("X-Forwarded-For", "Forwarded", "X-Real-IP", "X-Forwarded-Host"))
+        if fwd and not self.via_proxy():
+            return True          # 前面有代理，但没开 TRUST_PROXY 或代理不在受信网段：看不出真实来源
+        name = self.req_host()[1]
+        try:
+            ipaddress.ip_address(name)
+            custom = False
+        except ValueError:
+            custom = name != "localhost" and "." in name and not name.endswith(LOCAL_SUFFIXES)
+        if custom:
+            return True          # 用自己的域名访问，多半是放到了公网
+        return not is_private_ip(self.client_ip())
+
     def api_post_setup(self, route, params):
         if get_setting("password_hash"):
             raise ApiError(409, "已完成初始化")
-        # 首次设置只接受内网、本机和 Tailscale 地址：万一端口暴露在公网，陌生人也抢不走初始化
-        if not is_private_ip(self.client_ip()):
-            raise ApiError(403, "首次设置只能在内网中进行；也可以用环境变量 ADMIN_PASSWORD 直接设定密码")
+        ip = self.client_ip()
+        wait = LIMITER.blocked("setup:" + ip)
+        if wait:
+            raise ApiError(429, f"尝试次数过多，请 {wait // 60 + 1} 分钟后再试")
         data = self.read_json(AUTH_JSON_MAX)
+        # 不能确定是从内网直接打开的：要填首次设置码（在服务器日志和数据目录的 setup-code.txt 里）
+        if self.setup_needs_code():
+            code = str(data.get("setup_code", "")).strip().upper().replace(" ", "")
+            if not SETUP["code"] or not hmac.compare_digest(code.encode(), SETUP["code"].encode()):
+                if code:
+                    LIMITER.fail("setup:" + ip)
+                raise ApiError(403, "请填写首次设置码：在服务器日志里（docker compose logs），也保存在数据目录的 setup-code.txt；也可以用环境变量 ADMIN_PASSWORD 直接设定密码")
         pw = str(data.get("password", ""))
         if len(pw) < 8:
             raise ApiError(400, "密码至少 8 位")
@@ -3016,6 +3159,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             raise ApiError(400, "密码最多 %d 位" % PASSWORD_MAX)
         call = clean_value("station_call", "callopt", None, data.get("station_call"))
         set_setting("password_hash", hash_password(pw))
+        new_setup_code()
         if call:
             me = get_json_setting("me", {"call": "", "name": "", "calls": []})
             me["call"] = call
@@ -3194,7 +3338,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     # ---- QSO -------------------------------------------------------------
     @staticmethod
     def int_id(value):
-        if not value.isdigit():
+        if uint(value) is None:
             raise ApiError(404, "记录不存在")
         return int(value)
 
@@ -3561,7 +3705,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             where, args = [], []
             if params.get("kind") in IMAGE_KINDS:
                 where.append("kind=?"); args.append(params["kind"])
-            if str(params.get("qso", "")).isdigit():
+            if uint(params.get("qso")) is not None:
                 where.append("qso_id=?"); args.append(int(params["qso"]))
             sql = "SELECT * FROM images" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY COALESCE(NULLIF(ts,''), created_at) DESC, id DESC LIMIT 500"
             rows = [image_row(r) for r in conn.execute(sql, args)]
@@ -3584,10 +3728,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not info:
             raise ApiError(400, "只支持 PNG、JPEG 或 WebP 图片")
         mime, ext, w, h = info
-        if (w and w > 12000) or (h and h > 12000) or (w and h and w * h > 60_000_000):
+        if not w or not h:
+            raise ApiError(400, "读不出图片尺寸，文件可能已损坏")
+        if w > 12000 or h > 12000 or w * h > 60_000_000:
             raise ApiError(400, "图片尺寸过大（单边不超过 12000 像素，总像素不超过 6000 万）")
-        if (mime == "image/png" and b"IEND" not in body[-32:]) or (mime == "image/jpeg" and b"\xff\xd9" not in body[-16:]):
+        # PNG 必须以 IEND 块结尾（长度 0 + "IEND" + 校验）；JPEG 末尾要有结束标记
+        if (mime == "image/png" and body[-12:-4] != b"\x00\x00\x00\x00IEND") or (mime == "image/jpeg" and b"\xff\xd9" not in body[-16:]):
             raise ApiError(400, "图片文件不完整或已损坏")
+        with connect() as conn:
+            n, total = conn.execute("SELECT COUNT(*), COALESCE(SUM(size),0) FROM images").fetchone()
+        if n >= IMAGE_COUNT_MAX or total + len(body) > IMAGE_TOTAL_MAX:
+            raise ApiError(507, "图片库已满（最多 %d 张、%d MB），请先删除一些图片" % (IMAGE_COUNT_MAX, IMAGE_TOTAL_MAX // (1024 * 1024)))
         meta = clean_image_meta(params)
         name = f"{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(4)}.{ext}"
         os.makedirs(IMAGE_DIR, exist_ok=True)

@@ -151,7 +151,7 @@ def main():
             break
         resp += chunk
     tls.close()
-    check("同一端口 HTTPS 可用，证书校验通过（pi.local）", resp.startswith(b"HTTP/1.1 200") and b"version" in resp, resp[:120])
+    check("同一端口 HTTPS 可用，证书校验通过（pi.local）", resp.startswith(b"HTTP/1.1 200") and b"setup_needed" in resp, resp[:120])
     check("内置 HTTPS 不发 HSTS（关掉后还能回到 HTTP）", b"Strict-Transport-Security" not in resp)
     st, _, _ = req("GET", "/api/state")
     check("同一端口 HTTP 仍然可用", st == 200, st)

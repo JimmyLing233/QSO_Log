@@ -1619,6 +1619,7 @@
     $('#auth-desc').textContent = setup ? '首次使用，请设置登录密码。之后在任何设备上都用它登录。' : '输入密码以继续。';
     $('#auth-call-wrap').hidden = !setup;
     $('#auth-confirm-wrap').hidden = !setup;
+    $('#auth-code-wrap').hidden = !(setup && App.setupCode);
     $('#auth-submit').textContent = setup ? '创建并进入' : '登录';
     $('#auth-password').setAttribute('autocomplete', setup ? 'new-password' : 'current-password');
     $('#auth-error').textContent = '';
@@ -1679,13 +1680,13 @@
       var btn = $('#auth-submit');
       btn.disabled = true;
       var req = setup
-        ? api('POST', '/api/setup', { password: pw, station_call: $('#auth-call').value.trim() })
+        ? api('POST', '/api/setup', { password: pw, station_call: $('#auth-call').value.trim(), setup_code: $('#auth-code').value.trim() })
         : api('POST', '/api/login', { password: pw });
       req.then(function () {
         $('#auth-password').value = '';
         $('#auth-confirm').value = '';
         enterApp();
-      }, function (e2) { err.textContent = e2.message; $('#auth-password').select(); })
+      }, function (e2) { err.textContent = e2.message; if (setup && /设置码/.test(e2.message)) { $('#auth-code-wrap').hidden = false; $('#auth-code').focus(); } else $('#auth-password').select(); })
         .then(function () { btn.disabled = false; });
     });
   }
@@ -3838,15 +3839,15 @@
         : '<p class="tl-warn">实时收听需要用 HTTPS 打开本页（浏览器只在安全连接下允许使用麦克风）。可以先用“录音文件”。</p>') + '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div></div>' +
       '<div class="tl-grid tl-3 cw-dec-opts">' +
-        '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2000 Hz）</option>' +
+        '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2500 Hz）</option>' +
           [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + '">固定 ' + v + ' Hz</option>'; }).join('') + '</select></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + '><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-prob' + (store('cwProb') ? ' checked' : '') + '><span class="switch-ui"></span><span>概率解码<em class="muted">实验：手键节奏乱、信号弱时更准，强衰落时可能稍差</em></span></label>' +
       '</div>' +
       '<div class="cw-meter"><span class="lsn" data-d-led data-st="idle">未开始</span><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span></div>' +
       '<div class="cw-wf-wrap" data-d-wfwrap hidden>' +
-        '<div class="wf-box cw-wf"><canvas class="dec-wf cw-wfc" data-d-wf role="img" aria-label="音频瀑布图（300–2000 Hz）：点一个信号只解那一路"></canvas>' +
-          '<div class="wf-scale" aria-hidden="true">' + [500, 1000, 1500].map(function (f) { return '<span data-style="left:' + ((f - 300) / 1700 * 100).toFixed(1) + '%">' + f + '</span>'; }).join('') + '<span data-style="left:97%">Hz</span></div></div>' +
+        '<div class="wf-box cw-wf"><canvas class="dec-wf cw-wfc" data-d-wf role="img" aria-label="音频瀑布图（300–2500 Hz）：点一个信号只解那一路"></canvas>' +
+          '<div class="wf-scale" aria-hidden="true">' + [500, 1000, 1500, 2000].map(function (f) { return '<span data-style="left:' + ((f - 300) / 2200 * 100).toFixed(1) + '%">' + f + '</span>'; }).join('') + '<span data-style="left:97%">Hz</span></div></div>' +
         '<div class="cw-pick"><span class="hint-text" data-d-pickhint>点瀑布图上的信号，只解那一路</span><button type="button" class="btn btn-ghost btn-sm" data-d-auto hidden>改回自动</button>' +
           '<label class="switch"><input type="checkbox" data-d-multi' + (store('cwMulti') ? ' checked' : '') + '><span class="switch-ui"></span><span>同时解其他信号<em>最多 3 路，点一行换成主解码</em></span></label></div>' +
       '</div>' +
@@ -3856,28 +3857,20 @@
       '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。' +
       '打开“智能校正”后，只在点划或间隔本来就听不准的地方，按通联习惯（Q 简语、缩语、报告、呼号格式、本次已出现的呼号和词）挑最合理的读法，原文已经合理就不动；改过的地方有底色，点一下可以看原文。</p>';
     initControls(box);
-    var out = $('[data-d-out]', box), live = null, text = '';
-    // 智能校正：已收完的词（原文 / 校正后）+ 还没收完的部分（直接显示原文）
-    var fx = { on: !!store('cwFix'), words: [], base: '', at: 0, fixer: null };
+    var out = $('[data-d-out]', box), live = null;
+    // 文字拼装（原文 + 智能校正后的词）在 cwview.js 里，不依赖页面，可单独测试
+    var view = new QSOCWView.View(null), fx = { on: !!store('cwFix') };
     function myCalls() {
       var S = App.settings || {}, list = [myCall()];
       (S.profiles || []).forEach(function (p) { list.push(p.call); });
       (S.operators || []).forEach(function (o) { list.push(o.call); });
       return list.filter(Boolean);
     }
-    function fixedText() {
-      return (fx.base + ' ' + fx.words.map(function (w, i) { return (i && w.nl ? '\n' : ' ') + (w.pre ? w.pre + ' ' : '') + w.out; }).join('') + ' ' + text.slice(fx.at)).replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
-    }
-    function fixedHtml() {
-      return esc(fx.base) + (fx.base ? ' ' : '') + fx.words.map(function (w, i) {
-        return (i ? (w.nl ? '\n' : ' ') : '') + (w.pre ? esc(w.pre) + ' ' : '') + (w.changed ? '<mark class="cw-fix" tabindex="0" title="原文：' + esc(w.raw) + '" data-raw="' + esc(w.raw) + '" data-out="' + esc(w.out) + '">' + esc(w.out) + '</mark>' : esc(w.out));
-      }).join('') + ' ' + esc(text.slice(fx.at));
-    }
-    function shown() { return fx.on ? fixedText() : text; }
+    function shown() { return view.shown(fx.on); }
     $('[data-d-fix]', box).addEventListener('change', function (e) { fx.on = e.target.checked; store('cwFix', fx.on); render(); });
     $('[data-d-prob]', box).addEventListener('change', function (e) { store('cwProb', e.target.checked); if (live) live.dec.cb.prob = e.target.checked; });   // 收听中切换：从下一个词起生效
     function render(st) {
-      if (fx.on) out.innerHTML = fixedHtml(); else out.textContent = text;
+      if (fx.on) out.innerHTML = view.fixedHtml(); else out.textContent = view.text;
       out.scrollTop = out.scrollHeight;
       if (st) {
         $('[data-d-hz]', box).textContent = st.hz ? st.hz + ' Hz' : '—';
@@ -3885,43 +3878,17 @@
         $('[data-d-snr]', box).textContent = st.snr ? Math.round(st.snr) + ' dB' : '—';
       }
       // DE 后面的呼号
-      var calls = [], re = /\bDE\s+([A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?)/g, m, src = shown();
-      while ((m = re.exec(src))) if (calls.indexOf(m[1]) < 0) calls.push(m[1]);
-      $('[data-d-calls]', box).innerHTML = calls.slice(-4).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
+      $('[data-d-calls]', box).innerHTML = view.calls(fx.on).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
     }
     function makeDec() {
       var hz = +$('[data-d="hz"]', box).value || 0;
-      fx.fixer = window.QSOCWFix ? new QSOCWFix.Fixer({ calls: myCalls() }) : null;
+      view.fixer = window.QSOCWFix ? new QSOCWFix.Fixer({ calls: myCalls() }) : null;
       return new QSODSP.CWDecoder(CW_DEC_RATE, { hz: hz, prob: !!store('cwProb'),
-        onChar: function (c, st) {
-          text += c;
-          if (text.length > 4000) { var cut = text.length - 3000; text = text.slice(cut); fx.at = Math.max(0, fx.at - cut); fx.base = ''; fx.words = fx.words.slice(-400); fx.words.forEach(function (w) { w.end -= cut; }); }
-          render(st);
-        },
+        onChar: function (c, st) { view.onChar(c); render(st); },
         // 解码器改写了末尾的一段（摸清这一段的速度和间隔规律后重断开头、换人另起一行、去掉噪声冒出的字）：
         // rw.cut 是末尾被替换的字数、rw.text 是新内容；这一段之前已经校正好的词保留，这一段里的词按原文显示
-        onRewrite: function (t, st, rw) {
-          if (!rw) { if (text.length <= t.length + 50) { var c0 = t.lastIndexOf(' ') + 1; text = t; fx.base = t.slice(0, c0).trim(); fx.words = []; fx.at = c0; render(st); } return; }
-          var P = Math.max(0, text.length - rw.cut);
-          text = text.slice(0, P) + rw.text;
-          while (fx.words.length && fx.words[fx.words.length - 1].end > P) fx.words.pop();
-          if (fx.words.length) fx.at = fx.words[fx.words.length - 1].end;
-          else if (fx.at > P) { fx.at = P; fx.base = fx.base ? text.slice(0, P).trim() : ''; }
-          render(st);
-        },
-        onWord: function (pk) {   // 一个词收完：交给智能校正（开关关着也照样算，打开时立即可用）
-          if (!fx.fixer) return;
-          var r = fx.fixer.word(pk), pre = '';
-          for (var k = 0; k < (r.mergePrev || 0) && fx.words.length; k++) { var pw = fx.words.pop(); if (pw.pre) pre = pw.pre + (pre ? ' ' + pre : ''); }
-          // 解码器重断开头后，被改写那一段还没交给校正的词留在 fx.at 之后：原样挂在这个词前面，不能丢
-          var tail = text.slice(fx.at).replace(/\s+$/, ''), gap = tail.slice(0, tail.search(/\S+$/));
-          r.nl = fx.words.length > 0 && /^\s*\n/.test(gap || text.slice(fx.at));   // 前面是换行（换了人）
-          gap = gap.replace(/^\s+|[ \t]+$/g, '').replace(/\s+$/, '');
-          if (gap) pre = pre ? pre + ' ' + gap : gap;
-          if (pre) r.pre = pre;
-          r.end = text.length;
-          fx.words.push(r); fx.at = text.length;
-        } });
+        onRewrite: function (t, st, rw) { view.onRewrite(t, rw); render(st); },
+        onWord: function (pk) { view.onWord(pk); } });
     }
     function stopLive() {
       if (!live) return;
@@ -3949,7 +3916,7 @@
         var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
         var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1), rs = new QSODSP.Resampler(actx.sampleRate, CW_DEC_RATE), d = makeDec();
         var wrap = $('[data-d-wfwrap]', box); wrap.hidden = false;
-        live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d, wf: makeWaterfall($('[data-d-wf]', box), CW_DEC_RATE, 300, 2000, []), multi: [], scan: null, mAt: 0 };
+        live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d, wf: makeWaterfall($('[data-d-wf]', box), CW_DEC_RATE, 300, 2500, []), multi: [], scan: null, mAt: 0 };
         proc.onaudioprocess = function (ev) {
           if (!live) return;
           var y = rs.process(ev.inputBuffer.getChannelData(0));
@@ -3965,6 +3932,12 @@
           if (led.getAttribute('data-st') !== want) stSet(led, want, want === 'live' ? '正在接收' : '等待信号', true);
           render(st);
           multiTick(now);
+          // 自动寻找时通带里还有别的键控信号：提示可以点瀑布图只解一路
+          if (!live.dec.fixedHz) {
+            var others = multiOn ? [] : live.dec.peaks(3).filter(function (p) { return !st.hz || Math.abs(p.hz - st.hz) >= 60; });
+            var ph = others.length ? '附近还有 ' + others.map(function (p) { return p.hz; }).join('、') + ' Hz 的信号，点瀑布图上的信号可以只解那一路' : '点瀑布图上的信号，只解那一路';
+            var phEl = $('[data-d-pickhint]', box); if (phEl.textContent !== ph) phEl.textContent = ph;
+          }
           live.wf.setMarks([st.hz].concat(live.multi.map(function (m) { return m.hz; })).filter(Boolean));
         }, 150);
         src.connect(proc); proc.connect(actx.destination);
@@ -3979,7 +3952,7 @@
       var f = fileIn.files[0]; fileIn.value = '';
       if (!f) return;
       if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
-      text = ''; fx.words = []; fx.base = ''; fx.at = 0; render();
+      view.clear(); render();
       out.textContent = '正在读取 ' + f.name + ' …';
       var led = $('[data-d-led]', box); stSet(led, 'wait', '正在解码', true);
       readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
@@ -3990,13 +3963,14 @@
           do { var end = Math.min(a.samples.length, pos + CW_DEC_RATE); d.push(a.samples.subarray(pos, end)); pos = end; } while (pos < a.samples.length && Date.now() - t0 < 25);
           if (pos < a.samples.length) { setTimeout(step, 0); return; }
           d.finish(); render(d.status());
-          stSet(led, text.trim() ? 'ok' : 'bad', text.trim() ? '解码完成' : '没有解出电码', true);
-          if (!text.trim()) out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。';
+          var got = view.text.trim();
+          stSet(led, got ? 'ok' : 'bad', got ? '解码完成' : '没有解出电码', true);
+          if (!got) out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。';
         })();
       }).catch(function (e) { stSet(led, 'bad', '读取失败', true); out.textContent = e.message; });
     });
     box.addEventListener('click', function (e) {
-      if (e.target.closest('[data-d-clear]')) { text = ''; fx.words = []; fx.base = ''; fx.at = 0; render(); return; }
+      if (e.target.closest('[data-d-clear]')) { view.clear(); render(); return; }
       if (e.target.closest('[data-d-copy]')) { copyText(shown().trim()).then(function (ok) { toast(ok ? '已复制' : '复制失败', ok ? 'ok' : 'err'); }); return; }
       var mk = e.target.closest('mark.cw-fix');
       if (mk) { var showRaw = mk.textContent === mk.getAttribute('data-out'); mk.textContent = mk.getAttribute(showRaw ? 'data-raw' : 'data-out'); mk.classList.toggle('raw', showRaw); return; }
@@ -4012,7 +3986,7 @@
         }, 60);
       }
     });
-    $('[data-d="hz"]', box).addEventListener('change', function () { if (live) { live.dec.setHz(+this.value || 0); pickUi(+this.value || 0, false); } });
+    $('[data-d="hz"]', box).addEventListener('change', function () { if (live) { live.dec.setHz(+this.value || 0, this.selectedOptions && this.selectedOptions[0] && this.selectedOptions[0].hasAttribute('data-wf-pick') ? 15 : 60); pickUi(+this.value || 0, false); } });
     // 瀑布图上点一个信号：只解那一路（对准点击处 ±40 Hz 内最强的频率）
     function pickUi(hz, fromWf) {
       $('[data-d-auto]', box).hidden = !hz;
@@ -4021,7 +3995,7 @@
       if (fromWf) { var op = $('option[data-wf-pick]', sel); if (!op) { op = document.createElement('option'); op.setAttribute('data-wf-pick', ''); sel.appendChild(op); } op.value = hz; op.textContent = '瀑布图选的 ' + hz + ' Hz'; sel.value = String(hz); }
       else if (!hz) sel.value = '0';
     }
-    function setMain(hz) { if (!live) return; live.dec.setHz(hz); pickUi(hz, !!hz); live.multi = live.multi.filter(function (m) { if (hz && Math.abs(m.hz - hz) < 50) { m.dec.finish(); return false; } return true; }); renderMulti(); }
+    function setMain(hz) { if (!live) return; live.dec.setHz(hz, 15); pickUi(hz, !!hz); live.multi = live.multi.filter(function (m) { if (hz && Math.abs(m.hz - hz) < 50) { m.dec.finish(); return false; } return true; }); renderMulti(); }
     $('[data-d-wf]', box).addEventListener('click', function (e) { if (live) setMain(live.wf.pick(e.clientX, 40)); });
     $('[data-d-auto]', box).addEventListener('click', function () { setMain(0); });
     var multiOn = !!store('cwMulti');
@@ -4041,7 +4015,7 @@
         (live.scan || main).peaks(5).forEach(function (pk) {
           if (live.multi.length >= 3 || (mh && Math.abs(pk.hz - mh) < 50) || live.multi.some(function (m) { return Math.abs(m.hz - pk.hz) < 50; })) return;
           var m = { hz: pk.hz, text: '', good: now };
-          m.dec = new QSODSP.CWDecoder(CW_DEC_RATE, { hz: pk.hz, onChar: function (c) { m.text = (m.text + c).slice(-300); }, onRewrite: function (t, st, rw) { m.text = rw ? m.text.slice(0, Math.max(0, m.text.length - rw.cut)) + rw.text : t.slice(-300); } });
+          m.dec = new QSODSP.CWDecoder(CW_DEC_RATE, { hz: pk.hz, track: 15, onChar: function (c) { m.text = (m.text + c).slice(-300); }, onRewrite: function (t, st, rw) { m.text = rw ? m.text.slice(0, Math.max(0, m.text.length - rw.cut)) + rw.text : t.slice(-300); } });
           live.multi.push(m);
         });
         // 安静超过 30 秒的、和主解码撞在同一个信号上的（主解码改回自动后锁到了它）撤掉
@@ -9098,7 +9072,7 @@
       if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
     }
     api('GET', '/api/state').then(function (s) {
-      App.serverTime = s.server_time;
+      App.serverTime = s.server_time; App.setupCode = !!s.setup_code;
       if (s.setup_needed) showAuth(true);
       else if (!s.authenticated) showAuth(false);
       else enterApp();

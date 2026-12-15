@@ -2,7 +2,7 @@
 
 ```bash
 sh tests/run.sh          # 全部
-sh tests/run.sh quick    # 不开浏览器，几十秒跑完
+sh tests/run.sh quick    # 不开浏览器；SSTV 只跑几种代表模式，开发机上约几分钟
 ```
 
 每个测试都在临时目录里启动自己的服务器（随机端口），跑完即删，不会碰到真实数据，也不需要先停掉正在运行的 QSO Log。
@@ -11,14 +11,17 @@ sh tests/run.sh quick    # 不开浏览器，几十秒跑完
 | --- | --- | --- |
 | `test_refdata.py` | 呼号→国家 / 省份（含老式两字母后缀呼号、BR 等 Country Files 未收录的我国前缀、异地 /数字、港澳台与黄岩岛 / 东沙）、CQ / ITU 分区、波段、网格与距离 | Python 3 |
 | `test_api.py` | 增删改、日志打印与数据摘要、断电检测、未登录拦截、CSRF、DNS 重绑定、路径穿越、SQL 注入、恶意图片、恶意备份包（路径穿越、压缩炸弹、假数据库）、断网补传去重、登录与改密码限流、请求体大小、连接数上限、电台联动只连内网、备份不含登录会话 | Python 3 |
+| `test_security.py` | 反向代理与转发头（伪造 X-Forwarded-For 抢初始化、绕限流；对端不是受信代理时不读转发头）、首次设置码、全局限流不把主人锁在外面、异常数字与超深 JSON 不再 500、WebP / PNG 结构与尺寸校验、重复 Content-Length 与 Transfer-Encoding、Host 端口段、公开接口不暴露版本号 | Python 3 |
 | `test_mcp.py` | MCP：密钥管理、握手、全部 14 个工具、只读 / 读写权限、吊销、旧版 SSE、跨站 Origin、错误密钥限流、备份不含密钥 | Python 3 |
 | `test_https.py` | 私钥加密（还原、篡改与错误钥匙拒绝、磁盘无明文、临时文件不残留、备份不含钥匙、旧明文自动加密）；网页 HTTPS：生成证书、同端口 HTTP/HTTPS、证书校验、强制跳转与例外、粘贴证书（含不匹配、过期）、即时开关；登录 90 天续期；重置密码命令；新接口的未登录拦截、CSRF、陌生主机名、私钥不外泄、通行密钥挑战值（防刷、防重放、伪造签名）、超大导入 | Python 3 |
 | `test_repeaters.py` | 中继目录：内置数据、CHIRP 与普通 CSV 解析、亚音与模式写法、查找 | Python 3 |
-| `test_dsp.js` | 用内置编码器生成 SSTV 全部 28 种模式（含 MMSSTV 扩展 VIS）；SSTV 发图编码器经模拟手台信道（话音带通、过载、噪声、时钟偏差）后解码、NOAA APT、气象传真（不同 LPM / IOC、时钟误差、偏调、噪声）再解码比对；FSK ID 收发（含恶劣信道、连续多幅、无 FSK ID 时不误报）；CW 编码时间（PARIS、Farnsworth）与解码（12–40 WPM、Farnsworth、手键节奏误差、强噪声、纯噪声不出字）；噪声用固定种子，结果可重复 | Node.js 18+ |
+| `test_dsp.js` | 用内置编码器生成 SSTV 全部 28 种模式（含 MMSSTV 扩展 VIS；单独跑这个文件是全部模式，约 5 分钟；`QUICK=1` 时只跑 Robot 36、Martin M1、PD 120 和一种扩展模式，`run.sh quick` 就是这样）；SSTV 发图编码器经模拟手台信道（话音带通、过载、噪声、时钟偏差）后解码、NOAA APT、气象传真（不同 LPM / IOC、时钟误差、偏调、噪声）再解码比对；FSK ID 收发（含恶劣信道、连续多幅、无 FSK ID 时不误报）；CW 编码时间（PARIS、Farnsworth）与解码（12–40 WPM、Farnsworth、手键节奏误差、强噪声、纯噪声不出字）；噪声用固定种子，结果可重复 | Node.js 18+ |
 | `test_sstv_interop.py` | SSTV 与独立的第三方实现（Rust sstv crate）双向互通：QSO Log 编码 → 第三方解码、第三方编码 → QSO Log 解码，18 种共有模式，干净信号和模拟手台信道各一遍；没有安装 `sstv` 包时自动跳过 | Python 3 + Node.js，`pip install sstv` |
+| `test_famous.js` | 著名呼号、稀有实体、卫星资料：呼号与带后缀的写法、BxHQ 规则、IARU 短波锦标赛日期、远征活动期核对、稀有实体（不含南沙群岛）、卫星频率与别名、常用模式 | Node.js |
 | `test_calc.js` | 计算工具的公式：网格互转与边界、大圆距离与方位、天线尺寸、驻波 / 回波损耗 / 失配损耗、功率单位、馈线损耗（18 种电缆，与常见规格书比较，含驻波附加损耗）、S 表、链路预算、视距、传播粗估、天线修剪、NCDXF / IARU 信标轮播时刻（共 137 项，参考值为公认换算关系） | Node.js |
 | `test_aprs.js` | APRS 数据包解析：报头与路径、非压缩 / 压缩位置、位置模糊、DAO、PHG、海拔、Mic-E、对象与物品、消息与确认、公告、状态、气象、遥测、NMEA、第三方转发、坏数据不报错（以规范示例为主） | Node.js |
 | `test_cwfix.js` | CW 智能校正：常见错字能纠正、原文合理时不乱改（呼号、Q 简语、报告、单个字母和短英文词都不动）、只在点划 / 间隔本来就含糊的地方改 | Node.js |
+| `test_cwview.js` | CW 解码页的文字拼装（`cwview.js`，不依赖页面）：解码器 → 智能校正 → 显示 / 复制 / 提取呼号整条链；Farnsworth 慢速开头打开校正时不丢字、等功率邻台时固定音调只解一路、固定音调偏 50 Hz 能跟过去、起伏载波先出现时换到电码上、2400 Hz 音调 | Node.js |
 | `test_cwkey.js` | 发报练习的电键译码：手键节奏自适应（起始速度设错也能跟上）、字间隔过紧 / 点划间隔过长的识别与建议、双桨 Iambic A / B 的挤压与记忆 | Node.js |
 | `test_xss.js` | 把 HTML 片段写进所有文字字段（含导入的中继、粘贴证书的名称、通行密钥名称），逐页检查界面是否把它当成代码执行（含 CSP 拦截检测） | Node.js + Playwright |
 | `test_passkey.js` | 用 Chromium 虚拟身份验证器添加通行密钥、重复添加拦截、重命名、通行密钥登录、删除；三栏改密码；网页 HTTPS 卡片 | Node.js + Playwright |

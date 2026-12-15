@@ -39,8 +39,10 @@ PORT = free_port()
 DATA = tempfile.mkdtemp(prefix="qsolog-test-")
 env = dict(os.environ, DATA_DIR=DATA, PORT=str(PORT), HOST=B, WSJTX_PORT="0")
 env.pop("ADMIN_PASSWORD", None)
+# 服务器日志写进临时文件：用管道又不读的话，日志写满管道（Windows 上约 4 KB）服务器就会卡住
+ERRLOG = open(os.path.join(DATA, "server-stderr.log"), "w+b")
 proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "app", "server.py")], env=env,
-                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                        stdout=subprocess.DEVNULL, stderr=ERRLOG)
 
 
 def check(name, cond, detail=""):
@@ -88,7 +90,8 @@ def wait_up():
 def main():
     global proc
     if not wait_up():
-        print("服务器没有启动：", proc.stderr.read().decode(errors="replace")[-2000:])
+        ERRLOG.seek(0)
+        print("服务器没有启动：", ERRLOG.read().decode(errors="replace")[-2000:])
         return 1
     st, body, _ = api("POST", "/api/setup", {"password": PASSWORD, "station_call": "BG1TST"})
     check("首次初始化", st == 200, (st, body[:120]))
@@ -452,7 +455,7 @@ def main():
     proc.wait()
     check("强制结束后运行标记仍在", os.path.exists(os.path.join(DATA, ".qsolog-running")))
     proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "app", "server.py")], env=env,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                            stdout=subprocess.DEVNULL, stderr=ERRLOG)
     if wait_up():
         api("POST", "/api/login", {"password": PASSWORD})
         st, body, _ = api("GET", "/api/about")
@@ -481,5 +484,6 @@ if __name__ == "__main__":
             proc.wait(5)
         except subprocess.TimeoutExpired:
             proc.kill()
+        ERRLOG.close()
         shutil.rmtree(DATA, ignore_errors=True)
     sys.exit(code)

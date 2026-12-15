@@ -3080,8 +3080,8 @@
       '<p class="tl-note">灰线（晨昏线）附近 D 层吸收弱，低波段（160 / 80 / 40 m）远距离通联的机会更好。双方同时处在日出或日落前后时最理想。示意图，只画陆地轮廓，不含国界。</p>' +
       '<section class="tl-sec"><h3 class="sol-h">月亮与 EME（月面反射）</h3><div class="tl-grid">' + toolNum('gf', '频率', 'MHz', { v: emeFreq(), ph: '144.1' }) + toolNum('gm', '最低仰角', '°', { v: '10', ph: '10' }) + '</div>' +
       '<div class="tl-cards" data-r="gmoon"></div><div data-r="gwin"></div></section>' +
-      '<p class="tl-note">EME 常见做法：双方约好先后发射（例如 144 MHz 常按约定由东边的台先发 2 分钟、430 MHz 由西边的台先发 2.5 分钟，具体以对方或网上约定为准）；报告用 T（能听出信号）、M（抄到部分呼号）、O（双方呼号都抄到）、RO、RRR；144 MHz 的 JT65 / Q65 等数字模式多在 144.100–144.160 MHz。' +
-      '月亮位置为低精度计算（误差约 0.2° 以内），劣化、天空噪声为粗估，只作安排时间参考。</p>';
+      '<details class="tl-note tl-fold"><summary>EME 怎么约、怎么发</summary><p>EME 常见做法：双方约好先后发射（例如 144 MHz 常按约定由东边的台先发 2 分钟、430 MHz 由西边的台先发 2.5 分钟，具体以对方或网上约定为准）；报告用 T（能听出信号）、M（抄到部分呼号）、O（双方呼号都抄到）、RO、RRR；144 MHz 的 JT65 / Q65 等数字模式多在 144.100–144.160 MHz。' +
+      '月亮位置为低精度计算（误差约 0.2° 以内），劣化、天空噪声为粗估，只作安排时间参考。</p></details>';
     function emeFreq() {
       var f = parseFloat(Log.form && Log.form.elements.freq ? Log.form.elements.freq.value : '');
       return f >= 50 ? String(f) : '144.1';   // 记录页的频率在 VHF 以上就直接用
@@ -3557,8 +3557,8 @@
       '<div class="cw-out mono ks-out" data-ks-out role="log" aria-live="polite" aria-label="译出的文字"></div>' +
       '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-ks-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-ks-next hidden>换一题</button><span class="hint-text" data-ks-score></span></div>' +
       '<div class="ks-stats" data-ks-stats></div>' +
-      '<p class="tl-note">手键：按住就是发，松开就停，点约 1 个单位、划约 3 个，点划之间停 1 个，字与字之间停 3 个，词之间停 7 个。双桨：左桨（点）、右桨（划）由程序按设定速度自动出点划，两桨同时按会点划交替；Iambic B 在挤压后松开时还会补一个相反的点划，A 不补。' +
-        '外接电键：USB 电键转接器多数模拟键盘（例如 Vail 转接器默认左 Ctrl 发点、右 Ctrl 发划），点“改键”按一下电键就记住；也支持 MIDI 方式。3.5 mm 插头的电键不能直接插电脑：可以用 USB 转接器，或者把练习振荡器 / 电台侧音的声音接进麦克风，用“声音输入”检测。</p>';
+      '<details class="tl-note tl-fold"><summary>手法要点与外接电键</summary><p>手键：按住就是发，松开就停，点约 1 个单位、划约 3 个，点划之间停 1 个，字与字之间停 3 个，词之间停 7 个。双桨：左桨（点）、右桨（划）由程序按设定速度自动出点划，两桨同时按会点划交替；Iambic B 在挤压后松开时还会补一个相反的点划，A 不补。' +
+        '外接电键：USB 电键转接器多数模拟键盘（例如 Vail 转接器默认左 Ctrl 发点、右 Ctrl 发划），点“改键”按一下电键就记住；也支持 MIDI 方式。3.5 mm 插头的电键不能直接插电脑：可以用 USB 转接器，或者把练习振荡器 / 电台侧音的声音接进麦克风，用“声音输入”检测。</p></details>';
     var q = function (k) { return $('[data-ks="' + k + '"]', box); };
     var paddle = function () { return st.type !== 'straight'; };
     // ---- 侧音
@@ -3927,12 +3927,12 @@
       '<p class="sr-only" data-d-say aria-live="polite"></p>' +
       '<div class="tl-actions cw-acts"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span class="cw-calls" data-d-calls></span>' +
         '<label class="switch cw-say-sw"><input type="checkbox" data-d-say-on' + (store('cwSay') === false ? '' : ' checked') + '><span class="switch-ui"></span><span>读屏播报新词</span></label></div>' +
-      '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。' +
-      '打开“智能校正”后，只在点划或间隔本来就听不准的地方，按通联习惯（Q 简语、缩语、报告、呼号格式、本次已出现的呼号和词）挑最合理的读法，原文已经合理就不动；改过的地方有底色，点一下可以看原文。' +
-      '“语种”选自动时，收到中文报头 CH（————）加 =（—···—）后按拼音转写到 AR，收到 DO（—··———）后按和文转成假名到 SN；译文另起一行，原文一个字都不改。拼音数字声调显示成调号，不合法的音节标红，下面按常用词转成汉字（鼠标停在字上看其他可能）；括号里的数字字母原样，斜线里是示例词（～ 代表本字），会用来确定是哪个字；停顿之后的核对和前一遍不一致时，按更通顺的一遍理解。' +
-      '点划听不准的地方会按拼音音节、常用词、和文常用词、电码前后字的搭配挑更合理的读法，改过的有底色，鼠标停在上面看原读法。没有报头但像中文拼音、和文或电码时，只出提示，点了才按它显示。' +
-      '用读屏软件时，解码区不会逐字反复朗读；打开“读屏播报新词”，每隔两三秒念一次刚收完的词。' +
-      '四位中文电码按大陆标准电码本转汉字。词典第一次用到时下载（拼音约 340 KB、电码表约 40 KB，压缩后），之后断网也能用。</p>';
+      '<details class="tl-note tl-fold"><summary>使用说明</summary><ul>' +
+        '<li>自动找最强的单音，跟踪 5–50 WPM；听不清的字显示为 *，结果只作参考。“DE”后面的呼号点一下就填进记录。</li>' +
+        '<li><b>智能校正</b>：只改本来就听不准的地方，改过的有底色，点一下看原文。</li>' +
+        '<li><b>语种</b>：收到 CH + = 按中文拼音转写并转成汉字，收到 DO 转成日文假名；原文不改。没有报头但很像时只提示，点了才转。</li>' +
+        '<li><b>读屏</b>：打开“读屏播报新词”，每隔两三秒念一次新收完的词。</li>' +
+        '<li>拼音词典、电码表第一次用到时下载，之后断网也能用。</li></ul></details>';
     initControls(box);
     var out = $('[data-d-out]', box), live = null;
     // 文字拼装（原文 + 智能校正后的词）在 cwview.js 里，不依赖页面，可单独测试
@@ -4902,7 +4902,7 @@
         '<button type="button" class="dec-zoom" data-zoom title="放大查看（也可以直接点图）" aria-label="放大查看">' + icon('i-expand') + '</button></div></div>' +
       '<div class="dec-list" data-list></div>' +
       '<div data-save></div>' +
-      '<p class="tl-note">支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p>';
+      '<details class="tl-note tl-fold"><summary>支持的模式与使用说明</summary><p>支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p></details>';
     // 两块画布：rxc 专门画正在接收的图，canvas 显示已收到的图。接收中也可以点开别的图看、保存，两边互不覆盖
     var canvas = $('[data-canvas]', box), rxc = $('[data-rxcanvas]', box), ctx = rxc.getContext('2d'), status = $('[data-status]', box);
     var mode = $('[name=mode]', box), dn = $('[name=denoise]', box), rxbar = $('[data-rxbar]', box);

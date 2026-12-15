@@ -205,7 +205,7 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
         await sp.goto(U + '/#tools/sstv'); await sp.waitForSelector('[data-live-start]');
         await sp.evaluate(() => { window.__long = 0; try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration > 100) window.__long++; })).observe({ entryTypes: ['longtask'] }); } catch (e) { /* 不支持 */ } });
         await sp.click('[data-live-start]');
-        await sp.waitForSelector('.dec-thumb', { timeout: 75000 });
+        await sp.waitForSelector('.dec-thumb:not(.rx)', { timeout: 75000 });   // 收完的那一幅（接收中的缩略图开始收就有）
         const sv = await sp.evaluate(() => ({ st: document.querySelector('[data-status]').textContent, long: window.__long }));
         check('SSTV 实时收听在后台线程解出整幅图、页面不卡', /Robot 36 · 240 行/.test(sv.st) && sv.long === 0 && !serr.length, JSON.stringify(sv) + serr.join(' | '));
       } finally { await b2.close(); }

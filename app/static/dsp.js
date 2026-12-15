@@ -343,6 +343,73 @@
     return out;
   };
 
+  // ================================================================== 数字 SSTV（HamDRM，EasyPal / QSSTV 用的）识别
+  // 不解码，只认出来提示用户换软件。特征：一块 1.4–2.5 kHz 宽、两侧边缘很陡的“平顶”宽带信号（OFDM，几十个子载波同时发），
+  // 任何时刻都是宽带的（模拟 SSTV 每个时刻只有一个音）、强度稳定（语音、音乐忽强忽弱），平顶上有几条一直在的导频细线。
+  // 每秒看最近 2 秒，连续 3 次符合才算
+  function DigitalSstvDetector(fs) {
+    this.fs = fs; this.N = 1024; this.buf = new Float32Array(Math.round(fs * 2)); this.pos = 0; this.filled = 0; this.since = 0;
+    this.hits = 0; this.on = false; this.off = 0; this.last = null;
+    this.win = new Float32Array(this.N); for (var i = 0; i < this.N; i++) this.win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (this.N - 1));
+  }
+  // 返回 true：刚确认是数字 SSTV（一段信号只报一次）
+  DigitalSstvDetector.prototype.push = function (x) {
+    var B = this.buf, L = B.length, fired = false;
+    for (var i = 0; i < x.length; i++) {
+      B[this.pos] = x[i]; this.pos = (this.pos + 1) % L; if (this.filled < L) this.filled++;
+      if (++this.since >= this.fs && this.filled >= L) { this.since = 0; if (this.check()) fired = true; }
+    }
+    return fired;
+  };
+  DigitalSstvDetector.prototype.check = function () {
+    var N = this.N, fs = this.fs, B = this.buf, L = B.length, df = fs / N, half = N / 2, i, k;
+    var psd = new Float64Array(half), frames = 0, conc = [], pw = [];
+    var k0 = Math.round(400 / df), k1 = Math.round(2700 / df), wk = Math.max(1, Math.round(60 / df));
+    for (var st = 0; st + N <= L; st += N / 2) {
+      var re = new Float64Array(N), im = new Float64Array(N);
+      for (i = 0; i < N; i++) re[i] = B[(this.pos + st + i) % L] * this.win[i];
+      fftMag(re, im);
+      var tot = 0, best = 0, run = 0;
+      for (k = 1; k < half; k++) { var p = re[k] * re[k] + im[k] * im[k]; psd[k] += p; if (k >= k0 && k <= k1) tot += p; }
+      for (k = k0; k <= k1; k++) { var pk = re[k] * re[k] + im[k] * im[k]; run += pk; if (k - k0 >= 2 * wk) { var po = re[k - 2 * wk] * re[k - 2 * wk] + im[k - 2 * wk] * im[k - 2 * wk]; run -= po; } if (run > best) best = run; }
+      conc.push(tot > 0 ? best / tot : 1); pw.push(tot); frames++;
+    }
+    var db = new Float64Array(half); for (k = 1; k < half; k++) db[k] = 10 * Math.log10(psd[k] / frames + 1e-20);
+    var mid = [], kc = Math.round(1450 / df); for (k = Math.round(700 / df); k <= Math.round(2200 / df); k++) mid.push(db[k]);
+    mid.sort(function (a, b) { return a - b; });
+    var plat = mid[mid.length >> 1];
+    // 平顶的两个边：从中间往外，掉到平顶以下 10 dB 的地方
+    var lo = kc, hi = kc; while (lo > 2 && db[lo] > plat - 10) lo--; while (hi < half - 2 && db[hi] > plat - 10) hi++;
+    var loHz = lo * df, hiHz = hi * df, width = hiHz - loHz;
+    var res = { plat: plat, lo: loHz, hi: hiHz };
+    this.last = res;
+    var ok = width >= 1400 && width <= 2500 && loHz >= 250 && hiHz <= 2900;
+    if (ok) {
+      // 边缘外面要低得多（陡）
+      var outHi = 0, nh = 0; for (k = hi + Math.round(200 / df); k <= Math.min(half - 1, hi + Math.round(600 / df)); k++) { outHi += db[k]; nh++; }
+      if (nh) ok = outHi / nh < plat - 12;
+      // 平顶要平
+      var inn = []; for (k = lo + Math.round(150 / df); k <= hi - Math.round(150 / df); k++) inn.push(db[k]);
+      inn.sort(function (a, b) { return a - b; });
+      var spread = inn.length > 10 ? inn[Math.floor(inn.length * 0.9)] - inn[Math.floor(inn.length * 0.1)] : 99;
+      if (ok) ok = spread < 15;   // 短波多径会在平顶上刻出凹口：先放宽，下面按导频再收紧
+    }
+    // 每个瞬间都是宽带：最强 120 Hz 占带内能量的比例（单音接近 1，平顶宽带约 0.05–0.15）
+    conc.sort(function (a, b) { return a - b; });
+    if (ok) ok = conc[conc.length >> 1] < 0.3;
+    // 强度稳定
+    if (ok) { var m = 0, v = 0; pw.forEach(function (q) { m += q; }); m /= pw.length; pw.forEach(function (q) { v += (q - m) * (q - m); }); ok = Math.sqrt(v / pw.length) / m < 0.45; }
+    // 导频：平顶上高出周围 4 dB 以上的细线；或者比之前的底噪高出 10 dB 以上
+    var pil = 0;
+    if (ok) for (k = lo + 3; k <= hi - 3; k++) { if (db[k] > db[k - 1] && db[k] >= db[k + 1]) { var nb = (db[k - 3] + db[k + 3]) / 2; if (db[k] - nb > 4) pil++; } }
+    res.pil = pil; res.spread = spread;
+    // 必须有导频细线（只凭“电平突然变大”会把扬声器对麦克风录的宽带杂音也当成数字信号）；平顶很平时 1 条就够，有凹口（多径）时要 2 条以上
+    var hit = ok && pil <= 8 && (spread < 9 ? pil >= 1 : pil >= 2);
+    if (hit) { this.hits++; this.off = 0; } else { this.hits = 0; if (++this.off >= 5) this.on = false; }
+    if (this.hits >= 3 && !this.on) { this.on = true; return true; }
+    return false;
+  };
+
   // ================================================================== SSTV 解码器（流式）
   function SSTVDecoder(fs, opts) {
     opts = opts || {};
@@ -384,6 +451,7 @@
     if (this.state === 'search' && !this.forced && this.cb.noVis !== false) this.searchNoVis();
     if (this.state === 'image') this.decodeLines(false);
     if (this.state === 'search' && this.cb.onFskId) this.searchFsk();
+    if (this.cb.onDigital && this.state === 'search') { var dg = this.dgt || (this.dgt = new DigitalSstvDetector(this.fs)); if (dg.push(samples)) this.cb.onDigital(dg.last); }   // 数字 SSTV：只提示
     if (!this.cb.file) this.trim();
   };
   // 实时收听：只留还用得到的数据。等信号时留最近 25 秒（没有 VIS 时往回找 20 秒）；收图时从图像开头留起
@@ -2396,6 +2464,6 @@
     return t;
   }
 
-  root.QSODSP = { probWord: probWord, sstvRows: sstvRows, cleanImage: cleanImage, estimateEcho: estimateEcho, encodeCW: encodeCW, CWDecoder: CWDecoder, cwTiming: cwTiming, cwUnits: cwUnits, MORSE: MORSE, PROSIGNS: PROSIGNS, fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, ToneCanceller: ToneCanceller, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
+  root.QSODSP = { DigitalSstvDetector: DigitalSstvDetector, probWord: probWord, sstvRows: sstvRows, cleanImage: cleanImage, estimateEcho: estimateEcho, encodeCW: encodeCW, CWDecoder: CWDecoder, cwTiming: cwTiming, cwUnits: cwUnits, MORSE: MORSE, PROSIGNS: PROSIGNS, fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, ToneCanceller: ToneCanceller, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
     FreqDemod: FreqDemod, lowpass: lowpass, Resampler: Resampler, median3: median3 };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4494,6 +4494,104 @@
       document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     }, 'image/png');
   }
+  // ---------------------------------------------------------------- 放大查看图片（SSTV、传真、云图、图片库）
+  // src：画布（接收中可以跟着刷新）或图片地址。滚轮 / 双指缩放、拖动平移、双击在“适应”和 2 倍之间切换；
+  // 键盘：+ / - 缩放、0 适应、1 原始大小、方向键平移、Esc 关闭
+  function openImageViewer(o) {
+    var prevFocus = document.activeElement, crisp = !!o.crisp, live = !!o.live;
+    var wrap = document.createElement('div');
+    wrap.className = 'iv'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '放大查看：' + (o.title || '图片'));
+    wrap.innerHTML = '<div class="iv-bar"><b class="iv-title">' + esc(o.title || '') + '</b><span class="iv-sub" data-iv-sub></span>' +
+      '<div class="iv-tools"><button type="button" class="iv-btn" data-iv="out" aria-label="缩小" title="缩小（-）">' + icon('i-minus') + '</button>' +
+      '<button type="button" class="iv-btn iv-pct" data-iv="fit" title="适应窗口（0）"><span data-iv-pct>适应</span></button>' +
+      '<button type="button" class="iv-btn" data-iv="in" aria-label="放大" title="放大（+）">' + icon('i-plus') + '</button>' +
+      '<button type="button" class="iv-btn iv-txt" data-iv="one" title="原始大小，一个像素对一个像素（1）">1:1</button>' +
+      '<button type="button" class="iv-btn iv-txt" data-iv="crisp" aria-pressed="' + crisp + '" title="原始像素：放大时不做平滑，看得清每个像素">像素</button>' +
+      '<button type="button" class="iv-btn" data-iv="close" aria-label="关闭" title="关闭（Esc）">' + icon('i-x') + '</button></div></div>' +
+      '<div class="iv-stage" data-iv-stage><canvas class="iv-img" data-iv-img></canvas></div>' +
+      '<p class="iv-hint">滚轮或双指缩放 · 拖动平移 · 双击放大 / 还原</p>';
+    document.body.appendChild(wrap); document.body.classList.add('iv-open');
+    var stage = $('[data-iv-stage]', wrap), cv = $('[data-iv-img]', wrap), cx = cv.getContext('2d'), W = 0, H = 0, s = 1, tx = 0, ty = 0, fitS = 1, timer = 0;
+    function copy() {
+      if (o.canvas) { var c = o.canvas; if (cv.width !== c.width || cv.height !== c.height) { cv.width = c.width; cv.height = c.height; } cx.drawImage(c, 0, 0); }
+      var nw = cv.width, nh = cv.height; if (nw !== W || nh !== H) { W = nw; H = nh; fit(); }
+    }
+    function sub() { $('[data-iv-sub]', wrap).textContent = W + ' × ' + H + (o.sub ? ' · ' + o.sub() : ''); }
+    function apply() {
+      // 平移不让图完全移出画面
+      var sw = stage.clientWidth, sh = stage.clientHeight, iw = W * s, ih = H * s;
+      tx = iw <= sw ? (sw - iw) / 2 : Math.min(0, Math.max(sw - iw, tx));
+      ty = ih <= sh ? (sh - ih) / 2 : Math.min(0, Math.max(sh - ih, ty));
+      cv.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+      cv.classList.toggle('crisp', crisp || s >= 3);
+      $('[data-iv-pct]', wrap).textContent = Math.abs(s - fitS) < 1e-3 ? '适应' : Math.round(s * 100) + '%';
+    }
+    function fit() { var sw = stage.clientWidth, sh = stage.clientHeight; fitS = W && H ? Math.min(sw / W, sh / H) * 0.98 : 1; s = fitS; tx = 0; ty = 0; apply(); sub(); }
+    function zoomAt(ns, px, py) {   // 以画面上的 (px, py) 为中心缩放
+      ns = Math.max(Math.min(fitS, 1) * 0.5, Math.min(32, ns));
+      if (px == null) { px = stage.clientWidth / 2; py = stage.clientHeight / 2; }
+      tx = px - (px - tx) * ns / s; ty = py - (py - ty) * ns / s; s = ns; apply();
+    }
+    function close() {
+      clearInterval(timer); document.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', onResize);
+      wrap.remove(); document.body.classList.remove('iv-open');
+      if (prevFocus && prevFocus.focus) prevFocus.focus();
+    }
+    function onResize() { var keep = Math.abs(s - fitS) < 1e-3; if (keep) fit(); else apply(); }
+    function onKey(e) {
+      var k = e.key, step = 60;
+      if (k === 'Escape') { e.preventDefault(); close(); }
+      else if (k === '+' || k === '=') { e.preventDefault(); zoomAt(s * 1.25); }
+      else if (k === '-' || k === '_') { e.preventDefault(); zoomAt(s / 1.25); }
+      else if (k === '0') { e.preventDefault(); fit(); }
+      else if (k === '1') { e.preventDefault(); zoomAt(1); }
+      else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') {
+        e.preventDefault(); if (k === 'ArrowLeft') tx += step; if (k === 'ArrowRight') tx -= step; if (k === 'ArrowUp') ty += step; if (k === 'ArrowDown') ty -= step; apply();
+      } else if (k === 'Tab') {   // 焦点留在查看器里
+        var fs = $$('button', wrap), i = fs.indexOf(document.activeElement);
+        e.preventDefault(); fs[(i + (e.shiftKey ? fs.length - 1 : 1)) % fs.length].focus();
+      }
+    }
+    document.addEventListener('keydown', onKey, true); window.addEventListener('resize', onResize);
+    $('.iv-tools', wrap).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-iv]'); if (!b) return;
+      var a = b.getAttribute('data-iv');
+      if (a === 'close') close(); else if (a === 'fit') fit(); else if (a === 'one') zoomAt(1);
+      else if (a === 'in') zoomAt(s * 1.5); else if (a === 'out') zoomAt(s / 1.5);
+      else if (a === 'crisp') { crisp = !crisp; b.setAttribute('aria-pressed', String(crisp)); apply(); }
+    });
+    // 鼠标滚轮：以光标为中心缩放（触控板的双指缩放也走这里，带 ctrlKey）
+    stage.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var r = stage.getBoundingClientRect(), d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      zoomAt(s * Math.pow(1.0015, -d * (e.ctrlKey ? 4 : 1)), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    // 拖动平移、双指缩放（Pointer Events）
+    var pts = {}, last = null, pinch = null, tapAt = 0;
+    stage.addEventListener('pointerdown', function (e) {
+      stage.setPointerCapture(e.pointerId); pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts);
+      if (ids.length === 2) { var a = pts[ids[0]], b = pts[ids[1]]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: s }; last = null; }
+      else { last = { x: e.clientX, y: e.clientY };
+        var now = Date.now(), r = stage.getBoundingClientRect();
+        if (now - tapAt < 300) { if (s > fitS * 1.5) fit(); else zoomAt(fitS * 2.5, e.clientX - r.left, e.clientY - r.top); tapAt = 0; } else tapAt = now;
+      }
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts), r = stage.getBoundingClientRect();
+      if (ids.length === 2 && pinch) { var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt(pinch.s * d / pinch.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); }
+      else if (last) { tx += e.clientX - last.x; ty += e.clientY - last.y; last = { x: e.clientX, y: e.clientY }; apply(); stage.classList.add('dragging'); }
+    });
+    function up(e) { delete pts[e.pointerId]; if (Object.keys(pts).length < 2) pinch = null; if (!Object.keys(pts).length) { last = null; stage.classList.remove('dragging'); } }
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    if (o.src) { var im = new Image(); im.onload = function () { cv.width = im.naturalWidth; cv.height = im.naturalHeight; cx.drawImage(im, 0, 0); copy(); }; im.src = o.src; }
+    else copy();
+    if (live) timer = setInterval(function () { if (!document.body.contains(wrap)) { clearInterval(timer); return; } copy(); sub(); }, 250);   // 接收中：跟着刷新
+    $('[data-iv="close"]', wrap).focus();
+    return { close: close };
+  }
   function drawRGBA(canvas, w, h, data, denoise, clean) {
     canvas.width = w; canvas.height = h;
     var px = denoise ? (clean || QSODSP.cleanImage(data, w, h, 1)) : data;   // 自适应：干净的图几乎不动，雪花、彩色波纹压下去；后台线程已算好时直接用
@@ -4518,6 +4616,7 @@
         },
         onDone: function (r) { ui.onDone(r); },
         onFskId: function (c) { if (ui.onFskId) ui.onFskId(c); },
+        onDigital: function (r) { if (ui.onDigital) ui.onDigital(r); },
         onError: function (msg) { if (ui.onError) ui.onError(msg); }
       });
       return dec;
@@ -4542,6 +4641,7 @@
           else if (m.sstv === 'line' && mode) ui.onLine({ mode: mode, n: m.n, y0: m.y0, rows: m.rows, data: m.data, off: m.off });
           else if (m.sstv === 'done') { var r = m.r; r.mode = QSODSP.MODES[r.vis]; ui.onDone(r); }
           else if (m.sstv === 'fsk') { if (ui.onFskId) ui.onFskId(m.call); }
+          else if (m.sstv === 'digital') { if (ui.onDigital) ui.onDigital(m.r); }
           else if (m.sstv === 'error') { if (ui.onError) ui.onError(m.msg); }
           else if (m.sstv === 'ack') { acked = m.n; if (ui.onAck) ui.onAck(acked); }
           else if (m.sstv === 'finished') { acked = m.n; if (doneCb) { var cb = doneCb; doneCb = null; cb(); } try { w.terminate(); } catch (x) { /* ignore */ } w = null; }
@@ -4673,12 +4773,34 @@
       '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以；一个文件里有多幅图会依次解出</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
         '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div><canvas class="dec-canvas" data-canvas width="320" height="256" role="img" aria-label="正在解码的 SSTV 图像（进度见上方状态）"></canvas></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div>' +
+        '<button type="button" class="dec-rxbar" data-rxbar hidden><span class="lsn" data-st="live"></span><span data-rxbar-t>正在接收</span><b>回到接收画面</b></button>' +
+        '<div class="dec-view"><canvas class="dec-canvas" data-rxcanvas width="320" height="256" role="img" aria-label="正在接收的 SSTV 图像（进度见上方状态）"></canvas>' +
+        '<canvas class="dec-canvas" data-canvas width="320" height="256" role="img" aria-label="收到的 SSTV 图像" hidden></canvas>' +
+        '<button type="button" class="dec-zoom" data-zoom title="放大查看（也可以直接点图）" aria-label="放大查看">' + icon('i-expand') + '</button></div></div>' +
       '<div class="dec-list" data-list></div>' +
       '<div data-save></div>' +
       '<p class="tl-note">支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p>';
-    var canvas = $('[data-canvas]', box), ctx = canvas.getContext('2d'), status = $('[data-status]', box);
-    var mode = $('[name=mode]', box), dn = $('[name=denoise]', box);
+    // 两块画布：rxc 专门画正在接收的图，canvas 显示已收到的图。接收中也可以点开别的图看、保存，两边互不覆盖
+    var canvas = $('[data-canvas]', box), rxc = $('[data-rxcanvas]', box), ctx = rxc.getContext('2d'), status = $('[data-status]', box);
+    var mode = $('[name=mode]', box), dn = $('[name=denoise]', box), rxbar = $('[data-rxbar]', box);
+    var view = 'rx', rx = null, pinned = false;   // view：'rx' 看接收画面，数字是在看第几幅收到的图；rx：正在接收的 { m, n, off }；pinned：用户自己点开了某幅图（新图开始接收时不切走）
+    function rxText() { return rx ? '<b>' + esc(rx.m.name) + '</b> · 第 ' + (rx.n + 1) + ' / ' + rx.m.rows + ' 行' + (rx.off ? ' · 频偏 ' + (rx.off > 0 ? '+' : '') + Math.round(rx.off) + ' Hz' : '') : ''; }
+    function showRx() {
+      view = 'rx'; Img.cur = -1; pinned = false; rxc.hidden = false; canvas.hidden = true; rxbar.hidden = true;
+      if (rx) stSet(status, 'live', rxText());
+      var sv = $('[data-save]', box); if (sv) sv.innerHTML = rx ? '<p class="tl-hint">收完这幅图后可以保存。</p>' : '';
+      renderList();
+    }
+    function updRxbar() { rxbar.hidden = !(rx && view !== 'rx'); if (!rxbar.hidden) $('[data-rxbar-t]', box).innerHTML = '正在接收 ' + rxText(); }
+    rxbar.addEventListener('click', showRx);
+    // 放大查看：点图或右下角的按钮
+    function zoomCur() {
+      if (view === 'rx') openImageViewer({ canvas: rxc, live: !!rx, title: rx ? rx.m.name + ' · 接收中' : 'SSTV', crisp: crisp.checked, sub: function () { return rx ? '第 ' + (rx.n + 1) + ' / ' + rx.m.rows + ' 行' : ''; } });
+      else { var it = Img.session[view]; if (it) openImageViewer({ canvas: canvas, title: it.r.mode.name + ' · ' + it.time + ' UTC', crisp: crisp.checked }); }
+    }
+    $('[data-zoom]', box).addEventListener('click', zoomCur);
+    rxc.addEventListener('click', zoomCur); canvas.addEventListener('click', zoomCur);
     initControls(box);
     function setSrc(v) {
       store('sstvSrc', v);
@@ -4687,8 +4809,8 @@
     }
     setSrc(store('sstvSrc') === 'file' ? 'file' : 'live');
     $('[data-src]', box).addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) { stopLive(); setSrc(b.getAttribute('data-v')); } });
-    dn.addEventListener('change', function () { store('sstvDenoise', dn.checked); var cur = Img.session[Img.cur]; if (cur) showResult(Img.cur); });
     var crisp = $('[name=crisp]', box);
+    dn.addEventListener('change', function () { store('sstvDenoise', dn.checked); if (view !== 'rx' && Img.session[view]) showResult(view); });
     function applyCrisp() { box.classList.toggle('px-crisp', crisp.checked); }
     crisp.addEventListener('change', function () { store('sstvCrisp', crisp.checked); applyCrisp(); }); applyCrisp();
 
@@ -4698,30 +4820,39 @@
         onAck: extra && extra.onAck,
         onLite: function (lv) { toast(lv >= 2 ? '设备处理不过来：已简化解调，画质会差一点' : '设备处理不过来：已关闭回声消除', 'warn'); },
         onStart: function (m) {
-          canvas.width = m.w; canvas.height = m.h; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, m.w, m.h);
-          stSet(status, 'live', '<b>' + esc(m.name) + '</b> · 正在接收…');
-          canvas.classList.add('active');
+          rxc.width = m.w; rxc.height = m.h; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, m.w, m.h);
+          rx = { m: m, n: 0, off: 0 };
+          rxc.classList.add('active');
+          if (view !== 'rx' && !pinned) { showRx(); }   // 刚收完一幅、用户没去点别的：跟到新的一幅
+          if (view === 'rx') stSet(status, 'live', '<b>' + esc(m.name) + '</b> · 正在接收…');
+          updRxbar(); renderList();
         },
         onLine: function (L) {
-          var m = L.mode, n = L.n;
-          if (canvas.width !== m.w || canvas.height !== m.h) { canvas.width = m.w; canvas.height = m.h; }
+          var m = L.mode;
+          if (rxc.width !== m.w || rxc.height !== m.h) { rxc.width = m.w; rxc.height = m.h; }
           ctx.putImageData(new ImageData(L.data, m.w, L.rows), 0, L.y0);
-          if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; status.innerHTML = '<b>' + esc(m.name) + '</b> · 第 ' + (n + 1) + ' / ' + m.rows + ' 行' + (L.off ? ' · 频偏 ' + (L.off > 0 ? '+' : '') + Math.round(L.off) + ' Hz' : ''); }); }
+          if (!rx || rx.m !== m) rx = { m: m, n: 0, off: 0 };
+          rx.n = L.n; rx.off = L.off;
+          if (!pending) { pending = true; requestAnimationFrame(function () {
+            pending = false;
+            if (view === 'rx') status.innerHTML = rxText(); else updRxbar();
+            var th = $('[data-rx-thumb]', box); if (th) { th.width = rxc.width; th.height = rxc.height; th.getContext('2d').drawImage(rxc, 0, 0); }
+          }); }
         },
         onDone: function (r) {
-          canvas.classList.remove('active');
-          if (r.rows < 16) { stSet(status, 'bad', '信号中断，图像太短，已丢弃', true); return; }
+          rxc.classList.remove('active'); rx = null; updRxbar();
+          if (r.rows < 16) { if (view === 'rx') stSet(status, 'bad', '信号中断，图像太短，已丢弃', true); renderList(); return; }
           Img.session.unshift({ r: r, time: nowUtcInput(), freq: curFreq });
-          showResult(0);
-          renderList();
-          toast(r.stacked ? '同一幅图重复收到，已叠加 ' + r.stacked + ' 次（噪声更小）' : '收到一幅 ' + r.mode.name + ' 图像');
+          var msg = r.stacked ? '同一幅图重复收到，已叠加 ' + r.stacked + ' 次（噪声更小）' : '收到一幅 ' + r.mode.name + ' 图像';
+          if (view === 'rx') { showResult(0); renderList(); toast(msg); }
+          else { view++; Img.cur = view; renderList(); toast(msg, 'ok', { label: '查看', fn: function () { showResult(0); renderList(); } }); }   // 正在看别的图：不打断，提示一下
         },
         // 图像后面的 FSK ID：对方呼号，自动填进保存表单
         onFskId: function (call) {
           var it = Img.session[0];
           if (!it || it.fsk) return;
           it.fsk = call;
-          if (Img.cur === 0) {
+          if (view === 0) {
             status.insertAdjacentHTML('beforeend', ' · FSK ID <b>' + esc(call) + '</b>');
             var f = $('[data-save] form', box);
             if (f && !f.elements.call.value) { f.elements.call.value = call; f.elements.call.dispatchEvent(new Event('change')); }
@@ -4729,15 +4860,24 @@
           renderList();
           toast('收到 FSK ID：' + call);
         },
+        // 数字 SSTV（HamDRM）：本应用不解码，提示用别的软件（一段信号只提示一次）
+        onDigital: function () {
+          var msg = '检测到数字 SSTV（HamDRM，EasyPal / QSSTV 的数字模式）。本应用暂不支持解码，请用 QSSTV（Linux）或 EasyPal（Windows）接收；模拟 SSTV 来了会照常自动开始。';
+          if (view === 'rx' && !rx) stSet(status, 'warn', msg, true);
+          toast('检测到数字 SSTV，本应用暂不支持解码，请用 QSSTV 或 EasyPal 接收', 'warn', { keep: true });
+        },
         onError: function (msg) { stSet(status, 'bad', msg, true); }
       });
     }
+    // 这幅图按当前设置（自动降噪）画出来的样子：保存、下载都用它，不取屏幕上的画布
+    function resultCanvas(it) { var c = document.createElement('canvas'), r = it.r; drawRGBA(c, r.width, r.height, r.data, dn.checked, r.clean); return c; }
     function showResult(i) {
       var it = Img.session[i];
       if (!it) return;
-      Img.cur = i;
+      Img.cur = i; view = i;
       var r = it.r;
       drawRGBA(canvas, r.width, r.height, r.data, dn.checked, r.clean);
+      canvas.hidden = false; rxc.hidden = true; updRxbar();
       status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + (r.stacked ? '叠加 ' + r.stacked + ' 次（同一幅图重复发送，按各自噪声加权平均）· ' : '') + (r.noVis ? '从中途开始（没收到 VIS，上方缺 ' + r.missingTop + ' 行）' : r.rows + ' 行') + ' · ' + esc(it.time) + ' UTC' +
         (r.offset ? ' · 频偏 ' + (r.offset > 0 ? '+' : '') + r.offset + ' Hz' : '') + ' · 时钟校正 ' + ((r.slant - 1) * 1e6).toFixed(0) + ' ppm' +
         (it.fsk ? ' · FSK ID <b>' + esc(it.fsk) + '</b>' : '');
@@ -4747,24 +4887,27 @@
       var form = $('form', sv);
       wireSaveForm(form, function (data) {
         data.kind = 'sstv'; data.mode = r.mode.name;
-        return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) {
+        return canvasBlob(resultCanvas(it)).then(function (b) { return uploadImage(b, data); }).then(function (img) {
           it.saved = img.id; renderList();
           if (!data.qso_id) toast('已保存到图片库', 'ok', { keep: true, label: '记一条 SSTV 通联', fn: function () { logSstvQso(r.mode.name, it.time, img, data.call || it.fsk || ''); } });
           else toast('已保存到图片库');
           sv.innerHTML = '<p class="tl-hint">已保存为图片库 #' + img.id + '。</p>';
         });
       });
-      $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(canvas, 'sstv-' + it.time.replace(/[^0-9]/g, '') + '.png'); });
+      $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(resultCanvas(it), 'sstv-' + it.time.replace(/[^0-9]/g, '') + '.png'); });
     }
     function renderList() {
       var list = $('[data-list]', box);
-      list.innerHTML = Img.session.length ? '<h3 class="sol-h">本次收到 <em>' + Img.session.length + ' 幅，刷新页面前请保存</em></h3><div class="dec-thumbs">' + Img.session.map(function (it, i) {
-        return '<button type="button" class="dec-thumb' + (i === Img.cur ? ' on' : '') + '" data-pick-img="' + i + '"><canvas width="' + it.r.width + '" height="' + it.r.height + '"></canvas><span>' + esc(it.r.mode.name) + (it.r.stacked ? ' · 叠加×' + it.r.stacked : '') + (it.saved ? ' · 已保存' : '') + '</span></button>';
+      var rxThumb = rx ? '<button type="button" class="dec-thumb rx' + (view === 'rx' ? ' on' : '') + '" data-pick-rx><canvas data-rx-thumb width="' + rxc.width + '" height="' + rxc.height + '"></canvas><span><i class="lsn" data-st="live"></i>' + esc(rx.m.name) + ' · 接收中</span></button>' : '';
+      list.innerHTML = Img.session.length || rx ? '<h3 class="sol-h">本次收到 <em>' + Img.session.length + ' 幅，刷新页面前请保存</em></h3><div class="dec-thumbs">' + rxThumb + Img.session.map(function (it, i) {
+        return '<button type="button" class="dec-thumb' + (i === view ? ' on' : '') + '" data-pick-img="' + i + '"><canvas width="' + it.r.width + '" height="' + it.r.height + '"></canvas><span>' + esc(it.r.mode.name) + (it.r.stacked ? ' · 叠加×' + it.r.stacked : '') + (it.saved ? ' · 已保存' : '') + '</span></button>';
       }).join('') + '</div>' : '';
+      var rb = $('[data-pick-rx]', list);
+      if (rb) { rb.querySelector('canvas').getContext('2d').drawImage(rxc, 0, 0); rb.addEventListener('click', showRx); }
       $$('[data-pick-img]', list).forEach(function (b) {
         var it = Img.session[+b.getAttribute('data-pick-img')];
         b.querySelector('canvas').getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(it.r.data), it.r.width, it.r.height), 0, 0);
-        b.addEventListener('click', function () { showResult(+b.getAttribute('data-pick-img')); renderList(); });
+        b.addEventListener('click', function () { pinned = true; showResult(+b.getAttribute('data-pick-img')); renderList(); });
       });
     }
     renderList();
@@ -5273,6 +5416,7 @@
       '</dl>' +
       '<p class="tl-note">频率与节目表会调整，收听前请查看各气象机构公布的最新节目表。制式：副载波调频，1500 Hz 黑、2300 Hz 白；开始信号 300 Hz（IOC 576）/ 675 Hz（IOC 288），结束信号 450 Hz。没有收到定相信号时，用上面的“左右平移”滑块手动拉正。</p>';
     var canvas = $('[data-canvas]', box), ctx = canvas.getContext('2d'), status = $('[data-status]', box), adj = $('.fax-adjust', box);
+    canvas.classList.add('zoomable'); canvas.addEventListener('click', function () { openImageViewer({ canvas: canvas, title: '气象传真', live: canvas.classList.contains('active') }); });   // 点图放大查看（接收中也跟着刷新）
     var q = function (n) { return $('[name="' + n + '"]', box); };
     initControls(box);
     function setSrc(v) {
@@ -5441,6 +5585,7 @@
       '<div data-save></div>' +
       '<p class="tl-note">APT 每秒 2 行、每行 2080 像素，左半为通道 A（通常是可见光或近红外），右半为通道 B（热红外）。程序按同步 A 信号逐行对齐，可自动跟踪多普勒和声卡时钟偏差。</p>';
     var canvas = $('[data-canvas]', box), status = $('[data-status]', box), res = null;
+    canvas.classList.add('zoomable'); canvas.addEventListener('click', function () { if (res) openImageViewer({ canvas: canvas, title: 'NOAA APT 云图' }); });
     var opts = $('.apt-opts', box), flip = $('[name=flip]', box);
     function render() {
       if (!res) return;
@@ -5596,6 +5741,8 @@
           extra: '<a class="btn btn-ghost btn-sm" href="' + esc(it.url + (it.url.indexOf('?') < 0 ? '?' : '&') + 'download=1') + '" download>' + icon('i-down') + '下载</a><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-del>删除</button>' }) + '</div></div>';
       var newBig = $('.gal-big img', detail);
       if (oldBig && oldBig.getAttribute('src') === it.url) newBig.parentNode.replaceChild(oldBig, newBig); else markLoaded(newBig);
+      // 点大图：在页面里放大查看（按住 Ctrl / ⌘ 或中键点仍在新标签页打开原图）
+      $('.gal-big', detail).addEventListener('click', function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); openImageViewer({ src: it.url, title: it.title || it.kind_name, crisp: box.classList.contains('px-crisp') || document.body.classList.contains('px-crisp') }); });
       var form = $('form', detail), kindSel = $('[name=kind_sel]', detail);
       initControls(detail);
       wireSaveForm(form, function (data) {

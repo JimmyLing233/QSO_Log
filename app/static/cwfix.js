@@ -126,6 +126,8 @@
   Fixer.prototype.lm = function (text) {
     var toks = text.split(' '), c = 0, worst = 0, prev = this.lastTok, self = this, kinds = [], costs = [];
     toks.forEach(function (t) { var r = self.tokCost(t, prev); c += r.c; worst = Math.max(worst, r.c); kinds.push(r.k); costs.push(r.c); prev = t; });
+    // “呼号 DE 呼号”是通联里最固定的句式：两边都是格式合法的呼号时更可信（发报的人常把这里的词间隔发得和字间隔一样短，粘成一个词）
+    for (var i = 1; i + 1 < toks.length; i++) if (toks[i] === 'DE' && CALL_RE.test(toks[i - 1]) && CALL_RE.test(toks[i + 1])) c -= 1.6;
     return { c: c + 0.6 * (toks.length - 1), worst: worst, kinds: kinds, costs: costs, n: toks.length, first: toks[0] };
   };
 

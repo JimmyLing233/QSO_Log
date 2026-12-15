@@ -21,6 +21,7 @@ function sstvMsg(m) {
         self.postMessage({ sstv: 'done', r: out }, clean ? [data.buffer, clean.buffer] : [data.buffer]);
       },
       onFskId: function (call) { self.postMessage({ sstv: 'fsk', call: call }); },
+      onDigital: function (r) { self.postMessage({ sstv: 'digital', r: r }); },
       onError: function (msg) { self.postMessage({ sstv: 'error', msg: msg }); }
     });
     self.postMessage({ sstv: 'ready' });

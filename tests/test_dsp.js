@@ -278,6 +278,22 @@ check('SSTV 叠加：两张不同的图不叠加', (() => {
   for (let y = 0; y < 240; y++) for (let x = 0; x < 320; x++) { const i = (y * 320 + x) * 4, j = ((239 - y) * 320 + x) * 4; if (y < 120) { for (let c = 0; c < 3; c++) { const t = b.data[i + c]; b.data[i + c] = b.data[j + c]; b.data[j + c] = t; } } }
   return stackRun([a, b], 0.2).every(x => !x.stacked);
 })());
+// ---- 数字 SSTV（HamDRM）只识别、提示：合成的 OFDM 要报，模拟 SSTV、底噪不报
+function digRun(x) { let n = 0; const d = new D.SSTVDecoder(12000, { onDigital: () => n++ }); for (let i = 0; i < x.length; i += 4096) d.push(x.subarray(i, i + 4096)); d.finish(); return n; }
+check('数字 SSTV：认出类 HamDRM 的 OFDM 信号（只提示一次）', (() => {
+  let sd = 5; const r = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return (sd + 0.5) / 4294967296; };
+  const df = 46.875, Tu = 256, Tg = 64, ks = []; for (let f = 375; f <= 2550; f += df) ks.push(f);
+  const x = new Float32Array(12000 * 12); let t = 12000 * 2;
+  while (t < x.length) { const sym = ks.map(f => [725, 1475, 1850].some(q => Math.abs(q - f) < 20) ? [1.41, 0] : [((r() * 4 | 0) * 2 - 3) / 3, ((r() * 4 | 0) * 2 - 3) / 3]); for (let i = -Tg; i < Tu && t < x.length; i++, t++) { let v = 0; for (let k = 0; k < ks.length; k++) { const ph = 2 * Math.PI * ks[k] * i / 12000; v += sym[k][0] * Math.cos(ph) - sym[k][1] * Math.sin(ph); } x[t] = v * 0.02; } }
+  for (let i = 0; i < x.length; i++) x[i] += (r() - 0.5) * 0.004;
+  return digRun(x) === 1;
+})());
+check('数字 SSTV：模拟 SSTV、电台底噪不误报', (() => {
+  const m = D.MODES[8], a = new D.Resampler(22050, 12000).process(D.simulateRadio(D.encodeSSTV(rgbaImage(m.w, m.h), 8, { fs: 22050, level: 0.9 }).samples, 22050, { noise: 0.1 }));
+  let sd = 9; const r = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return (sd + 0.5) / 4294967296; };
+  const nz = new Float32Array(12000 * 15); let p1 = 0, p2 = 0; for (let i = 0; i < nz.length; i++) { const w = r() - 0.5; p1 = p1 * 0.75 + w; p2 = p2 * 0.9 + p1 * 0.1; nz[i] = p1 - p2; }
+  return digRun(a) === 0 && digRun(nz) === 0;
+})());
 check('FSK ID：只保留可用字符', D.fskIdText('bg1ux 中文!') === 'BG1UX');
 // ---- CW：编码时间与解码
 const T20 = D.cwTiming(20), TF = D.cwTiming(18, 10);

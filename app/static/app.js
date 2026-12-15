@@ -3329,7 +3329,8 @@
         '<label class="field tl-field"><span class="field-label">要发的内容<em>勤务符号写成 &lt;SK&gt;、&lt;AR&gt;、&lt;KN&gt;、&lt;BT&gt;；中文报头 &lt;CH&gt;，和文 &lt;DO&gt; … &lt;SN&gt;，假名直接写</em></span>' +
           '<textarea class="input mono upper cw-text" data-cw-text rows="2" maxlength="500" spellcheck="false" autocapitalize="characters">' + esc('CQ CQ DE ' + (me.call || 'BG1ABC') + ' ' + (me.call || 'BG1ABC') + ' K') + '</textarea></label>' +
         cwSettingsHtml(o) +
-        '<div class="tl-actions cw-tpl"><span class="hint-text">范例：</span><button type="button" class="link-btn" data-cw-tpl="py">中文拼音报文</button><button type="button" class="link-btn" data-cw-tpl="wb">日文和文</button></div>' +
+        '<div class="tl-actions cw-tpl"><span class="hint-text">范例：</span><button type="button" class="link-btn" data-cw-tpl="py">中文拼音报文</button><button type="button" class="link-btn" data-cw-tpl="wb">日文和文</button>' +
+          '<button type="button" class="link-btn" data-cw-tpl="hz">把框里的汉字转成拼音报文</button></div>' +
         '<div class="tl-actions"><button type="button" class="btn btn-primary" data-cw-play>' + icon('i-wave') + '播放</button>' +
           '<button type="button" class="btn btn-ghost" data-cw-stop>停止</button>' +
           '<button type="button" class="btn btn-ghost" data-cw-wav>' + icon('i-down') + '下载 WAV</button><span class="tl-hint" data-cw-dur></span></div>' +
@@ -3375,6 +3376,15 @@
       }
       if (e.target.closest('[data-cw-stop]')) { stop(); return; }
       var tp = e.target.closest('[data-cw-tpl]');
+      if (tp && tp.getAttribute('data-cw-tpl') === 'hz') {
+        // 汉字 → 拼音报文：按常用词定多音字的读音，轻声不写数字，数字字母放进括号，句号处断开
+        if (!/[\u4e00-\u9fff]/.test(text.value)) { toast('先在“要发的内容”里输入汉字', 'err'); return; }
+        var hzSrc = text.value;
+        (toolCw.pyDict ? Promise.resolve(toolCw.pyDict) : fetch('/static/cw_py.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (j) { return (toolCw.pyDict = new QSOCWLang.PyDict(j)); }))
+          .then(function (P) { text.value = P.toPinyin(hzSrc); calc(); toast('已转成拼音报文，请核对多音字的读音', 'ok'); }, function (e) { toast('拼音词典下载失败：' + e.message, 'err'); });
+        return;
+      }
       if (tp) {
         // 中文：按《CW 发送汉字报文的推荐操作规范》——CH 和 = 开头，拼音带声调数字，括号（—·——·—）里是数字，AR 结束
         text.value = tp.getAttribute('data-cw-tpl') === 'py' ? 'UR RST 599 <CH> = NI3 HAO3 HUAN1 YING2 )73) <AR> KN' : '<DO> コチラハ ヤマダ デス <SN> K';
@@ -3866,26 +3876,36 @@
       '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span data-d-calls></span></div>' +
       '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。' +
       '打开“智能校正”后，只在点划或间隔本来就听不准的地方，按通联习惯（Q 简语、缩语、报告、呼号格式、本次已出现的呼号和词）挑最合理的读法，原文已经合理就不动；改过的地方有底色，点一下可以看原文。' +
-      '“语种”选自动时，收到中文报头 CH（————）加 =（—···—）后按拼音转写到 AR，收到 DO（—··———）后按和文转成假名到 SN；译文另起一行，原文一个字都不改。拼音数字声调显示成调号，不合法的音节标红；括号里的数字字母原样，斜线里是示例词（～ 代表本字）。' +
-      '四位中文电码按大陆标准电码本转汉字（第一次使用时下载约 90 KB 的电码表）。</p>';
+      '“语种”选自动时，收到中文报头 CH（————）加 =（—···—）后按拼音转写到 AR，收到 DO（—··———）后按和文转成假名到 SN；译文另起一行，原文一个字都不改。拼音数字声调显示成调号，不合法的音节标红，下面按常用词转成汉字（鼠标停在字上看其他可能）；括号里的数字字母原样，斜线里是示例词（～ 代表本字），会用来确定是哪个字；停顿之后的核对和前一遍不一致时，按更通顺的一遍理解。' +
+      '点划听不准的地方会按拼音音节、常用词、和文常用词、电码前后字的搭配挑更合理的读法，改过的有底色，鼠标停在上面看原读法。没有报头但像中文拼音、和文或电码时，只出提示，点了才按它显示。' +
+      '四位中文电码按大陆标准电码本转汉字。词典第一次用到时下载（拼音约 340 KB、电码表约 40 KB，压缩后），之后断网也能用。</p>';
     initControls(box);
     var out = $('[data-d-out]', box), live = null;
     // 文字拼装（原文 + 智能校正后的词）在 cwview.js 里，不依赖页面，可单独测试
     var lang = window.QSOCWLang ? new QSOCWLang.Lang({ mode: store('cwLang') || 'auto' }) : null;
     var view = new QSOCWView.View(null, lang), fx = { on: !!store('cwFix') }, trans = $('[data-d-trans]', box);
-    // 四位电码表：第一次选“电码”时才下载（Service Worker 会缓存，之后断网也能用）
-    function loadCtc() {
-      if (!lang || lang.ctc || loadCtc.busy) return;
-      loadCtc.busy = true;
-      fetch('/static/cw_ctc.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(function (t) { lang.setCtc(t); render(); }, function (e) { toast('电码表下载失败：' + e.message, 'err'); })
-        .then(function () { loadCtc.busy = false; });
+    // 词典（拼音转汉字、和文常用词、四位电码表）：用到哪个才下载哪个（Service Worker 会缓存，之后断网也能用）
+    var dictBusy = {}, dictFail = {};
+    function loadDicts() {
+      if (!lang) return;
+      lang.needs().forEach(function (k) {
+        if (dictBusy[k] || dictFail[k]) return;
+        dictBusy[k] = true;
+        fetch('/static/cw_' + k + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (t) { lang.setDict(k, t); render(); }, function (e) { dictFail[k] = true; toast({ py: '拼音词典', wb: '和文词典', ctc: '电码表' }[k] + '下载失败：' + e.message, 'err'); })
+          .then(function () { dictBusy[k] = false; });
+      });
     }
-    if (lang && lang.mode === 'ctc') loadCtc();
     $('[data-d="lang"]', box).addEventListener('change', function () {
       store('cwLang', this.value);
-      if (lang) { lang.setMode(this.value); if (this.value === 'ctc') loadCtc(); }
+      if (lang) lang.setMode(this.value);
       render();
+    });
+    // 没有报头但像中文拼音 / 和文 / 电码：只提示，点了才按它显示
+    trans.addEventListener('click', function (e) {
+      if (!lang) return;
+      if (e.target.closest('[data-d-hint-ok]')) { lang.acceptHint(); render(); return; }
+      if (e.target.closest('[data-d-hint-no]')) { lang.dismissHint(); render(); }
     });
     function myCalls() {
       var S = App.settings || {}, list = [myCall()];
@@ -3899,9 +3919,16 @@
     function render(st) {
       if (fx.on) out.innerHTML = view.fixedHtml(); else out.textContent = view.text;
       out.scrollTop = out.scrollHeight;
-      var hasT = !!(lang && lang.has());
+      var hint = lang && lang.hint, hasT = !!(lang && (lang.has() || hint));
       if (trans.hidden === hasT) trans.hidden = !hasT;
-      if (hasT) { var th = lang.html(); if (trans.getAttribute('data-h') !== th) { trans.innerHTML = th; trans.setAttribute('data-h', th); trans.scrollTop = trans.scrollHeight; } }
+      if (hasT) {
+        loadDicts();
+        var th = (lang.has() ? '<div class="cw-l-line">' + lang.html() + '</div>' : '') + (hint ? '<div class="cw-l-hint">' + icon('i-spark') +
+          '<span>' + { py: '这一段像是中文拼音报文（没收到 CH 报头）', wb: '这一段像是日文和文（没收到 DO）', ctc: '这一段像是四位中文电码' }[hint.kind] + '</span>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-d-hint-ok>' + { py: '按拼音显示', wb: '按和文显示', ctc: '按电码显示' }[hint.kind] + '</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-d-hint-no>不是</button></div>' : '');
+        if (trans.getAttribute('data-h') !== th) { trans.innerHTML = th; trans.setAttribute('data-h', th); trans.scrollTop = trans.scrollHeight; }
+      }
       if (st) {
         $('[data-d-hz]', box).textContent = st.hz ? st.hz + ' Hz' : '—';
         $('[data-d-wpm]', box).textContent = st.wpm ? st.wpm + ' WPM' : '—';
@@ -7288,7 +7315,9 @@
       ['i18n-iso-countries', '7.14.0', '国家与地区中文名、ISO 代码', 'MIT', 'https://github.com/michaelwittig/node-i18n-iso-countries'],
       ['pypinyin', '', '国家与地区的拼音检索数据（打包时生成，运行时不需要）', 'MIT', 'https://github.com/mozillazg/python-pinyin'],
       ['cn-repeater-index', '', '内置中继目录，由 bei（BG5FSN）从 CRAC、深圳市工业和信息化局等公开信息整理；本程序统一了字段写法', 'MIT', 'https://github.com/Tbe1998/cn-repeater-index'],
-      ['Unicode Unihan Database', '2026-07-31', 'CW 解码的四位中文电码表（大陆标准电码本）和汉语拼音音节表（打包时生成）。Copyright © 1991-2026 Unicode, Inc.', 'Unicode License v3', 'https://www.unicode.org/license.txt']
+      ['Unicode Unihan Database', '2026-07-31', 'CW 解码的四位中文电码表（大陆标准电码本）和汉语拼音音节表（打包时生成）。Copyright © 1991-2026 Unicode, Inc.', 'Unicode License v3', 'https://www.unicode.org/license.txt'],
+      ['phrase-pinyin-data', '', 'CW 解码拼音转汉字词典里多音词的读音（打包时生成）。Copyright (c) 2017 mozillazg', 'MIT', 'https://github.com/mozillazg/phrase-pinyin-data'],
+      ['jieba', '', 'CW 解码拼音转汉字词典的常用词与词频（打包时生成）。Copyright (c) 2013 Sun Junyi', 'MIT', 'https://github.com/fxsjy/jieba']
     ]],
     ['在线服务（可选，默认关闭）', [
       ['NOAA SWPC', '', '太阳与地磁指数，开启后由服务器联网获取', 'Public Domain', 'https://www.swpc.noaa.gov/'],

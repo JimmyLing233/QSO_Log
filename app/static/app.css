@@ -2416,6 +2416,13 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .cw-trans .cw-l-pause { color: var(--ink-3); padding: 0 4px; }
 .cw-trans .cw-l-ctc { border-bottom: 1px dotted var(--ink-3); }
 .cw-tpl { margin-top: -4px; }
+.cw-trans .cw-l-fix { background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 3px; }
+.cw-trans .cw-l-diff { text-decoration: underline dotted; text-underline-offset: 3px; color: var(--warn); }
+.cw-trans .cw-l-hz { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--accent-line); font-size: 19px; letter-spacing: .04em; }
+.cw-trans .cw-l-hz span[title] { cursor: help; }
+.cw-trans .cw-l-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; color: var(--ink-2); }
+.cw-trans .cw-l-line + .cw-l-hint { margin-top: 6px; }
+.cw-trans .cw-l-hint svg { width: 16px; height: 16px; flex: none; }
 .cw-fix-sw { align-self: end; min-height: 40px; }
 .cw-fix-sw em { display: block; font-style: normal; font-size: 12px; }
 /* 特殊呼号卡片（信标、BR 中继台） */

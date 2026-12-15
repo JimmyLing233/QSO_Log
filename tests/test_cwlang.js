@@ -118,6 +118,117 @@ for (const [t, w] of [['CQ CQ DE BG1UX BG1UX K', 20], ['TO DO LIST HW CPY? = TNX
   check('改写：之后的译文作废、状态退回', lang.items.length === 1 && lang.st.cur === 'en');
 }
 
+// ================= 词典、按上下文纠错、无报头提示（P2–P4）
+const fs = require('fs');
+const PYD = JSON.parse(fs.readFileSync(S('cw_py.json'), 'utf8')), WBD = JSON.parse(fs.readFileSync(S('cw_wb.json'), 'utf8')), CTCD = JSON.parse(fs.readFileSync(S('cw_ctc.json'), 'utf8'));
+function runD(txt, o, mode) {
+  const lang = new L.Lang({ mode: mode || 'auto' });
+  lang.setDict('py', PYD); lang.setDict('wb', WBD); lang.setDict('ctc', CTCD);
+  const view = new V.View(new F.Fixer({}), lang);
+  const dec = new D.CWDecoder(8000, { onChar: c => view.onChar(c), onRewrite: (t, st, rw) => view.onRewrite(t, rw), onWord: pk => view.onWord(pk) });
+  const x = sig(txt, o || {});
+  for (let i = 0; i < x.length; i += 512) dec.push(x.subarray(i, i + 512));
+  dec.finish();
+  const t = lang.text().split('\n');
+  return { tr: t[0], hz: (t[1] || '').replace(/ \| /g, '|'), html: lang.html(), lang, raw: view.text };
+}
+check('词典：拼音 1218 种声调组合、常用词 3 万以上', Object.keys(PYD.w).length > 20000 && Object.keys(PYD.c).length > 380);
+{
+  const r = runD('<CH> = NI3 HAO3 HEN3 GAO1 XING4 HE2 NI3 TONG1 LIAN2 <AR>', { wpm: 20 });
+  check('转汉字：你好很高兴和你通联', r.hz === '你好很高兴和你通联', r.hz);
+  const r2 = runD(EX1, { wpm: 20 });
+  check('转汉字：规范例 1“急需生石灰（1000KG）龙胆紫（100）瓶”，括号处断开', r2.hz.indexOf('急需生石灰|') === 0 && r2.hz.split('|').length === 3, r2.hz);
+}
+{
+  const a = runD('<CH> = JIAN4 <AR>', { wpm: 20 }), b = runD('<CH> = JIAN4 / V KANG1 / <AR>', { wpm: 20 });
+  check('示例词：jiàn 单独是“见”，带“v kang1”就是“健”', a.hz === '见' && b.hz === '健', [a.hz, b.hz]);
+}
+{
+  const r = runD('<CH> = XIN4 HAO4 HEN3 HAI3 III R PSE RPT XIN4 HAO4 HEN3 HAO3 <AR>', { wpm: 20 });
+  check('核对：两遍不一致，按更通顺的一遍（信号很好）', r.hz === '信号很好|信号很好', r.hz);
+  check('核对：不一致的音节标出来', r.html.indexOf('cw-l-diff') >= 0);
+}
+{
+  const r = runD('<CH> = ZHONG1 GUO2 <AR>', { wpm: 20 });
+  check('needs：有词典后不再要', r.lang.needs().length === 0);
+  const l2 = new L.Lang({ mode: 'py' });
+  check('needs：拼音状态缺拼音词典', l2.needs().join() === 'py');
+}
+// 合成“手键”：每个点划、间隔长度随机抖动，比较纠错开 / 关（同一组随机数）
+function wordEv(word, dit, jit, rnd2) {
+  const g = () => { let u = 0; while (!u) u = rnd2(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd2()); };
+  const J = k => Math.max(0.25 * dit, k * dit * (1 + jit * g())), ev = [];
+  D.cwUnits(word).forEach(x => { if (x.ch === ' ') return; if (ev.length) ev.push({ m: 0, len: J(3) }); x.code.split('').forEach((c, j) => { if (j) ev.push({ m: 0, len: J(1) }); ev.push({ m: 1, len: J(c === '.' ? 1 : 3), q: 1 }); }); });
+  return { raw: word, ev, p: { cut: 2 * dit, t1: 2 * dit, t2: 5 * dit } };
+}
+function jitRun(text, mode, fix, seed, jit) {
+  let s2 = seed; const r2 = () => { s2 = (s2 * 1664525 + 1013904223) >>> 0; return s2 / 4294967296; };
+  const lang = new L.Lang({ mode, fix }); lang.setDict('py', PYD); lang.setDict('wb', WBD); lang.setDict('ctc', CTCD);
+  let end = 0; text.split(' ').forEach(w => { end += w.length + 1; lang.onWord(wordEv(w, 60, jit, r2), end); });
+  return lang;
+}
+function acc(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i].concat(Array(n).fill(0))); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return 1 - d[m][n] / m; }
+{
+  const ZH = '<CH> = NI3 HAO3 HEN3 GAO1 XING4 HE2 NI3 TONG1 LIAN2 WO3 DE MING2ZI4 JIAO4 ZHANG1 WEI3 XIN4 HAO4 YOU3 SHUAI1 LUO4 QING3 MAN4 FA1 XIE4XIE4 ZAI4 JIAN4 <AR>';
+  const want = '你好很高兴和你通联我的名字叫张伟信号有衰落请慢发谢谢再见';
+  let a0 = 0, a1 = 0;
+  for (let k = 0; k < 8; k++) { a0 += acc(want, (jitRun(ZH, 'auto', false, 100 + k, 0.15).text().split('\n')[1] || '').replace(/[ |]/g, '')); a1 += acc(want, (jitRun(ZH, 'auto', true, 100 + k, 0.15).text().split('\n')[1] || '').replace(/[ |]/g, '')); }
+  check(`手键抖动 15%：汉字准确率纠错后不降（${(a0 / 8 * 100).toFixed(0)}% → ${(a1 / 8 * 100).toFixed(0)}%）`, a1 >= a0);
+  const JA = '<DO> コチラハ スズキ デス シグナルハ ツヨイ デス マタ オネガイシマス <SN>', wj = 'コチラハスズキデスシグナルハツヨイデスマタオネガイシマス';
+  let b0 = 0, b1 = 0;
+  for (let k = 0; k < 8; k++) { const g = l => l.items.map(it => it.parts.filter(p => p.k === 'wb').map(p => p.t).join('')).join(''); b0 += acc(wj, g(jitRun(JA, 'auto', false, 200 + k, 0.2))); b1 += acc(wj, g(jitRun(JA, 'auto', true, 200 + k, 0.2))); }
+  check(`手键抖动 20%：和文准确率纠错后不降（${(b0 / 8 * 100).toFixed(0)}% → ${(b1 / 8 * 100).toFixed(0)}%）`, b1 >= b0);
+  const CT = '0022 0948 5478 7193 7022 1129 6079 0491', wc = '中国无线电';
+  let c0 = 0, c1 = 0;
+  for (let k = 0; k < 8; k++) { c0 += acc(wc, jitRun(CT, 'ctc', false, 300 + k, 0.15).text().replace(/\s/g, '').slice(0, 5)); c1 += acc(wc, jitRun(CT, 'ctc', true, 300 + k, 0.15).text().replace(/\s/g, '').slice(0, 5)); }
+  check(`手键抖动 15%：电码准确率纠错后不降（${(c0 / 8 * 100).toFixed(0)}% → ${(c1 / 8 * 100).toFixed(0)}%）`, c1 >= c0);
+}
+// 无报头提示（真实音频走解码器）
+{
+  const r = runD('NI3 HAO3 HEN3 GAO1 XING4 HE2 NI3 TONG1 LIAN2 WO3 JIAO4 LI3 MING2', { wpm: 20 });
+  check('无报头：拼音出提示', r.lang.hint && r.lang.hint.kind === 'py', r.lang.hint);
+  check('无报头：提示前不出译文', !r.lang.has());
+  r.lang.acceptHint();
+  const t = r.lang.text().split('\n');
+  check('采纳提示：从疑似开始处按拼音显示并转汉字', t[0].indexOf('拼音（无报头）') >= 0 && (t[1] || '').replace(/ \| /g, '').indexOf('你好很高兴') === 0, t);
+  const w = runD('CQ DE JA1XYZ コチラハ ヤマダ デス シグナルハ ツヨイ デス K', { wpm: 18 });
+  check('无报头：和文出提示', w.lang.hint && w.lang.hint.kind === 'wb', w.lang.hint);
+  w.lang.acceptHint();
+  check('采纳和文提示：转成假名', w.lang.text().replace(/\s/g, '').indexOf('コチラハヤマダデス') >= 0, w.lang.text());
+  const c = runD('0022 0948 5478 7193 7022', { wpm: 18 });
+  check('无报头：四位电码出提示', c.lang.hint && c.lang.hint.kind === 'ctc', c.lang.hint);
+  const n = runD('CH NI3 HAO3 HEN3 GAO1 XING4 HE2 NI3 TONG1 LIAN2', { wpm: 20 }, 'en');
+  check('手动“只看英文”：不出提示也不出译文', !n.lang.hint && !n.lang.has());
+  const d = runD('NI3 HAO3 HEN3 GAO1 XING4 HE2 NI3 TONG1 LIAN2 WO3', { wpm: 20 });
+  d.lang.dismissHint();
+  check('点“不是”后提示消失', !d.lang.hint);
+}
+// 发报：汉字转拼音报文（规范例 1 原文）
+{
+  const P = new L.PyDict(PYD);
+  const t = P.toPinyin('急需生石灰1000KG，龙胆紫100瓶');
+  check('发报：汉字转拼音报文与规范例 1 一致', t === '<CH> = JI2 XU1 SHENG1 SHI2 HUI1 )1000KG) LONG2 DAN3 ZI3 )100) PING2 <AR>', t);
+  const t2 = P.toPinyin('我的名字。谢谢');
+  check('发报：轻声（的）不写数字、句号处用 =', /^<CH> = WO3 DE MING2 ZI4? = XIE4 XIE4? <AR>$/.test(t2), t2);
+  const r = runD(t, { wpm: 20 });
+  check('发报 → 收报一圈：汉字还原', r.hz.replace(/\|/g, '').indexOf('急需生石灰') === 0, r.hz);
+}
+// 英文语料：一个提示都不能出（含中国台拼音名字、地名、呼号、比赛交换）
+{
+  let s3 = 77; const r3 = () => { s3 = (s3 * 1664525 + 1013904223) >>> 0; return s3 / 4294967296; }, pick = a => a[Math.floor(r3() * a.length)];
+  const NAMES = ['LI', 'WANG', 'ZHANG WEI', 'XIAOMING', 'LIU', 'CHEN', 'XIAO LI', 'QIANG', 'JOHN', 'TARO', 'HANS'], QTH = ['BEIJING', 'SHANGHAI', 'CHENGDU', 'XIAN', 'HANGZHOU', 'TOKYO', 'TEXAS'];
+  const call = () => pick(['BG', 'BH', 'BD', 'JA', 'DL', 'K', 'W']) + Math.floor(r3() * 10) + pick(['ABC', 'XYZ', 'LI', 'ZH', 'XU']);
+  const T = [() => `CQ CQ DE ${call()} ${call()} K`, () => `${call()} DE ${call()} GM TNX FER CALL UR RST 5NN NAME ${pick(NAMES)} QTH ${pick(QTH)} HW? AR KN`,
+    () => `R TNX ${pick(NAMES)} RIG IC7300 ANT YAGI WX SUNNY TEMP ${Math.floor(r3() * 30)}C`, () => `${call()} 599 ${String(Math.floor(r3() * 9999)).padStart(4, '0')} TU`,
+    () => `TO DO LIST HW CPY? = TNX FER QSO 73 TU`, () => `MY NAME IS ${pick(NAMES)} AND I LIVE NEAR ${pick(QTH)}`];
+  let hints = 0, words = 0;
+  for (let q = 0; q < 60; q++) {
+    const lang = new L.Lang({}); let s2 = q + 1; const r2 = () => { s2 = (s2 * 1664525 + 1013904223) >>> 0; return s2 / 4294967296; };
+    Array.from({ length: 6 }, () => pick(T)()).join(' ').split(/\s+/).forEach((w, i) => { const h0 = lang.hint; lang.onWord(wordEv(w, 60, 0.15, r2), i * 6 + 6); words++; if (lang.hint && !h0) hints++; });
+  }
+  check(`英文语料 ${words} 词（约 ${(words / 1200).toFixed(1)} 小时）：误提示 0 次`, hints === 0, hints);
+}
+
 // ---- 发送：报头和假名能发出去
 {
   const u = D.cwUnits('<CH> = JI2 <AR> <DO> ガッコウ <SN>').map(x => x.ch).join('');

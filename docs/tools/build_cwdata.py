@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""从 Unicode Unihan 数据库生成 CW 辅助识别用的数据（打包时运行一次，运行时不联网）。
+"""生成 CW 辅助识别（中文拼音报文、日文和文、四位中文电码）用的数据。打包时运行一次，运行时不联网。
 
-用法：python3 docs/tools/build_cwdata.py Unihan.zip
-  Unihan.zip 从 https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip 下载。
+用法：
+  python3 docs/tools/build_cwdata.py Unihan.zip [pinyin.txt jieba_dict.txt]
 
-输出：
-  app/static/cw_ctc.json   四位中文电码（大陆标准电码本，kMainlandTelegraph）→ 汉字，进“电码”模式时才下载
-  app/static/cwpy.js       汉语拼音音节表：每个音节可用的声调（1–4 声，0 为轻声），cwlang.js 用来校验拼音
+  Unihan.zip      https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip（Unicode License v3）
+  pinyin.txt      https://github.com/mozillazg/phrase-pinyin-data 的 pinyin.txt（MIT；不要用合并了 CC-CEDICT 的 large_pinyin.txt）
+  jieba_dict.txt  https://github.com/fxsjy/jieba 的 jieba/dict.txt（MIT），只用词和词频
 
-音节表只收常用字的读音（有大陆电码或 kHanyuPinlu 词频的字），罕见读音不算，这样拼错的音节更容易被发现。
-数据许可：Unicode License v3（见输出文件里的说明）。
+输出（都放在 app/static/ 根下，服务器自动提供、自动压缩）：
+  cw_ctc.json  四位中文电码（大陆标准电码本，kMainlandTelegraph）→ 汉字
+  cwpy.js      汉语拼音音节表：每个音节可用的声调（页面一打开就有，几 KB）
+  cw_py.json   拼音 → 汉字：常用单字（按音节和声调）与常用词（按无调音节）及词频等级，进入拼音时才下载
+  cw_wb.json   和文：业余无线电常用的日文词（片假名）与例句，用来按上下文纠错，进入和文时才下载
+
+音节表只收常用字的读音，罕见读音不算，拼错的音节更容易被发现。
 """
 import json
+import math
 import os
 import re
 import sys
@@ -19,11 +25,73 @@ import unicodedata
 import zipfile
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+STATIC = os.path.join(ROOT, 'app', 'static')
 NOTICE = ('Unicode Unihan Database (Unihan_OtherMappings.txt, Unihan_Readings.txt). '
           'Copyright (c) 1991-2026 Unicode, Inc. Distributed under the Unicode License v3: '
           'https://www.unicode.org/license.txt')
-
+NOTICE_PY = (NOTICE + ' -- Phrase readings: phrase-pinyin-data (pinyin.txt), Copyright (c) 2017 mozillazg, MIT License. '
+             '-- Word frequencies: jieba (dict.txt), Copyright (c) 2013 Sun Junyi, MIT License. '
+             'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated '
+             'documentation files, to deal in the Software without restriction, subject to the above copyright notices '
+             'and this permission notice being included in all copies or substantial portions of the Software. '
+             'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.')
 TONE = {'̄': 1, '́': 2, '̌': 3, '̀': 4}
+WORDS_MAX = 36000          # 常用词条数（按 jieba 词频取前这么多）
+CHARS_PER_SYL = 40         # 每个“音节 + 声调”最多列多少个字
+
+# ---- 中文业余无线电常用词：通用词频表里没有或很靠后，按常用词（等级 8）补进拼音词典。本项目自编，MIT
+ZH_HAM = '''通联 联络 呼号 电台 天线 信号 业余 无线电 业余无线电 卡片 卡片局 偶极 八木 垂直 短波 超短波 中继 中继台 衰落 传播 抄收 发报 收报 报文 电码
+拼音 汉字 功率 便携 守听 频率 波段 频段 驻波 馈线 电键 手键 自动键 收信机 发信机 收发信机 信号报告 通联卡 确认 慢发 快发 重复 再见 七三 八八
+你好 谢谢 再联络 下次 位置 名字 天气 气温 晴朗 多云 下雨 刮风 设备 操作 操作员 执照 考试 爱好者 协会 竞赛 比赛 活动 远征 岛屿 山顶 野外'''
+
+# ---- 和文：业余无线电通联里常见的日文（片假名，小写假名按和文电码的习惯写成大写）。本项目自编，MIT
+WB_WORDS = '''
+コチラ コチラハ ソチラ ソチラノ ワタシ ボク ナマエ デス マス デシタ マシタ ハ ノ ガ ヲ ニ ヘ ト モ デ カラ マデ ヨリ ネ ヨ
+オハヨウ コンニチハ コンバンハ ハジメマシテ ヨロシク ヨロシクオネガイシマス オネガイシマス アリガトウ アリガトウゴザイマス ドウモ
+サヨウナラ マタ マタネ ゴキゲンヨウ オヤスミ オツカレサマ ゴクロウサマ オメデトウ スミマセン ハイ イイエ ソウデス ワカリマシタ
+シグナル リポート レポート ヨク ヨミマス ヨメマス キコエマス ハツキリ ヨワイ ツヨイ ノイズ フエージング コンデイシヨン
+リグ アンテナ ダイポール ヤギ バーチカル ループ タワー デンリヨク ワツト ジユシン ソウシン シユウハスウ バンド
+テンキ ハレ クモリ アメ ユキ カゼ サムイ アツイ アタタカイ スズシイ キオン ド
+ジタク イドウ ポータブル ヤマ ウミ カワ シ ク マチ ムラ ケン フ ト ドウ
+ゲンキ タノシイ ウレシイ ハジメテ ヒサシブリ コンテスト ナンバー カード ビユーロー ダイレクト オクリマス オクリマシタ クダサイ
+モウイチド リピート ドウゾ オワリ ラタ ホレ ジカン キヨウ アシタ キノウ イマ ゴゴ ゴゼン ヨル アサ ヒル
+ナニ ドコ ダレ イクツ サイ シゴト カイシヤ ガツコウ ガクセイ ムセン アマチユア ハム キヨク カイキヨク シケン メンキヨ
+クラブ ナカマ トモダチ カゾク ツマ オツト コドモ ムスコ ムスメ キヨウワ キオツケテ ゴアンゼン
+ホツカイドウ アオモリ イワテ ミヤギ アキタ ヤマガタ フクシマ イバラキ トチギ グンマ サイタマ チバ トウキヨウ カナガワ
+ニイガタ トヤマ イシカワ フクイ ヤマナシ ナガノ ギフ シズオカ アイチ ミエ シガ キヨウト オオサカ ヒヨウゴ ナラ ワカヤマ
+トツトリ シマネ オカヤマ ヒロシマ ヤマグチ トクシマ カガワ エヒメ コウチ フクオカ サガ ナガサキ クマモト オオイタ
+ミヤザキ カゴシマ オキナワ ヨコハマ ナゴヤ サツポロ センダイ コウベ
+サトウ スズキ タカハシ タナカ ワタナベ イトウ ヤマモト ナカムラ コバヤシ カトウ ヨシダ ヤマダ ササキ マツモト イノウエ
+キムラ ハヤシ シミズ ヤマザキ モリ アベ イケダ ハシモト ヤマシタ ナカジマ マエダ フジタ オガワ ゴトウ オカダ ハセガワ
+ムラカミ コンドウ イシイ サイトウ サカモト エンドウ アオキ フジイ ニシムラ フクダ オオタ ミウラ フジワラ オカモト マツダ
+タロウ ジロウ ヒロシ タカシ アキラ マコト ケンジ ユウジ ヨウコ ケイコ ハナコ
+'''
+WB_SENT = '''
+コチラハ ヤマダ デス
+ナマエハ サトウ デス
+ヨロシク オネガイシマス
+アリガトウ ゴザイマス
+シグナルハ ヨク キコエマス
+リポートハ ゴーゴーキユウ デス
+QTHハ トウキヨウ デス
+テンキハ ハレ デス キオンハ ニジユウ ド デス
+リグハ ワツト デス アンテナハ ダイポール デス
+カードハ ビユーロー デ オクリマス
+マタ ヨロシク サヨウナラ
+コンバンハ ハジメマシテ
+オハヨウ ゴザイマス
+ヒサシブリ デス オゲンキ デスカ
+モウイチド オネガイシマス
+ソチラノ ナマエハ ナン デスカ
+キヨウハ サムイ デス
+アメ デス カゼガ ツヨイ デス
+ジタクカラ デス
+ヤマノ ウエカラ ポータブル デス
+コンテストノ ナンバーハ ゴーゴーキユウ デス
+ゴアンゼンニ マタネ
+オツカレサマ デシタ
+ドウモ アリガトウ ゴザイマシタ
+'''
 
 
 def read(z, name):
@@ -39,7 +107,7 @@ def read(z, name):
 
 def syl(reading):
     """'lǜ' -> ('lv', 4)；无调号为轻声 0"""
-    d = unicodedata.normalize('NFD', reading)
+    d = unicodedata.normalize('NFD', reading.strip())
     tone = 0
     base = ''
     for ch in d:
@@ -53,12 +121,16 @@ def syl(reading):
     return (base, tone) if re.fullmatch(r'[a-z]+', base) else (None, None)
 
 
-def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    z = zipfile.ZipFile(sys.argv[1])
+def is_han(s):
+    return all('一' <= c <= '鿿' for c in s)
+
+
+def build_unihan(z):
     other = read(z, 'Unihan_OtherMappings.txt')
     rd = read(z, 'Unihan_Readings.txt')
+    var = read(z, 'Unihan_Variants.txt')
+    # 繁体字（有不同于自身的简体对应字）不进拼音候选：收报出简体
+    trad = {ch for ch, v in var.get('kSimplifiedVariant', {}).items() if any(chr(int(x[2:], 16)) != ch for x in v.split())}
     tele = other.get('kMainlandTelegraph', {})
     ctc = {}
     for ch, code in tele.items():
@@ -66,27 +138,132 @@ def main():
             ctc.setdefault(c, ch)
     common = set(tele) | set(rd.get('kHanyuPinlu', {}))
     tones = {}
+    reads = {}       # 字 -> [(音节, 声调, 词频)]，词频高的在前
     for ch in common:
-        reads = rd.get('kMandarin', {}).get(ch, '').split()
-        reads += [re.sub(r'\(.*', '', r) for r in rd.get('kHanyuPinlu', {}).get(ch, '').split()]
-        for r in reads:
-            s, t = syl(r)
-            if s and s != 'r':   # 儿化的“r”不是独立音节
-                tones.setdefault(s, set()).add(t)
-    ctc_out = {'_notice': NOTICE}
-    ctc_out.update(dict(sorted(ctc.items())))
-    with open(os.path.join(ROOT, 'app', 'static', 'cw_ctc.json'), 'w', encoding='utf-8') as f:
-        json.dump(ctc_out, f, ensure_ascii=False, separators=(',', ':'))
-    # 音节 + 声调位图（bit0 轻声，bit1–4 一至四声），按音节排序，紧凑写法：音节后跟一个数字
+        r = []
+        for item in rd.get('kHanyuPinlu', {}).get(ch, '').split():
+            m = re.match(r'(.+)\((\d+)\)', item)
+            if m:
+                s, t = syl(m.group(1))
+                if s:
+                    r.append((s, t, int(m.group(2))))
+        for item in rd.get('kMandarin', {}).get(ch, '').split():
+            s, t = syl(item)
+            if s and not any(x[0] == s and x[1] == t for x in r):
+                r.append((s, t, 0))
+        r = [x for x in r if x[0] != 'r']   # 儿化的“r”不是独立音节
+        r.sort(key=lambda x: -x[2])
+        if r and ch not in trad:
+            reads[ch] = r
+        for s, t, _ in r:
+            tones.setdefault(s, set()).add(t)
+    return ctc, tones, reads
+
+
+def write_py_table(tones):
     table = ' '.join(s + str(sum(1 << t for t in sorted(ts))) for s, ts in sorted(tones.items()))
     js = ('/* 汉语拼音音节表（由 docs/tools/build_cwdata.py 从 Unicode Unihan 生成，请勿手改）。\n'
           ' * 每项“音节 + 数字”，数字是可用声调的位图：1 轻声、2 一声、4 二声、8 三声、16 四声。\n'
           ' * ' + NOTICE + ' */\n'
           '(function (root) { root.QSOPinyinTable = ' + json.dumps(table) + '; })'
           "(typeof window !== 'undefined' ? window : globalThis);\n")
-    with open(os.path.join(ROOT, 'app', 'static', 'cwpy.js'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(STATIC, 'cwpy.js'), 'w', encoding='utf-8') as f:
         f.write(js)
+
+
+def build_py(reads, tones, phrase_path, jieba_path):
+    # 词频：jieba
+    freq = {}
+    with open(jieba_path, encoding='utf-8') as f:
+        for line in f:
+            p = line.split()
+            if len(p) >= 2 and is_han(p[0]):
+                freq[p[0]] = int(p[1])
+    # 多音词的正确读音：phrase-pinyin-data（只收按单字默认读音会读错的词）
+    phrase = {}
+    with open(phrase_path, encoding='utf-8') as f:
+        for line in f:
+            line = line.split('#', 1)[0].strip()
+            if ':' not in line:
+                continue
+            w, py = line.split(':', 1)
+            w = w.strip()
+            sy = [syl(x) for x in py.split()]
+            if is_han(w) and len(sy) == len(w) and all(s for s, _ in sy):
+                phrase.setdefault(w, sy)
+    # 单字：按“音节 + 声调”列出，按该读音的词频（kHanyuPinlu）或字频排序
+    chars = {}
+    for ch, r in reads.items():
+        cf = freq.get(ch, 0)
+        for i, (s, t, n) in enumerate(r):
+            score = n * 50 if n else cf * (1.0 if i == 0 else 0.05)
+            chars.setdefault(s, []).append((score, ch, t))
+    c_out = {}
+    for s, lst in chars.items():
+        lst.sort(key=lambda x: -x[0])
+        seen = set()
+        out = []
+        for score, ch, t in lst:
+            if (ch, t) in seen or score <= 0 and len(out) >= 8:
+                continue
+            seen.add((ch, t))
+            out.append(ch + str(t))
+            if len(out) >= CHARS_PER_SYL * 2:
+                break
+        c_out[s] = ''.join(out)
+    # 词：jieba 前 WORDS_MAX 个 2–4 字词，读音按多音词表，否则逐字取最常用读音
+    words = sorted((w for w in freq if 2 <= len(w) <= 4), key=lambda w: -freq[w])
+    w_out = {}
+    n = 0
+    for w in words:
+        if n >= WORDS_MAX:
+            break
+        sy = phrase.get(w) or [reads[c][0][:2] if c in reads else (None, None) for c in w]
+        if not all(s for s, _ in sy):
+            continue
+        key = ' '.join(s for s, _ in sy)
+        lvl = max(0, min(9, int(round(math.log10(max(1, freq[w])) * 2))))   # 词频等级 0–9（半个数量级一级）
+        w_out.setdefault(key, []).append(w + ''.join(str(t) for _, t in sy) + str(lvl))
+        n += 1
+    for w in ZH_HAM.split():
+        sy = phrase.get(w) or [reads[c][0][:2] if c in reads else (None, None) for c in w]
+        if not all(s for s, _ in sy) or len(w) > 4:
+            continue
+        key = ' '.join(s for s, _ in sy)
+        ent = w + ''.join(str(t) for _, t in sy) + '8'
+        lst = [e for e in w_out.get(key, []) if not e.startswith(w)]
+        w_out[key] = [ent] + lst
+    out = {'_notice': NOTICE_PY, 'c': c_out, 'w': {k: ','.join(v) for k, v in w_out.items()}}
+    with open(os.path.join(STATIC, 'cw_py.json'), 'w', encoding='utf-8') as f:
+        json.dump(out, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    return n
+
+
+def build_wb():
+    words = WB_WORDS.split()
+    sent = [s.strip() for s in WB_SENT.strip().splitlines() if s.strip()]
+    out = {'_notice': 'QSO Log, MIT License. Japanese amateur-radio vocabulary written for this project.',
+           'w': sorted(set(words)), 's': sent}
+    with open(os.path.join(STATIC, 'cw_wb.json'), 'w', encoding='utf-8') as f:
+        json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
+    return len(out['w'])
+
+
+def main():
+    if len(sys.argv) not in (2, 4):
+        sys.exit(__doc__)
+    z = zipfile.ZipFile(sys.argv[1])
+    ctc, tones, reads = build_unihan(z)
+    ctc_out = {'_notice': NOTICE}
+    ctc_out.update(dict(sorted(ctc.items())))
+    with open(os.path.join(STATIC, 'cw_ctc.json'), 'w', encoding='utf-8') as f:
+        json.dump(ctc_out, f, ensure_ascii=False, separators=(',', ':'))
+    write_py_table(tones)
     print('电码', len(ctc), '字；音节', len(tones), '个；音节+声调', sum(len(v - {0}) for v in tones.values()), '个')
+    if len(sys.argv) == 4:
+        n = build_py(reads, tones, sys.argv[2], sys.argv[3])
+        print('拼音词', n, '条')
+    print('和文词', build_wb(), '个')
 
 
 if __name__ == '__main__':

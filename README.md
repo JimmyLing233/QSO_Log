@@ -103,7 +103,7 @@
 - rigctld（Hamlib）/ flrig 读取电台频率和模式
 - SSTV（28 种模式）、短波气象传真（WEFAX）、NOAA APT 解码，实时收听或解码录音
 - SSTV 发图：像画图软件一样拖动、缩放呼号和图片（也可全键盘操作），叠加 FSK ID、模拟手台信道自检、倒计时按 PTT，发完自动存图并提示记通联，与第三方 SSTV 软件双向互通
-- CW 电报：电码表、Koch 法抄收练习、CW 解码（实时或录音），可选**智能校正**按通联习惯纠正听错的词
+- CW 电报：电码表、Koch 法抄收练习、CW 解码（实时或录音），可选**智能校正**按通联习惯纠正听错的词；**中文拼音报文、日文和文、四位中文电码**另出译文并转成汉字 / 假名，按上下文纠错
 - 发报练习：手键 / 双桨（Iambic A、B），灯泡与侧音、点划节奏图、电码提示与易错字专练；支持键盘、USB 电键转接器、MIDI，以及把 3.5 mm 电键的侧音接进麦克风
 - APRS 数据包解码：逐字段解释位置、路径、Mic-E、气象、遥测、消息
 - 工具箱：网格与方位、天线尺寸（7 种常见天线，带示意图与修剪计算）、驻波与馈线损耗（18 种电缆）、链路预算、日月与灰线、太阳指数、亚音、Q 简语（分组、可搜索，每个工具有独立地址）
@@ -243,7 +243,7 @@ QSO Log 用到了这些开放数据与项目，感谢它们的作者：
 - [Natural Earth](https://www.naturalearthdata.com/) 与 [world-atlas](https://github.com/topojson/world-atlas)：离线地图
 - [i18n-iso-countries](https://github.com/michaelwittig/node-i18n-iso-countries)、[pypinyin](https://github.com/mozillazg/python-pinyin)：国家中文名与拼音检索
 - [cn-repeater-index](https://github.com/Tbe1998/cn-repeater-index)（BG5FSN）：内置中继目录
-- [Unicode Unihan](https://www.unicode.org/charts/unihan.html)：CW 解码的四位中文电码表与拼音音节表
+- [Unicode Unihan](https://www.unicode.org/charts/unihan.html)、[phrase-pinyin-data](https://github.com/mozillazg/phrase-pinyin-data)、[jieba](https://github.com/fxsjy/jieba)：CW 解码的四位中文电码表、拼音音节表与拼音转汉字词典
 - WSJT-X、JTDX、Hamlib、flrig：电台联动所用的公开协议
 
 完整的许可与声明见 [使用手册 · 数据来源](docs/GUIDE.md#数据来源)，以及程序里的“设置 → 系统 → 开源许可与声明”。
@@ -252,6 +252,6 @@ QSO Log 用到了这些开放数据与项目，感谢它们的作者：
 
 QSO Log 以 [MIT 许可证](LICENSE) 开源，Copyright (c) 2026 Akari。
 
-以下文件不在 MIT 许可范围内：`app/static/logo-crac.png`（著作权归 CRAC）、`app/data/cty_builtin.json`（AD1C Country Files，按其官网条款）、`app/data/repeaters_cn.json`（cn-repeater-index，MIT，版权归原作者，见 `repeaters_cn.LICENSE`）、`app/static/cw_ctc.json` 与 `app/static/cwpy.js`（由 Unicode Unihan 数据库生成，Unicode License v3，声明见文件内）。
+以下文件不在 MIT 许可范围内：`app/static/logo-crac.png`（著作权归 CRAC）、`app/data/cty_builtin.json`（AD1C Country Files，按其官网条款）、`app/data/repeaters_cn.json`（cn-repeater-index，MIT，版权归原作者，见 `repeaters_cn.LICENSE`）、`app/static/cw_ctc.json` 与 `app/static/cwpy.js`（由 Unicode Unihan 数据库生成，Unicode License v3）、`app/static/cw_py.json`（由 Unicode Unihan、phrase-pinyin-data（MIT）与 jieba 词频（MIT）生成；各自的版权与许可声明见文件内）。
 
 <p align="center"><sub>73 de QSO Log</sub></p>

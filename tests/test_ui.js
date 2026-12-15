@@ -228,11 +228,13 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
         await op.goto(U + '/#log'); await op.waitForTimeout(1200);
         const vis = sel => op.$eval(sel, e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? 1 : 0; }).catch(() => 0);
         got[k] = '' + await vis('#obw-legacy') + await vis('.obw-toast') + await vis('#shell') + await vis('.obw-ns');
+        if (k === 'edge18') got.edgeFix = await op.evaluate(() => document.documentElement.classList.contains('obw-edge') + '|' + !!window.QSO_EDGEFIX + '|' + document.querySelectorAll('script[src*="edgefix"]').length);
+        if (k === 'edgeNew') got.newFix = await op.evaluate(() => document.querySelectorAll('script[src*="edgefix"]').length);
         if (k === 'ie') got.ieText = await op.$eval('#obw-lead', e => e.textContent) + '|' + await op.$$eval('.obw-url-in', l => l.length);
         await oc.close();
       }
       check('老浏览器提示：IE / 旧浏览器提示页、旧版 Edge 卡片、新版 Edge 不提示、关脚本提示', got.ie === '1000' && got.edge18 === '0110' && got.edgeNew === '0010' &&
-        got.old === '1000' && got.nojs === '0001' && got.ieText === 'QSO Log 不支持 Internet Explorer|1', JSON.stringify(got));
+        got.old === '1000' && got.nojs === '0001' && got.ieText === 'QSO Log 不支持 Internet Explorer|1' && got.edgeFix === 'true|true|1' && got.newFix === 0, JSON.stringify(got));
     }
 
     // ---- 手机

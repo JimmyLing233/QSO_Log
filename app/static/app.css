@@ -2747,3 +2747,15 @@ html.obw-old body > #obw-legacy { display: block !important; }
   .obw-toast { right: 12px; left: 12px; bottom: 12px; width: auto; max-width: none; }
 }
 @media print { .obw-toast { display: none !important; } }
+
+/* ================================================================ 旧版 Edge（EdgeHTML）专用的补法
+   它不认 min() / max() 和 :has()。html.obw-edge 由 oldbrowser.js 只在旧版 Edge 上加，obw-has-* 由 edgefix.js 加；
+   其他浏览器里没有这些类名，这一段不起作用。弹性布局的间距（gap）由 edgefix.js 补。 */
+html.obw-edge .combo-panel { width: 100%; min-width: 260px; }
+@media (max-width: 760px) { html.obw-edge .combo-panel { min-width: 240px; } }
+html.obw-edge .xsel-panel { min-width: 100%; }
+html.obw-edge .onboard .modal-panel { width: 100%; max-width: 640px; }
+html.obw-edge .modal-lic { height: 86vh; max-height: 880px; }
+.switch.obw-has-dis { cursor: not-allowed; }
+.dec-live.obw-has-idle .dec-meter, .dec-live.obw-has-idle .wf-box { display: none; }
+body.obw-has-modal .toast.keep { opacity: 0; pointer-events: none; }

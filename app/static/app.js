@@ -446,7 +446,7 @@
     var t = e.target;
     return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
   }
-  function icon(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
+  function icon(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#' + id + '" xlink:href="#' + id + '"/></svg>'; }
   function place(q, mine) {
     var p = mine ? 'my_' : '';
     var parts = [q[p + 'province'], q[p + 'city'], q[p + 'district'], q[p + 'landmark']].filter(Boolean);
@@ -597,6 +597,21 @@
   }
   function reducedMotion() {
     return store('motion') === 'reduce' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  // 滚到能看见：新浏览器用平滑滚动；旧版 Edge 不认 scrollIntoView 的参数对象（会当成“对齐到顶部”），改用老写法
+  var SMOOTH_OK = window.QSO_OLD_BROWSER !== 'edge';
+  function scrollIntoViewSoft(el, block, instant) {
+    if (!el) return;
+    if (SMOOTH_OK) { el.scrollIntoView(instant ? { block: block } : { block: block, behavior: reducedMotion() ? 'auto' : 'smooth' }); return; }
+    var r = el.getBoundingClientRect();
+    if (block === 'center') { el.scrollIntoView(true); window.scrollBy(0, -Math.max(0, (innerHeight - r.height) / 2)); return; }
+    var top = 0, bottom = innerHeight, p = el.parentElement;
+    for (; p && p !== document.body; p = p.parentElement) {
+      var oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { var pr = p.getBoundingClientRect(); top = Math.max(top, pr.top); bottom = Math.min(bottom, pr.bottom); break; }
+    }
+    if (r.top < top) el.scrollIntoView(true);
+    else if (r.bottom > bottom) el.scrollIntoView(false);
   }
   function tickClocks() {
     var now = new Date(), u = utcParts(now);
@@ -786,7 +801,7 @@
         var on = +o.getAttribute('data-i') === st.active;
         o.classList.toggle('active', on);
         o.setAttribute('aria-selected', String(on));
-        if (on && scroll && o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
+        if (on && scroll && o.scrollIntoView) scrollIntoViewSoft(o, 'nearest', true);
       });
     }
     function open(filter) {
@@ -930,7 +945,7 @@
       $$('.combo-opt', panel).forEach(function (o) {
         var on = +o.getAttribute('data-i') === st.active;
         o.classList.toggle('active', on);
-        if (on && scroll && o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
+        if (on && scroll && o.scrollIntoView) scrollIntoViewSoft(o, 'nearest', true);
       });
     }
     function open() {
@@ -1638,7 +1653,10 @@
     api('POST', '/api/passkey-login/options', {}).then(function (o) {
       return navigator.credentials.get({ publicKey: { challenge: b64uToBuf(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: o.userVerification, allowCredentials: [] } });
     }).then(function (c) { return api('POST', '/api/passkey-login', { credential: credJson(c) }); })
-      .then(function () { enterApp(); }, function (e) { err.textContent = passkeyErr(e); });
+      .then(function () { enterApp(); }, function (e) {
+        // 旧版 Edge 只支持一部分通行密钥功能，不能“不输用户名直接选密钥”登录
+        err.textContent = window.QSO_OLD_BROWSER === 'edge' ? '这个浏览器（旧版 Edge）不支持用通行密钥登录，请输入密码登录，或换用新版 Edge' : passkeyErr(e);
+      });
   }
 
   function initAuth() {
@@ -2953,7 +2971,7 @@
       if (f == null) { r.innerHTML = ''; return; }
       var b = BANDPLAN.filter(function (x) { return f >= x[1] && f <= x[2]; })[0];
       if (!b) { r.innerHTML = '<p class="tl-warn">' + esc(String(f)) + ' MHz 不在常见业余波段内。</p>'; return; }
-      var row = $('[data-band="' + b[0] + '"]', box); row.classList.add('hit'); row.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      var row = $('[data-band="' + b[0] + '"]', box); row.classList.add('hit'); scrollIntoViewSoft(row, 'nearest');
       r.innerHTML = '<div class="tl-big mono">' + b[0] + '</div>' + cols.map(function (c) { return outRow(c[1], classLimit(c[0], f) || '不可发射'); }).join('') +
         (mine ? outRow('你的证书', '<b>' + (classLimit(mine, f) || '不可发射') + '</b>') : '');
     }, 150));
@@ -3023,7 +3041,7 @@
         var marks = [a, b].map(function (p, i) { return p ? '<g transform="translate(' + p.lon + ' ' + (-p.lat) + ')" class="gm ' + (i ? 'other' : 'me') + '"><circle r="2.6"/><circle r="1.1" class="c"/></g>' : ''; }).join('');
         map.innerHTML = '<svg viewBox="-180 -84 360 144" role="img" aria-label="昼夜分布图">' +
           '<rect x="-180" y="-90" width="360" height="180" class="sea"/>' +
-          '<path class="land" id="gland" d="' + w.land + '" stroke-width=".25"/><use href="#gland" class="land" x="-360"/><use href="#gland" class="land" x="360"/>' +
+          '<path class="land" id="gland" d="' + w.land + '" stroke-width=".25"/><use href="#gland" xlink:href="#gland" class="land" x="-360"/><use href="#gland" xlink:href="#gland" class="land" x="360"/>' +
           '<path class="night n1" d="' + nightPath(sun, 0) + '"/><path class="night n2" d="' + nightPath(sun, -6) + '"/><path class="night n3" d="' + nightPath(sun, -12) + '"/>' +
           '<path class="term" d="' + nightPath(sun, 0).replace(/^M-180 -?\d+L/, 'M').replace(/L180 -?\d+Z$/, '') + '" stroke-width=".5"/>' +
           '<g transform="translate(' + sun.lon.toFixed(2) + ' ' + (-sun.dec).toFixed(2) + ')" class="sunmark"><circle r="4.2"/><circle r="2"/></g>' +
@@ -4241,7 +4259,7 @@
           function () { toast('定位失败：需要用 HTTPS 打开并允许定位', 'err'); }, { timeout: 10000 });
         return;
       }
-      if (e.target.closest('[data-g-try]')) { var ln = $('.aprs-gen code', box); if (ln) { ta.value = ln.textContent; sel = 0; render(); ta.scrollIntoView({ block: 'center' }); } return; }
+      if (e.target.closest('[data-g-try]')) { var ln = $('.aprs-gen code', box); if (ln) { ta.value = ln.textContent; sel = 0; render(); scrollIntoViewSoft(ta, 'center', true); } return; }
       if (e.target.closest('[data-sprite-toggle]')) { store('aprsSpriteOff', !store('aprsSpriteOff')); aprsSpriteLoad().then(rerenderAll); return; }
       if (e.target.closest('[data-sprite-clear]')) { store('aprsSprite', null); store('aprsSpriteOff', false); aprsSpriteLoad().then(rerenderAll); toast('已删除图集'); return; }
       var tr = e.target.closest('.aprs-list tr[data-i]');
@@ -5507,7 +5525,7 @@
       // 只有详情不在屏幕上时才滚过去；保存后原地刷新，不滚动
       if (!keepScroll && !sheetOpen()) {
         var r = detail.getBoundingClientRect();
-        if (r.top > innerHeight - 120 || r.bottom < 80) detail.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+        if (r.top > innerHeight - 120 || r.bottom < 80) scrollIntoViewSoft(detail, 'nearest');
       }
     }
     grid.addEventListener('click', function (e) { var c = e.target.closest('[data-id]'); if (c) { lastCard = c; open(+c.getAttribute('data-id')); } });
@@ -5664,7 +5682,7 @@
     if (!Pad.el) return;
     Pad.el.hidden = !on;
     document.body.classList.toggle('pad-open', on);
-    if (on) setTimeout(function () { Pad.input.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); }, 50);
+    if (on) setTimeout(function () { scrollIntoViewSoft(Pad.input, 'center'); }, 50);
   }
 
   // ================================================================== 比赛模式：流水号、比赛内查重、Cabrillo
@@ -6935,7 +6953,7 @@
           var v = ver[it[1]] !== undefined ? ver[it[1]] : it[1];
           var inner = '<span class="lic-main"><span class="lic-name">' + esc(it[0]) + (v ? '<small>' + esc(v) + '</small>' : '') + '</span>' +
             '<span class="lic-desc">' + esc(it[2]) + '</span></span><span class="lic-badge">' + esc(it[3]) + '</span>' +
-            (it[4] ? '<svg class="lic-ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg>' : '<span class="lic-ext"></span>');
+            (it[4] ? '<svg class="lic-ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext" xlink:href="#i-ext"/></svg>' : '<span class="lic-ext"></span>');
           return '<li>' + (it[4] ? '<a class="lic-item" href="' + esc(it[4]) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(it[0] + '，' + it[3] + '，在新窗口打开') + '">' + inner + '</a>' : '<div class="lic-item">' + inner + '</div>') + '</li>';
         }).join('') + '</ul>';
       }).join('');
@@ -7598,7 +7616,7 @@
       if (!b) return;
       store('placeOpen', !placeOpen());
       applyState(form);
-      if (placeOpen()) { var c = form.elements.country; setTimeout(function () { c.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }); }, 30); }
+      if (placeOpen()) { var c = form.elements.country; setTimeout(function () { scrollIntoViewSoft(c, 'nearest'); }, 30); }
     });
     form.addEventListener('submit', function (e) { e.preventDefault(); saveLog(); });
     form.addEventListener('keydown', function (e) {
@@ -8317,7 +8335,7 @@
     box.innerHTML = '<svg viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="通联地图">' +
       '<rect x="-180" y="-90" width="360" height="180" class="sea"/><path class="grat" d="' + grat + '" stroke-width="' + (0.15 * k) + '"/>' +
       '<path class="land" id="land" d="' + w.land + '" stroke-width="' + (0.25 * k) + '"/>' +
-      '<use href="#land" class="land" x="-360"/><use href="#land" class="land" x="360"/>' +
+      '<use href="#land" xlink:href="#land" class="land" x="-360"/><use href="#land" xlink:href="#land" class="land" x="360"/>' +
       '<g class="arcs" stroke-width="' + (0.18 * k) + '">' + lines + '</g><g class="dots">' + dots + '</g>' + home + '</svg>';
     $('#map-info').textContent = m.points.length
       ? '共 ' + m.points.length + ' 个位置。点按圆点查看详情' + (m.unplaced ? '；另有 ' + m.unplaced + ' 条无法定位' : '') + '。示意图，只画陆地轮廓，不含国界。'
@@ -8557,7 +8575,7 @@
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'to-top'; b.id = 'to-top'; b.hidden = true;
     b.setAttribute('aria-label', '回到顶部'); b.title = '回到顶部（可拖动）';
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-top"/></svg>';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-top" xlink:href="#i-top"/></svg>';
     document.body.appendChild(b);
     var pos = Object.assign({ side: 'r', y: 1 }, store('toTop') || {}), S = 44, M = 14, drag = null;
     // 能放的范围：避开顶栏、手机底部标签栏、记录页吸底的保存栏、侧栏
@@ -8610,7 +8628,7 @@
     b.addEventListener('click', function () {
       if (b._noClick) return;
       var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      if (SMOOTH_OK) window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); else window.scrollTo(0, 0);   // 旧版 Edge 不认参数对象
       var h = $('.view:not([hidden]) h1, .view:not([hidden]) .view-title'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
     });
     var raf = 0, kick = function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; update(); }); };

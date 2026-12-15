@@ -11,6 +11,7 @@
   var isIE = !!document.documentMode || /Trident\/|MSIE /.test(ua);
   var isOldEdge = !isIE && /Edge\/\d+/.test(ua);   // 新版 Edge 的标识是“Edg/”，不受影响
   var isOld = !isIE && !capable();
+  if (window.QSO_EDGEFIX_TEST) loadFix();   // 测试用：在新浏览器里也加载旧版 Edge 补丁
   if (!isIE && !isOldEdge && !isOld) return;
   window.QSO_OLD_BROWSER = isIE ? 'ie' : isOld ? 'old' : 'edge';
 
@@ -86,7 +87,19 @@
     document.body.appendChild(card);
   }
 
-  function show() { if (isOldEdge && !isOld) showEdge(); else showPage(); }
+  // 旧版 Edge 专用补丁（弹性布局间距、:has() 等），见 edgefix.js；只在旧版 Edge 上下载
+  function loadFix() {
+    if (loadFix.done) return;
+    loadFix.done = true;
+    var s = document.createElement('script');
+    s.src = '/static/edgefix.js';
+    document.getElementsByTagName('head')[0].appendChild(s);
+  }
+
+  function show() {
+    if (isOldEdge && !isOld) { addClass(document.documentElement, 'obw-edge'); loadFix(); showEdge(); }
+    else showPage();
+  }
   if (document.body) show();
   else if (document.addEventListener) document.addEventListener('DOMContentLoaded', show, false);
   else if (window.attachEvent) window.attachEvent('onload', show);

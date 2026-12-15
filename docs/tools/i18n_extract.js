@@ -15,7 +15,7 @@ function unescapeJs(s) {
   });
 }
 function fromJs(src) {
-  const out = [], re = /(?:^|[^\w$.])_\(\s*'((?:[^'\\\n]|\\.)*)'/g;
+  const out = [], re = /(?:^|[^\w$.])N?_\(\s*'((?:[^'\\\n]|\\.)*)'/g;
   let m;
   while ((m = re.exec(src))) { const k = unescapeJs(m[1]); if (CJK.test(k)) out.push(k); }
   return out;

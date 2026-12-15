@@ -6,6 +6,8 @@
   if (window.QSO_OLD_BROWSER === 'ie' || window.QSO_OLD_BROWSER === 'old') return;   // 跑不动本应用的浏览器：只显示换浏览器提示（oldbrowser.js）
 
   // 界面文字：_('简体原文', { 占位符 })，见 i18n.js
+  // N_('原文')：只标记“这是要翻译的原文”（给提取脚本看），不翻译；用在先选好原文、再交给 _() 的地方
+  function N_(s) { return s; }
   var _ = window.QSOI18n ? window.QSOI18n.t : function (s, v) { return v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s; };
 
   // ================================================================== 基础数据
@@ -494,7 +496,8 @@
     if (cap !== null && (limit === null || cap < limit || (cap === limit && !strict))) { limit = cap; strict = false; src = _('执照核定'); }
     if (limit === null) return null;
     if ((strict && pw >= limit) || (!strict && pw > limit)) {
-      return _('超出 ') + src + ' ' + (hf ? _('30MHz 以下') : _('30MHz 以上')) + _('的功率上限（应') + (strict ? _('小于 ') : _('不大于 ')) + limit + 'W）';
+      return _(hf ? (strict ? N_('超出 {src} 30MHz 以下的功率上限（应小于 {w}W）') : N_('超出 {src} 30MHz 以下的功率上限（应不大于 {w}W）'))
+        : (strict ? N_('超出 {src} 30MHz 以上的功率上限（应小于 {w}W）') : N_('超出 {src} 30MHz 以上的功率上限（应不大于 {w}W）')), { src: src, w: limit });
     }
     return null;
   }
@@ -3110,7 +3113,7 @@
           '<g transform="translate(' + sun.lon.toFixed(2) + ' ' + (-sun.dec).toFixed(2) + ')" class="sunmark"><circle r="4.2"/><circle r="2"/></g>' +
           '<g transform="translate(' + moonLon.toFixed(2) + ' ' + (-mg.dec).toFixed(2) + ')" class="moonmark"><circle r="3.4"/></g>' + marks + '</svg>';
       } else map.innerHTML = _('<p class="tl-hint">地图加载中…</p>');
-      $('[data-r="gtime"]', box).textContent = _('UTC {0} · 直射点 {1}{2}°', [hm(now), sun.dec >= 0 ? '北纬 ' : '南纬 ', fixed(Math.abs(sun.dec), 1)]);
+      $('[data-r="gtime"]', box).textContent = _('UTC {0} · 直射点 {1}{2}°', [hm(now), sun.dec >= 0 ? _('北纬 ') : _('南纬 '), fixed(Math.abs(sun.dec), 1)]);
       var cards = [[_('我的位置'), $('[name=ga]', box).value], [_('对方'), $('[name=gb]', box).value]].map(function (x) {
         var p = gridBox(x[1]);
         if (!p) return '';
@@ -4402,7 +4405,7 @@
       }
       var mv = row(_('航向'), r.course != null ? r.course + '°（' + compass(r.course) + '）' : '') +
         row(_('速度'), r.speed_kmh != null ? r.speed_kmh + ' km/h <span class="muted">（' + round1(r.speed_kn) + _(' 节）</span>') : '') +
-        row(_('海拔'), r.altitude_m != null ? _('{0} 米{1}', [Math.round(r.altitude_m), r.altitude_ft != null ? ' <span class="muted">（' + r.altitude_ft + ' 英尺）</span>' : '']) : '') +
+        row(_('海拔'), r.altitude_m != null ? _('{0} 米{1}', [Math.round(r.altitude_m), r.altitude_ft != null ? ' <span class="muted">' + _('（{0} 英尺）', [r.altitude_ft]) + '</span>' : '']) : '') +
         row(_('作用范围'), r.range_km != null ? r.range_km + ' km' : '') +
         row('PHG', r.phg ? _('功率 ') + r.phg.power_w + _(' W · 天线高 ') + r.phg.height_m + _(' 米 · 增益 ') + r.phg.gain_dbi + ' dBi · ' + r.phg.dir : '');
       h += card('i-gauge', _('运动与电台'), mv);
@@ -7487,8 +7490,9 @@
     if (Math.abs(diff) < 120 || store('clockMute') === Math.round(diff / 600)) { box.hidden = true; return; }
     var mins = Math.round(Math.abs(diff) / 60);
     box.hidden = false;
-    box.innerHTML = icon('i-alert') + _('<span>服务器的时间比这台设备') + (diff > 0 ? _('快') : _('慢')) + _('约 <b>') + (mins >= 120 ? _('{0} 小时', [Math.round(mins / 60)]) : _('{0} 分钟', [mins])) + '</b>。' +
-      _('记录时间以这台设备为准，不受影响；但自动备份、WSJT-X 自动记录、图片时间等以服务器时间为准。请让服务器联网同步时间（没有电池时钟的设备如树莓派，断网开机后常会这样），或在服务器上运行 <code>sudo date -s "') + new Date().toISOString().slice(0, 19).replace('T', ' ') + 'Z"</code>。</span>' +
+    var amt = mins >= 120 ? _('{0} 小时', [Math.round(mins / 60)]) : _('{0} 分钟', [mins]);
+    box.innerHTML = icon('i-alert') + '<span>' + _(diff > 0 ? N_('服务器的时间比这台设备快约 {0}。') : N_('服务器的时间比这台设备慢约 {0}。'), ['<b>' + amt + '</b>']) +
+      _('记录时间以这台设备为准，不受影响；但自动备份、WSJT-X 自动记录、图片时间等以服务器时间为准。请让服务器联网同步时间（没有电池时钟的设备如树莓派，断网开机后常会这样），或在服务器上运行 {0}。', ['<code>sudo date -s "' + new Date().toISOString().slice(0, 19).replace('T', ' ') + 'Z"</code>']) + '</span>' +
       _('<button type="button" class="link-btn" data-clock-mute>知道了</button>');
     $('[data-clock-mute]', box).addEventListener('click', function () { store('clockMute', Math.round(diff / 600)); box.hidden = true; });
   }

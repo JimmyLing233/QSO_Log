@@ -51,6 +51,35 @@ for (const df of [50, 60, 70, 80]) for (const att of [1, 0.5]) {
 // 4. 固定音调和实际差 50 Hz：慢慢跟过去（以前完全没输出）
 { const T = 'CQ CQ DE BG1UX BG1UX K', r = run(sig(T, { wpm: 20, hz: 650 }), { hz: 700 }); check('固定 700 Hz、实际 650 Hz：能解出', r.off.length >= T.length - 4 && /BG1UX BG1UX K$/.test(r.off), r.off); }
 { const T = 'CQ CQ DE BG1UX BG1UX K', r = run(sig(T, { wpm: 20, hz: 750, leadMs: 300 }), { hz: 700 }); check('固定 700 Hz、实际 750 Hz、前导只有 0.3 秒：能解出', /CQ DE BG1UX BG1UX K$/.test(r.off), r.off); }
+// 4b. 设定 700 Hz：主台实际在 650 Hz，更强的邻台在 760 Hz、而且先开口：最终对准主台
+{
+  const S = 8000, main = sig('CQ CQ DE BG1UX BG1UX K', { wpm: 20, hz: 650, leadMs: 0, tailMs: 0 }), nb = sig('TEST DE JA1XYZ JA1XYZ TEST TEST TEST K', { wpm: 20, hz: 760, level: 0.8, leadMs: 0, tailMs: 0 });
+  const x = new Float32Array(S * 22); for (const [at, s0] of [[S * 0.5, nb], [S * 1.5, main]]) for (let i = 0; i < s0.length; i++) x[at + i] += s0[i];
+  const view = new V.View(null), d = new D.CWDecoder(8000, { hz: 700, onChar: c => view.onChar(c), onRewrite: (t, st, rw) => view.onRewrite(t, rw) });
+  for (let i = 0; i < x.length; i += 512) d.push(x.subarray(i, i + 512)); d.finish();
+  const out = view.text.replace(/\s+/g, ' ').trim();
+  check('设定 700 Hz、主台 650、更强邻台 760 先开口：最终对准主台', Math.abs(d.status().hz - 650) <= 10 && /CQ CQ DE BG1UX BG1UX K$/.test(out), [d.status().hz, out]);
+}
+// 4c. 自动寻找：A 台 650 Hz 发完，静默 4 秒，B 台 720 Hz 开始：能重新捕获
+{
+  const S = 8000, a = sig('CQ CQ DE BG1UX BG1UX K', { wpm: 20, hz: 650, leadMs: 0, tailMs: 0 }), b = sig('BG1UX DE JA1XYZ JA1XYZ K', { wpm: 20, hz: 720, leadMs: 0, tailMs: 0 });
+  const x = new Float32Array(S + a.length + S * 4 + b.length + S * 2); x.set(a, S); x.set(b, S * 5 + a.length);
+  const r = run(x);
+  check('自动：A 台 650 Hz 发完、静默、B 台 720 Hz 开始：重新捕获', /^CQ CQ DE BG1UX BG1UX K .G1UX DE JA1XYZ JA1XYZ K$/.test(r.off), r.off);
+}
+// 4d. 开头先有一段风噪（往低频越来越强、忽大忽小），CW 随后才开始：不锁在 300 Hz 的风噪上
+{
+  const S = 8000, x = sig('CQ CQ DE BG1UX BG1UX K', { wpm: 15, hz: 700 });
+  let sd2 = 11; const g = () => { sd2 = (sd2 * 1664525 + 1013904223) >>> 0; const u = (sd2 + 0.5) / 4294967296; sd2 = (sd2 * 1664525 + 1013904223) >>> 0; return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * (sd2 + 0.5) / 4294967296); };
+  const lp = (a0, fc) => { const k = 1 - Math.exp(-2 * Math.PI * fc / S); const y = new Float32Array(a0.length); let v = 0; for (let i = 0; i < a0.length; i++) { v += k * (a0[i] - v); y[i] = v; } return y; };
+  const w = new Float32Array(x.length); for (let i = 0; i < w.length; i++) w[i] = g();
+  const low = lp(lp(w, 150), 150), hiss = lp(w, 1500); let sx = 0, sw = 0; const wn = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) { const gu = 0.4 + 0.6 * Math.max(0, Math.sin(2 * Math.PI * 0.23 * i / S) + 0.5 * Math.sin(2 * Math.PI * 0.61 * i / S + 1)); wn[i] = gu * (8 * low[i] + 0.15 * hiss[i]); sx += x[i] * x[i]; sw += wn[i] * wn[i]; }
+  const k = Math.sqrt(sx / sw) * 2; for (let i = 0; i < x.length; i++) x[i] += wn[i] * k;
+  const view = new V.View(null), d = new D.CWDecoder(8000, { onChar: c => view.onChar(c), onRewrite: (t, st, rw) => view.onRewrite(t, rw) });
+  for (let i = 0; i < x.length; i += 512) d.push(x.subarray(i, i + 512)); d.finish();
+  check('开头先有风噪：锁到 700 Hz 的电码，不锁在低频风噪上', Math.abs(d.status().hz - 700) <= 20 && /DE BG1UX/.test(view.text), [d.status().hz, view.text.slice(0, 60)]);
+}
 // 5. 旁边有缓慢起伏的载波、而且比电码先出现：不会一直锁在载波上
 {
   const T = 'CQ CQ DE BG1UX BG1UX K', a = sig(T, { wpm: 20 }), x = new Float32Array(a.length);

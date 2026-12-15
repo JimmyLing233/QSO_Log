@@ -3402,6 +3402,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             latest[key] = next((r[key] for r in items if r[key] and r["call"] == call), "")
         info = CDB.lookup(call)
         country = info.get("country", "")
+        dxcc_count = 0
+        if info.get("dxcc"):   # 同一 DXCC 实体通联过几次（稀有实体提示用）
+            with connect() as conn:
+                dxcc_count = conn.execute("SELECT COUNT(*) FROM qso WHERE qso_type<>'SWL' AND (CAST(dxcc AS TEXT)=? OR (COALESCE(dxcc,'')='' AND country=?))",
+                                          (str(info["dxcc"]), country)).fetchone()[0]
         province = R.REGION_PROVINCE.get(country) or (R.cn_province(call) if country == "中国" else "")
         hint = R.cn_zone_hint(call) if country == "中国" else None
         mygrid = clean_text(params.get("mygrid"), 10)
@@ -3411,7 +3416,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "variants": sorted({r["call"] for r in items} - {call}),
             "zone_hint": {"area": hint[0], "provinces": [R.PROV_SHORT.get(p, p) for p in hint[1]]} if hint else None,
             "mobile": "MM" if call.endswith("/MM") else "AM" if call.endswith("/AM") else "",
-            "dxcc": info.get("dxcc", ""), "cont": info.get("cont", ""),
+            "dxcc": info.get("dxcc", ""), "dxcc_count": dxcc_count, "cont": info.get("cont", ""),
             "cont_name": R.CONTINENTS.get(info.get("cont", ""), ""),
             "cqz": info.get("cqz", ""), "ituz": info.get("ituz", ""), "cty_source": CDB.source,
             "count": len(qsos), "swl_count": len(items) - len(qsos),

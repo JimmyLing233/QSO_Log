@@ -211,6 +211,28 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       } finally { await b2.close(); }
     }
 
+    // ---- CW 解码 + 智能校正：Farnsworth 慢速开头会触发“开头重断”，校正打开时显示的文字不能丢掉开头（曾经只剩 BG1UX BG1UX K）
+    {
+      require(path.join(ROOT, 'app', 'static', 'dsp.js')); const D = globalThis.QSODSP;
+      const mk = (txt, o) => { const e = D.encodeCW(txt, Object.assign({ fs: 8000, hz: 700, level: 0.5, leadMs: 1500, tailMs: 2500 }, o)), x = e.samples;
+        if (o.noise) { let sd = 7; for (let i = 0; i < x.length; i++) { sd = (sd * 1664525 + 1013904223) >>> 0; x[i] += ((sd / 4294967296) - 0.5) * o.noise; } }
+        const b = Buffer.alloc(44 + x.length * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + x.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+        b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(x.length * 2, 40);
+        for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x[i] * 30000))), 44 + i * 2);
+        const f = path.join(data, 'cw-' + o.wpm + '-' + (o.eff || 0) + '.wav'); fs.writeFileSync(f, b); return f; };
+      const cc = await browser.newContext({ locale: 'zh-CN', storageState: await ctx.storageState() }), cp = await cc.newPage(), cerr = []; cp.on('pageerror', e => cerr.push(e.message));
+      await cp.addInitScript(() => localStorage.setItem('qsolog.cwFix', 'true'));
+      const got = [];
+      for (const [txt, o] of [['CQ CQ DE BG1UX BG1UX K', { wpm: 18, eff: 8 }], ['CQ CQ DE BG1UX BG1UX K', { wpm: 15, eff: 5, noise: 0.15 }], ['CQ CQ CQ DE BA4ALC BA4ALC PSE K', { wpm: 20 }]]) {
+        await cp.goto(U + '/#tools/cwdec'); await cp.waitForSelector('[data-d-fix]'); await cp.click('[data-src="file"]');
+        await cp.setInputFiles('[data-file]', mk(txt, o)); await cp.waitForTimeout(3500);
+        const on = (await cp.textContent('[data-d-out]')).trim(), fixOn = await cp.isChecked('[data-d-fix]');
+        got.push({ want: txt, on, fixOn });
+      }
+      await cc.close();
+      check('CW 解码：智能校正打开时 Farnsworth 慢速开头不丢字', got.every(g => g.fixOn && g.on === g.want) && !cerr.length, JSON.stringify(got) + cerr.join(' | '));
+    }
+
     // ---- 老浏览器提示：IE、缺必需功能的旧浏览器只显示提示页；旧版 Edge 右下角卡片、应用照常可用；新版 Edge 不提示；关掉脚本显示“请开启 JavaScript”
     {
       const UAS = { ie: 'Mozilla/5.0 (Windows NT 10.0; WOW64; Trident/7.0; rv:11.0) like Gecko',

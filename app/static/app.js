@@ -20,7 +20,7 @@
     '15m': 21.074, '12m': 24.915, '10m': 28.074, '6m': 50.313, '2m': 144.174, '70cm': 432.174
   };
   var MODES = ['SSB', 'CW', 'FM', 'AM', 'FT8', 'FT4', 'RTTY', 'PSK31', 'JS8', 'Q65', 'MSK144', 'JT65',
-    'SSTV', 'DMR', 'C4FM', 'D-STAR', 'M17', 'FREEDV', 'OLIVIA', 'MFSK', 'USB', 'LSB'];
+    'SSTV', 'PKT', 'DMR', 'C4FM', 'D-STAR', 'M17', 'FREEDV', 'OLIVIA', 'MFSK', 'USB', 'LSB'];
   var QUICK_MODES = ['SSB', 'CW', 'FM', 'FT8', 'FT4'];
   var VOICE_DIGI = { FM: 1, DMR: 1, C4FM: 1, 'D-STAR': 1, M17: 1, AM: 1 };
   var PHONE = { SSB: 1, FM: 1, AM: 1, USB: 1, LSB: 1, DMR: 1, C4FM: 1, 'D-STAR': 1, M17: 1, FREEDV: 1 };
@@ -52,7 +52,7 @@
   var MODE_GROUPS = [
     ['话音', ['SSB', 'USB', 'LSB', 'FM', 'AM']],
     ['等幅报', ['CW']],
-    ['数字', ['FT8', 'FT4', 'JS8', 'Q65', 'MSK144', 'JT65', 'RTTY', 'PSK31', 'OLIVIA', 'MFSK', 'SSTV']],
+    ['数字', ['FT8', 'FT4', 'JS8', 'Q65', 'MSK144', 'JT65', 'RTTY', 'PSK31', 'OLIVIA', 'MFSK', 'SSTV', 'PKT']],
     ['数字话音', ['DMR', 'C4FM', 'D-STAR', 'M17', 'FREEDV']]
   ];
   var PROVINCE_GROUPS = [
@@ -122,7 +122,7 @@
     }).join('');
   }
   var MODE_NAMES = {
-    SSB: '单边带', USB: '上边带', LSB: '下边带', FM: '调频', AM: '调幅', CW: '等幅报',
+    SSB: '单边带', USB: '上边带', LSB: '下边带', FM: '调频', AM: '调幅', CW: '等幅报', PKT: '数据包 / APRS',
     FT8: '弱信号数字', FT4: '弱信号数字（快速）', JS8: '键盘通信数字', Q65: '弱信号（散射 / 月面反射）',
     MSK144: '流星余迹', JT65: '弱信号数字', RTTY: '无线电传', PSK31: '相移键控', OLIVIA: '多音频移键控',
     MFSK: '多频移键控', SSTV: '慢扫描电视', DMR: '数字移动无线电', C4FM: '四电平调频（数字话音）',
@@ -243,7 +243,13 @@
       return [{ label: 'CTCSS 模拟亚音（Hz）', grid: true, items: CTCSS_ALL.map(function (t) { return { v: t.toFixed(1) }; }) },
         { label: 'DCS 数字亚音', grid: true, items: DCS_CODES.map(function (c) { return { v: 'D' + c + 'N' }; }) }];
     },
-    sat: function () { return [{ label: '常见业余卫星', grid: true, items: SATS.map(function (t) { return { v: t }; }) }]; },
+    sat: function () {
+      var F = window.QSOFamous;
+      if (!F) return [{ label: '常见业余卫星', grid: true, items: SATS.map(function (t) { return { v: t }; }) }];
+      return [{ label: '在用卫星（AMSAT，' + F.SATS_CHECKED + ' 核对）', items: F.SATS.map(function (t) {
+        return { v: t.name, hint: (t.type === 'fm' ? 'FM 中继 ' : '线性 ') + t.mode + (t.st === 'weak' ? ' · 不稳定' : '') };
+      }) }, { label: '已失效（补记旧通联用）', grid: true, items: F.OLD_SATS.map(function (t) { return { v: t }; }) }];
+    },
     repeater: function (input) {
       if (input.form && formState(input.form).via !== 'RPT') return null;
       var mine = (App.settings.repeaters || []).map(function (r) {
@@ -296,12 +302,13 @@
         ph: function (s) { return s.via === 'NET' ? '例如 EchoLink 节点、网络房间' : '例如 BR1XX 北京 439.460'; } },
       { k: 'sat_name', label: '卫星', type: 'text', upper: true, max: 30, combo: 'sat', cls: 'span-3 m-half', when: viaIn('SAT'), ph: 'SO-50' },
       { k: 'sat_mode', label: '卫星模式', type: 'text', upper: true, max: 10, cls: 'span-3 m-half', when: viaIn('SAT'), ph: 'V/U' },
+      { k: '_satcard', type: 'satcard', cls: 'span-6', when: viaIn('SAT'), logOnly: true },
       { k: 'freq_rx', label: '接收频率', note: '下行 MHz', type: 'num', mono: true, max: 12,
         cls: function (s) { return s.via === 'SAT' ? 'span-3 m-half' : 'span-2 m-half'; }, when: viaIn('RPT', 'SAT') },
       { k: '_offset', label: '频差', note: 'MHz', type: 'text', mono: true, max: 9, combo: 'offset', ph: '-5.000', cls: 'span-2 m-half', when: viaIn('RPT') },
       { k: '_slot', type: 'slot' },
       { k: 'ctcss', label: '亚音', note: '发射', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', ph: '88.5 / D023N',
-        cls: 'span-3 m-half', when: viaIn('RPT') },
+        cls: 'span-3 m-half', when: viaIn('RPT', 'SAT') },
       { k: 'ctcss_rx', label: '亚音', note: '接收', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', ph: '可选',
         cls: 'span-3 m-half', when: viaIn('RPT') }
     ] },
@@ -667,6 +674,7 @@
         '<span class="live-dot"></span><span>实时</span></label>';
     }
     if (f.type === 'slot') return '<span class="slot" data-anchor="link" hidden></span>';
+    if (f.type === 'satcard') return '<div class="sat-slot" data-f="' + f.k + '" data-satcard></div>';
     var tag = (f.live && mode === 'log') || f.type === 'preset' ? 'div' : 'label';
     return (f.anchor ? '<span class="slot" data-anchor="core" hidden></span>' : '') +
       '<' + tag + ' class="field" data-f="' + f.k + '"' + (tag === 'label' ? ' for="' + id + '"' : '') + '>' +
@@ -3858,11 +3866,11 @@
       return list.filter(Boolean);
     }
     function fixedText() {
-      return (fx.base + ' ' + fx.words.map(function (w, i) { return (i && w.nl ? '\n' : ' ') + w.out; }).join('') + ' ' + text.slice(fx.at)).replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
+      return (fx.base + ' ' + fx.words.map(function (w, i) { return (i && w.nl ? '\n' : ' ') + (w.pre ? w.pre + ' ' : '') + w.out; }).join('') + ' ' + text.slice(fx.at)).replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
     }
     function fixedHtml() {
       return esc(fx.base) + (fx.base ? ' ' : '') + fx.words.map(function (w, i) {
-        return (i ? (w.nl ? '\n' : ' ') : '') + (w.changed ? '<mark class="cw-fix" tabindex="0" title="原文：' + esc(w.raw) + '" data-raw="' + esc(w.raw) + '" data-out="' + esc(w.out) + '">' + esc(w.out) + '</mark>' : esc(w.out));
+        return (i ? (w.nl ? '\n' : ' ') : '') + (w.pre ? esc(w.pre) + ' ' : '') + (w.changed ? '<mark class="cw-fix" tabindex="0" title="原文：' + esc(w.raw) + '" data-raw="' + esc(w.raw) + '" data-out="' + esc(w.out) + '">' + esc(w.out) + '</mark>' : esc(w.out));
       }).join('') + ' ' + esc(text.slice(fx.at));
     }
     function shown() { return fx.on ? fixedText() : text; }
@@ -3903,9 +3911,15 @@
         },
         onWord: function (pk) {   // 一个词收完：交给智能校正（开关关着也照样算，打开时立即可用）
           if (!fx.fixer) return;
-          var r = fx.fixer.word(pk);
-          for (var k = 0; k < (r.mergePrev || 0) && fx.words.length; k++) fx.words.pop();
-          r.nl = fx.words.length > 0 && text.charAt(fx.at) === '\n'; r.end = text.length;   // 前面是换行（换了人）
+          var r = fx.fixer.word(pk), pre = '';
+          for (var k = 0; k < (r.mergePrev || 0) && fx.words.length; k++) { var pw = fx.words.pop(); if (pw.pre) pre = pw.pre + (pre ? ' ' + pre : ''); }
+          // 解码器重断开头后，被改写那一段还没交给校正的词留在 fx.at 之后：原样挂在这个词前面，不能丢
+          var tail = text.slice(fx.at).replace(/\s+$/, ''), gap = tail.slice(0, tail.search(/\S+$/));
+          r.nl = fx.words.length > 0 && /^\s*\n/.test(gap || text.slice(fx.at));   // 前面是换行（换了人）
+          gap = gap.replace(/^\s+|[ \t]+$/g, '').replace(/\s+$/, '');
+          if (gap) pre = pre ? pre + ' ' + gap : gap;
+          if (pre) r.pre = pre;
+          r.end = text.length;
           fx.words.push(r); fx.at = text.length;
         } });
     }
@@ -6280,9 +6294,15 @@
     BPC: { name: '国家授时中心 BPC 低频时码台', province: '河南省', city: '商丘市', district: '', grid: 'OM94', mode: 'AM', freqs: [0.0685], def: 0.0685,
       rig: '低频时码发射机', note: '国家授时中心 BPC 低频时码：68.5 kHz 调幅时间码（电波钟用）' }
   };
+  // 4U1UN 既是联合国总部电台又是 NCDXF 信标：只有在信标频点上才按信标处理
+  function beaconCall(call) {
+    var bc = window.QSOCalc && QSOCalc.beaconByCall(call);
+    if (bc && bc.call === '4U1UN' && !(Log.form && QSOCalc.beaconBand(Log.form.elements.freq.value))) return null;
+    return bc;
+  }
   function swlStation(call) {
     var c = String(call || '').trim().toUpperCase();
-    var bc = window.QSOCalc && QSOCalc.beaconByCall(c);
+    var bc = beaconCall(c);
     if (bc) return { kind: 'beacon', call: bc.call, name: 'NCDXF / IARU 国际信标 · ' + bc.place, landmark: bc.place, grid: bc.grid, mode: 'CW',
       freqs: QSOCalc.BEACON_BANDS.map(function (b) { return b.mhz; }), def: 14.1, rig: 'NCDXF / IARU 信标发射机', antenna: '多波段垂直天线', pwr: '100',
       note: 'NCDXF/IARU 信标', beacon: bc };
@@ -6333,8 +6353,15 @@
   // ================================================================== 特殊呼号：NCDXF/IARU 国际信标、BR 中继台
   function specialCallCard(r) {
     var els = Log.form.elements, call = r.call || '', st = formState(Log.form);
-    var bc = window.QSOCalc && QSOCalc.beaconByCall(call);
-    if (bc) {
+    var bc = beaconCall(call), fame = fameCard(r);
+    if (bc) return beaconCard(bc, st) + fame;
+    var ts = TIME_STATIONS[call];
+    if (ts) return timeCard(ts);
+    if (/^BR\d[A-Z]{1,4}$/.test(call)) return brCard(call, st);
+    return fame;
+  }
+  function beaconCard(bc, st) {
+    {
       var swl = st.type === 'SWL';
       return '<div class="special-card">' + icon('i-wave') + '<div><b>NCDXF / IARU 国际信标</b> · ' + esc(bc.place) + ' · <span class="mono">' + bc.grid + '</span>' +
         '<p>信标只发不收，不能通联。听到了请记为“守听”：14.100 / 18.110 / 21.150 / 24.930 / 28.200 MHz 每 3 分钟轮一遍，每个台 10 秒——呼号后面是 100 W、10 W、1 W、0.1 W 四个长划，' +
@@ -6342,30 +6369,142 @@
         '<p class="special-lock">已自动改为守听并锁定；模式、频率、对方位置和设备已补全（手动改过的不会被覆盖）。</p>' +
         '<button type="button" class="link-btn" data-beacon-open>打开信标模式（看现在谁在发）</button></div></div>';
     }
-    var ts = TIME_STATIONS[call];
-    if (ts) {
+  }
+  function timeCard(ts) {
+    {
       return '<div class="special-card">' + icon('i-clock') + '<div><b>' + esc(ts.name) + '</b> · ' + esc([ts.province, ts.city, ts.district].join(' ').trim()) +
         '<p>授时台只发不收，不能通联，听到了记为“守听”。频率：' + ts.freqs.map(function (f) { return f < 1 ? fixed(f * 1000, f * 1000 % 1 ? 1 : 0) + ' kHz' : fixed(f, f % 1 ? 1 : 0) + ' MHz'; }).join('、') + '。' + esc(ts.note) + '。</p>' +
         '<p class="special-lock">已自动改为守听并锁定，频率、位置已补全。播发时段、功率以国家授时中心公布为准。</p></div></div>';
     }
-    // BR + 区号 + 后缀：国内绝大多数是中继台
-    if (/^BR\d[A-Z]{1,4}$/.test(call)) {
+  }
+  // BR + 区号 + 后缀：国内绝大多数是中继台
+  function brCard(call, st) {
+    {
       return '<div class="special-card">' + icon('i-tower') + '<div><b>' + esc(call) + ' 多半是中继台</b>' +
         '<p>BR 开头的呼号在国内绝大多数分配给中继台。通过中继通联时，呼号栏填<em>对方台</em>的呼号，中继台填在“中继名称”里' +
         (st.via === 'RPT' ? '。' : '，方式选“中继”。') + '如果确实是和这个台本身通联（例如它是普通台），忽略这条提示即可。</p>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-br-move="' + esc(call) + '">' + (st.via === 'RPT' ? '移到中继名称' : '改为通过 ' + esc(call) + ' 中继') + '</button></div></div>';
     }
-    return '';
+  }
+
+  // ================================================================== 著名呼号、稀有实体、卫星（资料在 famous.js）
+  var FAME_TAG = { space: 't-space', dx: 't-dx', hist: 't-hist', org: 't-org', hq: 't-org' };
+  function fameEntry(call) { return window.QSOFamous ? QSOFamous.byCall(call) : null; }
+  function fameRare(dxcc) { return window.QSOFamous && dxcc ? QSOFamous.rare(dxcc) : null; }
+  function formTs() { var e = Log.form.elements; return (e.date.value || '') + ' ' + (e.time.value || ''); }
+  function fameKv(kv) { return kv && kv.length ? '<dl class="fame-kv">' + kv.map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>' : ''; }
+  function fameWarn(msg) { return msg ? '<p class="fame-warn">' + icon('i-alert') + '<span>' + esc(msg) + '</span></p>' : ''; }
+  function fameCard(r) {
+    var f = fameEntry(r.call), rare = fameRare(r.dxcc), html = '';
+    if (!f && !rare) return '';
+    var seen = r.dxcc_count ? '已通联过这个实体 ' + r.dxcc_count + ' 次。' : '你还没有通联过这个实体。';
+    if (f) {
+      var chk = QSOFamous.checkDate(f, formTs()), kv = (f.kv || []).slice();
+      if (f.kind === 'hq') { var nx = QSOFamous.nextIaru(); kv.push([Date.now() >= nx[0] ? '本次' : '下一次', new Date(nx[0]).toISOString().slice(0, 16).replace('T', ' ') + ' UTC 起']); }
+      var m = f.more || {}, more = fameKv(m.kv) +
+        (m.tl ? '<ul class="fame-tl">' + m.tl.map(function (x) { return '<li><time>' + esc(x[0]) + '</time>' + esc(x[1]) + '</li>'; }).join('') + '</ul>' : '') +
+        (m.p || []).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
+        (f.mem ? '<p class="fame-mem">' + icon('i-book') + '部分内容据爱好者回忆，尚无公开档案佐证</p>' : '') +
+        '<p class="fame-src">资料：' + esc(f.src) + '</p>';
+      html = '<div class="fame-h"><b>' + esc(f.title) + '</b>' + f.tags.map(function (t, i) { return '<span class="fame-tag' + (i ? '' : ' ' + FAME_TAG[f.kind]) + '">' + esc(t) + '</span>'; }).join('') + '</div>' +
+        '<p class="fame-one">' + esc(f.one) + (rare ? ' ' + seen : '') + '</p>' + fameKv(kv) + fameWarn(chk && !chk.ok && chk.msg) +
+        (f.sat ? '<button type="button" class="link-btn" data-fame-sat="' + esc(f.sat) + '">按卫星通联填写（' + esc(f.sat) + '）</button>' : '') +
+        '<details class="fame-more"><summary>' + (f.kind === 'space' ? '更多频率与说明' : '历史与资料') + '</summary>' + more + '</details>';
+      return '<div class="special-card fame" data-fame>' + icon(f.icon) + '<div>' + html + '</div></div>';
+    }
+    return '<div class="special-card fame" data-fame>' + icon('i-flag') + '<div><div class="fame-h"><b>稀有 DXCC 实体</b><span class="fame-tag t-dx">稀有</span></div>' +
+      '<p class="fame-one">' + esc(r.country || rare.name) + '长期少有电台活动，通联机会难得。' + seen + '</p></div></div>';
+  }
+  // 改日期、时间后只更新卡片里的核对结果
+  function refreshFameCard() {
+    var el = $('#lookup [data-fame]');
+    if (!el || !Log.lookup) return;
+    var open = !!$('details[open]', el), w = document.createElement('div');
+    w.innerHTML = fameCard(Log.lookup);
+    if (!w.firstElementChild) return;
+    if (w.firstElementChild.innerHTML === el.innerHTML.replace(/ open=""/g, '')) return;   // 内容没变就不换（换了会吃掉正在进行的点击）
+    if (open) { var d = $('details', w); if (d) d.open = true; }
+    el.parentNode.replaceChild(w.firstElementChild, el);
+  }
+  function fameBadge(q) {
+    var f = fameEntry(q.call), out = '';
+    if (f) {
+      out = '<span class="mini-tag fame ' + FAME_TAG[f.kind] + '" title="' + esc(f.title) + '">' + esc(f.badge) + '</span>';
+      var c = QSOFamous.checkDate(f, q.ts);
+      if (c && !c.ok) out += '<span class="mini-tag bad" title="' + esc(c.msg) + '">待核实</span>';
+    } else if (fameRare(q.dxcc)) out = '<span class="mini-tag fame t-dx" title="稀有 DXCC 实体">稀有</span>';
+    return out;
+  }
+
+  // ---- 卫星：选了已知卫星就写卡、补频率，并锁定能用的模式
+  function satCardHtml(sat, F, mode) {
+    var lin = sat.type === 'lin', md = F.satModes(sat);
+    var rng = function (v) { return Array.isArray(v) ? fmtFreq(v[0]) + '–' + fmtFreq(v[1]) : fmtFreq(v); };
+    var up = rng(sat.up) + (lin ? (sat.inv ? ' LSB' : ' USB') : ' FM') + (sat.tone ? ' · 亚音 ' + sat.tone : '');
+    var down = rng(sat.down) + (lin ? ' USB' : ' FM');
+    return '<div class="special-card fame sat-card">' + icon('i-sat') + '<div><div class="fame-h"><b>' + esc(sat.name) + '</b>' +
+      '<span class="fame-tag t-space">' + (lin ? '线性转发' + (sat.inv ? '（反相）' : '') : 'FM 中继') + '</span><span class="fame-tag">' + esc(sat.mode) + '</span>' +
+      '<span class="fame-tag ' + (sat.st === 'ok' ? 't-hist' : 't-dx') + '">' + (sat.st === 'ok' ? '正常' : '不稳定') + '</span></div>' +
+      fameKv([['上行', up], ['下行', down]]) + (sat.note ? '<p class="fame-one">' + esc(sat.note) + '</p>' : '') +
+      (mode && !md.ok(mode) ? '<p class="fame-warn">' + icon('i-alert') + '<span>' + esc(sat.name) + ' 通常用 ' + esc(md.text) + '，' + esc(mode) + ' 不常见，请确认</span></p>' : '') +
+      '<p class="special-lock">已按这颗卫星填好模式和' + (lin ? '通带中点' : '') + '频率，请按多普勒实际收发修改；用其他模式也可以照记。卫星状态变化快，以 AMSAT 状态页为准（' + esc(F.SATS_CHECKED) + ' 核对）。</p></div></div>';
+  }
+  function applySatellite() {
+    var form = Log.form, els = form.elements, F = window.QSOFamous, slot = $('[data-satcard]', form);
+    if (!F || !slot) return;
+    var on = formState(form).via === 'SAT', name = els.sat_name.value.trim().toUpperCase(), sat = on ? F.sat(name) : null, prev = Log.satSt;
+    if (!sat) {
+      Log.satSt = null;
+      if (prev) Object.keys(prev.filled).forEach(function (k) { if (els[k] && els[k].value === prev.filled[k]) els[k].value = ''; });
+      slot.innerHTML = on && name && F.OLD_SATS.indexOf(name) >= 0
+        ? '<div class="special-card fame sat-card">' + icon('i-sat') + '<div><div class="fame-h"><b>' + esc(name) + '</b><span class="fame-tag">已失效</span></div><p class="fame-one">这颗卫星已不在 AMSAT 在用列表上，只用于补记旧通联。</p></div></div>' : '';
+      return;
+    }
+    var md = F.satModes(sat);
+    if (!prev || prev.name !== sat.name) {
+      var st = { name: sat.name, md: md, filled: {} };
+      if (prev) Object.keys(prev.filled).forEach(function (k) { if (els[k] && els[k].value === prev.filled[k]) els[k].value = ''; });
+      var fill = function (k, v) { if (v == null || v === '' || !els[k]) return; if (!els[k].value) { els[k].value = v; st.filled[k] = els[k].value; } };
+      fill('sat_mode', sat.mode); fill('freq', fmtFreq(F.mid(sat.up))); fill('freq_rx', fmtFreq(F.mid(sat.down))); fill('ctcss', sat.tone);
+      if (st.filled.freq) { var b = bandFromFreq(els.freq.value); if (b) els.band.value = b; }
+      Log.satSt = st;
+      // 刚选中这颗卫星时按它的常用模式填一次；之后用户换模式只提醒
+      if (!md.ok(els.mode.value)) { ensureOption(els.mode, md.def); els.mode.value = md.def; els.mode.dispatchEvent(new Event('change')); }
+    }
+    Log.satSt.md = md;
+    slot.innerHTML = satCardHtml(sat, F, els.mode.value);
   }
   function initSpecialCalls() {
-    var form = Log.form;
-    form.elements.call.addEventListener('input', debounce(applySwlStation, 200));
+    var form = Log.form, E = form.elements;
+    E.call.addEventListener('input', debounce(applySwlStation, 200));
+    // 4U1UN：调到信标频点才按信标处理
+    E.freq.addEventListener('input', debounce(function () {
+      if (/^4U1UN$/.test(E.call.value.trim().toUpperCase())) { applySwlStation(); if (Log.lookup) renderLookup(Log.lookup); }
+    }, 250));
+    var sat = debounce(applySatellite, 150);
+    E.sat_name.addEventListener('input', sat); E.sat_name.addEventListener('change', sat); E.sat_name.addEventListener('combopick', sat);
+    form.addEventListener('statechange', applySatellite);
+    // 卫星：换成不常见的模式时提醒一句（不拦），卡片上也标出来
+    E.mode.addEventListener('change', function () {
+      var st = Log.satSt;
+      if (!st) return;
+      applySatellite();
+      if (!st.md.ok(E.mode.value)) toast(st.name + ' 通常用 ' + st.md.text + '，' + E.mode.value + ' 不常见，请确认', 'warn');
+    });
+    ['date', 'time'].forEach(function (k) { E[k].addEventListener('change', refreshFameCard); E[k].addEventListener('input', debounce(refreshFameCard, 300)); });
     form.addEventListener('click', function (e) {
       if (Log.swlSt && e.target.closest('[data-seg="qso_type"] [data-v=""]')) { e.preventDefault(); e.stopPropagation(); toast('这个台只发不收，只能记为守听', 'warn'); }
     }, true);
     $('#lookup').addEventListener('click', function (e) {
       var t;
       if (e.target.closest('[data-beacon-open]')) { if (!beaconState().on) { var tg = $('[data-beacon-toggle]', form); if (tg) tg.click(); } return; }
+      if ((t = e.target.closest('[data-fame-sat]'))) {
+        if (formState(form).via !== 'SAT') { var sb = $('[data-seg="via"] [data-v="SAT"]', form); if (sb) sb.click(); }
+        form.elements.sat_name.value = t.getAttribute('data-fame-sat');
+        applySatellite();
+        toast('已改为卫星通联：' + t.getAttribute('data-fame-sat'));
+        return;
+      }
       if (e.target.closest('[data-beacon-swl]')) {
         var els = form.elements, bc = QSOCalc.beaconByCall(els.call.value.trim());
         if (!bc) return;
@@ -7889,6 +8028,7 @@
   PROFILE_KEYS.forEach(function (k) { KEEP_AFTER_SAVE[k] = 1; });
 
   function resetLog(first) {
+    setTimeout(applySatellite, 0);
     if (Log.swlSt) { Log.swlSt = null; var qb = $('[data-seg="qso_type"] [data-v=""]', Log.form); if (qb) { qb.disabled = false; qb.title = ''; } }   // 只能守听的台：保存后解锁
     var form = Log.form, els = form.elements;
     Log.linkImage = null;   // 清空表单时不再把图片关联到下一条记录
@@ -8024,7 +8164,8 @@
     var mini = r.count === 0 ? '<span class="badge badge-new">' + (swl ? '首次守听' : '首次') + '</span>'
       : dupe ? '<span class="badge badge-dupe">' + icon('i-alert') + '重复</span>'
         : '<span class="badge badge-worked">联过 ' + r.count + ' 次</span>';
-    var special = window.QSOCalc && QSOCalc.beaconByCall(r.call) ? '<span class="badge badge-special">信标</span>' : TIME_STATIONS[r.call] ? '<span class="badge badge-special">授时台</span>' : /^BR\d[A-Z]{1,4}$/.test(r.call) ? '<span class="badge badge-special">中继台？</span>' : '';
+    var fe = fameEntry(r.call);
+    var special = beaconCall(r.call) ? '<span class="badge badge-special">信标</span>' : fe ? '<span class="badge badge-special">' + esc(fe.badge) + '</span>' : fameRare(r.dxcc) ? '<span class="badge badge-special">稀有实体</span>' : TIME_STATIONS[r.call] ? '<span class="badge badge-special">授时台</span>' : /^BR\d[A-Z]{1,4}$/.test(r.call) ? '<span class="badge badge-special">中继台？</span>' : '';
     meta.innerHTML = '<div class="meta-line">' + (region ? '<span class="country">' + esc(region) + '</span>' : '') + special + mini + '</div>' +
       (region && !r.mobile ? '<div class="country-sub">' + (r.zone_hint ? '在 ' + r.zone_hint.area + ' 区操作：' + r.zone_hint.provinces.join(' / ') + ' · ' : '') +
         (r.cty_source === 'builtin' ? '前缀估算' : 'DXCC ' + (r.dxcc || '—') + ' · CQ ' + (r.cqz || '—') + ' · ITU ' + (r.ituz || '—')) +
@@ -8267,6 +8408,7 @@
     if (swl) tags += '<span class="mini-tag swl">守听</span>';
     if (q.via) tags += '<span class="mini-tag">' + VIA_NAME[q.via] + '</span>';
     if (q.power_issue) tags += '<span class="mini-tag bad" title="' + esc(q.power_issue) + '">功率</span>';
+    tags += fameBadge(q);
     var freqHtml = q.freq ? esc(fmtFreq(q.freq)) : '<span class="dim">—</span>';
     if ((q.via === 'RPT' || q.via === 'SAT') && q.freq_rx) {
       freqHtml = '<span class="fx" title="接收（下行）">' + esc(fmtFreq(q.freq_rx)) + '</span>' +

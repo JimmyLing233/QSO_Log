@@ -3,7 +3,10 @@
  * （IE 8 及更早、Java 写的手机浏览器等）也能看到。能运行本应用的浏览器里，app.css 用 @supports 把它藏起来。
  * 这个脚本只做补充：
  *   - Internet Explorer、以及认得 @supports 但缺少本应用必需功能的旧浏览器：显示整页提示，换成更贴切的文字，加上“复制地址”；
- *   - 旧版 Microsoft Edge（EdgeHTML 内核）：能用，但部分显示和功能不正常，右下角浮出一张提示卡片，可以关掉继续用（本次打开期间不再出现）。
+ *   - 旧版 Microsoft Edge（EdgeHTML 内核）：能用，但部分显示和功能不正常，右下角浮出一张提示卡片，可以关掉继续用（本次打开期间不再出现）；
+ *   - 其他能用、但缺少部分排版功能的浏览器（iOS 12–14 的 Safari、Android 7–9 的旧 WebView、老电视浏览器等）：
+ *     探测弹性布局间距（gap）、:has()、min() / max()、zoom，缺 gap 或 :has() 就加载补丁 edgefix.js，缺 min() / max() 用 app.css 里的替代写法，
+ *     缺 zoom 时“字号”设置无效、在设置里注明；排版会走样的浏览器右下角也浮出提示卡片（可关掉继续用）。
  * 只用最老的 JavaScript 写法（IE 8 也能执行）；不写内联样式（网站的安全策略不允许），外观全在 app.css 的 .obw-* 里。
  * 其他浏览器里什么都不做。 */
 (function () {
@@ -12,8 +15,50 @@
   var isOldEdge = !isIE && /Edge\/\d+/.test(ua);   // 新版 Edge 的标识是“Edg/”，不受影响
   var isOld = !isIE && !capable();
   if (window.QSO_EDGEFIX_TEST) loadFix();   // 测试用：在新浏览器里也加载旧版 Edge 补丁
-  if (!isIE && !isOldEdge && !isOld) return;
+  if (!isIE && !isOldEdge && !isOld) {
+    // 能用的浏览器：探测几项排版功能，缺了就补
+    if (document.body) lite();
+    else if (document.addEventListener) document.addEventListener('DOMContentLoaded', lite, false);
+    return;
+  }
   window.QSO_OLD_BROWSER = isIE ? 'ie' : isOld ? 'old' : 'edge';
+
+  function sup(p, v) { try { return !!(window.CSS && CSS.supports && (v === undefined ? CSS.supports(p) : CSS.supports(p, v))); } catch (e) { return false; } }
+  function flexGapOK() {
+    var d = document.createElement('div');
+    d.style.display = 'flex'; d.style.flexDirection = 'column'; d.style.rowGap = '1px'; d.style.position = 'absolute';
+    d.appendChild(document.createElement('div')); d.appendChild(document.createElement('div'));
+    document.body.appendChild(d);
+    var ok = d.scrollHeight === 1;
+    document.body.removeChild(d);
+    return ok;
+  }
+  // 能运行、但缺少部分排版功能：补得上的补，补不上的提示
+  function lite() {
+    var gap = window.QSO_LITE_TEST ? false : flexGapOK(), has = sup('selector(:has(a))'), mm = sup('width', 'min(1px, 2px)'), zoom = sup('zoom', '1');
+    var root = document.documentElement;
+    if (!mm) addClass(root, 'obw-nominmax');
+    if (!zoom) addClass(root, 'obw-nozoom');
+    if (!gap || !has) loadFix();
+    if (gap && mm) return;   // 只缺 :has()（几条小细节，补丁已经顶上）或 zoom：不打扰
+    window.QSO_OLD_BROWSER = window.QSO_OLD_BROWSER || 'lite';
+    showLite();
+  }
+  function showLite() {
+    try { if (sessionStorage.getItem('qsolog.liteOk') === '1') return; } catch (e) { /* 隐私模式等 */ }
+    var card = el('div', 'obw-toast');
+    card.setAttribute('role', 'status');
+    var title = el('b', 'obw-toast-t', '浏览器版本较旧');
+    var desc = el('p', 'obw-toast-d', '可以继续使用，但个别按钮、表格的排版可能不太整齐。更新系统或浏览器后显示会更好（iPhone、iPad 请更新 iOS；安卓请更新“Android System WebView”或换用新版 Chrome）。');
+    var ok = el('button', 'obw-btn obw-btn-dark', '知道了');
+    ok.type = 'button';
+    ok.onclick = function () {
+      try { sessionStorage.setItem('qsolog.liteOk', '1'); } catch (e) { /* 忽略 */ }
+      if (card.parentNode) card.parentNode.removeChild(card);
+    };
+    add(card, add(el('div', 'obw-toast-head'), el('span', 'obw-badge obw-badge-sm', '!'), title), desc, add(el('div', 'obw-actions'), ok));
+    document.body.appendChild(card);
+  }
 
   // 本应用离不开的功能；缺任何一项，应用就会白屏或乱掉
   function capable() {
@@ -87,7 +132,7 @@
     document.body.appendChild(card);
   }
 
-  // 旧版 Edge 专用补丁（弹性布局间距、:has() 等），见 edgefix.js；只在旧版 Edge 上下载
+  // 弹性布局间距、:has() 的补丁，见 edgefix.js；只在缺这些功能的浏览器上下载
   function loadFix() {
     if (loadFix.done) return;
     loadFix.done = true;

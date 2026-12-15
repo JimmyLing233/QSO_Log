@@ -211,6 +211,27 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       } finally { await b2.close(); }
     }
 
+    // ---- 能用、但缺少部分排版功能的浏览器（iOS 12–14 Safari、Android 旧 WebView 等）：探测后补丁、类名、提示卡；新浏览器什么都不加
+    {
+      const lc = await browser.newContext({ locale: 'zh-CN', storageState: await ctx.storageState() }), lp = await lc.newPage(), lerr = [];
+      lp.on('pageerror', e => lerr.push(e.message));
+      await lp.addInitScript(() => {
+        window.QSO_LITE_TEST = true;   // 当作不支持弹性布局的 gap
+        const orig = CSS.supports.bind(CSS);
+        CSS.supports = function (p, v) { const t = String(p) + ' ' + String(v || ''); if (/:has|min\(|zoom/.test(t)) return false; return orig.apply(null, arguments); };
+      });
+      await lp.goto(U + '/#log'); await lp.waitForTimeout(1500);
+      const lite = await lp.evaluate(() => ({ cls: document.documentElement.className, fix: document.querySelectorAll('script[src*="edgefix"]').length, ready: !!window.QSO_EDGEFIX,
+        card: !!document.querySelector('.obw-toast'), shell: !document.querySelector('#shell').hidden, mode: window.QSO_OLD_BROWSER }));
+      const np = await (await browser.newContext({ locale: 'zh-CN', storageState: await ctx.storageState() })).newPage();
+      await np.goto(U + '/#log'); await np.waitForTimeout(1200);
+      const modern = await np.evaluate(() => ({ cls: document.documentElement.className, fix: document.querySelectorAll('script[src*="edgefix"]').length, card: !!document.querySelector('.obw-toast') }));
+      await lc.close(); await np.context().close();
+      check('缺部分排版功能的浏览器：加载补丁、加类名、提示卡，应用照常可用；新浏览器不加载不提示',
+        /obw-nominmax/.test(lite.cls) && /obw-nozoom/.test(lite.cls) && lite.fix === 1 && lite.ready && lite.card && lite.shell && lite.mode === 'lite' && !lerr.length &&
+        !/obw-/.test(modern.cls) && modern.fix === 0 && !modern.card, JSON.stringify({ lite, modern, lerr }));
+    }
+
     // ---- CW 解码 + 智能校正：Farnsworth 慢速开头会触发“开头重断”，校正打开时显示的文字不能丢掉开头（曾经只剩 BG1UX BG1UX K）
     {
       require(path.join(ROOT, 'app', 'static', 'dsp.js')); const D = globalThis.QSODSP;

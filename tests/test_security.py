@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import gzip
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -195,6 +196,18 @@ def main():
         check("Host 端口段不是数字：拒绝", st == 421, st)
         st, _ = s.req("GET", "/api/health", host=f"127.0.0.1:{s.port}")
         check("正常 Host：照常", st == 200, st)
+        # 静态文件预压缩：支持 gzip 的浏览器拿压缩版，内容一致；不支持的拿原文；两种 ETag 不同，各自能 304
+        c = http.client.HTTPConnection(B, s.port, timeout=30)
+        c.request("GET", "/static/app.js", headers={"Host": f"{B}:{s.port}", "Accept-Encoding": "gzip, deflate, br"})
+        r = c.getresponse(); gz_body = r.read(); gz_hd = dict(r.getheaders())
+        c.request("GET", "/static/app.js", headers={"Host": f"{B}:{s.port}"})
+        r = c.getresponse(); plain = r.read(); pl_hd = dict(r.getheaders())
+        c.request("GET", "/static/app.js", headers={"Host": f"{B}:{s.port}", "Accept-Encoding": "gzip", "If-None-Match": gz_hd.get("ETag", "")})
+        r = c.getresponse(); r.read(); st304 = r.status
+        c.close()
+        ok = gz_hd.get("Content-Encoding") == "gzip" and gzip.decompress(gz_body) == plain and "Content-Encoding" not in pl_hd and \
+            gz_hd.get("ETag") != pl_hd.get("ETag") and "Accept-Encoding" in gz_hd.get("Vary", "") and st304 == 304
+        check("静态文件 gzip：内容一致、体积小得多、ETag 区分、304", ok and len(gz_body) < len(plain) * 0.45, (gz_hd.get("Content-Encoding"), len(gz_body), len(plain), st304))
     finally:
         s.stop()
 

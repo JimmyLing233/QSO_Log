@@ -1069,7 +1069,7 @@ button.ph:hover { border-color: var(--accent); color: var(--ink-2); }
 .switch-ui::after { content: ""; position: absolute; top: calc((var(--sw-h) - var(--sw-k)) / 2); left: calc((var(--sw-h) - var(--sw-k)) / 2); width: var(--sw-k); height: var(--sw-k); border-radius: 999px;
   background: #fff; box-shadow: 0 1px 1px rgba(0,0,0,.12), 0 2px 5px rgba(0,0,0,.22); transition: transform .26s cubic-bezier(.3,1.4,.5,1), width .16s ease; }
 .switch:hover .switch-ui { background: var(--line-2); background: color-mix(in srgb, var(--line-2) 82%, var(--ink-3)); }
-.switch input:checked + .switch-ui { background: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, #000), inset 0 1px 2px rgba(0,0,0,.12); }
+.switch input:checked + .switch-ui { background: var(--accent); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), inset 0 1px 2px rgba(0,0,0,.12); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, #000), inset 0 1px 2px rgba(0,0,0,.12); }
 .switch:hover input:checked + .switch-ui { background: var(--accent); background: color-mix(in srgb, var(--accent) 88%, #000); }
 .switch input:checked + .switch-ui::after { transform: translateX(calc(var(--sw-w) - var(--sw-h))); }
 .switch:active .switch-ui::after { width: calc(var(--sw-k) + 4px); }
@@ -1144,7 +1144,7 @@ button.ph:hover { border-color: var(--accent); color: var(--ink-2); }
 /* ---------- 在线服务 ---------- */
 .online-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .svc { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--surface-2, var(--surface)); transition: border-color .18s, box-shadow .18s; }
-.svc.on { border-color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
+.svc.on { border-color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 3px var(--accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
 .svc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .svc-head h3 { margin: 0; font-size: 14.5px; font-weight: 650; letter-spacing: .01em; }
 .svc-head p { margin: 3px 0 0; font-size: 12px; color: var(--ink-3); }
@@ -1228,7 +1228,7 @@ button.ph:hover { border-color: var(--accent); color: var(--ink-2); }
 .rig-chip[hidden] { display: none; }
 .rig-chip b { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rig-chip .src { color: var(--ink-3); }
-.rig-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 20%, transparent); animation: rigpulse 2s infinite; }
+.rig-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 20%, transparent); animation: rigpulse 2s infinite; }
 .rig-chip em { font-style: normal; color: var(--warn); font-weight: 600; }
 .rig-chip.off { background: var(--surface-2); border-color: var(--line); }
 .rig-chip.off .dot { background: var(--ink-3); box-shadow: none; animation: none; }
@@ -2621,7 +2621,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
    idle 灰：未开始 / 已停止；wait 橙色呼吸：等待信号、正在连接、处理中；live 绿色呼吸：正在接收 / 已连接；ok 绿：完成；bad 红：出错 */
 .lsn, [data-st] { --st: var(--ink-3); }
 .lsn { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink-2); font-size: 13px; line-height: 1.4; }
-.lsn::before, .dec-status[data-st]::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--st); box-shadow: 0 0 0 3px color-mix(in srgb, var(--st) 18%, transparent); }
+.lsn::before, .dec-status[data-st]::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--st); box-shadow: 0 0 0 3px rgba(128,128,128,.18); box-shadow: 0 0 0 3px color-mix(in srgb, var(--st) 18%, transparent); }
 .dec-status[data-st]::before { display: inline-block; margin-right: 9px; vertical-align: 1px; }
 [data-st="wait"] { --st: var(--warn); }
 [data-st="live"], [data-st="ok"] { --st: var(--good); }
@@ -2682,9 +2682,9 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .cw-c.extra { text-decoration: line-through; }
 .ks-stat.off b::after { content: "!"; display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 5px; border-radius: 50%; font: 700 10px/1 var(--font); color: var(--surface); background: var(--warn); vertical-align: 2px; }
 /* 色盲友好模式下的花纹与线型 */
-:root[data-cvd="on"] .kp-chart .kb.act { background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--surface) 55%, transparent) 3px 5px); }
-:root[data-cvd="on"] .kp-chart .kb.storm { background-image: repeating-linear-gradient(45deg, transparent 0 2px, color-mix(in srgb, var(--surface) 65%, transparent) 2px 4px), repeating-linear-gradient(135deg, transparent 0 2px, color-mix(in srgb, var(--surface) 65%, transparent) 2px 4px); opacity: 1; }
-:root[data-cvd="on"] .dec-meter i.clip { background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--surface) 60%, transparent) 4px 7px); }
+:root[data-cvd="on"] .kp-chart .kb.act { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(128,128,128,0.44) 3px 5px); background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--surface) 55%, transparent) 3px 5px); }
+:root[data-cvd="on"] .kp-chart .kb.storm { background-image: repeating-linear-gradient(45deg, transparent 0 2px, rgba(128,128,128,0.52) 2px 4px), repeating-linear-gradient(135deg, transparent 0 2px, rgba(128,128,128,0.52) 2px 4px); opacity: 1; background-image: repeating-linear-gradient(45deg, transparent 0 2px, color-mix(in srgb, var(--surface) 65%, transparent) 2px 4px), repeating-linear-gradient(135deg, transparent 0 2px, color-mix(in srgb, var(--surface) 65%, transparent) 2px 4px); opacity: 1; }
+:root[data-cvd="on"] .dec-meter i.clip { background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(128,128,128,0.48) 4px 7px); background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--surface) 60%, transparent) 4px 7px); }
 :root[data-cvd="on"] .cw-c.bad, :root[data-cvd="on"] .ks-target .bad { text-decoration: underline wavy; text-underline-offset: 3px; }
 :root[data-cvd="on"] .input.invalid { border-width: 2px; border-style: dashed; }
 :root[data-cvd="on"] .ap-line .ap-q, :root[data-cvd="on"] .aprs-card b.ap-q { color: var(--good); }
@@ -2833,14 +2833,17 @@ html.obw-old body > #obw-legacy { display: block !important; }
 }
 @media print { .obw-toast { display: none !important; } }
 
-/* ================================================================ 旧版 Edge（EdgeHTML）专用的补法
-   它不认 min() / max() 和 :has()。html.obw-edge 由 oldbrowser.js 只在旧版 Edge 上加，obw-has-* 由 edgefix.js 加；
-   其他浏览器里没有这些类名，这一段不起作用。弹性布局的间距（gap）由 edgefix.js 补。 */
-html.obw-edge .combo-panel { width: 100%; min-width: 260px; }
-@media (max-width: 760px) { html.obw-edge .combo-panel { min-width: 240px; } }
-html.obw-edge .xsel-panel { min-width: 100%; }
-html.obw-edge .onboard .modal-panel { width: 100%; max-width: 640px; }
-html.obw-edge .modal-lic { height: 86vh; max-height: 880px; }
+/* ================================================================ 旧浏览器的补法
+   不认 min() / max() 的浏览器（旧版 Edge、iOS 11.3 以前的 Safari 等）：html.obw-edge / html.obw-nominmax 由 oldbrowser.js 探测后加上；
+   不认 :has() 的：obw-has-* 由 edgefix.js 加；不认 zoom 的（Firefox 126 以前）：html.obw-nozoom，“字号”设置旁边注明。
+   新浏览器里没有这些类名，这一段不起作用。弹性布局的间距（gap）由 edgefix.js 补。 */
+html.obw-edge .combo-panel, html.obw-nominmax .combo-panel { width: 100%; min-width: 260px; }
+@media (max-width: 760px) { html.obw-edge .combo-panel, html.obw-nominmax .combo-panel { min-width: 240px; } }
+html.obw-edge .xsel-panel, html.obw-nominmax .xsel-panel { min-width: 100%; }
+html.obw-edge .onboard .modal-panel, html.obw-nominmax .onboard .modal-panel { width: 100%; max-width: 640px; }
+html.obw-edge .modal-lic, html.obw-nominmax .modal-lic { height: 86vh; max-height: 880px; }
+.obw-zoom-note { display: none; }
+html.obw-nozoom .obw-zoom-note { display: block; margin: 6px 0 0; }
 .switch.obw-has-dis { cursor: not-allowed; }
 .dec-live.obw-has-idle .dec-meter, .dec-live.obw-has-idle .wf-box { display: none; }
 body.obw-has-modal .toast.keep { opacity: 0; pointer-events: none; }

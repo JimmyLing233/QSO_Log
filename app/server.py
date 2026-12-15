@@ -6,6 +6,7 @@
 import collections
 import csv
 import datetime as dt
+import gzip
 import hashlib
 import hmac
 import ipaddress
@@ -1910,7 +1911,13 @@ def load_static():
         if ext in STATIC_TYPES:
             with open(os.path.join(STATIC_DIR, name), "rb") as f:
                 body = f.read()
-            STATIC_FILES[name] = (body, STATIC_TYPES[ext], '"' + hashlib.sha1(body).hexdigest()[:16] + '"')
+            # 文本文件在内存里预先压缩一份：首次打开要下载 1 MB 多，经公网 / Tailscale 等慢速链路时能省约 70%
+            gz = None
+            if ext in (".js", ".css", ".html", ".json", ".svg", ".webmanifest") and len(body) > 1024:
+                gz = gzip.compress(body, 9, mtime=0)
+                if len(gz) >= len(body) * 0.9:
+                    gz = None
+            STATIC_FILES[name] = (body, STATIC_TYPES[ext], '"' + hashlib.sha1(body).hexdigest()[:16] + '"', gz)
 
 
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
@@ -3032,8 +3039,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if "." in name:
                 raise ApiError(404, "Not found")
             entry = STATIC_FILES["index.html"]
-        body, ctype, etag = entry
+        body, ctype, etag, gz = entry
         headers = {"ETag": etag, "Cache-Control": "no-cache"}
+        if gz is not None:
+            headers["Vary"] = "Accept-Encoding"
+            acc = [p.strip().split(";") for p in self.headers.get("Accept-Encoding", "").lower().split(",")]
+            if any(p[0].strip() == "gzip" and not any(q.strip() in ("q=0", "q=0.0", "q=0.00", "q=0.000") for q in p[1:]) for p in acc):
+                body, etag = gz, etag[:-1] + '-gz"'
+                headers.update({"ETag": etag, "Content-Encoding": "gzip"})
         if self.headers.get("If-None-Match") == etag:
             self.send_response(304)
             for k, v in headers.items():

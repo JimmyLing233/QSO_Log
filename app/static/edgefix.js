@@ -1,4 +1,5 @@
-/* 旧版 Microsoft Edge（EdgeHTML 内核）专用的兼容补丁，由 oldbrowser.js 只在旧版 Edge 上加载，其他浏览器不会下载这个文件。
+/* 弹性布局间距（gap）和 :has() 的兼容补丁。最早为旧版 Microsoft Edge（EdgeHTML 内核）写的；现在 oldbrowser.js 对所有浏览器探测，
+ * 缺 gap 或 :has() 的（旧版 Edge、iOS 14.5 以前的 Safari、Android 旧 WebView、老电视浏览器等）才下载这个文件，新浏览器不会下载。
  *
  * 1. 弹性布局的间距（gap）：旧版 Edge 不认 display:flex 里的 gap，按钮、表单行、工具栏会挤在一起。
  *    这里读取 app.css，找出所有写了 gap 的规则（连同 @media 条件），对当前页面上真正是弹性布局的元素，

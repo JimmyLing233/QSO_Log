@@ -12,14 +12,18 @@ run() {
 }
 run "呼号与参考数据" python3 tests/test_refdata.py
 run "后端接口与安全" python3 tests/test_api.py
+run "反向代理、首次设置、限流与输入健壮性" python3 tests/test_security.py
 run "MCP 接口" python3 tests/test_mcp.py
 run "网页 HTTPS 与登录续期" python3 tests/test_https.py
 run "中继目录" python3 tests/test_repeaters.py
 if command -v node >/dev/null 2>&1; then
-  run "解码器回归（SSTV / APT / 气象传真）" node tests/test_dsp.js
+  if [ "$1" = "quick" ]; then run "解码器回归（SSTV / APT / 气象传真，代表模式）" env QUICK=1 node tests/test_dsp.js
+  else run "解码器回归（SSTV / APT / 气象传真，全部模式）" node tests/test_dsp.js; fi
   run "APRS 数据包解析" node tests/test_aprs.js
   run "计算工具数值" node tests/test_calc.js
+  run "著名呼号、稀有实体、卫星资料" node tests/test_famous.js
   run "CW 智能校正" node tests/test_cwfix.js
+  run "CW 解码页文字拼装（解码器 → 校正 → 显示）" node tests/test_cwview.js
   run "发报练习（电键译码、双桨）" node tests/test_cwkey.js
   run "SSTV 与第三方实现互通（需 pip install sstv，没有时跳过）" python3 tests/test_sstv_interop.py
   if [ "$1" != "quick" ]; then

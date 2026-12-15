@@ -119,15 +119,20 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       const pdf = await p.pdf({ preferCSSPageSize: true, printBackground: true });
       check('打印 ' + orient + '：预览页数与 PDF 一致', n >= 2 && pdfPages(pdf) === n && label.includes('/ ' + n), 'preview ' + n + ' pdf ' + pdfPages(pdf) + ' ' + label);
     }
-    // 打印时每页必须是完整的 A4 尺寸（防止屏幕缩放规则误用到打印上）
+    // 打印时：页面不带屏幕预览的缩放；纸张是 A4、方向与所选一致（页面本身宽度跟随纸张、高度跟随内容，每页一张纸由上面的页数检查保证）
     for (const orient of ['landscape', 'portrait']) {
       await p.click('[data-pv-orient] [data-v="' + orient + '"]');
       await p.waitForTimeout(300);
+      // 模拟打印时“纸张方向”按窗口算：量纵向版面时把窗口设成竖的（真实打印按纸张算，纸张方向由样式表指定）
+      if (orient === 'portrait') await p.setViewportSize({ width: 900, height: 1300 });
       await p.emulateMedia({ media: 'print' });
-      const size = await p.$eval('.pv-pages .pg', el => { const r = el.getBoundingClientRect(); return [Math.round(r.width / 96 * 25.4), Math.round(r.height / 96 * 25.4)]; });
+      const tf = await p.$eval('.pv-pages .pg', el => { const s = getComputedStyle(el); return s.transform + ' zoom ' + s.zoom; });
       await p.emulateMedia({ media: 'screen' });
-      const want = orient === 'landscape' ? [297, 209] : [210, 296];
-      check('打印 ' + orient + '：每页为完整 A4', Math.abs(size[0] - want[0]) <= 1 && Math.abs(size[1] - want[1]) <= 1, size.join('×') + ' mm');
+      if (orient === 'portrait') await p.setViewportSize({ width: 1366, height: 900 });
+      const mb = (await p.pdf({ preferCSSPageSize: true })).toString('latin1').match(/\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)/);
+      const mm = mb ? [Math.round(mb[1] / 72 * 25.4), Math.round(mb[2] / 72 * 25.4)] : [0, 0];
+      const want = orient === 'landscape' ? [297, 210] : [210, 297];
+      check('打印 ' + orient + '：A4 纸张方向正确、页面不缩放', tf === 'none zoom 1' && Math.abs(mm[0] - want[0]) <= 1 && Math.abs(mm[1] - want[1]) <= 1, tf + ' ' + mm.join('×') + ' mm');
     }
     const blank = await p.$$eval('.pv-pages .pg-void', a => a.length);
     check('打印：末页标注“以下空白”', blank >= 1, blank);
@@ -181,6 +186,99 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
     const hv = await hp.evaluate(() => ({ attr: document.documentElement.getAttribute('data-contrast'), ink3: getComputedStyle(document.documentElement).getPropertyValue('--ink-3').trim() }));
     await hc.close();
     check('系统打开“增强对比度”时自动加深文字和边框', hv.attr === 'more' && hv.ink3 === '#3d3b35', JSON.stringify(hv));
+
+    // ---- SSTV 实时收听（后台线程解码）：用假麦克风播放现场合成的 Robot 36 测试图，看能否收下整幅图、页面主线程不卡
+    {
+      require(path.join(ROOT, 'app', 'static', 'dsp.js')); const D = globalThis.QSODSP;
+      const W = 320, H = 240, img = new Uint8ClampedArray(W * H * 4);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4; img[o] = x * 255 / W; img[o + 1] = y * 255 / H; img[o + 2] = ((x >> 4) + (y >> 4)) % 2 ? 230 : 40; img[o + 3] = 255; }
+      const enc = D.encodeSSTV({ width: W, height: H, data: img }, 8, { fs: 48000, level: 0.5 }), sm = enc.samples || enc;
+      const n = 48000 * 2 + sm.length + 48000 * 8, buf = Buffer.alloc(44 + n * 2);
+      buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+      buf.writeUInt32LE(48000, 24); buf.writeUInt32LE(96000, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+      for (let i = 0; i < sm.length; i++) buf.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(sm[i] * 32767))), 44 + (48000 * 2 + i) * 2);
+      const wav = path.join(data, 'sstv-test.wav'); fs.writeFileSync(wav, buf);
+      const b2 = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav] });
+      try {
+        const sc = await b2.newContext({ viewport: { width: 1200, height: 900 }, locale: 'zh-CN', permissions: ['microphone'], storageState: await ctx.storageState() });
+        const sp = await sc.newPage(); const serr = []; sp.on('pageerror', e => serr.push(e.message));
+        await sp.goto(U + '/#tools/sstv'); await sp.waitForSelector('[data-live-start]');
+        await sp.evaluate(() => { window.__long = 0; try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration > 100) window.__long++; })).observe({ entryTypes: ['longtask'] }); } catch (e) { /* 不支持 */ } });
+        await sp.click('[data-live-start]');
+        await sp.waitForSelector('.dec-thumb:not(.rx)', { timeout: 75000 });   // 收完的那一幅（接收中的缩略图开始收就有）
+        const sv = await sp.evaluate(() => ({ st: document.querySelector('[data-status]').textContent, long: window.__long }));
+        check('SSTV 实时收听在后台线程解出整幅图、页面不卡', /Robot 36 · 240 行/.test(sv.st) && sv.long === 0 && !serr.length, JSON.stringify(sv) + serr.join(' | '));
+      } finally { await b2.close(); }
+    }
+
+    // ---- 能用、但缺少部分排版功能的浏览器（iOS 12–14 Safari、Android 旧 WebView 等）：探测后补丁、类名、提示卡；新浏览器什么都不加
+    {
+      const lc = await browser.newContext({ locale: 'zh-CN', storageState: await ctx.storageState() }), lp = await lc.newPage(), lerr = [];
+      lp.on('pageerror', e => lerr.push(e.message));
+      await lp.addInitScript(() => {
+        window.QSO_LITE_TEST = true;   // 当作不支持弹性布局的 gap
+        const orig = CSS.supports.bind(CSS);
+        CSS.supports = function (p, v) { const t = String(p) + ' ' + String(v || ''); if (/:has|min\(|zoom/.test(t)) return false; return orig.apply(null, arguments); };
+      });
+      await lp.goto(U + '/#log'); await lp.waitForTimeout(1500);
+      const lite = await lp.evaluate(() => ({ cls: document.documentElement.className, fix: document.querySelectorAll('script[src*="edgefix"]').length, ready: !!window.QSO_EDGEFIX,
+        card: !!document.querySelector('.obw-toast'), shell: !document.querySelector('#shell').hidden, mode: window.QSO_OLD_BROWSER }));
+      const np = await (await browser.newContext({ locale: 'zh-CN', storageState: await ctx.storageState() })).newPage();
+      await np.goto(U + '/#log'); await np.waitForTimeout(1200);
+      const modern = await np.evaluate(() => ({ cls: document.documentElement.className, fix: document.querySelectorAll('script[src*="edgefix"]').length, card: !!document.querySelector('.obw-toast') }));
+      await lc.close(); await np.context().close();
+      check('缺部分排版功能的浏览器：加载补丁、加类名、提示卡，应用照常可用；新浏览器不加载不提示',
+        /obw-nominmax/.test(lite.cls) && /obw-nozoom/.test(lite.cls) && lite.fix === 1 && lite.ready && lite.card && lite.shell && lite.mode === 'lite' && !lerr.length &&
+        !/obw-/.test(modern.cls) && modern.fix === 0 && !modern.card, JSON.stringify({ lite, modern, lerr }));
+    }
+
+    // ---- CW 解码 + 智能校正：Farnsworth 慢速开头会触发“开头重断”，校正打开时显示的文字不能丢掉开头（曾经只剩 BG1UX BG1UX K）
+    {
+      require(path.join(ROOT, 'app', 'static', 'dsp.js')); const D = globalThis.QSODSP;
+      const mk = (txt, o) => { const e = D.encodeCW(txt, Object.assign({ fs: 8000, hz: 700, level: 0.5, leadMs: 1500, tailMs: 2500 }, o)), x = e.samples;
+        if (o.noise) { let sd = 7; for (let i = 0; i < x.length; i++) { sd = (sd * 1664525 + 1013904223) >>> 0; x[i] += ((sd / 4294967296) - 0.5) * o.noise; } }
+        const b = Buffer.alloc(44 + x.length * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + x.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+        b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(x.length * 2, 40);
+        for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x[i] * 30000))), 44 + i * 2);
+        const f = path.join(data, 'cw-' + o.wpm + '-' + (o.eff || 0) + '.wav'); fs.writeFileSync(f, b); return f; };
+      const cc = await browser.newContext({ locale: 'zh-CN', storageState: await ctx.storageState() }), cp = await cc.newPage(), cerr = []; cp.on('pageerror', e => cerr.push(e.message));
+      await cp.addInitScript(() => localStorage.setItem('qsolog.cwFix', 'true'));
+      const got = [];
+      for (const [txt, o] of [['CQ CQ DE BG1UX BG1UX K', { wpm: 18, eff: 8 }], ['CQ CQ DE BG1UX BG1UX K', { wpm: 15, eff: 5, noise: 0.15 }], ['CQ CQ CQ DE BA4ALC BA4ALC PSE K', { wpm: 20 }]]) {
+        await cp.goto(U + '/#tools/cwdec'); await cp.waitForSelector('[data-d-fix]'); await cp.click('[data-src="file"]');
+        await cp.setInputFiles('[data-file]', mk(txt, o)); await cp.waitForTimeout(3500);
+        const on = (await cp.textContent('[data-d-out]')).trim(), fixOn = await cp.isChecked('[data-d-fix]');
+        got.push({ want: txt, on, fixOn });
+      }
+      await cc.close();
+      check('CW 解码：智能校正打开时 Farnsworth 慢速开头不丢字', got.every(g => g.fixOn && g.on === g.want) && !cerr.length, JSON.stringify(got) + cerr.join(' | '));
+    }
+
+    // ---- 老浏览器提示：IE、缺必需功能的旧浏览器只显示提示页；旧版 Edge 右下角卡片、应用照常可用；新版 Edge 不提示；关掉脚本显示“请开启 JavaScript”
+    {
+      const UAS = { ie: 'Mozilla/5.0 (Windows NT 10.0; WOW64; Trident/7.0; rv:11.0) like Gecko',
+        edge18: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.102 Safari/537.36 Edge/18.19582',
+        edgeNew: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+        old: null, nojs: null };
+      const got = {};
+      for (const k of Object.keys(UAS)) {
+        const opt = { locale: 'zh-CN', storageState: await ctx.storageState() };
+        if (UAS[k]) opt.userAgent = UAS[k];
+        if (k === 'nojs') opt.javaScriptEnabled = false;
+        const oc = await browser.newContext(opt); const op = await oc.newPage();
+        if (k === 'old') await op.addInitScript(() => { delete Element.prototype.closest; });   // 模拟缺少必需功能的旧浏览器
+        op.on('pageerror', e => errs.push('old-' + k + ': ' + e.message));
+        await op.goto(U + '/#log'); await op.waitForTimeout(1200);
+        const vis = sel => op.$eval(sel, e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? 1 : 0; }).catch(() => 0);
+        got[k] = '' + await vis('#obw-legacy') + await vis('.obw-toast') + await vis('#shell') + await vis('.obw-ns');
+        if (k === 'edge18') got.edgeFix = await op.evaluate(() => document.documentElement.classList.contains('obw-edge') + '|' + !!window.QSO_EDGEFIX + '|' + document.querySelectorAll('script[src*="edgefix"]').length);
+        if (k === 'edgeNew') got.newFix = await op.evaluate(() => document.querySelectorAll('script[src*="edgefix"]').length);
+        if (k === 'ie') got.ieText = await op.$eval('#obw-lead', e => e.textContent) + '|' + await op.$$eval('.obw-url-in', l => l.length);
+        await oc.close();
+      }
+      check('老浏览器提示：IE / 旧浏览器提示页、旧版 Edge 卡片、新版 Edge 不提示、关脚本提示', got.ie === '1000' && got.edge18 === '0110' && got.edgeNew === '0010' &&
+        got.old === '1000' && got.nojs === '0001' && got.ieText === 'QSO Log 不支持 Internet Explorer|1' && got.edgeFix === 'true|true|1' && got.newFix === 0, JSON.stringify(got));
+    }
 
     // ---- 手机
     const m = await browser.newContext(Object.assign({}, devices['iPhone 13'], { locale: 'zh-CN', storageState: await ctx.storageState() }));

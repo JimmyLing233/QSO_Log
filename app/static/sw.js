@@ -1,8 +1,8 @@
 /* QSO Log Service Worker：缓存页面本身，断网时也能打开记录页（只在 HTTPS 或本机访问时生效）。
  * 只缓存静态文件；/api/ 请求一律走网络，不缓存任何日志数据。 */
 'use strict';
-var CACHE = 'qsolog-shell-v1.8.0';
-var SHELL = ['/', '/static/app.css', '/static/app.js', '/static/calc.js', '/static/dsp.js', '/static/cwfix.js', '/static/cwkey.js', '/static/dspworker.js', '/static/aprs.js', '/static/regions.json', '/static/countries.json',
+var CACHE = 'qsolog-shell-v1.8.0-4';
+var SHELL = ['/', '/static/app.css', '/static/app.js', '/static/calc.js', '/static/famous.js', '/static/dsp.js', '/static/cwfix.js', '/static/cwview.js', '/static/cwkey.js', '/static/dspworker.js', '/static/oldbrowser.js', '/static/edgefix.js', '/static/print-portrait.css', '/static/aprs.js', '/static/regions.json', '/static/countries.json',
   '/static/pinyin.json', '/static/world.json', '/static/manifest.webmanifest', '/static/icon.svg', '/static/icon-180.png', '/static/icon-512.png'];
 
 self.addEventListener('install', function (e) {

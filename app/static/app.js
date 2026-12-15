@@ -1,6 +1,8 @@
 /* QSO Log — front-end. Vanilla JS, no build step, no external requests. */
 (function () {
   'use strict';
+  // Internet Explorer 运行不了本应用（oldbrowser.js 已显示提示页），这里不再往下执行
+  if (window.QSO_OLD_BROWSER === 'ie' || window.QSO_OLD_BROWSER === 'old') return;   // 跑不动本应用的浏览器：只显示换浏览器提示（oldbrowser.js）
 
   // ================================================================== 基础数据
   var BANDS = [
@@ -18,7 +20,7 @@
     '15m': 21.074, '12m': 24.915, '10m': 28.074, '6m': 50.313, '2m': 144.174, '70cm': 432.174
   };
   var MODES = ['SSB', 'CW', 'FM', 'AM', 'FT8', 'FT4', 'RTTY', 'PSK31', 'JS8', 'Q65', 'MSK144', 'JT65',
-    'SSTV', 'DMR', 'C4FM', 'D-STAR', 'M17', 'FREEDV', 'OLIVIA', 'MFSK', 'USB', 'LSB'];
+    'SSTV', 'PKT', 'DMR', 'C4FM', 'D-STAR', 'M17', 'FREEDV', 'OLIVIA', 'MFSK', 'USB', 'LSB'];
   var QUICK_MODES = ['SSB', 'CW', 'FM', 'FT8', 'FT4'];
   var VOICE_DIGI = { FM: 1, DMR: 1, C4FM: 1, 'D-STAR': 1, M17: 1, AM: 1 };
   var PHONE = { SSB: 1, FM: 1, AM: 1, USB: 1, LSB: 1, DMR: 1, C4FM: 1, 'D-STAR': 1, M17: 1, FREEDV: 1 };
@@ -50,7 +52,7 @@
   var MODE_GROUPS = [
     ['话音', ['SSB', 'USB', 'LSB', 'FM', 'AM']],
     ['等幅报', ['CW']],
-    ['数字', ['FT8', 'FT4', 'JS8', 'Q65', 'MSK144', 'JT65', 'RTTY', 'PSK31', 'OLIVIA', 'MFSK', 'SSTV']],
+    ['数字', ['FT8', 'FT4', 'JS8', 'Q65', 'MSK144', 'JT65', 'RTTY', 'PSK31', 'OLIVIA', 'MFSK', 'SSTV', 'PKT']],
     ['数字话音', ['DMR', 'C4FM', 'D-STAR', 'M17', 'FREEDV']]
   ];
   var PROVINCE_GROUPS = [
@@ -120,7 +122,7 @@
     }).join('');
   }
   var MODE_NAMES = {
-    SSB: '单边带', USB: '上边带', LSB: '下边带', FM: '调频', AM: '调幅', CW: '等幅报',
+    SSB: '单边带', USB: '上边带', LSB: '下边带', FM: '调频', AM: '调幅', CW: '等幅报', PKT: '数据包 / APRS',
     FT8: '弱信号数字', FT4: '弱信号数字（快速）', JS8: '键盘通信数字', Q65: '弱信号（散射 / 月面反射）',
     MSK144: '流星余迹', JT65: '弱信号数字', RTTY: '无线电传', PSK31: '相移键控', OLIVIA: '多音频移键控',
     MFSK: '多频移键控', SSTV: '慢扫描电视', DMR: '数字移动无线电', C4FM: '四电平调频（数字话音）',
@@ -241,7 +243,13 @@
       return [{ label: 'CTCSS 模拟亚音（Hz）', grid: true, items: CTCSS_ALL.map(function (t) { return { v: t.toFixed(1) }; }) },
         { label: 'DCS 数字亚音', grid: true, items: DCS_CODES.map(function (c) { return { v: 'D' + c + 'N' }; }) }];
     },
-    sat: function () { return [{ label: '常见业余卫星', grid: true, items: SATS.map(function (t) { return { v: t }; }) }]; },
+    sat: function () {
+      var F = window.QSOFamous;
+      if (!F) return [{ label: '常见业余卫星', grid: true, items: SATS.map(function (t) { return { v: t }; }) }];
+      return [{ label: '在用卫星（AMSAT，' + F.SATS_CHECKED + ' 核对）', items: F.SATS.map(function (t) {
+        return { v: t.name, hint: (t.type === 'fm' ? 'FM 中继 ' : '线性 ') + t.mode + (t.st === 'weak' ? ' · 不稳定' : '') };
+      }) }, { label: '已失效（补记旧通联用）', grid: true, items: F.OLD_SATS.map(function (t) { return { v: t }; }) }];
+    },
     repeater: function (input) {
       if (input.form && formState(input.form).via !== 'RPT') return null;
       var mine = (App.settings.repeaters || []).map(function (r) {
@@ -294,12 +302,13 @@
         ph: function (s) { return s.via === 'NET' ? '例如 EchoLink 节点、网络房间' : '例如 BR1XX 北京 439.460'; } },
       { k: 'sat_name', label: '卫星', type: 'text', upper: true, max: 30, combo: 'sat', cls: 'span-3 m-half', when: viaIn('SAT'), ph: 'SO-50' },
       { k: 'sat_mode', label: '卫星模式', type: 'text', upper: true, max: 10, cls: 'span-3 m-half', when: viaIn('SAT'), ph: 'V/U' },
+      { k: '_satcard', type: 'satcard', cls: 'span-6', when: viaIn('SAT'), logOnly: true },
       { k: 'freq_rx', label: '接收频率', note: '下行 MHz', type: 'num', mono: true, max: 12,
         cls: function (s) { return s.via === 'SAT' ? 'span-3 m-half' : 'span-2 m-half'; }, when: viaIn('RPT', 'SAT') },
       { k: '_offset', label: '频差', note: 'MHz', type: 'text', mono: true, max: 9, combo: 'offset', ph: '-5.000', cls: 'span-2 m-half', when: viaIn('RPT') },
       { k: '_slot', type: 'slot' },
       { k: 'ctcss', label: '亚音', note: '发射', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', ph: '88.5 / D023N',
-        cls: 'span-3 m-half', when: viaIn('RPT') },
+        cls: 'span-3 m-half', when: viaIn('RPT', 'SAT') },
       { k: 'ctcss_rx', label: '亚音', note: '接收', type: 'text', mono: true, upper: true, max: 8, combo: 'tone', ph: '可选',
         cls: 'span-3 m-half', when: viaIn('RPT') }
     ] },
@@ -444,7 +453,7 @@
     var t = e.target;
     return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
   }
-  function icon(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
+  function icon(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#' + id + '" xlink:href="#' + id + '"/></svg>'; }
   function place(q, mine) {
     var p = mine ? 'my_' : '';
     var parts = [q[p + 'province'], q[p + 'city'], q[p + 'district'], q[p + 'landmark']].filter(Boolean);
@@ -596,6 +605,21 @@
   function reducedMotion() {
     return store('motion') === 'reduce' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
+  // 滚到能看见：新浏览器用平滑滚动；旧版 Edge 不认 scrollIntoView 的参数对象（会当成“对齐到顶部”），改用老写法
+  var SMOOTH_OK = window.QSO_OLD_BROWSER !== 'edge';
+  function scrollIntoViewSoft(el, block, instant) {
+    if (!el) return;
+    if (SMOOTH_OK) { el.scrollIntoView(instant ? { block: block } : { block: block, behavior: reducedMotion() ? 'auto' : 'smooth' }); return; }
+    var r = el.getBoundingClientRect();
+    if (block === 'center') { el.scrollIntoView(true); window.scrollBy(0, -Math.max(0, (innerHeight - r.height) / 2)); return; }
+    var top = 0, bottom = innerHeight, p = el.parentElement;
+    for (; p && p !== document.body; p = p.parentElement) {
+      var oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { var pr = p.getBoundingClientRect(); top = Math.max(top, pr.top); bottom = Math.min(bottom, pr.bottom); break; }
+    }
+    if (r.top < top) el.scrollIntoView(true);
+    else if (r.bottom > bottom) el.scrollIntoView(false);
+  }
   function tickClocks() {
     var now = new Date(), u = utcParts(now);
     $$('[data-clock="utc"]').forEach(function (el) { el.textContent = u.time; });
@@ -650,6 +674,7 @@
         '<span class="live-dot"></span><span>实时</span></label>';
     }
     if (f.type === 'slot') return '<span class="slot" data-anchor="link" hidden></span>';
+    if (f.type === 'satcard') return '<div class="sat-slot" data-f="' + f.k + '" data-satcard></div>';
     var tag = (f.live && mode === 'log') || f.type === 'preset' ? 'div' : 'label';
     return (f.anchor ? '<span class="slot" data-anchor="core" hidden></span>' : '') +
       '<' + tag + ' class="field" data-f="' + f.k + '"' + (tag === 'label' ? ' for="' + id + '"' : '') + '>' +
@@ -784,7 +809,7 @@
         var on = +o.getAttribute('data-i') === st.active;
         o.classList.toggle('active', on);
         o.setAttribute('aria-selected', String(on));
-        if (on && scroll && o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
+        if (on && scroll && o.scrollIntoView) scrollIntoViewSoft(o, 'nearest', true);
       });
     }
     function open(filter) {
@@ -928,7 +953,7 @@
       $$('.combo-opt', panel).forEach(function (o) {
         var on = +o.getAttribute('data-i') === st.active;
         o.classList.toggle('active', on);
-        if (on && scroll && o.scrollIntoView) o.scrollIntoView({ block: 'nearest' });
+        if (on && scroll && o.scrollIntoView) scrollIntoViewSoft(o, 'nearest', true);
       });
     }
     function open() {
@@ -1594,6 +1619,7 @@
     $('#auth-desc').textContent = setup ? '首次使用，请设置登录密码。之后在任何设备上都用它登录。' : '输入密码以继续。';
     $('#auth-call-wrap').hidden = !setup;
     $('#auth-confirm-wrap').hidden = !setup;
+    $('#auth-code-wrap').hidden = !(setup && App.setupCode);
     $('#auth-submit').textContent = setup ? '创建并进入' : '登录';
     $('#auth-password').setAttribute('autocomplete', setup ? 'new-password' : 'current-password');
     $('#auth-error').textContent = '';
@@ -1636,7 +1662,10 @@
     api('POST', '/api/passkey-login/options', {}).then(function (o) {
       return navigator.credentials.get({ publicKey: { challenge: b64uToBuf(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: o.userVerification, allowCredentials: [] } });
     }).then(function (c) { return api('POST', '/api/passkey-login', { credential: credJson(c) }); })
-      .then(function () { enterApp(); }, function (e) { err.textContent = passkeyErr(e); });
+      .then(function () { enterApp(); }, function (e) {
+        // 旧版 Edge 只支持一部分通行密钥功能，不能“不输用户名直接选密钥”登录
+        err.textContent = window.QSO_OLD_BROWSER === 'edge' ? '这个浏览器（旧版 Edge）不支持用通行密钥登录，请输入密码登录，或换用新版 Edge' : passkeyErr(e);
+      });
   }
 
   function initAuth() {
@@ -1651,13 +1680,13 @@
       var btn = $('#auth-submit');
       btn.disabled = true;
       var req = setup
-        ? api('POST', '/api/setup', { password: pw, station_call: $('#auth-call').value.trim() })
+        ? api('POST', '/api/setup', { password: pw, station_call: $('#auth-call').value.trim(), setup_code: $('#auth-code').value.trim() })
         : api('POST', '/api/login', { password: pw });
       req.then(function () {
         $('#auth-password').value = '';
         $('#auth-confirm').value = '';
         enterApp();
-      }, function (e2) { err.textContent = e2.message; $('#auth-password').select(); })
+      }, function (e2) { err.textContent = e2.message; if (setup && /设置码/.test(e2.message)) { $('#auth-code-wrap').hidden = false; $('#auth-code').focus(); } else $('#auth-password').select(); })
         .then(function () { btn.disabled = false; });
     });
   }
@@ -2811,7 +2840,7 @@
   }
   function swrScale(swr) {
     var pos = !isFinite(swr) ? 100 : Math.min(100, Math.max(0, (swr - 1) / 2 * 100));
-    return '<div class="swr-scale" aria-hidden="true"><i style="left:' + pos + '%"></i><span style="left:0">1.0</span><span style="left:25%">1.5</span><span style="left:50%">2.0</span><span style="left:100%">3.0+</span></div>';
+    return '<div class="swr-scale" aria-hidden="true"><i data-style="left:' + pos + '%"></i><span data-style="left:0">1.0</span><span data-style="left:25%">1.5</span><span data-style="left:50%">2.0</span><span data-style="left:100%">3.0+</span></div>';
   }
   function toolSwr(box) {
     var st = Object.assign({ tab: 'swr', inp: 'swr', cable: 2 }, store('swrTool') || {}), f0 = Log.form && toolFloat(Log.form.elements.freq.value);
@@ -2951,7 +2980,7 @@
       if (f == null) { r.innerHTML = ''; return; }
       var b = BANDPLAN.filter(function (x) { return f >= x[1] && f <= x[2]; })[0];
       if (!b) { r.innerHTML = '<p class="tl-warn">' + esc(String(f)) + ' MHz 不在常见业余波段内。</p>'; return; }
-      var row = $('[data-band="' + b[0] + '"]', box); row.classList.add('hit'); row.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      var row = $('[data-band="' + b[0] + '"]', box); row.classList.add('hit'); scrollIntoViewSoft(row, 'nearest');
       r.innerHTML = '<div class="tl-big mono">' + b[0] + '</div>' + cols.map(function (c) { return outRow(c[1], classLimit(c[0], f) || '不可发射'); }).join('') +
         (mine ? outRow('你的证书', '<b>' + (classLimit(mine, f) || '不可发射') + '</b>') : '');
     }, 150));
@@ -3021,7 +3050,7 @@
         var marks = [a, b].map(function (p, i) { return p ? '<g transform="translate(' + p.lon + ' ' + (-p.lat) + ')" class="gm ' + (i ? 'other' : 'me') + '"><circle r="2.6"/><circle r="1.1" class="c"/></g>' : ''; }).join('');
         map.innerHTML = '<svg viewBox="-180 -84 360 144" role="img" aria-label="昼夜分布图">' +
           '<rect x="-180" y="-90" width="360" height="180" class="sea"/>' +
-          '<path class="land" id="gland" d="' + w.land + '" stroke-width=".25"/><use href="#gland" class="land" x="-360"/><use href="#gland" class="land" x="360"/>' +
+          '<path class="land" id="gland" d="' + w.land + '" stroke-width=".25"/><use href="#gland" xlink:href="#gland" class="land" x="-360"/><use href="#gland" xlink:href="#gland" class="land" x="360"/>' +
           '<path class="night n1" d="' + nightPath(sun, 0) + '"/><path class="night n2" d="' + nightPath(sun, -6) + '"/><path class="night n3" d="' + nightPath(sun, -12) + '"/>' +
           '<path class="term" d="' + nightPath(sun, 0).replace(/^M-180 -?\d+L/, 'M').replace(/L180 -?\d+Z$/, '') + '" stroke-width=".5"/>' +
           '<g transform="translate(' + sun.lon.toFixed(2) + ' ' + (-sun.dec).toFixed(2) + ')" class="sunmark"><circle r="4.2"/><circle r="2"/></g>' +
@@ -3810,37 +3839,38 @@
         : '<p class="tl-warn">实时收听需要用 HTTPS 打开本页（浏览器只在安全连接下允许使用麦克风）。可以先用“录音文件”。</p>') + '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div></div>' +
       '<div class="tl-grid tl-3 cw-dec-opts">' +
-        '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2000 Hz）</option>' +
+        '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2500 Hz）</option>' +
           [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + '">固定 ' + v + ' Hz</option>'; }).join('') + '</select></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + '><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>' +
+        '<label class="switch cw-fix-sw"><input type="checkbox" data-d-prob' + (store('cwProb') ? ' checked' : '') + '><span class="switch-ui"></span><span>概率解码<em class="muted">实验：手键节奏乱、信号弱时更准，强衰落时可能稍差</em></span></label>' +
       '</div>' +
       '<div class="cw-meter"><span class="lsn" data-d-led data-st="idle">未开始</span><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span></div>' +
+      '<div class="cw-wf-wrap" data-d-wfwrap hidden>' +
+        '<div class="wf-box cw-wf"><canvas class="dec-wf cw-wfc" data-d-wf role="img" aria-label="音频瀑布图（300–2500 Hz）：点一个信号只解那一路"></canvas>' +
+          '<div class="wf-scale" aria-hidden="true">' + [500, 1000, 1500, 2000].map(function (f) { return '<span data-style="left:' + ((f - 300) / 2200 * 100).toFixed(1) + '%">' + f + '</span>'; }).join('') + '<span data-style="left:97%">Hz</span></div></div>' +
+        '<div class="cw-pick"><span class="hint-text" data-d-pickhint>点瀑布图上的信号，只解那一路</span><button type="button" class="btn btn-ghost btn-sm" data-d-auto hidden>改回自动</button>' +
+          '<label class="switch"><input type="checkbox" data-d-multi' + (store('cwMulti') ? ' checked' : '') + '><span class="switch-ui"></span><span>同时解其他信号<em>最多 3 路，点一行换成主解码</em></span></label></div>' +
+      '</div>' +
+      '<div class="cw-multi" data-d-multiout hidden></div>' +
       '<div class="cw-out mono" data-d-out tabindex="0" role="log" aria-live="polite" aria-label="解码结果"></div>' +
       '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span data-d-calls></span></div>' +
       '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。' +
       '打开“智能校正”后，只在点划或间隔本来就听不准的地方，按通联习惯（Q 简语、缩语、报告、呼号格式、本次已出现的呼号和词）挑最合理的读法，原文已经合理就不动；改过的地方有底色，点一下可以看原文。</p>';
     initControls(box);
-    var out = $('[data-d-out]', box), live = null, text = '';
-    // 智能校正：已收完的词（原文 / 校正后）+ 还没收完的部分（直接显示原文）
-    var fx = { on: !!store('cwFix'), words: [], base: '', at: 0, fixer: null };
+    var out = $('[data-d-out]', box), live = null;
+    // 文字拼装（原文 + 智能校正后的词）在 cwview.js 里，不依赖页面，可单独测试
+    var view = new QSOCWView.View(null), fx = { on: !!store('cwFix') };
     function myCalls() {
       var S = App.settings || {}, list = [myCall()];
       (S.profiles || []).forEach(function (p) { list.push(p.call); });
       (S.operators || []).forEach(function (o) { list.push(o.call); });
       return list.filter(Boolean);
     }
-    function fixedText() {
-      return (fx.base + ' ' + fx.words.map(function (w) { return w.out; }).join(' ') + ' ' + text.slice(fx.at)).replace(/\s+/g, ' ').trim();
-    }
-    function fixedHtml() {
-      return esc(fx.base) + (fx.base ? ' ' : '') + fx.words.map(function (w) {
-        return w.changed ? '<mark class="cw-fix" tabindex="0" title="原文：' + esc(w.raw) + '" data-raw="' + esc(w.raw) + '" data-out="' + esc(w.out) + '">' + esc(w.out) + '</mark>' : esc(w.out);
-      }).join(' ') + ' ' + esc(text.slice(fx.at));
-    }
-    function shown() { return fx.on ? fixedText() : text; }
+    function shown() { return view.shown(fx.on); }
     $('[data-d-fix]', box).addEventListener('change', function (e) { fx.on = e.target.checked; store('cwFix', fx.on); render(); });
+    $('[data-d-prob]', box).addEventListener('change', function (e) { store('cwProb', e.target.checked); if (live) live.dec.cb.prob = e.target.checked; });   // 收听中切换：从下一个词起生效
     function render(st) {
-      if (fx.on) out.innerHTML = fixedHtml(); else out.textContent = text;
+      if (fx.on) out.innerHTML = view.fixedHtml(); else out.textContent = view.text;
       out.scrollTop = out.scrollHeight;
       if (st) {
         $('[data-d-hz]', box).textContent = st.hz ? st.hz + ' Hz' : '—';
@@ -3848,33 +3878,26 @@
         $('[data-d-snr]', box).textContent = st.snr ? Math.round(st.snr) + ' dB' : '—';
       }
       // DE 后面的呼号
-      var calls = [], re = /\bDE\s+([A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?)/g, m, src = shown();
-      while ((m = re.exec(src))) if (calls.indexOf(m[1]) < 0) calls.push(m[1]);
-      $('[data-d-calls]', box).innerHTML = calls.slice(-4).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
+      $('[data-d-calls]', box).innerHTML = view.calls(fx.on).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
     }
     function makeDec() {
       var hz = +$('[data-d="hz"]', box).value || 0;
-      fx.fixer = window.QSOCWFix ? new QSOCWFix.Fixer({ calls: myCalls() }) : null;
-      return new QSODSP.CWDecoder(CW_DEC_RATE, { hz: hz,
-        onChar: function (c, st) {
-          text += c;
-          if (text.length > 4000) { var cut = text.length - 3000; text = text.slice(cut); fx.at = Math.max(0, fx.at - cut); fx.base = ''; fx.words = fx.words.slice(-400); }
-          render(st);
-        },
-        onRewrite: function (t, st) { if (text.length <= t.length + 50) { var cut = t.lastIndexOf(' ') + 1; text = t; fx.base = t.slice(0, cut).trim(); fx.words = []; fx.at = cut; render(st); } },   // 摸清速度和间隔规律后重断开头（还没收完的那个词留着，收完再交给校正）
-        onWord: function (pk) {   // 一个词收完：交给智能校正（开关关着也照样算，打开时立即可用）
-          if (!fx.fixer) return;
-          var r = fx.fixer.word(pk);
-          for (var k = 0; k < (r.mergePrev || 0) && fx.words.length; k++) fx.words.pop();
-          fx.words.push(r); fx.at = text.length;
-        } });
+      view.fixer = window.QSOCWFix ? new QSOCWFix.Fixer({ calls: myCalls() }) : null;
+      return new QSODSP.CWDecoder(CW_DEC_RATE, { hz: hz, prob: !!store('cwProb'),
+        onChar: function (c, st) { view.onChar(c); render(st); },
+        // 解码器改写了末尾的一段（摸清这一段的速度和间隔规律后重断开头、换人另起一行、去掉噪声冒出的字）：
+        // rw.cut 是末尾被替换的字数、rw.text 是新内容；这一段之前已经校正好的词保留，这一段里的词按原文显示
+        onRewrite: function (t, st, rw) { view.onRewrite(t, rw); render(st); },
+        onWord: function (pk) { view.onWord(pk); } });
     }
     function stopLive() {
       if (!live) return;
       try { live.proc.disconnect(); live.src.disconnect(); live.stream.getTracks().forEach(function (t) { t.stop(); }); live.ctx.close(); } catch (e) { /* ignore */ }
       clearInterval(live.timer);
       live.dec.finish();
+      live.multi.forEach(function (m) { m.dec.finish(); });
       live = null;
+      $('[data-d-wfwrap]', box).hidden = true; $('[data-d-multiout]', box).hidden = true;
       var b = $('[data-live]', box); if (b) { b.innerHTML = icon('i-wave') + '开始收听'; b.classList.remove('btn-danger'); }
       stSet($('[data-d-led]', box), 'idle', '已停止', true);
       Tools.cleanup = null;
@@ -3892,9 +3915,31 @@
       navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
         var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
         var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1), rs = new QSODSP.Resampler(actx.sampleRate, CW_DEC_RATE), d = makeDec();
-        live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d };
-        proc.onaudioprocess = function (ev) { if (live) live.dec.push(rs.process(ev.inputBuffer.getChannelData(0))); };
-        live.timer = setInterval(function () { if (!live) return; var st = live.dec.status(), led = $('[data-d-led]', box), want = st.on ? 'live' : 'wait'; if (led.getAttribute('data-st') !== want) stSet(led, want, st.on ? '收到信号' : '等待信号', true); render(st); }, 150);
+        var wrap = $('[data-d-wfwrap]', box); wrap.hidden = false;
+        live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d, wf: makeWaterfall($('[data-d-wf]', box), CW_DEC_RATE, 300, 2500, []), multi: [], scan: null, mAt: 0 };
+        proc.onaudioprocess = function (ev) {
+          if (!live) return;
+          var y = rs.process(ev.inputBuffer.getChannelData(0));
+          live.dec.push(y); live.wf.push(y);
+          if (live.scan) live.scan.push(y);
+          live.multi.forEach(function (m) { m.dec.push(y); });
+        };
+        live.timer = setInterval(function () {
+          if (!live) return;
+          var st = live.dec.status(), led = $('[data-d-led]', box), now = Date.now();
+          if (st.on) live.lastOn = now;
+          var want = live.lastOn && now - live.lastOn < 3000 ? 'live' : 'wait';
+          if (led.getAttribute('data-st') !== want) stSet(led, want, want === 'live' ? '正在接收' : '等待信号', true);
+          render(st);
+          multiTick(now);
+          // 自动寻找时通带里还有别的键控信号：提示可以点瀑布图只解一路
+          if (!live.dec.fixedHz) {
+            var others = multiOn ? [] : live.dec.peaks(3).filter(function (p) { return !st.hz || Math.abs(p.hz - st.hz) >= 60; });
+            var ph = others.length ? '附近还有 ' + others.map(function (p) { return p.hz; }).join('、') + ' Hz 的信号，点瀑布图上的信号可以只解那一路' : '点瀑布图上的信号，只解那一路';
+            var phEl = $('[data-d-pickhint]', box); if (phEl.textContent !== ph) phEl.textContent = ph;
+          }
+          live.wf.setMarks([st.hz].concat(live.multi.map(function (m) { return m.hz; })).filter(Boolean));
+        }, 150);
         src.connect(proc); proc.connect(actx.destination);
         lb.innerHTML = icon('i-x') + '停止收听'; lb.classList.add('btn-danger');
         stSet($('[data-d-led]', box), 'wait', '等待信号', true);
@@ -3907,10 +3952,10 @@
       var f = fileIn.files[0]; fileIn.value = '';
       if (!f) return;
       if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
-      text = ''; fx.words = []; fx.base = ''; fx.at = 0; render();
+      view.clear(); render();
       out.textContent = '正在读取 ' + f.name + ' …';
       var led = $('[data-d-led]', box); stSet(led, 'wait', '正在解码', true);
-      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
+      readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
         var d = makeDec(), pos = 0;
         (function step() {
           if (!document.body.contains(box)) return;
@@ -3918,14 +3963,15 @@
           do { var end = Math.min(a.samples.length, pos + CW_DEC_RATE); d.push(a.samples.subarray(pos, end)); pos = end; } while (pos < a.samples.length && Date.now() - t0 < 25);
           if (pos < a.samples.length) { setTimeout(step, 0); return; }
           d.finish(); render(d.status());
-          stSet(led, text.trim() ? 'ok' : 'bad', text.trim() ? '解码完成' : '没有解出电码', true);
-          if (!text.trim()) out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。';
+          var got = view.text.trim();
+          stSet(led, got ? 'ok' : 'bad', got ? '解码完成' : '没有解出电码', true);
+          if (!got) out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。';
         })();
       }).catch(function (e) { stSet(led, 'bad', '读取失败', true); out.textContent = e.message; });
     });
     box.addEventListener('click', function (e) {
-      if (e.target.closest('[data-d-clear]')) { text = ''; fx.words = []; fx.base = ''; fx.at = 0; render(); return; }
-      if (e.target.closest('[data-d-copy]')) { if (navigator.clipboard) navigator.clipboard.writeText(shown().trim()).then(function () { toast('已复制'); }); return; }
+      if (e.target.closest('[data-d-clear]')) { view.clear(); render(); return; }
+      if (e.target.closest('[data-d-copy]')) { copyText(shown().trim()).then(function (ok) { toast(ok ? '已复制' : '复制失败', ok ? 'ok' : 'err'); }); return; }
       var mk = e.target.closest('mark.cw-fix');
       if (mk) { var showRaw = mk.textContent === mk.getAttribute('data-out'); mk.textContent = mk.getAttribute(showRaw ? 'data-raw' : 'data-out'); mk.classList.toggle('raw', showRaw); return; }
       var c = e.target.closest('[data-d-call]');
@@ -3940,7 +3986,52 @@
         }, 60);
       }
     });
-    $('[data-d="hz"]', box).addEventListener('change', function () { if (live) { live.dec.finish(); live.dec = makeDec(); } });
+    $('[data-d="hz"]', box).addEventListener('change', function () { if (live) { live.dec.setHz(+this.value || 0, this.selectedOptions && this.selectedOptions[0] && this.selectedOptions[0].hasAttribute('data-wf-pick') ? 15 : 60); pickUi(+this.value || 0, false); } });
+    // 瀑布图上点一个信号：只解那一路（对准点击处 ±40 Hz 内最强的频率）
+    function pickUi(hz, fromWf) {
+      $('[data-d-auto]', box).hidden = !hz;
+      $('[data-d-pickhint]', box).textContent = hz ? '只解 ' + hz + ' Hz 这一路' : '点瀑布图上的信号，只解那一路';
+      var sel = $('[data-d="hz"]', box);
+      if (fromWf) { var op = $('option[data-wf-pick]', sel); if (!op) { op = document.createElement('option'); op.setAttribute('data-wf-pick', ''); sel.appendChild(op); } op.value = hz; op.textContent = '瀑布图选的 ' + hz + ' Hz'; sel.value = String(hz); }
+      else if (!hz) sel.value = '0';
+    }
+    function setMain(hz) { if (!live) return; live.dec.setHz(hz, 15); pickUi(hz, !!hz); live.multi = live.multi.filter(function (m) { if (hz && Math.abs(m.hz - hz) < 50) { m.dec.finish(); return false; } return true; }); renderMulti(); }
+    $('[data-d-wf]', box).addEventListener('click', function (e) { if (live) setMain(live.wf.pick(e.clientX, 40)); });
+    $('[data-d-auto]', box).addEventListener('click', function () { setMain(0); });
+    var multiOn = !!store('cwMulti');
+    $('[data-d-multi]', box).addEventListener('change', function () {
+      multiOn = this.checked; store('cwMulti', multiOn);
+      if (!multiOn && live) { live.multi.forEach(function (m) { m.dec.finish(); }); live.multi = []; live.scan = null; renderMulti(); }
+    });
+    // 同时解其他信号：每 2 秒看通带里有哪些正在键控的信号，给主解码以外的每一路开一个解码器（最多 3 路）；安静超过 30 秒的撤掉
+    function multiTick(now) {
+      if (!live || !multiOn) return;
+      var main = live.dec;
+      if (main.fixedHz && !live.scan) live.scan = new QSODSP.CWDecoder(CW_DEC_RATE, {});   // 主解码固定了频率：另开一个只找信号、不出字的
+      if (!main.fixedHz) live.scan = null;
+      if (now - live.mAt >= 2000) {
+        live.mAt = now;
+        var mh = main.status().hz;
+        (live.scan || main).peaks(5).forEach(function (pk) {
+          if (live.multi.length >= 3 || (mh && Math.abs(pk.hz - mh) < 50) || live.multi.some(function (m) { return Math.abs(m.hz - pk.hz) < 50; })) return;
+          var m = { hz: pk.hz, text: '', good: now };
+          m.dec = new QSODSP.CWDecoder(CW_DEC_RATE, { hz: pk.hz, track: 15, onChar: function (c) { m.text = (m.text + c).slice(-300); }, onRewrite: function (t, st, rw) { m.text = rw ? m.text.slice(0, Math.max(0, m.text.length - rw.cut)) + rw.text : t.slice(-300); } });
+          live.multi.push(m);
+        });
+        // 安静超过 30 秒的、和主解码撞在同一个信号上的（主解码改回自动后锁到了它）撤掉
+        live.multi = live.multi.filter(function (m) { if (m.dec.lockQ >= 2.5) m.good = now; if (now - m.good > 30000 || (mh && Math.abs(m.hz - mh) < 50)) { m.dec.finish(); return false; } return true; });
+      }
+      renderMulti();
+    }
+    function renderMulti() {
+      var o = $('[data-d-multiout]', box), ms = live ? live.multi : [];
+      o.hidden = !ms.length;
+      o.innerHTML = ms.map(function (m) {
+        var st = m.dec.status(), t = m.text.replace(/\s+/g, ' ').trim().slice(-90);
+        return '<button type="button" class="cw-mrow" data-d-mhz="' + m.hz + '" title="点一下换成主解码"><b>' + m.hz + ' Hz</b><span>' + (st.wpm ? st.wpm + ' WPM' : '—') + '</span><span class="mono">' + esc(t || '…') + '</span></button>';
+      }).join('');
+    }
+    $('[data-d-multiout]', box).addEventListener('click', function (e) { var b = e.target.closest('[data-d-mhz]'); if (b) setMain(+b.getAttribute('data-d-mhz')); });
   }
 
   // ---------------------------------------------------------------- 亚音速查
@@ -4232,7 +4323,7 @@
           function () { toast('定位失败：需要用 HTTPS 打开并允许定位', 'err'); }, { timeout: 10000 });
         return;
       }
-      if (e.target.closest('[data-g-try]')) { var ln = $('.aprs-gen code', box); if (ln) { ta.value = ln.textContent; sel = 0; render(); ta.scrollIntoView({ block: 'center' }); } return; }
+      if (e.target.closest('[data-g-try]')) { var ln = $('.aprs-gen code', box); if (ln) { ta.value = ln.textContent; sel = 0; render(); scrollIntoViewSoft(ta, 'center', true); } return; }
       if (e.target.closest('[data-sprite-toggle]')) { store('aprsSpriteOff', !store('aprsSpriteOff')); aprsSpriteLoad().then(rerenderAll); return; }
       if (e.target.closest('[data-sprite-clear]')) { store('aprsSprite', null); store('aprsSpriteOff', false); aprsSpriteLoad().then(rerenderAll); toast('已删除图集'); return; }
       var tr = e.target.closest('.aprs-list tr[data-i]');
@@ -4391,14 +4482,253 @@
       document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     }, 'image/png');
   }
-  function drawRGBA(canvas, w, h, data, denoise) {
+  // ---------------------------------------------------------------- 放大查看图片（SSTV、传真、云图、图片库）
+  // src：画布（接收中可以跟着刷新）或图片地址。滚轮 / 双指缩放、拖动平移、双击在“适应”和 2 倍之间切换；
+  // 键盘：+ / - 缩放、0 适应、1 原始大小、方向键平移、Esc 关闭
+  function openImageViewer(o) {
+    var prevFocus = document.activeElement, crisp = !!o.crisp, live = !!o.live;
+    var wrap = document.createElement('div');
+    wrap.className = 'iv'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '放大查看：' + (o.title || '图片'));
+    wrap.innerHTML = '<div class="iv-bar"><b class="iv-title">' + esc(o.title || '') + '</b><span class="iv-sub" data-iv-sub></span>' +
+      '<div class="iv-tools"><button type="button" class="iv-btn" data-iv="out" aria-label="缩小" title="缩小（-）">' + icon('i-minus') + '</button>' +
+      '<button type="button" class="iv-btn iv-pct" data-iv="fit" title="适应窗口（0）"><span data-iv-pct>适应</span></button>' +
+      '<button type="button" class="iv-btn" data-iv="in" aria-label="放大" title="放大（+）">' + icon('i-plus') + '</button>' +
+      '<button type="button" class="iv-btn iv-txt" data-iv="one" title="原始大小，一个像素对一个像素（1）">1:1</button>' +
+      '<button type="button" class="iv-btn iv-txt" data-iv="crisp" aria-pressed="' + crisp + '" title="原始像素：放大时不做平滑，看得清每个像素">像素</button>' +
+      '<button type="button" class="iv-btn" data-iv="close" aria-label="关闭" title="关闭（Esc）">' + icon('i-x') + '</button></div></div>' +
+      '<div class="iv-stage" data-iv-stage><canvas class="iv-img" data-iv-img></canvas></div>' +
+      '<p class="iv-hint">滚轮或双指缩放 · 拖动平移 · 双击放大 / 还原</p>';
+    document.body.appendChild(wrap); document.body.classList.add('iv-open');
+    var stage = $('[data-iv-stage]', wrap), cv = $('[data-iv-img]', wrap), cx = cv.getContext('2d'), W = 0, H = 0, s = 1, tx = 0, ty = 0, fitS = 1, timer = 0;
+    function copy() {
+      if (o.canvas) { var c = o.canvas; if (cv.width !== c.width || cv.height !== c.height) { cv.width = c.width; cv.height = c.height; } cx.drawImage(c, 0, 0); }
+      var nw = cv.width, nh = cv.height; if (nw !== W || nh !== H) { W = nw; H = nh; fit(); }
+    }
+    function sub() { $('[data-iv-sub]', wrap).textContent = W + ' × ' + H + (o.sub ? ' · ' + o.sub() : ''); }
+    function apply() {
+      // 平移不让图完全移出画面
+      var sw = stage.clientWidth, sh = stage.clientHeight, iw = W * s, ih = H * s;
+      tx = iw <= sw ? (sw - iw) / 2 : Math.min(0, Math.max(sw - iw, tx));
+      ty = ih <= sh ? (sh - ih) / 2 : Math.min(0, Math.max(sh - ih, ty));
+      cv.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+      cv.classList.toggle('crisp', crisp || s >= 3);
+      $('[data-iv-pct]', wrap).textContent = Math.abs(s - fitS) < 1e-3 ? '适应' : Math.round(s * 100) + '%';
+    }
+    function fit() { var sw = stage.clientWidth, sh = stage.clientHeight; fitS = W && H ? Math.min(sw / W, sh / H) * 0.98 : 1; s = fitS; tx = 0; ty = 0; apply(); sub(); }
+    function zoomAt(ns, px, py) {   // 以画面上的 (px, py) 为中心缩放
+      ns = Math.max(Math.min(fitS, 1) * 0.5, Math.min(32, ns));
+      if (px == null) { px = stage.clientWidth / 2; py = stage.clientHeight / 2; }
+      tx = px - (px - tx) * ns / s; ty = py - (py - ty) * ns / s; s = ns; apply();
+    }
+    function close() {
+      clearInterval(timer); document.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', onResize);
+      wrap.remove(); document.body.classList.remove('iv-open');
+      if (prevFocus && prevFocus.focus) prevFocus.focus();
+    }
+    function onResize() { var keep = Math.abs(s - fitS) < 1e-3; if (keep) fit(); else apply(); }
+    function onKey(e) {
+      var k = e.key, step = 60;
+      if (k === 'Escape') { e.preventDefault(); close(); }
+      else if (k === '+' || k === '=') { e.preventDefault(); zoomAt(s * 1.25); }
+      else if (k === '-' || k === '_') { e.preventDefault(); zoomAt(s / 1.25); }
+      else if (k === '0') { e.preventDefault(); fit(); }
+      else if (k === '1') { e.preventDefault(); zoomAt(1); }
+      else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') {
+        e.preventDefault(); if (k === 'ArrowLeft') tx += step; if (k === 'ArrowRight') tx -= step; if (k === 'ArrowUp') ty += step; if (k === 'ArrowDown') ty -= step; apply();
+      } else if (k === 'Tab') {   // 焦点留在查看器里
+        var fs = $$('button', wrap), i = fs.indexOf(document.activeElement);
+        e.preventDefault(); fs[(i + (e.shiftKey ? fs.length - 1 : 1)) % fs.length].focus();
+      }
+    }
+    document.addEventListener('keydown', onKey, true); window.addEventListener('resize', onResize);
+    $('.iv-tools', wrap).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-iv]'); if (!b) return;
+      var a = b.getAttribute('data-iv');
+      if (a === 'close') close(); else if (a === 'fit') fit(); else if (a === 'one') zoomAt(1);
+      else if (a === 'in') zoomAt(s * 1.5); else if (a === 'out') zoomAt(s / 1.5);
+      else if (a === 'crisp') { crisp = !crisp; b.setAttribute('aria-pressed', String(crisp)); apply(); }
+    });
+    // 鼠标滚轮：以光标为中心缩放（触控板的双指缩放也走这里，带 ctrlKey）
+    stage.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var r = stage.getBoundingClientRect(), d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      zoomAt(s * Math.pow(1.0015, -d * (e.ctrlKey ? 4 : 1)), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    // 拖动平移、双指缩放（Pointer Events）
+    var pts = {}, last = null, pinch = null, tapAt = 0;
+    stage.addEventListener('pointerdown', function (e) {
+      stage.setPointerCapture(e.pointerId); pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts);
+      if (ids.length === 2) { var a = pts[ids[0]], b = pts[ids[1]]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: s }; last = null; }
+      else { last = { x: e.clientX, y: e.clientY };
+        var now = Date.now(), r = stage.getBoundingClientRect();
+        if (now - tapAt < 300) { if (s > fitS * 1.5) fit(); else zoomAt(fitS * 2.5, e.clientX - r.left, e.clientY - r.top); tapAt = 0; } else tapAt = now;
+      }
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts), r = stage.getBoundingClientRect();
+      if (ids.length === 2 && pinch) { var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt(pinch.s * d / pinch.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); }
+      else if (last) { tx += e.clientX - last.x; ty += e.clientY - last.y; last = { x: e.clientX, y: e.clientY }; apply(); stage.classList.add('dragging'); }
+    });
+    function up(e) { delete pts[e.pointerId]; if (Object.keys(pts).length < 2) pinch = null; if (!Object.keys(pts).length) { last = null; stage.classList.remove('dragging'); } }
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    if (o.src) { var im = new Image(); im.onload = function () { cv.width = im.naturalWidth; cv.height = im.naturalHeight; cx.drawImage(im, 0, 0); copy(); }; im.src = o.src; }
+    else copy();
+    if (live) timer = setInterval(function () { if (!document.body.contains(wrap)) { clearInterval(timer); return; } copy(); sub(); }, 250);   // 接收中：跟着刷新
+    $('[data-iv="close"]', wrap).focus();
+    return { close: close };
+  }
+  function drawRGBA(canvas, w, h, data, denoise, clean) {
     canvas.width = w; canvas.height = h;
-    var px = denoise ? QSODSP.median3(data, w, h) : data;
+    var px = denoise ? (clean || QSODSP.cleanImage(data, w, h, 1)) : data;   // 自适应：干净的图几乎不动，雪花、彩色波纹压下去；后台线程已算好时直接用
     canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
   }
 
   // ---------------------------------------------------------------- SSTV
   var SSTV_RATE = 12000;
+  // SSTV 解码放进后台线程（Web Worker）：页面只管声音输入、瀑布图和画图，解码、反射消除、降噪不再卡界面。
+  // 不支持 Worker 或后台线程出错时，退回页面里解码（与以前相同）。
+  // ui：onStart(mode)、onLine({ mode, n, y0, rows, data, off })、onDone(r)、onFskId(call)、onError(msg)、onAck(已处理采样数)、onLite(级别)
+  // 设备跟不上实时（积压超过 3 秒 / 8 秒）时自动减负：先关掉反射消除，再只留一路解调。
+  function sstvRunner(opts, ui) {
+    var posted = 0, acked = 0, lite = 0, doneCb = null, w = null, local = null, ready = false, queue = [];
+    function startLocal() {
+      var dec = new QSODSP.SSTVDecoder(SSTV_RATE, {
+        file: opts.file, mode: opts.mode,
+        onStart: function (m) { ui.onStart(m); },
+        onLine: function (d, n) {
+          var m = d.mode, r = QSODSP.sstvRows(m, n);
+          ui.onLine({ mode: m, n: n, y0: r[0], rows: r[1] - r[0] + 1, data: d.img.slice(r[0] * m.w * 4, (r[1] + 1) * m.w * 4), off: d.off });
+        },
+        onDone: function (r) { ui.onDone(r); },
+        onFskId: function (c) { if (ui.onFskId) ui.onFskId(c); },
+        onDigital: function (r) { if (ui.onDigital) ui.onDigital(r); },
+        onError: function (msg) { if (ui.onError) ui.onError(msg); }
+      });
+      return dec;
+    }
+    if (window.Worker && !sstvRunner.broken) {
+      try {
+        w = new Worker('/static/dspworker.js');
+        var mode = null;
+        // 后台线程回“ready”之前先把声音攒着；回的是旧版脚本（离线缓存里新旧不配）就改在页面里解码，攒着的一起补上
+        var toLocal = function () {
+          sstvRunner.broken = true;
+          try { w.terminate(); } catch (x) { /* ignore */ }
+          w = null; local = startLocal();
+          queue.forEach(function (c) { local.push(c); }); acked = posted; queue = [];
+          if (doneCb) { var cb = doneCb; doneCb = null; local.finish(); cb(); }
+        };
+        w.onmessage = function (e) {
+          var m = e.data;
+          if (!m.sstv) { if (m.error) toLocal(); return; }
+          if (m.sstv === 'ready') { ready = true; queue.forEach(function (c) { w.postMessage({ sstv: 'push', samples: c }, [c.buffer]); }); queue = []; if (doneCb) w.postMessage({ sstv: 'finish' }); }
+          else if (m.sstv === 'start') { mode = QSODSP.MODES[m.vis]; ui.onStart(mode); }
+          else if (m.sstv === 'line' && mode) ui.onLine({ mode: mode, n: m.n, y0: m.y0, rows: m.rows, data: m.data, off: m.off });
+          else if (m.sstv === 'done') { var r = m.r; r.mode = QSODSP.MODES[r.vis]; ui.onDone(r); }
+          else if (m.sstv === 'fsk') { if (ui.onFskId) ui.onFskId(m.call); }
+          else if (m.sstv === 'digital') { if (ui.onDigital) ui.onDigital(m.r); }
+          else if (m.sstv === 'error') { if (ui.onError) ui.onError(m.msg); }
+          else if (m.sstv === 'ack') { acked = m.n; if (ui.onAck) ui.onAck(acked); }
+          else if (m.sstv === 'finished') { acked = m.n; if (doneCb) { var cb = doneCb; doneCb = null; cb(); } try { w.terminate(); } catch (x) { /* ignore */ } w = null; }
+        };
+        w.onerror = function (e) {
+          // 后台线程出错：以后都在页面里解码（还没交出去的声音接着解；已交出去的那一段丢掉）
+          if (e && e.preventDefault) e.preventDefault();
+          toLocal();
+        };
+        w.postMessage({ sstv: 'init', rate: SSTV_RATE, opts: { file: opts.file, mode: opts.mode } });
+      } catch (e) { sstvRunner.broken = true; w = null; }
+    }
+    if (!w) local = startLocal();
+    return {
+      worker: !!w,
+      push: function (x) {
+        if (local) { local.push(x); posted = acked = posted + x.length; if (ui.onAck) ui.onAck(acked); return; }
+        if (!w) return;
+        var c = new Float32Array(x); posted += c.length;
+        if (!ready) { queue.push(c); return; }
+        w.postMessage({ sstv: 'push', samples: c }, [c.buffer]);
+        if (!opts.file) {
+          var lag = (posted - acked) / SSTV_RATE, want = lag > 8 ? 2 : lag > 3 ? 1 : 0;
+          if (want > lite) { lite = want; w.postMessage({ sstv: 'lite', level: lite }); if (ui.onLite) ui.onLite(lite); }
+        }
+      },
+      lag: function () { return (posted - acked) / SSTV_RATE; },
+      finish: function (cb) {
+        if (local) { local.finish(); if (cb) cb(); return; }
+        if (!w) { if (cb) cb(); return; }
+        doneCb = cb || function () {};
+        if (ready) w.postMessage({ sstv: 'finish' });
+      },
+      // 立即停掉（离开页面时），不再等结果
+      kill: function () { if (w) { try { w.terminate(); } catch (x) { /* ignore */ } w = null; } local = null; }
+    };
+  }
+  // 直接取另一个标签页（或整个屏幕）的声音：在同一台电脑上放视频时，不经过扬声器和麦克风，没有回声、房间噪声和扬声器音色
+  function canTabAudio() { return !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); }
+  function getTabAudio() {
+    return navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' }).then(function (st) {
+      st.getVideoTracks().forEach(function (t) { t.stop(); });
+      if (!st.getAudioTracks().length) throw new Error('没有取到声音：选择标签页时请勾选“同时分享标签页音频”');
+      return new MediaStream(st.getAudioTracks());
+    });
+  }
+  // 瀑布图：按屏幕实际像素画（高分屏不糊）；加汉宁窗（频率分得清）；按分贝显示并自动定上下限（信号强弱都看得清）；
+  // 颜色从黑到紫、橙、黄白，亮的就是有信号；关键频率画细竖线
+  function makeWaterfall(cv, rate, lo, hi, marks) {
+    var ctx = cv.getContext('2d'), N = 512, win = new Float32Array(N), floor = null, top = null, tab = null, W = 0, H = 0, dpr = 1, avg = null;
+    for (var i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+    var stops = [[0, 0, 4], [40, 11, 84], [101, 21, 110], [159, 42, 99], [212, 72, 66], [245, 125, 21], [250, 193, 39], [252, 255, 164]];
+    function color(v) { v = Math.max(0, Math.min(1, v)) * (stops.length - 1); var k = Math.min(stops.length - 2, Math.floor(v)), f = v - k, a = stops[k], b = stops[k + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
+    function setup() {
+      dpr = Math.min(3, window.devicePixelRatio || 1);
+      var w = Math.max(60, Math.round((cv.clientWidth || 300) * dpr)), h = Math.max(20, Math.round((cv.clientHeight || 64) * dpr));
+      if (w === W && h === H) return;
+      W = w; H = h; cv.width = W; cv.height = H; ctx.fillStyle = '#000004'; ctx.fillRect(0, 0, W, H);
+      tab = []; for (var c = 0; c < W; c++) { var f = lo + (c + 0.5) / W * (hi - lo), w0 = 2 * Math.PI * f / rate; tab.push([2 * Math.cos(w0), Math.cos(w0), Math.sin(w0)]); }
+    }
+    return {
+      push: function (y) {
+        if (!y || y.length < 64) return;
+        setup();
+        var n = Math.min(N, y.length), x = new Float32Array(n), off = y.length - n;
+        for (var i = 0; i < n; i++) x[i] = y[off + i] * win[Math.floor(i * N / n)];
+        var db = new Float32Array(W), sorted;
+        for (var c = 0; c < W; c++) {   // Goertzel：每一列一个频率
+          var k = tab[c][0], s1 = 0, s2 = 0;
+          for (var j = 0; j < n; j++) { var s0 = x[j] + k * s1 - s2; s2 = s1; s1 = s0; }
+          var re = s1 - s2 * tab[c][1], im = s2 * tab[c][2];
+          db[c] = 10 * Math.log10(re * re + im * im + 1e-9);
+        }
+        sorted = Array.prototype.slice.call(db).sort(function (a, b) { return a - b; });
+        var f0 = sorted[Math.floor(W * 0.2)], t0 = sorted[W - 1];
+        floor = floor == null ? f0 : floor + (f0 - floor) * 0.05;
+        top = top == null ? t0 : Math.max(t0, top + (t0 - top) * 0.02);
+        var range = Math.max(30, top - floor), rh = Math.max(1, Math.round(dpr));
+        ctx.drawImage(cv, 0, rh, W, H - rh, 0, 0, W, H - rh);   // 往上滚一行
+        var row = ctx.createImageData(W, rh);
+        for (c = 0; c < W; c++) {
+          var rgb = color((db[c] - floor - 3) / range);
+          for (var r = 0; r < rh; r++) { var o = (r * W + c) * 4; row.data[o] = rgb[0]; row.data[o + 1] = rgb[1]; row.data[o + 2] = rgb[2]; row.data[o + 3] = 255; }
+        }
+        (marks || []).forEach(function (m) { var cx = Math.round((m - lo) / (hi - lo) * W); for (var r = 0; r < rh; r++) { var o = (r * W + cx) * 4; if (cx >= 0 && cx < W && row.data[o] + row.data[o + 1] < 120) { row.data[o] = 70; row.data[o + 1] = 80; row.data[o + 2] = 110; } } });
+        ctx.putImageData(row, 0, H - rh);
+        if (!avg || avg.length !== W) avg = new Float32Array(db); else for (c = 0; c < W; c++) avg[c] += (db[c] - avg[c]) * 0.15;   // 最近约 1 秒的平均：点选时对准最强的那一列
+      },
+      setMarks: function (m) { marks = m; },
+      // 点在画布上的位置 → 频率；span 内取最近一段时间最强的频率（点得稍偏也能对准信号）
+      pick: function (clientX, span) {
+        var rc = cv.getBoundingClientRect(), f = lo + Math.max(0, Math.min(1, (clientX - rc.left) / rc.width)) * (hi - lo);
+        if (!avg) return Math.round(f);
+        var c0 = Math.max(0, Math.round((f - span - lo) / (hi - lo) * W)), c1 = Math.min(W - 1, Math.round((f + span - lo) / (hi - lo) * W)), best = c0;
+        for (var c = c0; c <= c1; c++) if (avg[c] > avg[best]) best = c;
+        return Math.round(lo + (best + 0.5) / W * (hi - lo));
+      }
+    };
+  }
   function toolSstv(box) {
     var FAMS = ['Robot', 'Martin', 'Scottie', 'PD', 'Wraase', 'Pasokon', 'MMSSTV'];
     var modes = Object.keys(QSODSP.MODES).map(function (k) { return QSODSP.MODES[k]; })
@@ -4417,22 +4747,48 @@
               return '<option value="' + m.vis + '">' + esc(m.name) + '（' + m.w + '×' + m.h + (m.color === 'bw' ? '，黑白' : '') + '）</option>';
             }).join('') + '</optgroup>' : '';
           }).join('') + '</select></label>' +
-        '<label class="switch dec-dn"><input type="checkbox" name="denoise"' + (store('sstvDenoise') ? ' checked' : '') + '><span class="switch-ui"></span><span>降噪</span></label>' +
+        '<label class="switch dec-dn"><input type="checkbox" name="denoise"' + (store('sstvDenoise') !== false ? ' checked' : '') + '><span class="switch-ui"></span><span>自动降噪<em>雪花、彩色波纹</em></span></label>' +
+        '<label class="switch dec-dn"><input type="checkbox" name="crisp"' + (store('sstvCrisp') ? ' checked' : '') + '><span class="switch-ui"></span><span>原始像素<em>放大时不模糊</em></span></label>' +
       '</div>' +
       '<div class="dec-src" data-pane="live">' +
         (secure ? '<div class="dec-live"><button type="button" class="btn btn-primary" data-live-start>' + icon('i-wave') + '开始收听</button>' +
-          '<div class="dec-meter" aria-hidden="true"><i data-level></i></div><canvas class="dec-wf" width="300" height="56" data-wf role="img" aria-label="音频频谱（瀑布图）"></canvas></div>' +
-          '<p class="tl-hint">把电台的音频接到电脑或手机的麦克风 / 声卡输入，音量调到电平条在中间偏右。收到 VIS 码后自动开始，一幅图结束后继续等下一幅。</p>'
+          (canTabAudio() ? '<button type="button" class="btn btn-ghost" data-live-tab title="在这台电脑上用浏览器放视频时：直接取那个标签页的声音，不经过扬声器和麦克风，没有回声">' + icon('i-wave') + '从标签页取声音</button>' : '') +
+          '<div class="dec-meter" aria-hidden="true"><i data-level></i></div>' +
+          '<div class="wf-box"><canvas class="dec-wf" data-wf role="img" aria-label="音频瀑布图（1000–2500 Hz）"></canvas>' +
+          '<div class="wf-scale" aria-hidden="true"><span data-style="left:13.33%">1200<em>同步</em></span><span data-style="left:33.33%">1500<em>黑</em></span><span data-style="left:60%">1900</span><span data-style="left:86.67%">2300<em>白</em></span></div></div></div>' +
+          '<p class="tl-hint">把电台的音频接到电脑或手机的麦克风 / 声卡输入，音量调到电平条在中间偏右。收到 VIS 码后自动开始，一幅图结束后继续等下一幅；没收到 VIS（从图像中间开始）时，认出连续的同步脉冲也会自动开始。' + (canTabAudio() ? '在这台电脑上用浏览器看视频时，点“从标签页取声音”，选中视频所在的标签页并勾选分享音频——不经过扬声器和麦克风，没有回声，图像最清楚。' : '用扬声器对着麦克风时，尽量靠近、调小房间回声（关窗帘、离开墙面），音量适中。') + '</p>'
           : '<div class="tl-empty slim">' + icon('i-alert') + '<h3>实时收听需要用 HTTPS 打开</h3><p>浏览器只允许 HTTPS 或本机页面使用麦克风，你现在是用 http 地址打开的。请用反向代理或 Tailscale 为 QSO Log 提供 HTTPS（例如在服务器上运行 <code>sudo tailscale serve --bg ' + esc(location.port || '80') + '</code>），再用 https 地址打开本页，详见 README。录音文件解码不受影响。</p></div>') +
       '</div>' +
       '<div class="dec-src" data-pane="file" hidden><div class="tl-actions"><button type="button" class="btn btn-primary" data-pick>' + icon('i-up') + '选择录音文件</button><span class="hint-text">WAV、MP3、M4A、OGG 都可以；一个文件里有多幅图会依次解出</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden data-file></div>' +
         '<div class="dec-progress" hidden><i data-prog></i></div></div>' +
-      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div><canvas class="dec-canvas" data-canvas width="320" height="256" role="img" aria-label="正在解码的 SSTV 图像（进度见上方状态）"></canvas></div>' +
+      '<div class="dec-stage"><div class="dec-status" data-status data-st="idle">点“开始收听”或选择录音文件</div>' +
+        '<button type="button" class="dec-rxbar" data-rxbar hidden><span class="lsn" data-st="live"></span><span data-rxbar-t>正在接收</span><b>回到接收画面</b></button>' +
+        '<div class="dec-view"><canvas class="dec-canvas" data-rxcanvas width="320" height="256" role="img" aria-label="正在接收的 SSTV 图像（进度见上方状态）"></canvas>' +
+        '<canvas class="dec-canvas" data-canvas width="320" height="256" role="img" aria-label="收到的 SSTV 图像" hidden></canvas>' +
+        '<button type="button" class="dec-zoom" data-zoom title="放大查看（也可以直接点图）" aria-label="放大查看">' + icon('i-expand') + '</button></div></div>' +
       '<div class="dec-list" data-list></div>' +
       '<div data-save></div>' +
       '<p class="tl-note">支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p>';
-    var canvas = $('[data-canvas]', box), ctx = canvas.getContext('2d'), status = $('[data-status]', box);
-    var mode = $('[name=mode]', box), dn = $('[name=denoise]', box);
+    // 两块画布：rxc 专门画正在接收的图，canvas 显示已收到的图。接收中也可以点开别的图看、保存，两边互不覆盖
+    var canvas = $('[data-canvas]', box), rxc = $('[data-rxcanvas]', box), ctx = rxc.getContext('2d'), status = $('[data-status]', box);
+    var mode = $('[name=mode]', box), dn = $('[name=denoise]', box), rxbar = $('[data-rxbar]', box);
+    var view = 'rx', rx = null, pinned = false;   // view：'rx' 看接收画面，数字是在看第几幅收到的图；rx：正在接收的 { m, n, off }；pinned：用户自己点开了某幅图（新图开始接收时不切走）
+    function rxText() { return rx ? '<b>' + esc(rx.m.name) + '</b> · 第 ' + (rx.n + 1) + ' / ' + rx.m.rows + ' 行' + (rx.off ? ' · 频偏 ' + (rx.off > 0 ? '+' : '') + Math.round(rx.off) + ' Hz' : '') : ''; }
+    function showRx() {
+      view = 'rx'; Img.cur = -1; pinned = false; rxc.hidden = false; canvas.hidden = true; rxbar.hidden = true;
+      if (rx) stSet(status, 'live', rxText());
+      var sv = $('[data-save]', box); if (sv) sv.innerHTML = rx ? '<p class="tl-hint">收完这幅图后可以保存。</p>' : '';
+      renderList();
+    }
+    function updRxbar() { rxbar.hidden = !(rx && view !== 'rx'); if (!rxbar.hidden) $('[data-rxbar-t]', box).innerHTML = '正在接收 ' + rxText(); }
+    rxbar.addEventListener('click', showRx);
+    // 放大查看：点图或右下角的按钮
+    function zoomCur() {
+      if (view === 'rx') openImageViewer({ canvas: rxc, live: !!rx, title: rx ? rx.m.name + ' · 接收中' : 'SSTV', crisp: crisp.checked, sub: function () { return rx ? '第 ' + (rx.n + 1) + ' / ' + rx.m.rows + ' 行' : ''; } });
+      else { var it = Img.session[view]; if (it) openImageViewer({ canvas: canvas, title: it.r.mode.name + ' · ' + it.time + ' UTC', crisp: crisp.checked }); }
+    }
+    $('[data-zoom]', box).addEventListener('click', zoomCur);
+    rxc.addEventListener('click', zoomCur); canvas.addEventListener('click', zoomCur);
     initControls(box);
     function setSrc(v) {
       store('sstvSrc', v);
@@ -4441,37 +4797,50 @@
     }
     setSrc(store('sstvSrc') === 'file' ? 'file' : 'live');
     $('[data-src]', box).addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) { stopLive(); setSrc(b.getAttribute('data-v')); } });
-    dn.addEventListener('change', function () { store('sstvDenoise', dn.checked); var cur = Img.session[Img.cur]; if (cur) showResult(Img.cur); });
+    var crisp = $('[name=crisp]', box);
+    dn.addEventListener('change', function () { store('sstvDenoise', dn.checked); if (view !== 'rx' && Img.session[view]) showResult(view); });
+    function applyCrisp() { box.classList.toggle('px-crisp', crisp.checked); }
+    crisp.addEventListener('change', function () { store('sstvCrisp', crisp.checked); applyCrisp(); }); applyCrisp();
 
     var pending = false, dec = null;
-    function makeDecoder(file) {
-      return new QSODSP.SSTVDecoder(SSTV_RATE, {
-        file: file, mode: +mode.value || 0,
+    function makeDecoder(file, extra) {
+      return sstvRunner({ file: file, mode: +mode.value || 0 }, {
+        onAck: extra && extra.onAck,
+        onLite: function (lv) { toast(lv >= 2 ? '设备处理不过来：已简化解调，画质会差一点' : '设备处理不过来：已关闭回声消除', 'warn'); },
         onStart: function (m) {
-          canvas.width = m.w; canvas.height = m.h; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, m.w, m.h);
-          stSet(status, 'live', '<b>' + esc(m.name) + '</b> · 正在接收…');
-          canvas.classList.add('active');
+          rxc.width = m.w; rxc.height = m.h; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, m.w, m.h);
+          rx = { m: m, n: 0, off: 0 };
+          rxc.classList.add('active');
+          if (view !== 'rx' && !pinned) { showRx(); }   // 刚收完一幅、用户没去点别的：跟到新的一幅
+          if (view === 'rx') stSet(status, 'live', '<b>' + esc(m.name) + '</b> · 正在接收…');
+          updRxbar(); renderList();
         },
-        onLine: function (d, n) {
-          var m = d.mode, y0 = m.color === 'pd' ? 2 * n : m.color === 'r36' ? Math.max(0, n - 1) : n, y1 = m.color === 'pd' ? 2 * n + 1 : n;
-          var rows = y1 - y0 + 1, slice = d.img.subarray(y0 * m.w * 4, (y1 + 1) * m.w * 4);
-          ctx.putImageData(new ImageData(new Uint8ClampedArray(slice), m.w, rows), 0, y0);
-          if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; status.innerHTML = '<b>' + esc(m.name) + '</b> · 第 ' + (n + 1) + ' / ' + m.rows + ' 行' + (d.off ? ' · 频偏 ' + (d.off > 0 ? '+' : '') + Math.round(d.off) + ' Hz' : ''); }); }
+        onLine: function (L) {
+          var m = L.mode;
+          if (rxc.width !== m.w || rxc.height !== m.h) { rxc.width = m.w; rxc.height = m.h; }
+          ctx.putImageData(new ImageData(L.data, m.w, L.rows), 0, L.y0);
+          if (!rx || rx.m !== m) rx = { m: m, n: 0, off: 0 };
+          rx.n = L.n; rx.off = L.off;
+          if (!pending) { pending = true; requestAnimationFrame(function () {
+            pending = false;
+            if (view === 'rx') status.innerHTML = rxText(); else updRxbar();
+            var th = $('[data-rx-thumb]', box); if (th) { th.width = rxc.width; th.height = rxc.height; th.getContext('2d').drawImage(rxc, 0, 0); }
+          }); }
         },
         onDone: function (r) {
-          canvas.classList.remove('active');
-          if (r.rows < 16) { stSet(status, 'bad', '信号中断，图像太短，已丢弃', true); return; }
+          rxc.classList.remove('active'); rx = null; updRxbar();
+          if (r.rows < 16) { if (view === 'rx') stSet(status, 'bad', '信号中断，图像太短，已丢弃', true); renderList(); return; }
           Img.session.unshift({ r: r, time: nowUtcInput(), freq: curFreq });
-          showResult(0);
-          renderList();
-          toast('收到一幅 ' + r.mode.name + ' 图像');
+          var msg = r.stacked ? '同一幅图重复收到，已叠加 ' + r.stacked + ' 次（噪声更小）' : '收到一幅 ' + r.mode.name + ' 图像';
+          if (view === 'rx') { showResult(0); renderList(); toast(msg); }
+          else { view++; Img.cur = view; renderList(); toast(msg, 'ok', { label: '查看', fn: function () { showResult(0); renderList(); } }); }   // 正在看别的图：不打断，提示一下
         },
         // 图像后面的 FSK ID：对方呼号，自动填进保存表单
         onFskId: function (call) {
           var it = Img.session[0];
           if (!it || it.fsk) return;
           it.fsk = call;
-          if (Img.cur === 0) {
+          if (view === 0) {
             status.insertAdjacentHTML('beforeend', ' · FSK ID <b>' + esc(call) + '</b>');
             var f = $('[data-save] form', box);
             if (f && !f.elements.call.value) { f.elements.call.value = call; f.elements.call.dispatchEvent(new Event('change')); }
@@ -4479,16 +4848,25 @@
           renderList();
           toast('收到 FSK ID：' + call);
         },
+        // 数字 SSTV（HamDRM）：本应用不解码，提示用别的软件（一段信号只提示一次）
+        onDigital: function () {
+          var msg = '检测到数字 SSTV（HamDRM，EasyPal / QSSTV 的数字模式）。本应用暂不支持解码，请用 QSSTV（Linux）或 EasyPal（Windows）接收；模拟 SSTV 来了会照常自动开始。';
+          if (view === 'rx' && !rx) stSet(status, 'warn', msg, true);
+          toast('检测到数字 SSTV，本应用暂不支持解码，请用 QSSTV 或 EasyPal 接收', 'warn', { keep: true });
+        },
         onError: function (msg) { stSet(status, 'bad', msg, true); }
       });
     }
+    // 这幅图按当前设置（自动降噪）画出来的样子：保存、下载都用它，不取屏幕上的画布
+    function resultCanvas(it) { var c = document.createElement('canvas'), r = it.r; drawRGBA(c, r.width, r.height, r.data, dn.checked, r.clean); return c; }
     function showResult(i) {
       var it = Img.session[i];
       if (!it) return;
-      Img.cur = i;
+      Img.cur = i; view = i;
       var r = it.r;
-      drawRGBA(canvas, r.width, r.height, r.data, dn.checked);
-      status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + r.rows + ' 行 · ' + esc(it.time) + ' UTC' +
+      drawRGBA(canvas, r.width, r.height, r.data, dn.checked, r.clean);
+      canvas.hidden = false; rxc.hidden = true; updRxbar();
+      status.setAttribute('data-st', 'ok'); status.innerHTML = '<b>' + esc(r.mode.name) + '</b> · ' + (r.stacked ? '叠加 ' + r.stacked + ' 次（同一幅图重复发送，按各自噪声加权平均）· ' : '') + (r.noVis ? '从中途开始（没收到 VIS，上方缺 ' + r.missingTop + ' 行）' : r.rows + ' 行') + ' · ' + esc(it.time) + ' UTC' +
         (r.offset ? ' · 频偏 ' + (r.offset > 0 ? '+' : '') + r.offset + ' Hz' : '') + ' · 时钟校正 ' + ((r.slant - 1) * 1e6).toFixed(0) + ' ppm' +
         (it.fsk ? ' · FSK ID <b>' + esc(it.fsk) + '</b>' : '');
       var sv = $('[data-save]', box);
@@ -4497,24 +4875,27 @@
       var form = $('form', sv);
       wireSaveForm(form, function (data) {
         data.kind = 'sstv'; data.mode = r.mode.name;
-        return canvasBlob(canvas).then(function (b) { return uploadImage(b, data); }).then(function (img) {
+        return canvasBlob(resultCanvas(it)).then(function (b) { return uploadImage(b, data); }).then(function (img) {
           it.saved = img.id; renderList();
           if (!data.qso_id) toast('已保存到图片库', 'ok', { keep: true, label: '记一条 SSTV 通联', fn: function () { logSstvQso(r.mode.name, it.time, img, data.call || it.fsk || ''); } });
           else toast('已保存到图片库');
           sv.innerHTML = '<p class="tl-hint">已保存为图片库 #' + img.id + '。</p>';
         });
       });
-      $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(canvas, 'sstv-' + it.time.replace(/[^0-9]/g, '') + '.png'); });
+      $('[data-dl]', sv).addEventListener('click', function () { downloadCanvas(resultCanvas(it), 'sstv-' + it.time.replace(/[^0-9]/g, '') + '.png'); });
     }
     function renderList() {
       var list = $('[data-list]', box);
-      list.innerHTML = Img.session.length ? '<h3 class="sol-h">本次收到 <em>' + Img.session.length + ' 幅，刷新页面前请保存</em></h3><div class="dec-thumbs">' + Img.session.map(function (it, i) {
-        return '<button type="button" class="dec-thumb' + (i === Img.cur ? ' on' : '') + '" data-pick-img="' + i + '"><canvas width="' + it.r.width + '" height="' + it.r.height + '"></canvas><span>' + esc(it.r.mode.name) + (it.saved ? ' · 已保存' : '') + '</span></button>';
+      var rxThumb = rx ? '<button type="button" class="dec-thumb rx' + (view === 'rx' ? ' on' : '') + '" data-pick-rx><canvas data-rx-thumb width="' + rxc.width + '" height="' + rxc.height + '"></canvas><span><i class="lsn" data-st="live"></i>' + esc(rx.m.name) + ' · 接收中</span></button>' : '';
+      list.innerHTML = Img.session.length || rx ? '<h3 class="sol-h">本次收到 <em>' + Img.session.length + ' 幅，刷新页面前请保存</em></h3><div class="dec-thumbs">' + rxThumb + Img.session.map(function (it, i) {
+        return '<button type="button" class="dec-thumb' + (i === view ? ' on' : '') + '" data-pick-img="' + i + '"><canvas width="' + it.r.width + '" height="' + it.r.height + '"></canvas><span>' + esc(it.r.mode.name) + (it.r.stacked ? ' · 叠加×' + it.r.stacked : '') + (it.saved ? ' · 已保存' : '') + '</span></button>';
       }).join('') + '</div>' : '';
+      var rb = $('[data-pick-rx]', list);
+      if (rb) { rb.querySelector('canvas').getContext('2d').drawImage(rxc, 0, 0); rb.addEventListener('click', showRx); }
       $$('[data-pick-img]', list).forEach(function (b) {
         var it = Img.session[+b.getAttribute('data-pick-img')];
         b.querySelector('canvas').getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(it.r.data), it.r.width, it.r.height), 0, 0);
-        b.addEventListener('click', function () { showResult(+b.getAttribute('data-pick-img')); renderList(); });
+        b.addEventListener('click', function () { pinned = true; showResult(+b.getAttribute('data-pick-img')); renderList(); });
       });
     }
     renderList();
@@ -4530,17 +4911,20 @@
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '0%';
       stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
-      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, SSTV_RATE); }).then(function (a) {
+      readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, SSTV_RATE); }).then(function (a) {
         stSet(status, 'wait', '正在解码（' + Math.round(a.duration) + ' 秒录音）…', true);
-        var d = makeDecoder(true), pos = 0, chunk = SSTV_RATE * 2, before = Img.session.length;
+        var total = a.samples.length, before = Img.session.length;
+        var d = makeDecoder(true, { onAck: function (k) { bar.style.width = (k / total * 100).toFixed(1) + '%'; } }), pos = 0, chunk = SSTV_RATE * 2;
         (function step() {
-          if (!document.body.contains(box)) return;
-          var end = Math.min(a.samples.length, pos + chunk);
-          d.push(a.samples.subarray(pos, end)); pos = end;
-          bar.style.width = (pos / a.samples.length * 100).toFixed(1) + '%';
-          if (pos < a.samples.length) { setTimeout(step, 0); return; }
-          d.finish(); prog.hidden = true;
-          if (Img.session.length === before) stSet(status, 'bad', '没有找到 SSTV 图像。如果录音里没有 VIS 码（开头的“嘀嘟”声），请手动选择模式后重试。', true);
+          if (!document.body.contains(box)) { d.kill(); return; }
+          // 后台线程：一次多发几块，积压不超过 20 秒；页面里解码：每块之间让出一下，进度条能动
+          var ahead = d.worker ? 20 * SSTV_RATE : 0;
+          do { var end = Math.min(total, pos + chunk); d.push(a.samples.subarray(pos, end)); pos = end; } while (pos < total && d.lag() * SSTV_RATE < ahead);
+          if (pos < total) { setTimeout(step, d.worker ? 50 : 0); return; }
+          d.finish(function () {
+            prog.hidden = true;
+            if (Img.session.length === before) stSet(status, 'bad', '没有找到 SSTV 图像。如果录音里没有 VIS 码（开头的“嘀嘟”声），请手动选择模式后重试。', true);
+          });
         })();
       }).catch(function (e) { prog.hidden = true; stSet(status, 'bad', e.message, true); });
     });
@@ -4557,14 +4941,19 @@
       if (status.textContent.indexOf('正在收听') === 0) stSet(status, 'idle', '已停止', true);
       Tools.cleanup = null;
     }
-    var startBtn = $('[data-live-start]', box);
-    if (startBtn) startBtn.addEventListener('click', function () {
-      if (live) { stopLive(); return; }
-      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
+    var startBtn = $('[data-live-start]', box), tabBtn = $('[data-live-tab]', box);
+    if (tabBtn) tabBtn.addEventListener('click', function () { if (live) { stopLive(); return; } startLive(true); });
+    if (startBtn) startBtn.addEventListener('click', function () { if (live) { stopLive(); return; } startLive(false); });
+    function startLive(fromTab) {
+      // 隐藏选项（默认关，界面上没有开关）：localStorage 里 qsolog.sstvAgc 设为 true 时，请浏览器做自动增益（只对麦克风；回声消除、降噪仍关）。
+      // 调频信号的图像在频率里，音量被调整不影响解码；有的浏览器 / 系统会因此调低麦克风音量、减少削波，有的只做数字增益、没有效果。
+      // 这只是“理想值”约束：浏览器不支持就忽略，不会报错
+      var agc = store('sstvAgc') === true;
+      (fromTab ? getTabAudio() : navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: agc } })).then(function (stream) {
         var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
         var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1);
-        var rs = new QSODSP.Resampler(actx.sampleRate, SSTV_RATE), d = makeDecoder(false);
-        var wf = $('[data-wf]', box), wctx = wf.getContext('2d'), level = $('[data-level]', box);
+        var rs = new QSODSP.Resampler(actx.sampleRate, SSTV_RATE), d = makeDecoder(false); var clipHist = [], clipWarned = false;
+        var wfall = makeWaterfall($('[data-wf]', box), SSTV_RATE, 1000, 2500, [1200, 1500, 1900, 2300]), level = $('[data-level]', box);
         live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d };
         proc.onaudioprocess = function (ev) {
           var x = ev.inputBuffer.getChannelData(0), y = rs.process(x);
@@ -4573,23 +4962,17 @@
           var pk = 0; for (var i = 0; i < x.length; i += 4) { var a2 = Math.abs(x[i]); if (a2 > pk) pk = a2; }
           level.style.width = Math.min(100, pk * 100).toFixed(0) + '%';
           level.className = pk > 0.95 ? 'clip' : pk < 0.05 ? 'low' : '';
-          // 瀑布图：1000–2500 Hz
-          var img = wctx.getImageData(0, 1, wf.width, wf.height - 1); wctx.putImageData(img, 0, 0);
-          var row = wctx.createImageData(wf.width, 1), N = Math.min(y.length, 1024);
-          for (var c = 0; c < wf.width; c++) {
-            var fr = 1000 + c / wf.width * 1500, w2 = 2 * Math.PI * fr / SSTV_RATE, re = 0, im = 0;
-            for (var k = 0; k < N; k += 2) { re += y[k] * Math.cos(w2 * k); im -= y[k] * Math.sin(w2 * k); }
-            var v = Math.min(255, Math.sqrt(re * re + im * im) / N * 1400), o = c * 4;
-            row.data[o] = v; row.data[o + 1] = v * 0.55; row.data[o + 2] = 40 + v * 0.2; row.data[o + 3] = 255;
-          }
-          wctx.putImageData(row, 0, wf.height - 1);
+          // 持续削波（最近约 3 秒里一半以上的音频块到顶）：提醒一次调小音量。轻度削波解码仍正常，严重时图上会出现细密的斜纹
+          clipHist.push(pk > 0.98 ? 1 : 0); if (clipHist.length > 36) clipHist.shift();
+          if (!clipWarned && clipHist.length >= 36 && clipHist.reduce(function (s2, v) { return s2 + v; }, 0) > 18) { clipWarned = true; toast('输入音量过大（削波），把电台或电脑的音量调小一点，电平条停在中间偏右最好', 'warn'); }
+          wfall.push(y);   // 瀑布图：1000–2500 Hz
         };
         src.connect(proc); proc.connect(actx.destination);
         startBtn.innerHTML = icon('i-x') + '停止收听'; startBtn.classList.add('btn-danger');
         stSet(status, 'wait', '正在收听，等待 VIS 码…', true);
         Tools.cleanup = stopLive;
-      }, function (e) { stSet(status, 'bad', '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), true); });
-    });
+      }, function (e) { stSet(status, 'bad', fromTab ? (e.name === 'NotAllowedError' ? '已取消共享' : '无法取得标签页声音：' + e.message) : '无法使用麦克风：' + (e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message), true); });
+    }
   }
 
   // ---------------------------------------------------------------- SSTV 发图
@@ -4726,7 +5109,7 @@
         '<button type="button" class="btn btn-ghost btn-sm" data-l="center">居中</button><button type="button" class="btn btn-ghost btn-sm" data-l="fill">铺满</button>';
       else bar.innerHTML = '<span class="tx-lname">' + esc(o.id === 't1' ? '第一行' : o.id === 't2' ? '第二行' : '文字') + '</span>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-l="smaller" aria-label="字小一点">A−</button><button type="button" class="btn btn-ghost btn-sm" data-l="bigger" aria-label="字大一点">A+</button>' +
-        COLORS.map(function (c) { return '<button type="button" class="tx-color' + (o.color === c[0] ? ' on' : '') + '" data-l="color" data-c="' + c[0] + '" style="--c:' + c[0] + '" aria-label="' + c[1] + '色" title="' + c[1] + '"></button>'; }).join('') +
+        COLORS.map(function (c) { return '<button type="button" class="tx-color' + (o.color === c[0] ? ' on' : '') + '" data-l="color" data-c="' + c[0] + '" data-style="--c:' + c[0] + '" aria-label="' + c[1] + '色" title="' + c[1] + '"></button>'; }).join('') +
         '<button type="button" class="btn btn-ghost btn-sm' + (o.stroke ? ' on' : '') + '" data-l="stroke" aria-pressed="' + String(!!o.stroke) + '">描边</button>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-l="hcenter">水平居中</button>' +
         (/^x/.test(o.id) ? '<button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-l="del">删除</button>' : '');
@@ -5021,6 +5404,7 @@
       '</dl>' +
       '<p class="tl-note">频率与节目表会调整，收听前请查看各气象机构公布的最新节目表。制式：副载波调频，1500 Hz 黑、2300 Hz 白；开始信号 300 Hz（IOC 576）/ 675 Hz（IOC 288），结束信号 450 Hz。没有收到定相信号时，用上面的“左右平移”滑块手动拉正。</p>';
     var canvas = $('[data-canvas]', box), ctx = canvas.getContext('2d'), status = $('[data-status]', box), adj = $('.fax-adjust', box);
+    canvas.classList.add('zoomable'); canvas.addEventListener('click', function () { openImageViewer({ canvas: canvas, title: '气象传真', live: canvas.classList.contains('active') }); });   // 点图放大查看（接收中也跟着刷新）
     var q = function (n) { return $('[name="' + n + '"]', box); };
     initControls(box);
     function setSrc(v) {
@@ -5121,7 +5505,7 @@
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '0%';
       stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
-      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, FAX_RATE); }).then(function (a) {
+      readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, FAX_RATE); }).then(function (a) {
         stSet(status, 'wait', '正在解码（' + Math.round(a.duration / 60) + ' 分钟录音）…', true);
         var d = makeDecoder(true), pos = 0, chunk = FAX_RATE;
         (function step() {
@@ -5189,6 +5573,7 @@
       '<div data-save></div>' +
       '<p class="tl-note">APT 每秒 2 行、每行 2080 像素，左半为通道 A（通常是可见光或近红外），右半为通道 B（热红外）。程序按同步 A 信号逐行对齐，可自动跟踪多普勒和声卡时钟偏差。</p>';
     var canvas = $('[data-canvas]', box), status = $('[data-status]', box), res = null;
+    canvas.classList.add('zoomable'); canvas.addEventListener('click', function () { if (res) openImageViewer({ canvas: canvas, title: 'NOAA APT 云图' }); });
     var opts = $('.apt-opts', box), flip = $('[name=flip]', box);
     function render() {
       if (!res) return;
@@ -5217,7 +5602,7 @@
       var prog = $('.dec-progress', box), bar = $('[data-prog]', box);
       prog.hidden = false; bar.style.width = '5%';
       stSet(status, 'wait', '正在读取 ' + f.name + ' …', true);
-      f.arrayBuffer().then(function (ab) { return QSODSP.decodeAudioFile(ab, QSODSP.APT_RATE); }).then(function (a) {
+      readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, QSODSP.APT_RATE); }).then(function (a) {
         stSet(status, 'wait', '正在解码 ' + Math.round(a.duration) + ' 秒录音，请稍候…', true);
         bar.style.width = '30%';
         return dspTask('apt', { samples: a.samples }, [a.samples.buffer]);
@@ -5344,6 +5729,8 @@
           extra: '<a class="btn btn-ghost btn-sm" href="' + esc(it.url + (it.url.indexOf('?') < 0 ? '?' : '&') + 'download=1') + '" download>' + icon('i-down') + '下载</a><button type="button" class="btn btn-ghost btn-sm btn-danger-text" data-del>删除</button>' }) + '</div></div>';
       var newBig = $('.gal-big img', detail);
       if (oldBig && oldBig.getAttribute('src') === it.url) newBig.parentNode.replaceChild(oldBig, newBig); else markLoaded(newBig);
+      // 点大图：在页面里放大查看（按住 Ctrl / ⌘ 或中键点仍在新标签页打开原图）
+      $('.gal-big', detail).addEventListener('click', function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); openImageViewer({ src: it.url, title: it.title || it.kind_name, crisp: box.classList.contains('px-crisp') || document.body.classList.contains('px-crisp') }); });
       var form = $('form', detail), kindSel = $('[name=kind_sel]', detail);
       initControls(detail);
       wireSaveForm(form, function (data) {
@@ -5359,7 +5746,7 @@
       // 只有详情不在屏幕上时才滚过去；保存后原地刷新，不滚动
       if (!keepScroll && !sheetOpen()) {
         var r = detail.getBoundingClientRect();
-        if (r.top > innerHeight - 120 || r.bottom < 80) detail.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+        if (r.top > innerHeight - 120 || r.bottom < 80) scrollIntoViewSoft(detail, 'nearest');
       }
     }
     grid.addEventListener('click', function (e) { var c = e.target.closest('[data-id]'); if (c) { lastCard = c; open(+c.getAttribute('data-id')); } });
@@ -5516,7 +5903,7 @@
     if (!Pad.el) return;
     Pad.el.hidden = !on;
     document.body.classList.toggle('pad-open', on);
-    if (on) setTimeout(function () { Pad.input.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); }, 50);
+    if (on) setTimeout(function () { scrollIntoViewSoft(Pad.input, 'center'); }, 50);
   }
 
   // ================================================================== 比赛模式：流水号、比赛内查重、Cabrillo
@@ -5753,7 +6140,7 @@
       if ((t = e.target.closest('[data-net-role]'))) { n.role = t.getAttribute('data-net-role'); saveNet(n); renderNet(); refreshNet(true); return; }
       if (e.target.closest('[data-net-copy]')) {
         var txt = netListText();
-        if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('已复制点名名单'); }, function () { toast('复制失败', 'err'); });
+        copyText(txt).then(function (ok) { toast(ok ? '已复制点名名单' : '复制失败', ok ? 'ok' : 'err'); });
         return;
       }
       if (e.target.closest('[data-net-end]')) {
@@ -5810,7 +6197,7 @@
       return '<button type="button" class="bcn-row' + (cur === b.call ? ' sel' : '') + '" data-bcn-pick="' + b.call + '" data-band="' + x.band.idx + '">' +
         '<span class="bcn-f mono">' + x.band.mhz.toFixed(3) + '</span><span class="bcn-b">' + x.band.band + '</span>' +
         '<b class="bcn-c mono">' + b.call + '</b><span class="bcn-p">' + esc(b.place) + (p ? ' · ' + fmtKm(p.km) + ' · ' + Math.round(p.bearing) + '°' : '') + '</span>' +
-        '<span class="bcn-t"><i style="--w:' + (x.sec * 10) + '%"></i>' + (10 - x.sec) + ' 秒</span></button>';
+        '<span class="bcn-t"><i data-style="--w:' + (x.sec * 10) + '%"></i>' + (10 - x.sec) + ' 秒</span></button>';
     }).join('');
     $$('[data-bcn-cell]').forEach(function (c) { c.classList.remove('now'); });
     list.forEach(function (x) { var c = $('[data-bcn-cell="' + bcnKey(x.beacon.call, x.band.band) + '"]'); if (c) c.classList.add('now'); });
@@ -5881,9 +6268,15 @@
     BPC: { name: '国家授时中心 BPC 低频时码台', province: '河南省', city: '商丘市', district: '', grid: 'OM94', mode: 'AM', freqs: [0.0685], def: 0.0685,
       rig: '低频时码发射机', note: '国家授时中心 BPC 低频时码：68.5 kHz 调幅时间码（电波钟用）' }
   };
+  // 4U1UN 既是联合国总部电台又是 NCDXF 信标：只有在信标频点上才按信标处理
+  function beaconCall(call) {
+    var bc = window.QSOCalc && QSOCalc.beaconByCall(call);
+    if (bc && bc.call === '4U1UN' && !(Log.form && QSOCalc.beaconBand(Log.form.elements.freq.value))) return null;
+    return bc;
+  }
   function swlStation(call) {
     var c = String(call || '').trim().toUpperCase();
-    var bc = window.QSOCalc && QSOCalc.beaconByCall(c);
+    var bc = beaconCall(c);
     if (bc) return { kind: 'beacon', call: bc.call, name: 'NCDXF / IARU 国际信标 · ' + bc.place, landmark: bc.place, grid: bc.grid, mode: 'CW',
       freqs: QSOCalc.BEACON_BANDS.map(function (b) { return b.mhz; }), def: 14.1, rig: 'NCDXF / IARU 信标发射机', antenna: '多波段垂直天线', pwr: '100',
       note: 'NCDXF/IARU 信标', beacon: bc };
@@ -5934,8 +6327,15 @@
   // ================================================================== 特殊呼号：NCDXF/IARU 国际信标、BR 中继台
   function specialCallCard(r) {
     var els = Log.form.elements, call = r.call || '', st = formState(Log.form);
-    var bc = window.QSOCalc && QSOCalc.beaconByCall(call);
-    if (bc) {
+    var bc = beaconCall(call), fame = fameCard(r);
+    if (bc) return beaconCard(bc, st) + fame;
+    var ts = TIME_STATIONS[call];
+    if (ts) return timeCard(ts);
+    if (/^BR\d[A-Z]{1,4}$/.test(call)) return brCard(call, st);
+    return fame;
+  }
+  function beaconCard(bc, st) {
+    {
       var swl = st.type === 'SWL';
       return '<div class="special-card">' + icon('i-wave') + '<div><b>NCDXF / IARU 国际信标</b> · ' + esc(bc.place) + ' · <span class="mono">' + bc.grid + '</span>' +
         '<p>信标只发不收，不能通联。听到了请记为“守听”：14.100 / 18.110 / 21.150 / 24.930 / 28.200 MHz 每 3 分钟轮一遍，每个台 10 秒——呼号后面是 100 W、10 W、1 W、0.1 W 四个长划，' +
@@ -5943,30 +6343,142 @@
         '<p class="special-lock">已自动改为守听并锁定；模式、频率、对方位置和设备已补全（手动改过的不会被覆盖）。</p>' +
         '<button type="button" class="link-btn" data-beacon-open>打开信标模式（看现在谁在发）</button></div></div>';
     }
-    var ts = TIME_STATIONS[call];
-    if (ts) {
+  }
+  function timeCard(ts) {
+    {
       return '<div class="special-card">' + icon('i-clock') + '<div><b>' + esc(ts.name) + '</b> · ' + esc([ts.province, ts.city, ts.district].join(' ').trim()) +
         '<p>授时台只发不收，不能通联，听到了记为“守听”。频率：' + ts.freqs.map(function (f) { return f < 1 ? fixed(f * 1000, f * 1000 % 1 ? 1 : 0) + ' kHz' : fixed(f, f % 1 ? 1 : 0) + ' MHz'; }).join('、') + '。' + esc(ts.note) + '。</p>' +
         '<p class="special-lock">已自动改为守听并锁定，频率、位置已补全。播发时段、功率以国家授时中心公布为准。</p></div></div>';
     }
-    // BR + 区号 + 后缀：国内绝大多数是中继台
-    if (/^BR\d[A-Z]{1,4}$/.test(call)) {
+  }
+  // BR + 区号 + 后缀：国内绝大多数是中继台
+  function brCard(call, st) {
+    {
       return '<div class="special-card">' + icon('i-tower') + '<div><b>' + esc(call) + ' 多半是中继台</b>' +
         '<p>BR 开头的呼号在国内绝大多数分配给中继台。通过中继通联时，呼号栏填<em>对方台</em>的呼号，中继台填在“中继名称”里' +
         (st.via === 'RPT' ? '。' : '，方式选“中继”。') + '如果确实是和这个台本身通联（例如它是普通台），忽略这条提示即可。</p>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-br-move="' + esc(call) + '">' + (st.via === 'RPT' ? '移到中继名称' : '改为通过 ' + esc(call) + ' 中继') + '</button></div></div>';
     }
-    return '';
+  }
+
+  // ================================================================== 著名呼号、稀有实体、卫星（资料在 famous.js）
+  var FAME_TAG = { space: 't-space', dx: 't-dx', hist: 't-hist', org: 't-org', hq: 't-org' };
+  function fameEntry(call) { return window.QSOFamous ? QSOFamous.byCall(call) : null; }
+  function fameRare(dxcc) { return window.QSOFamous && dxcc ? QSOFamous.rare(dxcc) : null; }
+  function formTs() { var e = Log.form.elements; return (e.date.value || '') + ' ' + (e.time.value || ''); }
+  function fameKv(kv) { return kv && kv.length ? '<dl class="fame-kv">' + kv.map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>' : ''; }
+  function fameWarn(msg) { return msg ? '<p class="fame-warn">' + icon('i-alert') + '<span>' + esc(msg) + '</span></p>' : ''; }
+  function fameCard(r) {
+    var f = fameEntry(r.call), rare = fameRare(r.dxcc), html = '';
+    if (!f && !rare) return '';
+    var seen = r.dxcc_count ? '已通联过这个实体 ' + r.dxcc_count + ' 次。' : '你还没有通联过这个实体。';
+    if (f) {
+      var chk = QSOFamous.checkDate(f, formTs()), kv = (f.kv || []).slice();
+      if (f.kind === 'hq') { var nx = QSOFamous.nextIaru(); kv.push([Date.now() >= nx[0] ? '本次' : '下一次', new Date(nx[0]).toISOString().slice(0, 16).replace('T', ' ') + ' UTC 起']); }
+      var m = f.more || {}, more = fameKv(m.kv) +
+        (m.tl ? '<ul class="fame-tl">' + m.tl.map(function (x) { return '<li><time>' + esc(x[0]) + '</time>' + esc(x[1]) + '</li>'; }).join('') + '</ul>' : '') +
+        (m.p || []).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
+        (f.mem ? '<p class="fame-mem">' + icon('i-book') + '部分内容据爱好者回忆，尚无公开档案佐证</p>' : '') +
+        '<p class="fame-src">资料：' + esc(f.src) + '</p>';
+      html = '<div class="fame-h"><b>' + esc(f.title) + '</b>' + f.tags.map(function (t, i) { return '<span class="fame-tag' + (i ? '' : ' ' + FAME_TAG[f.kind]) + '">' + esc(t) + '</span>'; }).join('') + '</div>' +
+        '<p class="fame-one">' + esc(f.one) + (rare ? ' ' + seen : '') + '</p>' + fameKv(kv) + fameWarn(chk && !chk.ok && chk.msg) +
+        (f.sat ? '<button type="button" class="link-btn" data-fame-sat="' + esc(f.sat) + '">按卫星通联填写（' + esc(f.sat) + '）</button>' : '') +
+        '<details class="fame-more"><summary>' + (f.kind === 'space' ? '更多频率与说明' : '历史与资料') + '</summary>' + more + '</details>';
+      return '<div class="special-card fame" data-fame>' + icon(f.icon) + '<div>' + html + '</div></div>';
+    }
+    return '<div class="special-card fame" data-fame>' + icon('i-flag') + '<div><div class="fame-h"><b>稀有 DXCC 实体</b><span class="fame-tag t-dx">稀有</span></div>' +
+      '<p class="fame-one">' + esc(r.country || rare.name) + '长期少有电台活动，通联机会难得。' + seen + '</p></div></div>';
+  }
+  // 改日期、时间后只更新卡片里的核对结果
+  function refreshFameCard() {
+    var el = $('#lookup [data-fame]');
+    if (!el || !Log.lookup) return;
+    var open = !!$('details[open]', el), w = document.createElement('div');
+    w.innerHTML = fameCard(Log.lookup);
+    if (!w.firstElementChild) return;
+    if (w.firstElementChild.innerHTML === el.innerHTML.replace(/ open=""/g, '')) return;   // 内容没变就不换（换了会吃掉正在进行的点击）
+    if (open) { var d = $('details', w); if (d) d.open = true; }
+    el.parentNode.replaceChild(w.firstElementChild, el);
+  }
+  function fameBadge(q) {
+    var f = fameEntry(q.call), out = '';
+    if (f) {
+      out = '<span class="mini-tag fame ' + FAME_TAG[f.kind] + '" title="' + esc(f.title) + '">' + esc(f.badge) + '</span>';
+      var c = QSOFamous.checkDate(f, q.ts);
+      if (c && !c.ok) out += '<span class="mini-tag bad" title="' + esc(c.msg) + '">待核实</span>';
+    } else if (fameRare(q.dxcc)) out = '<span class="mini-tag fame t-dx" title="稀有 DXCC 实体">稀有</span>';
+    return out;
+  }
+
+  // ---- 卫星：选了已知卫星就写卡、补频率，并锁定能用的模式
+  function satCardHtml(sat, F, mode) {
+    var lin = sat.type === 'lin', md = F.satModes(sat);
+    var rng = function (v) { return Array.isArray(v) ? fmtFreq(v[0]) + '–' + fmtFreq(v[1]) : fmtFreq(v); };
+    var up = rng(sat.up) + (lin ? (sat.inv ? ' LSB' : ' USB') : ' FM') + (sat.tone ? ' · 亚音 ' + sat.tone : '');
+    var down = rng(sat.down) + (lin ? ' USB' : ' FM');
+    return '<div class="special-card fame sat-card">' + icon('i-sat') + '<div><div class="fame-h"><b>' + esc(sat.name) + '</b>' +
+      '<span class="fame-tag t-space">' + (lin ? '线性转发' + (sat.inv ? '（反相）' : '') : 'FM 中继') + '</span><span class="fame-tag">' + esc(sat.mode) + '</span>' +
+      '<span class="fame-tag ' + (sat.st === 'ok' ? 't-hist' : 't-dx') + '">' + (sat.st === 'ok' ? '正常' : '不稳定') + '</span></div>' +
+      fameKv([['上行', up], ['下行', down]]) + (sat.note ? '<p class="fame-one">' + esc(sat.note) + '</p>' : '') +
+      (mode && !md.ok(mode) ? '<p class="fame-warn">' + icon('i-alert') + '<span>' + esc(sat.name) + ' 通常用 ' + esc(md.text) + '，' + esc(mode) + ' 不常见，请确认</span></p>' : '') +
+      '<p class="special-lock">已按这颗卫星填好模式和' + (lin ? '通带中点' : '') + '频率，请按多普勒实际收发修改；用其他模式也可以照记。卫星状态变化快，以 AMSAT 状态页为准（' + esc(F.SATS_CHECKED) + ' 核对）。</p></div></div>';
+  }
+  function applySatellite() {
+    var form = Log.form, els = form.elements, F = window.QSOFamous, slot = $('[data-satcard]', form);
+    if (!F || !slot) return;
+    var on = formState(form).via === 'SAT', name = els.sat_name.value.trim().toUpperCase(), sat = on ? F.sat(name) : null, prev = Log.satSt;
+    if (!sat) {
+      Log.satSt = null;
+      if (prev) Object.keys(prev.filled).forEach(function (k) { if (els[k] && els[k].value === prev.filled[k]) els[k].value = ''; });
+      slot.innerHTML = on && name && F.OLD_SATS.indexOf(name) >= 0
+        ? '<div class="special-card fame sat-card">' + icon('i-sat') + '<div><div class="fame-h"><b>' + esc(name) + '</b><span class="fame-tag">已失效</span></div><p class="fame-one">这颗卫星已不在 AMSAT 在用列表上，只用于补记旧通联。</p></div></div>' : '';
+      return;
+    }
+    var md = F.satModes(sat);
+    if (!prev || prev.name !== sat.name) {
+      var st = { name: sat.name, md: md, filled: {} };
+      if (prev) Object.keys(prev.filled).forEach(function (k) { if (els[k] && els[k].value === prev.filled[k]) els[k].value = ''; });
+      var fill = function (k, v) { if (v == null || v === '' || !els[k]) return; if (!els[k].value) { els[k].value = v; st.filled[k] = els[k].value; } };
+      fill('sat_mode', sat.mode); fill('freq', fmtFreq(F.mid(sat.up))); fill('freq_rx', fmtFreq(F.mid(sat.down))); fill('ctcss', sat.tone);
+      if (st.filled.freq) { var b = bandFromFreq(els.freq.value); if (b) els.band.value = b; }
+      Log.satSt = st;
+      // 刚选中这颗卫星时按它的常用模式填一次；之后用户换模式只提醒
+      if (!md.ok(els.mode.value)) { ensureOption(els.mode, md.def); els.mode.value = md.def; els.mode.dispatchEvent(new Event('change')); }
+    }
+    Log.satSt.md = md;
+    slot.innerHTML = satCardHtml(sat, F, els.mode.value);
   }
   function initSpecialCalls() {
-    var form = Log.form;
-    form.elements.call.addEventListener('input', debounce(applySwlStation, 200));
+    var form = Log.form, E = form.elements;
+    E.call.addEventListener('input', debounce(applySwlStation, 200));
+    // 4U1UN：调到信标频点才按信标处理
+    E.freq.addEventListener('input', debounce(function () {
+      if (/^4U1UN$/.test(E.call.value.trim().toUpperCase())) { applySwlStation(); if (Log.lookup) renderLookup(Log.lookup); }
+    }, 250));
+    var sat = debounce(applySatellite, 150);
+    E.sat_name.addEventListener('input', sat); E.sat_name.addEventListener('change', sat); E.sat_name.addEventListener('combopick', sat);
+    form.addEventListener('statechange', applySatellite);
+    // 卫星：换成不常见的模式时提醒一句（不拦），卡片上也标出来
+    E.mode.addEventListener('change', function () {
+      var st = Log.satSt;
+      if (!st) return;
+      applySatellite();
+      if (!st.md.ok(E.mode.value)) toast(st.name + ' 通常用 ' + st.md.text + '，' + E.mode.value + ' 不常见，请确认', 'warn');
+    });
+    ['date', 'time'].forEach(function (k) { E[k].addEventListener('change', refreshFameCard); E[k].addEventListener('input', debounce(refreshFameCard, 300)); });
     form.addEventListener('click', function (e) {
       if (Log.swlSt && e.target.closest('[data-seg="qso_type"] [data-v=""]')) { e.preventDefault(); e.stopPropagation(); toast('这个台只发不收，只能记为守听', 'warn'); }
     }, true);
     $('#lookup').addEventListener('click', function (e) {
       var t;
       if (e.target.closest('[data-beacon-open]')) { if (!beaconState().on) { var tg = $('[data-beacon-toggle]', form); if (tg) tg.click(); } return; }
+      if ((t = e.target.closest('[data-fame-sat]'))) {
+        if (formState(form).via !== 'SAT') { var sb = $('[data-seg="via"] [data-v="SAT"]', form); if (sb) sb.click(); }
+        form.elements.sat_name.value = t.getAttribute('data-fame-sat');
+        applySatellite();
+        toast('已改为卫星通联：' + t.getAttribute('data-fame-sat'));
+        return;
+      }
       if (e.target.closest('[data-beacon-swl]')) {
         var els = form.elements, bc = QSOCalc.beaconByCall(els.call.value.trim());
         if (!bc) return;
@@ -6787,7 +7299,7 @@
           var v = ver[it[1]] !== undefined ? ver[it[1]] : it[1];
           var inner = '<span class="lic-main"><span class="lic-name">' + esc(it[0]) + (v ? '<small>' + esc(v) + '</small>' : '') + '</span>' +
             '<span class="lic-desc">' + esc(it[2]) + '</span></span><span class="lic-badge">' + esc(it[3]) + '</span>' +
-            (it[4] ? '<svg class="lic-ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext"/></svg>' : '<span class="lic-ext"></span>');
+            (it[4] ? '<svg class="lic-ext" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ext" xlink:href="#i-ext"/></svg>' : '<span class="lic-ext"></span>');
           return '<li>' + (it[4] ? '<a class="lic-item" href="' + esc(it[4]) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(it[0] + '，' + it[3] + '，在新窗口打开') + '">' + inner + '</a>' : '<div class="lic-item">' + inner + '</div>') + '</li>';
         }).join('') + '</ul>';
       }).join('');
@@ -6972,7 +7484,7 @@
     var keep = {}; [idx[0], idx[1], idx[idx.length - 2], idx[idx.length - 1]].forEach(function (k) { keep[k] = 1; });
     return s.split('').map(function (ch, i) { return /[A-Za-z0-9]/.test(ch) && !keep[i] ? '*' : ch; }).join('');
   }
-  function closePrint() { $('#print-view').hidden = true; document.body.classList.remove('printing-view'); }
+  function closePrint() { $('#print-view').hidden = true; document.body.classList.remove('printing-view'); var ol = document.getElementById('pv-orient-css'); if (ol) ol.parentNode.removeChild(ol); }
 
   function certText(c, hide) {
     if (!c || !c['class']) return '';
@@ -6999,6 +7511,10 @@
     if (!d) return;
     var land = o.orient !== 'portrait', S = d.station;
     pv.setAttribute('data-orient', land ? 'landscape' : 'portrait');
+    // 纸张方向：纵向时加载一个只写 @page { size: A4 portrait } 的样式表（Safari 不认按页面命名的纸张方向，整页规则各浏览器都认）
+    var ol = document.getElementById('pv-orient-css');
+    if (!land && !ol) { ol = document.createElement('link'); ol.id = 'pv-orient-css'; ol.rel = 'stylesheet'; ol.href = '/static/print-portrait.css'; document.head.appendChild(ol); }
+    else if (land && ol) ol.parentNode.removeChild(ol);
     // 有他人操作或用了其他呼号时，才显示“使用呼号 / 操作员”列
     var multi = d.items.some(function (q) { return (q.operator || q.operator_name) || (q.station_call && q.station_call !== S.call); });
     var ncol = multi ? 12 : 11;
@@ -7116,9 +7632,10 @@
       if (last) over = Math.max(over, last.offsetTop + last.offsetHeight - ft.offsetTop);
     });
     if (over > 0 && tries < 3) return renderPrint(o, extra + over + 4, tries + 1);
-    // 空白太小（不到约 12 mm）时不标注
+    // 空白太小（不到约 12 mm）时不标注；其余把高度固定下来：打印时页面高度由内容决定，不能靠“撑满整页”
     $$('.pg-void', box).forEach(function (v) {
       if (v.offsetHeight < 45) { v.remove(); return; }
+      v.style.flex = 'none'; v.style.height = v.offsetHeight + 'px';
       if (v.getAttribute('data-s') !== 'diag') return;
       // 斜线用 SVG 矢量绘制（打印和 PDF 里都是笔直、粗细均匀的实线）。
       // 线旁平行一行微缩文字：呼号、数据摘要前 16 位、页码，肉眼看是一条细线，放大可核对。
@@ -7445,7 +7962,7 @@
       if (!b) return;
       store('placeOpen', !placeOpen());
       applyState(form);
-      if (placeOpen()) { var c = form.elements.country; setTimeout(function () { c.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }); }, 30); }
+      if (placeOpen()) { var c = form.elements.country; setTimeout(function () { scrollIntoViewSoft(c, 'nearest'); }, 30); }
     });
     form.addEventListener('submit', function (e) { e.preventDefault(); saveLog(); });
     form.addEventListener('keydown', function (e) {
@@ -7485,6 +8002,7 @@
   PROFILE_KEYS.forEach(function (k) { KEEP_AFTER_SAVE[k] = 1; });
 
   function resetLog(first) {
+    setTimeout(applySatellite, 0);
     if (Log.swlSt) { Log.swlSt = null; var qb = $('[data-seg="qso_type"] [data-v=""]', Log.form); if (qb) { qb.disabled = false; qb.title = ''; } }   // 只能守听的台：保存后解锁
     var form = Log.form, els = form.elements;
     Log.linkImage = null;   // 清空表单时不再把图片关联到下一条记录
@@ -7620,7 +8138,8 @@
     var mini = r.count === 0 ? '<span class="badge badge-new">' + (swl ? '首次守听' : '首次') + '</span>'
       : dupe ? '<span class="badge badge-dupe">' + icon('i-alert') + '重复</span>'
         : '<span class="badge badge-worked">联过 ' + r.count + ' 次</span>';
-    var special = window.QSOCalc && QSOCalc.beaconByCall(r.call) ? '<span class="badge badge-special">信标</span>' : TIME_STATIONS[r.call] ? '<span class="badge badge-special">授时台</span>' : /^BR\d[A-Z]{1,4}$/.test(r.call) ? '<span class="badge badge-special">中继台？</span>' : '';
+    var fe = fameEntry(r.call);
+    var special = beaconCall(r.call) ? '<span class="badge badge-special">信标</span>' : fe ? '<span class="badge badge-special">' + esc(fe.badge) + '</span>' : fameRare(r.dxcc) ? '<span class="badge badge-special">稀有实体</span>' : TIME_STATIONS[r.call] ? '<span class="badge badge-special">授时台</span>' : /^BR\d[A-Z]{1,4}$/.test(r.call) ? '<span class="badge badge-special">中继台？</span>' : '';
     meta.innerHTML = '<div class="meta-line">' + (region ? '<span class="country">' + esc(region) + '</span>' : '') + special + mini + '</div>' +
       (region && !r.mobile ? '<div class="country-sub">' + (r.zone_hint ? '在 ' + r.zone_hint.area + ' 区操作：' + r.zone_hint.provinces.join(' / ') + ' · ' : '') +
         (r.cty_source === 'builtin' ? '前缀估算' : 'DXCC ' + (r.dxcc || '—') + ' · CQ ' + (r.cqz || '—') + ' · ITU ' + (r.ituz || '—')) +
@@ -7724,6 +8243,16 @@
     return JSON.stringify(prune(obj), null, 2);
   }
   // http 局域网访问时浏览器不提供 clipboard API，退回 execCommand；仍失败则弹出文本框手动复制
+  // 读取用户选中的本地文件为 ArrayBuffer：新浏览器用 file.arrayBuffer()，旧版 Edge 没有它，退回 FileReader
+  function readFileBuffer(f) {
+    if (f.arrayBuffer) return f.arrayBuffer();
+    return new Promise(function (ok, no) {
+      var r = new FileReader();
+      r.onload = function () { ok(r.result); };
+      r.onerror = function () { no(r.error || new Error('读取文件失败')); };
+      r.readAsArrayBuffer(f);
+    });
+  }
   function copyText(text) {
     function fallback() {
       var ta = document.createElement('textarea');
@@ -7853,6 +8382,7 @@
     if (swl) tags += '<span class="mini-tag swl">守听</span>';
     if (q.via) tags += '<span class="mini-tag">' + VIA_NAME[q.via] + '</span>';
     if (q.power_issue) tags += '<span class="mini-tag bad" title="' + esc(q.power_issue) + '">功率</span>';
+    tags += fameBadge(q);
     var freqHtml = q.freq ? esc(fmtFreq(q.freq)) : '<span class="dim">—</span>';
     if ((q.via === 'RPT' || q.via === 'SAT') && q.freq_rx) {
       freqHtml = '<span class="fx" title="接收（下行）">' + esc(fmtFreq(q.freq_rx)) + '</span>' +
@@ -8154,7 +8684,7 @@
     box.innerHTML = '<svg viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="通联地图">' +
       '<rect x="-180" y="-90" width="360" height="180" class="sea"/><path class="grat" d="' + grat + '" stroke-width="' + (0.15 * k) + '"/>' +
       '<path class="land" id="land" d="' + w.land + '" stroke-width="' + (0.25 * k) + '"/>' +
-      '<use href="#land" class="land" x="-360"/><use href="#land" class="land" x="360"/>' +
+      '<use href="#land" xlink:href="#land" class="land" x="-360"/><use href="#land" xlink:href="#land" class="land" x="360"/>' +
       '<g class="arcs" stroke-width="' + (0.18 * k) + '">' + lines + '</g><g class="dots">' + dots + '</g>' + home + '</svg>';
     $('#map-info').textContent = m.points.length
       ? '共 ' + m.points.length + ' 个位置。点按圆点查看详情' + (m.unplaced ? '；另有 ' + m.unplaced + ' 条无法定位' : '') + '。示意图，只画陆地轮廓，不含国界。'
@@ -8394,7 +8924,7 @@
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'to-top'; b.id = 'to-top'; b.hidden = true;
     b.setAttribute('aria-label', '回到顶部'); b.title = '回到顶部（可拖动）';
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-top"/></svg>';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-top" xlink:href="#i-top"/></svg>';
     document.body.appendChild(b);
     var pos = Object.assign({ side: 'r', y: 1 }, store('toTop') || {}), S = 44, M = 14, drag = null;
     // 能放的范围：避开顶栏、手机底部标签栏、记录页吸底的保存栏、侧栏
@@ -8447,7 +8977,7 @@
     b.addEventListener('click', function () {
       if (b._noClick) return;
       var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      if (SMOOTH_OK) window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); else window.scrollTo(0, 0);   // 旧版 Edge 不认参数对象
       var h = $('.view:not([hidden]) h1, .view:not([hidden]) .view-title'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
     });
     var raf = 0, kick = function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; update(); }); };
@@ -8518,6 +9048,16 @@
     var pb = $('#print-open');
     if (pb) pb.addEventListener('click', openPrint);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#print-view').hidden) closePrint(); });
+    // 内容安全策略（style-src 'self'）不允许 HTML 里写 style="…"：需要按数值定位、着色的元素写成 data-style="…"，
+    // 页面上出现时由脚本设置（CSSOM 不受限制），刻度位置、颜色块、进度条等才能正确显示
+    var applyStyles = function (root) {
+      if (root.nodeType !== 1) return;
+      var list = root.hasAttribute('data-style') ? [root] : [];
+      list.push.apply(list, root.querySelectorAll('[data-style]'));
+      list.forEach(function (el) { el.style.cssText += ';' + el.getAttribute('data-style'); el.removeAttribute('data-style'); });
+    };
+    new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(applyStyles); }); }).observe(document.body, { childList: true, subtree: true });
+    applyStyles(document.body);
     initStatsExtras();
     initTools();
     initKeys();
@@ -8532,7 +9072,7 @@
       if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
     }
     api('GET', '/api/state').then(function (s) {
-      App.serverTime = s.server_time;
+      App.serverTime = s.server_time; App.setupCode = !!s.setup_code;
       if (s.setup_needed) showAuth(true);
       else if (!s.authenticated) showAuth(false);
       else enterApp();

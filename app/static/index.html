@@ -15,16 +15,44 @@
   <link rel="apple-touch-icon" href="/static/icon-180.png">
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/oldbrowser.js" defer></script>
   <script src="/static/calc.js" defer></script>
+  <script src="/static/famous.js" defer></script>
   <script src="/static/dsp.js" defer></script>
   <script src="/static/cwfix.js" defer></script>
+  <script src="/static/cwview.js" defer></script>
   <script src="/static/cwkey.js" defer></script>
   <script src="/static/aprs.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
-  <noscript><p class="noscript">QSO Log 需要启用 JavaScript。</p></noscript>
+  <!-- 换浏览器提示：直接写在页面里，脚本跑不起来、甚至不认识 CSS 的远古浏览器也能看到。
+       能运行本应用的浏览器里由 app.css 隐藏；IE、旧版 Edge 等由 oldbrowser.js 补充。只用最老的 HTML 标签。 -->
+  <div id="obw-legacy" class="obw-page">
+    <div class="obw-card" role="main">
+      <div class="obw-brand"><img class="obw-logo-img" src="/static/icon-180.png" width="40" height="40" alt=""><span class="obw-brand-t"><b class="obw-name">QSO Log</b><br><small class="obw-sub">业余无线电通联日志</small></span></div>
+      <div class="obw-hero"><span class="obw-hero-i"><span class="obw-badge" aria-hidden="true">!</span></span><div class="obw-hero-t"><h1 class="obw-title">请换一个浏览器打开</h1><p class="obw-lead" id="obw-lead">这个浏览器太旧，打不开 QSO Log</p></div></div>
+      <p class="obw-text" id="obw-text">旧浏览器大多已经停止安全更新，在里面登录、输入密码，可能泄露你的密码和日志数据；本应用用到的录音解码、深色主题等功能，它也做不到。</p>
+      <h2 class="obw-h2">三步换浏览器</h2>
+      <ol class="obw-steps">
+        <li class="obw-step"><div class="obw-step-body"><b class="obw-step-t" id="obw-s1-t">打开一个新浏览器</b><br><span class="obw-step-d" id="obw-s1-d">电脑上用新版 Edge、Chrome 或 Firefox；手机上用系统自带的浏览器。老式按键手机（功能机）打不开本应用，请换用电脑或智能手机。</span></div></li>
+        <li class="obw-step"><div class="obw-step-body"><b class="obw-step-t">记下本页地址</b><br><span class="obw-step-d" id="obw-s2-d">把地址栏里的网址抄下来。</span></div></li>
+        <li class="obw-step"><div class="obw-step-body"><b class="obw-step-t">在新浏览器里打开，照常登录</b><br><span class="obw-step-d">登录信息和日志都保存在服务器上，换浏览器不会丢。</span></div></li>
+      </ol>
+      <div id="obw-url-slot"></div>
+      <p class="obw-alt">下载新浏览器：<a class="obw-link" href="https://www.microsoft.com/edge">Edge</a> · <a class="obw-link" href="https://www.google.com/chrome/">Chrome</a> · <a class="obw-link" href="https://www.mozilla.org/firefox/">Firefox</a></p>
+    </div>
+  </div>
+  <noscript>
+    <div class="obw-page obw-ns">
+      <div class="obw-card" role="main">
+        <div class="obw-brand"><img class="obw-logo-img" src="/static/icon-180.png" width="40" height="40" alt=""><span class="obw-brand-t"><b class="obw-name">QSO Log</b><br><small class="obw-sub">业余无线电通联日志</small></span></div>
+        <div class="obw-hero"><span class="obw-hero-i"><span class="obw-badge" aria-hidden="true">!</span></span><div class="obw-hero-t"><h1 class="obw-title">请开启 JavaScript</h1><p class="obw-lead">QSO Log 需要 JavaScript 才能运行</p></div></div>
+        <p class="obw-text">这个浏览器关掉了 JavaScript（脚本）。请在浏览器设置里开启，或者把本站加入允许运行脚本的名单，然后刷新本页。用了屏蔽脚本的插件的话，也请对本站放行。</p>
+      </div>
+    </div>
+  </noscript>
 
   <div id="boot" class="boot" aria-hidden="true"><span class="boot-mark"></span></div>
 
@@ -32,7 +60,7 @@
   <main id="auth" class="auth" hidden>
     <div class="auth-card">
       <div class="brand brand-lg">
-        <svg class="brand-glyph" viewBox="0 0 32 32" aria-hidden="true"><use href="#glyph"/></svg>
+        <svg class="brand-glyph" viewBox="0 0 32 32" aria-hidden="true"><use href="#glyph" xlink:href="#glyph"/></svg>
         <div>
           <div class="brand-name">QSO Log</div>
           <div class="brand-sub">通联日志</div>
@@ -55,9 +83,14 @@
           <span class="field-label">确认密码</span>
           <input id="auth-confirm" class="input" type="password" autocomplete="new-password">
         </label>
+        <label class="field" id="auth-code-wrap" hidden>
+          <span class="field-label">首次设置码</span>
+          <input id="auth-code" class="input mono upper" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX">
+          <span class="hint">经反向代理、用域名或从外网初始化时需要。在服务器日志里（docker compose logs），也保存在数据目录的 setup-code.txt。</span>
+        </label>
         <p id="auth-error" class="form-error" role="alert"></p>
         <button class="btn btn-primary btn-block" type="submit" id="auth-submit">登录</button>
-        <button class="btn btn-ghost btn-block" type="button" id="auth-passkey" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-finger"/></svg>用通行密钥登录</button>
+        <button class="btn btn-ghost btn-block" type="button" id="auth-passkey" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-finger" xlink:href="#i-finger"/></svg>用通行密钥登录</button>
       </form>
       <p class="auth-foot">自行部署的业余无线电通联日志</p>
     </div>
@@ -67,18 +100,18 @@
   <div id="shell" class="shell" hidden>
     <aside class="sidebar">
       <div class="brand">
-        <svg class="brand-glyph" viewBox="0 0 32 32" aria-hidden="true"><use href="#glyph"/></svg>
+        <svg class="brand-glyph" viewBox="0 0 32 32" aria-hidden="true"><use href="#glyph" xlink:href="#glyph"/></svg>
         <div>
           <div class="brand-name">QSO Log</div>
           <div class="brand-sub" data-bind="station_call">通联日志</div>
         </div>
       </div>
       <nav class="nav" aria-label="主导航">
-        <button class="nav-item" data-view="log" aria-label="记录" title="记录"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg><span>记录</span><kbd>N</kbd></button>
-        <button class="nav-item" data-view="book" aria-label="日志" title="日志"><svg viewBox="0 0 24 24"><use href="#i-list"/></svg><span>日志</span><kbd>L</kbd></button>
-        <button class="nav-item" data-view="stats" aria-label="统计" title="统计"><svg viewBox="0 0 24 24"><use href="#i-chart"/></svg><span>统计</span><kbd>S</kbd></button>
-        <button class="nav-item" data-view="tools" aria-label="工具" title="工具"><svg viewBox="0 0 24 24"><use href="#i-tools"/></svg><span>工具</span><kbd>T</kbd></button>
-        <button class="nav-item" data-view="settings" aria-label="设置" title="设置"><svg viewBox="0 0 24 24"><use href="#i-gear"/></svg><span>设置</span></button>
+        <button class="nav-item" data-view="log" aria-label="记录" title="记录"><svg viewBox="0 0 24 24"><use href="#i-plus" xlink:href="#i-plus"/></svg><span>记录</span><kbd>N</kbd></button>
+        <button class="nav-item" data-view="book" aria-label="日志" title="日志"><svg viewBox="0 0 24 24"><use href="#i-list" xlink:href="#i-list"/></svg><span>日志</span><kbd>L</kbd></button>
+        <button class="nav-item" data-view="stats" aria-label="统计" title="统计"><svg viewBox="0 0 24 24"><use href="#i-chart" xlink:href="#i-chart"/></svg><span>统计</span><kbd>S</kbd></button>
+        <button class="nav-item" data-view="tools" aria-label="工具" title="工具"><svg viewBox="0 0 24 24"><use href="#i-tools" xlink:href="#i-tools"/></svg><span>工具</span><kbd>T</kbd></button>
+        <button class="nav-item" data-view="settings" aria-label="设置" title="设置"><svg viewBox="0 0 24 24"><use href="#i-gear" xlink:href="#i-gear"/></svg><span>设置</span></button>
       </nav>
       <div class="sidebar-foot">
         <div class="clock">
@@ -95,7 +128,7 @@
 
     <header class="topbar">
       <div class="brand">
-        <svg class="brand-glyph" viewBox="0 0 32 32" aria-hidden="true"><use href="#glyph"/></svg>
+        <svg class="brand-glyph" viewBox="0 0 32 32" aria-hidden="true"><use href="#glyph" xlink:href="#glyph"/></svg>
         <div class="brand-name" id="topbar-title">记录</div>
       </div>
       <div class="topbar-clock"><span class="clock-label">UTC</span> <span class="mono" data-clock="utc">--:--:--</span></div>
@@ -137,7 +170,7 @@
               <div class="summary no-call" id="log-summary" aria-live="polite"></div>
               <button type="button" class="btn btn-ghost" id="log-reset">清空</button>
               <button type="submit" class="btn btn-primary" id="log-save">
-                <svg viewBox="0 0 24 24"><use href="#i-check"/></svg>保存通联
+                <svg viewBox="0 0 24 24"><use href="#i-check" xlink:href="#i-check"/></svg>保存通联
               </button>
             </div>
           </form>
@@ -145,7 +178,7 @@
           <section class="log-side" aria-label="呼号信息与最近通联">
             <div class="card lookup" id="lookup">
               <div class="lookup-empty">
-                <svg viewBox="0 0 24 24"><use href="#i-search"/></svg>
+                <svg viewBox="0 0 24 24"><use href="#i-search" xlink:href="#i-search"/></svg>
                 <p>输入呼号后，这里会显示该电台的历史通联。</p>
               </div>
             </div>
@@ -169,21 +202,21 @@
             <h1 class="view-title">日志 <span class="count" id="book-count"></span></h1>
           </div>
           <div class="head-actions">
-            <button class="btn btn-ghost btn-sm" id="book-select" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg>多选</button>
-            <button class="btn btn-ghost btn-sm" id="print-open"><svg viewBox="0 0 24 24"><use href="#i-print"/></svg>打印</button>
-            <button class="btn btn-ghost btn-sm" data-export="adi"><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>ADIF</button>
-            <button class="btn btn-ghost btn-sm" data-export="csv"><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>CSV</button>
+            <button class="btn btn-ghost btn-sm" id="book-select" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#i-check" xlink:href="#i-check"/></svg>多选</button>
+            <button class="btn btn-ghost btn-sm" id="print-open"><svg viewBox="0 0 24 24"><use href="#i-print" xlink:href="#i-print"/></svg>打印</button>
+            <button class="btn btn-ghost btn-sm" data-export="adi"><svg viewBox="0 0 24 24"><use href="#i-down" xlink:href="#i-down"/></svg>ADIF</button>
+            <button class="btn btn-ghost btn-sm" data-export="csv"><svg viewBox="0 0 24 24"><use href="#i-down" xlink:href="#i-down"/></svg>CSV</button>
           </div>
         </header>
 
         <div class="filters card">
           <div class="search-row">
             <label class="search">
-              <svg viewBox="0 0 24 24"><use href="#i-search"/></svg>
+              <svg viewBox="0 0 24 24"><use href="#i-search" xlink:href="#i-search"/></svg>
               <input id="flt-q" class="input" type="search" placeholder="搜索呼号、姓名、位置、中继、备注…" autocomplete="off" spellcheck="false" aria-label="搜索">
             </label>
             <button type="button" class="btn btn-ghost flt-toggle" id="flt-toggle" aria-expanded="false" aria-controls="flt-row">
-              <svg viewBox="0 0 24 24"><use href="#i-filter"/></svg>筛选<span class="flt-badge" id="flt-badge"></span>
+              <svg viewBox="0 0 24 24"><use href="#i-filter" xlink:href="#i-filter"/></svg>筛选<span class="flt-badge" id="flt-badge"></span>
             </button>
             <button type="button" class="btn btn-ghost" id="flt-clear">重置</button>
           </div>
@@ -213,7 +246,7 @@
               <option value="power">超出功率上限</option>
             </select>
             <div class="daterange input" role="group" aria-label="日期范围">
-              <svg class="daterange-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cal"/></svg>
+              <svg class="daterange-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cal" xlink:href="#i-cal"/></svg>
               <input id="flt-from" class="mono" type="date" aria-label="起始日期" placeholder="开始日期">
               <span class="daterange-sep" aria-hidden="true">至</span>
               <input id="flt-to" class="mono" type="date" aria-label="结束日期" placeholder="结束日期">
@@ -241,7 +274,7 @@
               <button type="button" class="btn btn-primary btn-sm" id="batch-apply" disabled>应用</button>
             </div>
             <div class="batch-more">
-              <button type="button" class="btn btn-ghost btn-sm" id="batch-export" disabled><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>导出所选 ADIF</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="batch-export" disabled><svg viewBox="0 0 24 24"><use href="#i-down" xlink:href="#i-down"/></svg>导出所选 ADIF</button>
               <button type="button" class="btn btn-ghost btn-sm" id="batch-fillmy" disabled>补我方网格</button>
               <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="batch-delete" disabled>删除</button>
             </div>
@@ -259,7 +292,7 @@
             <tbody id="book-body"></tbody>
           </table>
           <div class="empty" id="book-empty" hidden>
-            <svg viewBox="0 0 24 24"><use href="#i-list"/></svg>
+            <svg viewBox="0 0 24 24"><use href="#i-list" xlink:href="#i-list"/></svg>
             <p class="empty-title">暂无通联记录</p>
             <p class="empty-desc">去“记录”页添加第一条，或在“设置”中导入 ADIF。</p>
           </div>
@@ -351,7 +384,7 @@
         <div class="tools">
           <div class="tool-side">
             <label class="search tool-search">
-              <svg viewBox="0 0 24 24"><use href="#i-search"/></svg>
+              <svg viewBox="0 0 24 24"><use href="#i-search" xlink:href="#i-search"/></svg>
               <input id="tool-search" class="input" type="search" placeholder="搜索工具：驻波、亚音…" autocomplete="off" spellcheck="false" aria-label="搜索工具" aria-controls="tool-nav">
             </label>
             <nav class="tool-nav" id="tool-nav" aria-label="工具列表"></nav>
@@ -395,31 +428,31 @@
           <div class="card setting-card">
             <div class="card-head"><h2 class="card-title">台站配置</h2><span class="card-note">固定台 / 车载 / 便携（手台）/ 野外，记录时一键切换</span></div>
             <ul class="item-list" id="profile-list"></ul>
-            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="profiles"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg>新增台站配置</button></div>
+            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="profiles"><svg viewBox="0 0 24 24"><use href="#i-plus" xlink:href="#i-plus"/></svg>新增台站配置</button></div>
           </div>
 
           <div class="card setting-card">
             <div class="card-head"><h2 class="card-title">设备</h2><span class="card-note">SN、型号核准码与各模式发射功率</span></div>
             <ul class="item-list" id="rig-list"></ul>
-            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="rigs"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg>新增设备</button></div>
+            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="rigs"><svg viewBox="0 0 24 24"><use href="#i-plus" xlink:href="#i-plus"/></svg>新增设备</button></div>
           </div>
 
           <div class="card setting-card">
             <div class="card-head"><h2 class="card-title">天线</h2></div>
             <ul class="item-list" id="antenna-list"></ul>
-            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="antennas"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg>新增天线</button></div>
+            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="antennas"><svg viewBox="0 0 24 24"><use href="#i-plus" xlink:href="#i-plus"/></svg>新增天线</button></div>
           </div>
 
           <div class="card setting-card">
             <div class="card-head"><h2 class="card-title">常用地址</h2><span class="card-note">固定台地址自动填入，其他可在记录时选择</span></div>
             <ul class="item-list" id="address-list"></ul>
-            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="addresses"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg>新增地址</button></div>
+            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="addresses"><svg viewBox="0 0 24 24"><use href="#i-plus" xlink:href="#i-plus"/></svg>新增地址</button></div>
           </div>
 
           <div class="card setting-card">
             <div class="card-head"><h2 class="card-title">操作员</h2><span class="card-note">家人、俱乐部成员或实习操作员</span></div>
             <ul class="item-list" id="operator-list"></ul>
-            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="operators"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg>新增操作员</button></div>
+            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="operators"><svg viewBox="0 0 24 24"><use href="#i-plus" xlink:href="#i-plus"/></svg>新增操作员</button></div>
           </div>
         </div>
 
@@ -427,7 +460,7 @@
           <div class="card setting-card">
             <div class="card-head"><h2 class="card-title">电台执照</h2><span class="card-note">执照编号、台址、核定功率与有效期</span></div>
             <ul class="item-list" id="license-list"></ul>
-            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="licenses"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg>新增电台执照</button></div>
+            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="licenses"><svg viewBox="0 0 24 24"><use href="#i-plus" xlink:href="#i-plus"/></svg>新增电台执照</button></div>
           </div>
 
 
@@ -435,7 +468,7 @@
           <div class="card setting-card">
             <div class="card-head"><h2 class="card-title">常用中继</h2><span class="card-note">记录中继通联时一键填入频率与亚音</span></div>
             <ul class="item-list" id="repeater-list"></ul>
-            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="repeaters"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg>新增中继</button></div>
+            <div class="btn-row"><button type="button" class="btn btn-ghost" data-add="repeaters"><svg viewBox="0 0 24 24"><use href="#i-plus" xlink:href="#i-plus"/></svg>新增中继</button></div>
           </div>
           <div class="card setting-card">
             <div class="card-head"><h2 class="card-title">中继目录</h2><span class="card-note">输入中继呼号时自动匹配频率与亚音</span></div>
@@ -506,7 +539,7 @@
           <div class="card setting-card">
             <div class="card-head"><h2 class="card-title">导入 / 导出</h2><span class="card-note">ADIF 可与 LoTW、QRZ、ClubLog 等互通</span></div>
             <div class="drop" id="import-drop" tabindex="0" role="button">
-              <svg viewBox="0 0 24 24"><use href="#i-up"/></svg>
+              <svg viewBox="0 0 24 24"><use href="#i-up" xlink:href="#i-up"/></svg>
               <p class="drop-title" id="import-drop-title">导入 ADIF 文件</p>
               <p class="drop-desc" id="import-drop-desc">点击选择或拖放 .adi / .adif 文件</p>
               <input type="file" id="import-file" accept=".adi,.adif,.ADI,.ADIF,text/plain" hidden>
@@ -515,8 +548,8 @@
             <label class="check"><input type="checkbox" id="import-fillmy" checked><span>记录里没有我方网格时，用本台常用地址的网格补上（用于计算距离）</span></label>
             <div class="import-result" id="import-result" hidden></div>
             <div class="btn-row">
-              <button class="btn btn-ghost" data-export="adi"><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>导出全部 ADIF</button>
-              <button class="btn btn-ghost" data-export="csv"><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>导出 CSV</button>
+              <button class="btn btn-ghost" data-export="adi"><svg viewBox="0 0 24 24"><use href="#i-down" xlink:href="#i-down"/></svg>导出全部 ADIF</button>
+              <button class="btn btn-ghost" data-export="csv"><svg viewBox="0 0 24 24"><use href="#i-down" xlink:href="#i-down"/></svg>导出 CSV</button>
             </div>
           </div>
 
@@ -524,7 +557,7 @@
             <div class="card-head"><h2 class="card-title">国家 / 地区数据</h2><span class="card-note" id="cty-note"></span></div>
             <p class="muted" id="cty-desc"></p>
             <div class="btn-row">
-              <button type="button" class="btn btn-ghost" id="cty-upload"><svg viewBox="0 0 24 24"><use href="#i-up"/></svg>上传 cty.dat / cty.csv</button>
+              <button type="button" class="btn btn-ghost" id="cty-upload"><svg viewBox="0 0 24 24"><use href="#i-up" xlink:href="#i-up"/></svg>上传 cty.dat / cty.csv</button>
               <button type="button" class="btn btn-ghost" id="cty-reset" hidden>恢复内置数据</button>
               <button type="button" class="btn btn-ghost" id="cty-recompute">重新识别已有记录</button>
               <input type="file" id="cty-file" accept=".dat,.csv,.txt" hidden>
@@ -536,9 +569,9 @@
             <p class="muted">服务器每天自动备份一次数据库。你也可以随时下载一份完整备份。</p>
             <ul class="backup-list" id="backup-list"></ul>
             <div class="btn-row">
-              <a class="btn btn-ghost" href="/api/backup?full=1" download><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>下载完整备份（含图片）</a>
-              <a class="btn btn-ghost" href="/api/backup" download><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>只下载数据库</a>
-              <button type="button" class="btn btn-ghost" id="restore-pick"><svg viewBox="0 0 24 24"><use href="#i-up"/></svg>从备份恢复</button>
+              <a class="btn btn-ghost" href="/api/backup?full=1" download><svg viewBox="0 0 24 24"><use href="#i-down" xlink:href="#i-down"/></svg>下载完整备份（含图片）</a>
+              <a class="btn btn-ghost" href="/api/backup" download><svg viewBox="0 0 24 24"><use href="#i-down" xlink:href="#i-down"/></svg>只下载数据库</a>
+              <button type="button" class="btn btn-ghost" id="restore-pick"><svg viewBox="0 0 24 24"><use href="#i-up" xlink:href="#i-up"/></svg>从备份恢复</button>
               <input type="file" id="restore-file" accept=".zip,.db,application/zip" hidden>
             </div>
             <p class="hint-text restore-note">完整备份是一个 zip 文件，包含全部记录、设置、图片库和上传的国家数据。恢复时上传 zip 或 .db 文件，当前数据会先自动另存到 data/backups/，可以随时找回。</p>
@@ -551,7 +584,7 @@
             <div class="card-head mcp-head">
               <div><h2 class="card-title" id="mcp-keys-title">MCP 密钥</h2>
                 <p class="card-sub">让 Claude、Cursor、Codex 等 AI 助手通过 MCP 查询或记录你的日志</p></div>
-              <button type="button" class="btn btn-primary btn-sm" id="mcp-new"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>生成新密钥</button>
+              <button type="button" class="btn btn-primary btn-sm" id="mcp-new"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" xlink:href="#i-plus"/></svg>生成新密钥</button>
             </div>
             <div id="mcp-keys"><p class="muted">正在读取…</p></div>
           </section>
@@ -589,6 +622,7 @@
               <button type="button" role="radio" data-size-opt="l">较大</button>
               <button type="button" role="radio" data-size-opt="xl">特大</button>
             </div>
+            <p class="hint obw-zoom-note">这个浏览器不支持页面缩放，“字号”设置不起作用；可以用浏览器自带的缩放（电脑上按 Ctrl 和加号，手机上双指放大）。</p>
             <div class="sub-head"><span>动效</span></div>
             <div class="segmented" role="radiogroup" aria-label="动效" id="motion-switch">
               <button type="button" role="radio" data-motion-opt="auto">跟随系统</button>
@@ -611,7 +645,7 @@
 
 
           <section class="card setting-card setting-wide acct-card" aria-labelledby="acct-title">
-            <div class="sec-head"><span class="sec-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg></span>
+            <div class="sec-head"><span class="sec-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock" xlink:href="#i-lock"/></svg></span>
               <div><h2 class="card-title" id="acct-title">账号与安全</h2><p class="card-sub" id="acct-sub">网页需要登录才能使用；登录保持 90 天，每次使用自动续期</p></div></div>
             <div class="acct-row"><span>管理员</span><b id="acct-admin">—</b>
               <span class="acct-btns"><button type="button" class="btn btn-ghost btn-sm" id="logout">退出登录</button>
@@ -620,11 +654,11 @@
               <h3 class="acct-h">修改密码</h3>
               <div class="pw-row">
                 <label class="pw-field"><span class="sr-only">当前密码</span><input class="input" type="password" name="old" autocomplete="current-password" placeholder="当前密码">
-                  <button type="button" class="pw-eye" aria-label="显示密码" data-pw-eye><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye-off"/></svg></button></label>
+                  <button type="button" class="pw-eye" aria-label="显示密码" data-pw-eye><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye-off" xlink:href="#i-eye-off"/></svg></button></label>
                 <label class="pw-field"><span class="sr-only">新密码</span><input class="input" type="password" name="new" minlength="8" autocomplete="new-password" placeholder="新密码（至少 8 位）">
-                  <button type="button" class="pw-eye" aria-label="显示密码" data-pw-eye><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye-off"/></svg></button></label>
+                  <button type="button" class="pw-eye" aria-label="显示密码" data-pw-eye><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye-off" xlink:href="#i-eye-off"/></svg></button></label>
                 <label class="pw-field"><span class="sr-only">再输一次新密码</span><input class="input" type="password" name="confirm" autocomplete="new-password" placeholder="再输一次新密码">
-                  <button type="button" class="pw-eye" aria-label="显示密码" data-pw-eye><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye-off"/></svg></button></label>
+                  <button type="button" class="pw-eye" aria-label="显示密码" data-pw-eye><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye-off" xlink:href="#i-eye-off"/></svg></button></label>
                 <button class="btn btn-primary" type="submit">修改密码</button>
               </div>
               <p class="form-error" role="alert"></p>
@@ -632,15 +666,15 @@
             </form>
             <h3 class="acct-h">通行密钥</h3>
             <div class="pk-hero">
-              <span class="pk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-finger"/></svg></span>
+              <span class="pk-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-finger" xlink:href="#i-finger"/></svg></span>
               <div><b id="pk-title">通行密钥</b><p id="pk-desc">用指纹、面容或设备密码登录，不用输密码，也不怕钓鱼网站。苹果、安卓、Windows 都支持，同一账号的设备之间还能自动同步。</p></div>
-              <button type="button" class="btn btn-primary" id="pk-add"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>添加通行密钥</button>
+              <button type="button" class="btn btn-primary" id="pk-add"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" xlink:href="#i-plus"/></svg>添加通行密钥</button>
             </div>
             <div id="pk-list"></div>
           </section>
 
           <section class="card setting-card setting-wide https-card" aria-labelledby="https-title">
-            <div class="sec-head"><span class="sec-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg></span>
+            <div class="sec-head"><span class="sec-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield" xlink:href="#i-shield"/></svg></span>
               <div><h2 class="card-title" id="https-title">网页 HTTPS</h2><p class="card-sub">用 HTTPS 打开 QSO Log：和 HTTP 共用同一个端口，随时开关，不用重启</p></div></div>
             <div id="https-body"><p class="muted">正在读取…</p></div>
           </section>
@@ -651,7 +685,7 @@
               <button type="button" class="icon-btn" id="about-refresh" aria-label="刷新运行状态" title="刷新"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             </div>
             <div class="about-grid" id="about-grid" aria-live="polite"><p class="muted">正在读取…</p></div>
-            <button type="button" class="btn btn-ghost btn-block lic-open" id="lic-open"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg>开源许可与声明</button>
+            <button type="button" class="btn btn-ghost btn-block lic-open" id="lic-open"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield" xlink:href="#i-shield"/></svg>开源许可与声明</button>
           </section>
         </div>
         <p class="about">QSO Log <span id="app-version"></span> · 业余无线电通联日志</p>
@@ -659,11 +693,11 @@
     </main>
 
     <nav class="tabbar" aria-label="主导航">
-      <button class="tab" data-view="log"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg><span>记录</span></button>
-      <button class="tab" data-view="book"><svg viewBox="0 0 24 24"><use href="#i-list"/></svg><span>日志</span></button>
-      <button class="tab" data-view="stats"><svg viewBox="0 0 24 24"><use href="#i-chart"/></svg><span>统计</span></button>
-      <button class="tab" data-view="tools"><svg viewBox="0 0 24 24"><use href="#i-tools"/></svg><span>工具</span></button>
-      <button class="tab" data-view="settings"><svg viewBox="0 0 24 24"><use href="#i-gear"/></svg><span>设置</span></button>
+      <button class="tab" data-view="log"><svg viewBox="0 0 24 24"><use href="#i-plus" xlink:href="#i-plus"/></svg><span>记录</span></button>
+      <button class="tab" data-view="book"><svg viewBox="0 0 24 24"><use href="#i-list" xlink:href="#i-list"/></svg><span>日志</span></button>
+      <button class="tab" data-view="stats"><svg viewBox="0 0 24 24"><use href="#i-chart" xlink:href="#i-chart"/></svg><span>统计</span></button>
+      <button class="tab" data-view="tools"><svg viewBox="0 0 24 24"><use href="#i-tools" xlink:href="#i-tools"/></svg><span>工具</span></button>
+      <button class="tab" data-view="settings"><svg viewBox="0 0 24 24"><use href="#i-gear" xlink:href="#i-gear"/></svg><span>设置</span></button>
     </nav>
   </div>
 
@@ -676,7 +710,7 @@
           <p class="eyebrow" id="edit-sub">编辑通联</p>
           <h2 class="modal-title mono" id="edit-title"></h2>
         </div>
-        <button type="button" class="icon-btn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
+        <button type="button" class="icon-btn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><use href="#i-x" xlink:href="#i-x"/></svg></button>
       </div>
       <div class="modal-body">
         <div class="edit-images" id="edit-images" hidden></div>
@@ -690,7 +724,7 @@
         <div class="btn-row">
           <button type="button" class="btn btn-ghost btn-danger-text" id="edit-delete">删除</button>
           <button type="button" class="btn btn-ghost" id="edit-template" title="把频率、模式、中继等信息带到记录页，用于连续记录">用作模板</button>
-          <button type="button" class="btn btn-ghost" id="edit-json" title="复制这条记录的格式化 JSON"><svg viewBox="0 0 24 24"><use href="#i-copy"/></svg>复制 JSON</button>
+          <button type="button" class="btn btn-ghost" id="edit-json" title="复制这条记录的格式化 JSON"><svg viewBox="0 0 24 24"><use href="#i-copy" xlink:href="#i-copy"/></svg>复制 JSON</button>
         </div>
         <div class="btn-row">
           <button type="button" class="btn btn-ghost" data-close>取消</button>
@@ -705,7 +739,7 @@
     <form class="modal-panel modal-sm" id="sheet-form" aria-labelledby="sheet-title" novalidate autocomplete="off">
       <div class="modal-head">
         <h2 class="modal-title" id="sheet-title"></h2>
-        <button type="button" class="icon-btn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
+        <button type="button" class="icon-btn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><use href="#i-x" xlink:href="#i-x"/></svg></button>
       </div>
       <div class="modal-body"><div class="form-fields" id="sheet-fields"></div><p class="form-error" role="alert"></p></div>
       <footer class="modal-foot">
@@ -754,7 +788,7 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel modal-sm" role="dialog" aria-modal="true" aria-labelledby="jsonbox-title">
       <div class="modal-head"><h2 class="modal-title" id="jsonbox-title">记录 JSON</h2>
-        <button type="button" class="icon-btn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+        <button type="button" class="icon-btn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><use href="#i-x" xlink:href="#i-x"/></svg></button></div>
       <div class="modal-body"><p class="muted">浏览器不允许自动复制（用 http 地址访问时常见），请全选后手动复制。</p>
         <textarea class="input mono json-text" id="jsonbox-text" rows="14" readonly></textarea></div>
       <footer class="modal-foot end"><button type="button" class="btn btn-primary" id="jsonbox-select">全选</button></footer>
@@ -765,7 +799,7 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel modal-sm" role="dialog" aria-modal="true" aria-labelledby="mcpbox-title">
       <div class="modal-head"><h2 class="modal-title" id="mcpbox-title">生成 MCP 密钥</h2>
-        <button type="button" class="icon-btn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+        <button type="button" class="icon-btn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><use href="#i-x" xlink:href="#i-x"/></svg></button></div>
       <div class="modal-body" id="mcpbox-body"></div>
       <footer class="modal-foot end" id="mcpbox-foot"></footer>
     </div>
@@ -775,7 +809,7 @@
     <div class="modal-backdrop" data-close></div>
     <div class="modal-panel modal-lic" role="dialog" aria-modal="true" aria-labelledby="licbox-title">
       <div class="modal-head"><h2 class="modal-title" id="licbox-title">开源许可与声明</h2>
-        <button type="button" class="icon-btn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+        <button type="button" class="icon-btn" data-close aria-label="关闭"><svg viewBox="0 0 24 24"><use href="#i-x" xlink:href="#i-x"/></svg></button></div>
       <div class="lic-tabs-wrap"><div class="seg lic-tabs" role="tablist" aria-label="开源许可与声明">
         <button type="button" role="tab" id="lic-tab-oss" aria-controls="lic-oss" aria-selected="true" data-lic-tab="oss">开源许可</button>
         <button type="button" role="tab" id="lic-tab-note" aria-controls="lic-note" aria-selected="false" data-lic-tab="note">声明</button>
@@ -837,6 +871,9 @@
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>

@@ -191,8 +191,9 @@ function runFax(opt) {
   return { res, rows: img.height, mae: err / n, H: enc.H };
 }
 
-// ---- SSTV：全部模式，含时钟误差与噪声
-for (const vis of [8, 12, 44, 40, 60, 56, 93, 99, 95, 98, 96,
+// ---- SSTV：全部模式，含时钟误差与噪声（QUICK=1 时只跑几种代表模式，超长模式留给完整测试）
+const QUICK = !!process.env.QUICK, QUICK_MODES = [8, 44, 95, 0x2523];
+for (const vis of QUICK ? QUICK_MODES : [8, 12, 44, 40, 60, 56, 93, 99, 95, 98, 96,
   76, 97, 4, 2, 6, 10, 59, 63, 55, 113, 114, 115, 94, 0x2523, 0x2923, 0x2A23, 0x2C23]) {
   const r = runSSTV(vis, { noise: 0.15, clock: 1.0015 });
   check('SSTV ' + r.name + ' 识别 VIS', r.started === vis, 'got ' + r.started);
@@ -204,6 +205,10 @@ r = runSSTV(95, { noise: 0.15, clock: 1.0015, shift: 90 });
 check('SSTV 偏调 +90 Hz', r.started === 95 && Math.abs(r.result.offset - 90) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
 r = runSSTV(44, { noise: 0.15, clock: 0.9985, shift: -110 });
 check('SSTV 偏调 -110 Hz', r.started === 44 && Math.abs(r.result.offset + 110) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
+r = runSSTV(8, { noise: 0.15, clock: 1, shift: 320 });
+check('SSTV 偏调 +320 Hz（调谐偏得多）', r.started === 8 && Math.abs(r.result.offset - 320) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
+r = runSSTV(95, { noise: 0.15, clock: 1, shift: -330 });
+check('SSTV 偏调 -330 Hz', r.started === 95 && Math.abs(r.result.offset + 330) <= 20 && r.mae < 35, 'offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
 r = runSSTV(8, { noise: 0.15, clock: 1, carrier: 1700, lead: 4 });
 check('SSTV 图像频带内有一样强的载波（干扰单音消除）', r.result && r.mae < 35, 'MAE ' + r.mae.toFixed(1));
 r = runSSTV(95, { noise: 0.15, clock: 1, carrier: 1000, lead: 4 });
@@ -227,7 +232,7 @@ function txRoundTrip(vis, chan) {
   dec.finish();
   return { name: m.name, vis: started === vis, mae: res ? compare(img.rgb, res, m) : Infinity };
 }
-for (const vis of Object.keys(D.MODES).map(Number)) {
+for (const vis of QUICK ? QUICK_MODES : Object.keys(D.MODES).map(Number)) {
   const r = txRoundTrip(vis, {});
   check('SSTV 发图 ' + r.name + '（模拟手台信道）', r.vis && r.mae < 40, 'VIS ' + r.vis + ' MAE ' + r.mae.toFixed(1));
 }
@@ -257,6 +262,43 @@ for (const [name, list, chan] of [
   const r = fskRun(list, chan), want = list.map(x => x[1]).filter(Boolean);
   check(name, r.imgs === list.length && r.got.join() === want.join(), '图像 ' + r.imgs + ' 呼号 ' + JSON.stringify(r.got));
 }
+// ---- 同一张图重复发送：叠加后噪声更小；两张不同的图不叠
+function stackRun(imgs, noise) {
+  const m = D.MODES[8], parts = imgs.map(im => D.encodeSSTV(im, 8, { fs: 22050, level: 0.9 }).samples);
+  const all = new Float32Array(parts.reduce((n, x) => n + x.length + 44100, 0)); let o = 0; parts.forEach(x => { all.set(x, o); o += x.length + 44100; });
+  const a = new D.Resampler(22050, 12000).process(D.simulateRadio(all, 22050, { noise }));
+  const res = []; const dec = new D.SSTVDecoder(12000, { file: true, onDone: r => res.push(r) });
+  for (let i = 0; i < a.length; i += 4096) dec.push(a.subarray(i, i + 4096));
+  dec.finish();
+  const src = imgs[0].rgb, mae = r => { let e = 0; for (let i = 0; i < m.w * m.h; i++) for (let c = 0; c < 3; c++) e += Math.abs(r.data[i * 4 + c] - src[i * 3 + c]); return e / (m.w * m.h * 3); };
+  return res.map(r => ({ stacked: r.stacked || 0, mae: mae(r) }));
+}
+check('SSTV 叠加：同一张图连发两次，另出一张叠加结果，误差更小', (() => {
+  const im = rgbaImage(320, 240), r = stackRun([im, im], 0.5), s1 = r.filter(x => !x.stacked), st = r.filter(x => x.stacked === 2)[0];
+  return !!st && s1.length === 2 && st.mae < Math.min(s1[0].mae, s1[1].mae) * 0.92;
+})(), JSON.stringify(stackRun([rgbaImage(320, 240), rgbaImage(320, 240)], 0.5).map(x => x.stacked + ':' + x.mae.toFixed(1))));
+check('SSTV 叠加：两张不同的图不叠加', (() => {
+  const a = rgbaImage(320, 240), b = rgbaImage(320, 240);
+  for (let i = 0; i < b.data.length; i += 4) { const t = b.data[i]; b.data[i] = b.data[i + 2]; b.data[i + 2] = 255 - t; b.data[i + 1] = 255 - b.data[i + 1]; }
+  for (let y = 0; y < 240; y++) for (let x = 0; x < 320; x++) { const i = (y * 320 + x) * 4, j = ((239 - y) * 320 + x) * 4; if (y < 120) { for (let c = 0; c < 3; c++) { const t = b.data[i + c]; b.data[i + c] = b.data[j + c]; b.data[j + c] = t; } } }
+  return stackRun([a, b], 0.2).every(x => !x.stacked);
+})());
+// ---- 数字 SSTV（HamDRM）只识别、提示：合成的 OFDM 要报，模拟 SSTV、底噪不报
+function digRun(x) { let n = 0; const d = new D.SSTVDecoder(12000, { onDigital: () => n++ }); for (let i = 0; i < x.length; i += 4096) d.push(x.subarray(i, i + 4096)); d.finish(); return n; }
+check('数字 SSTV：认出类 HamDRM 的 OFDM 信号（只提示一次）', (() => {
+  let sd = 5; const r = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return (sd + 0.5) / 4294967296; };
+  const df = 46.875, Tu = 256, Tg = 64, ks = []; for (let f = 375; f <= 2550; f += df) ks.push(f);
+  const x = new Float32Array(12000 * 12); let t = 12000 * 2;
+  while (t < x.length) { const sym = ks.map(f => [725, 1475, 1850].some(q => Math.abs(q - f) < 20) ? [1.41, 0] : [((r() * 4 | 0) * 2 - 3) / 3, ((r() * 4 | 0) * 2 - 3) / 3]); for (let i = -Tg; i < Tu && t < x.length; i++, t++) { let v = 0; for (let k = 0; k < ks.length; k++) { const ph = 2 * Math.PI * ks[k] * i / 12000; v += sym[k][0] * Math.cos(ph) - sym[k][1] * Math.sin(ph); } x[t] = v * 0.02; } }
+  for (let i = 0; i < x.length; i++) x[i] += (r() - 0.5) * 0.004;
+  return digRun(x) === 1;
+})());
+check('数字 SSTV：模拟 SSTV、电台底噪不误报', (() => {
+  const m = D.MODES[8], a = new D.Resampler(22050, 12000).process(D.simulateRadio(D.encodeSSTV(rgbaImage(m.w, m.h), 8, { fs: 22050, level: 0.9 }).samples, 22050, { noise: 0.1 }));
+  let sd = 9; const r = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return (sd + 0.5) / 4294967296; };
+  const nz = new Float32Array(12000 * 15); let p1 = 0, p2 = 0; for (let i = 0; i < nz.length; i++) { const w = r() - 0.5; p1 = p1 * 0.75 + w; p2 = p2 * 0.9 + p1 * 0.1; nz[i] = p1 - p2; }
+  return digRun(a) === 0 && digRun(nz) === 0;
+})());
 check('FSK ID：只保留可用字符', D.fskIdText('bg1ux 中文!') === 'BG1UX');
 // ---- CW：编码时间与解码
 const T20 = D.cwTiming(20), TF = D.cwTiming(18, 10);
@@ -321,6 +363,41 @@ for (const [name, o, maxCer] of [
   const cer = cwLev(out.trim().replace(/\s+/g, ' '), CWTXT) / CWTXT.length;
   check(name, cer <= maxCer, '错字率 ' + (cer * 100).toFixed(1) + '% ' + JSON.stringify(out.trim()).slice(0, 60));
 }
+// 分段：多人轮流发报、开头的噪声突发、真实的 E
+function cwMix(parts, noise, seed) {   // parts: [文本, wpm, 幅度, 音调, 前面的停顿 ms, 手键误差]
+  let sd = seed; const r = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return (sd + 0.5) / 4294967296; };
+  const g = () => Math.sqrt(-2 * Math.log(r())) * Math.cos(2 * Math.PI * r());
+  const segs = parts.map(([t, wpm, a, hz, pause, jit], k) => ({ a, pause, s: D.encodeCW(t, { fs: 8000, wpm, hz, level: 1, jitter: jit || 0, seed: 11 + k, leadMs: 0, tailMs: 0 }).samples }));
+  const n = segs.reduce((m, p) => m + p.s.length + p.pause * 8, 0) + 12000, x = new Float32Array(n); let at = 0;
+  for (const p of segs) { at += p.pause * 8; for (let i = 0; i < p.s.length; i++) x[at + i] += p.a * p.s[i]; at += p.s.length; }
+  for (let i = 0; i < n; i++) x[i] += noise * g();
+  return { x, r };
+}
+function checkA(name, r) { check(name, r[0], r[1]); }
+function cwRun(x) { let out = ''; const dec = new D.CWDecoder(8000, { onChar: c => { out += c; }, onRewrite: (t, st, rw) => { out = rw ? out.slice(0, Math.max(0, out.length - rw.cut)) + rw.text : t; } }); for (let i = 0; i < x.length; i += 512) dec.push(x.subarray(i, i + 512)); dec.finish(); return out; }
+checkA('CW 分段：两人轮流发报（速度、强弱不同），换人另起一行、错字少', (() => {
+  const P = [['CQ CQ DE BG1UX BG1UX K', 26, 0.3, 700, 1500], ['BG1UX DE JA1ABC JA1ABC K', 15, 0.12, 730, 1500, 0.15], ['JA1ABC DE BG1UX UR 599 NAME LI QTH BEIJING K', 26, 0.3, 700, 1500], ['R TNX LI UR 579 NAME KEN 73 K', 15, 0.12, 730, 1500, 0.15]];
+  const out = cwRun(cwMix(P, 0.04, 3).x), ref = P.map(p => p[0]).join(' '), cer = cwLev(out.replace(/\s+/g, ' ').trim(), ref) / ref.length;
+  return [cer <= 0.08 && (out.match(/\n/g) || []).length >= 2, '错字率 ' + (cer * 100).toFixed(1) + '% ' + JSON.stringify(out)];
+})());
+checkA('CW 分段：信号前的噪声突发不留下乱码，正文开头不错', (() => {
+  const m = cwMix([['QTH BEIJING NAME LI', 20, 0.3, 700, 4000]], 0.06, 5), x = m.x, r = m.r;
+  for (let k = 0; k < 6; k++) { const at = Math.floor(r() * 3500 * 8), len = Math.floor(8 * (10 + r() * 60)), hz = 700 + (r() * 2 - 1) * 30, a = 0.12 * (0.5 + r()); for (let i = 0; i < len; i++) x[at + i] += a * Math.sin(2 * Math.PI * hz * (at + i) / 8000) * Math.sin(Math.PI * i / len); }
+  const out = cwRun(x).replace(/\s+/g, ' ').trim();
+  return [/^QTH BEIJING/.test(out), JSON.stringify(out)];
+})());
+checkA('CW 分段：正文里真实的 E E、EE 不被当成噪声删掉', (() => {
+  const out = cwRun(cwMix([['E E TEST DE BD8FOM K TU 73 EE', 20, 0.3, 700, 1500]], 0.05, 7).x).replace(/\s+/g, ' ').trim();
+  return [out === 'E E TEST DE BD8FOM K TU 73 EE', JSON.stringify(out)];
+})());
+// 概率解码（可选）：干净信号结果不变；手键节奏很乱时错字不比平时多
+function cwRunP(x, prob) { let out = ''; const dec = new D.CWDecoder(8000, { prob, onChar: c => { out += c; }, onRewrite: (t, st, rw) => { out = rw ? out.slice(0, Math.max(0, out.length - rw.cut)) + rw.text : t; } }); for (let i = 0; i < x.length; i += 512) dec.push(x.subarray(i, i + 512)); dec.finish(); return out.replace(/\s+/g, ' ').trim(); }
+checkA('CW 概率解码：干净信号与平时一样', (() => { const t = 'CQ CQ DE BG1UX BG1UX K 599 TU 73', x = cwMix([[t, 22, 0.3, 700, 1000]], 0.03, 9).x, a = cwRunP(x, false), b = cwRunP(x, true); return [a === t && b === t, JSON.stringify([a, b])]; })());
+checkA('CW 概率解码：手键节奏误差 ±25% 时错字不多于平时', (() => {
+  const t = 'CQ CQ DE BG1UX BG1UX K QTH BEIJING NAME LI RIG IC7300 ANT DIPOLE 73', x = cwMix([[t, 18, 0.3, 700, 1000, 0.25]], 0.05, 4).x;
+  const ea = cwLev(cwRunP(x, false), t) / t.length, eb = cwLev(cwRunP(x, true), t) / t.length;
+  return [eb <= ea + 0.01, '平时 ' + (ea * 100).toFixed(1) + '% 概率 ' + (eb * 100).toFixed(1) + '%'];
+})());
 // 开头重断：Farnsworth 慢速开头还没摸清间隔规律时会拆字，规律清楚后用 onRewrite 换掉开头
 check('CW 解码：Farnsworth 18/6 开头重断后不拆字', (() => {
   const txt = 'TEXT IS FROM DECEMBER QST PAGE 50 ANTENNA CAN BE MADE OF COPPER PIPE';

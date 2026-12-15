@@ -126,11 +126,15 @@
   Fixer.prototype.lm = function (text) {
     var toks = text.split(' '), c = 0, worst = 0, prev = this.lastTok, self = this, kinds = [], costs = [];
     toks.forEach(function (t) { var r = self.tokCost(t, prev); c += r.c; worst = Math.max(worst, r.c); kinds.push(r.k); costs.push(r.c); prev = t; });
+    // “呼号 DE 呼号”是通联里最固定的句式：两边都是格式合法的呼号时更可信（发报的人常把这里的词间隔发得和字间隔一样短，粘成一个词）
+    for (var i = 1; i + 1 < toks.length; i++) if (toks[i] === 'DE' && CALL_RE.test(toks[i - 1]) && CALL_RE.test(toks[i + 1])) c -= 1.6;
     return { c: c + 0.6 * (toks.length - 1), worst: worst, kinds: kinds, costs: costs, n: toks.length, first: toks[0] };
   };
 
   // 合理的词：常用词、已知 / 重复出现的、数字报告、合法呼号
   function plausible(r) { return r.worst <= 2.2; }
+  // 单独说不通：前一段刚被记过一次（seen1）也算说不通——那一次就是它自己
+  function nonsense(r) { return r.worst > 2.2 || r.kinds.indexOf('seen1') >= 0; }
   // 证据太弱的目标：单个字符（数字、字母）、很短的普通英文词（TO、IT、IN）——噪声里随便几个点划都能凑出来
   function weak(t, l) { return t.split(' ').some(function (w, i) { return w.length === 1 && !/^<|^[RK]$/.test(w) || (w.length <= 2 && l.kinds[i] === 'word'); }) || t.replace(/ /g, '').length === 1; }
   // 可以“改成”的读法要求更严：只是长得像呼号（没在本次通联里出现过两次、也不是已知呼号）不算——
@@ -186,7 +190,7 @@
     else res = this.choose(raw, this.candidates(pkt.ev, p));
     var out = { raw: raw, out: res.text, changed: res.changed, mergePrev: false };
     // 和前面几个词连起来读是不是更合理（字间隔偏长时一个词被拆成“C Q”“T E X T”）：最多往回看 4 个片段
-    var hist = this.hist || (this.hist = []), self = this, cur = { raw: raw, out: out.out, ev: pkt.ev || [], gap: pkt.gapBefore || 0 };
+    var hist = this.hist || (this.hist = []), self = this, cur = { raw: raw, out: out.out, ev: pkt.ev || [], gap: pkt.gapBefore || 0, before: this.lastTok };
     var merged = 0;
     if (pkt.ev && pkt.ev.length) {
       var bestM = null;
@@ -206,10 +210,18 @@
           if (sep - sc >= 2.5 && (!bestM || sc - sep < bestM.gain)) bestM = { k: k, text: t, gain: sc - sep, raw: parts.map(function (x) { return x.raw; }).join(' '), ev: ev2, gap: parts[0].gap };
         });
       }
+      // “DE” 后面的呼号中间多了个空格（BD 8FOM）：两段各自都说不通，原样拼起来（一个字母不改，只去掉空格）
+      // 正好是格式合法的呼号，而且中间的间隔不长——这是间隔判断的问题，不是听错字母，拼回去
+      if (!bestM && hist.length) {
+        var a0 = hist[hist.length - 1], joined = a0.out + cur.out;
+        if (a0.before === 'DE' && cur.gap && cur.gap <= p.t2 * 1.8 && /^[A-Z0-9]+$/.test(a0.out) && /^[A-Z0-9]+$/.test(cur.out) &&
+            CALL_RE.test(joined) && joined.length <= 10 && nonsense(this.lm(a0.out)) && nonsense(this.lm(cur.out)))
+          bestM = { k: 1, text: joined, raw: a0.raw + ' ' + raw, ev: a0.ev.concat([{ m: 0, len: cur.gap }], cur.ev), gap: a0.gap, before: a0.before };
+      }
       if (bestM) {
         for (var j = 0; j < bestM.k; j++) this.unlearn(hist.pop().out);
         out = { raw: bestM.raw, out: bestM.text, changed: true, mergePrev: bestM.k };
-        cur = { raw: bestM.raw, out: bestM.text, ev: bestM.ev, gap: bestM.gap };
+        cur = { raw: bestM.raw, out: bestM.text, ev: bestM.ev, gap: bestM.gap, before: bestM.before };
         merged = bestM.k;
       }
     }

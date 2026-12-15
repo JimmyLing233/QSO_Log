@@ -1,0 +1,2 @@
+/* 日志打印选“A4 纵向”时由页面加载：Safari 不支持按页面命名指定纸张方向，用整页规则最稳 */
+@page { size: A4 portrait; margin: 8mm; }

@@ -29,6 +29,16 @@ function fix(text, tweak, raw, opts, before) {
   return f.word(pkt(text, tweak, raw));
 }
 
+// ---- 呼号 DE 呼号粘在一起（发报的人把这里的词间隔发得和字间隔一样短）：重新断开
+{
+  // 实录的情况：ZL1ALA 和 DE 之间就是普通字间隔（3 个点长），DE 和 BD3OIT 之间 4.5 个点长
+  const ev = []; let first = true;
+  for (const w of ['ZL1ALA', 'DE', 'BD3OIT']) { const pk = pkt(w); if (!first) ev.push({ m: 0, len: w === 'DE' ? 3 * U : 4.5 * U }); ev.push(...pk.ev); first = false; }
+  const f = new F.Fixer({}), r2 = f.word({ raw: 'ZL1ALADEBD3OIT', ev, p: P, gapBefore: 7 * U });
+  check('呼号 DE 呼号粘成一个词（ZL1ALADEBD3OIT）：断开成 ZL1ALA DE BD3OIT', r2.changed && r2.out === 'ZL1ALA DE BD3OIT', r2.out);
+  const f2 = new F.Fixer({}), ev2 = pkt('BD3DEX').ev, r3 = f2.word({ raw: 'BD3DEX', ev: ev2, p: P, gapBefore: 7 * U });
+  check('呼号里正好有 DE（BD3DEX）：不拆', !r3.changed, r3.out);
+}
 // ---- 不该动的
 let r = fix('BEIJING', null, 'BEIJING');
 check('原文是常用地名：不动', !r.changed && r.out === 'BEIJING');

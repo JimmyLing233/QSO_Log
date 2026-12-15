@@ -1757,17 +1757,25 @@
       if (this.seg) this.seg.maxQ = Math.max(this.seg.maxQ || 0, this.lockQ);
     }
     if (this.fixedHz) {
-      // 设的音调和实际差一点（±track Hz）：附近有明显的键控信号、连续两次在同一处，就慢慢跟过去；第一次还没解出字时直接对准
-      var tr = this.track, fi0 = Math.round((this.fixedHz - 300) / 10), tb = -1;
-      if (tr > 0) for (i2 = Math.max(0, fi0 - Math.round(tr / 10)); i2 <= Math.min(acc.length - 1, fi0 + Math.round(tr / 10)); i2++) if (tb < 0 || acc[i2] > acc[tb]) tb = i2;
-      if (tb >= 0 && acc[tb] / med > 3) {
-        var th = 300 + tb * 10;
-        if (this.tcand && Math.abs(th - this.tcand) <= 10) {
-          var cur = Math.max(0, Math.min(acc.length - 1, Math.round((this.hz - 300) / 10)));
-          if (acc[tb] > acc[cur] * 1.3 || Math.abs(th - this.hz) <= 10) this.hz = this.marks ? this.hz + (th - this.hz) * 0.3 : th;
-        }
-        this.tcand = th;
-      } else this.tcand = 0;
+      // 设的音调和实际差一点（±track Hz）：
+      //   设好以后还从没清楚地锁上过信号（锁定质量一直不够、不出字），而 ±track Hz 内有强一倍以上的键控信号（连续两次在同一处）：
+      //   一次性对准过去，并补解最近 1 秒；
+      //   一旦在当前频率上清楚地解出过信号，之后只跟 ±10 Hz 的慢漂移——旁边 50–80 Hz 处的邻台、主台停下来时还在发的别的台，都不会把解码拉走
+      var tr = this.track, fi0 = Math.round((this.fixedHz - 300) / 10), cur = Math.max(0, Math.min(acc.length - 1, Math.round((this.hz - 300) / 10)));
+      var near = function (c, w) { var b = -1; for (var k = Math.max(0, c - w); k <= Math.min(acc.length - 1, c + w); k++) if (b < 0 || acc[k] > acc[b]) b = k; return b; };
+      if (this.lockQ >= 4) this.fxGood = true;
+      if (tr > 0 && !this.fxGood && this.lowQ >= 2) {
+        var tb = near(fi0, Math.round(tr / 10));
+        if (tb >= 0 && tb !== cur && acc[tb] / med > 3 && acc[tb] > acc[cur] * 2) {
+          var th = 300 + tb * 10;
+          if (this.tcand && Math.abs(th - this.tcand) <= 10) { this.hz = th; this.tcand = 0; this.lowQ = 0; this.fxGood = true; this.replay(); }
+          else this.tcand = th;
+        } else this.tcand = 0;
+      } else {
+        this.tcand = 0;
+        var fb = tr > 0 ? near(cur, 1) : -1;   // ±10 Hz（扫描步长）内的慢漂移
+        if (fb >= 0 && fb !== cur && acc[fb] / med > 3 && acc[fb] > acc[cur] * 1.3 && Math.abs(300 + fb * 10 - this.fixedHz) <= tr) this.hz += (300 + fb * 10 - this.hz) * 0.3;
+      }
       return;
     }
     if (!this.hz) {
@@ -1798,7 +1806,7 @@
   CWDecoder.prototype.setHz = function (hz, track) {
     if (this.lens.length) this.endChar();
     this.tent = null; this.tentSp = null;
-    this.fixedHz = hz || 0; this.hz = this.fixedHz; this.cand = 0; this.near = 0; this.candN = 0; this.tcand = 0;
+    this.fixedHz = hz || 0; this.hz = this.fixedHz; this.cand = 0; this.near = 0; this.candN = 0; this.tcand = 0; this.fxGood = false;
     if (track != null) this.track = track;
     this.i1 = this.q1 = this.i2 = this.q2 = this.i3 = this.q3 = 0; this.nb = null; this.rn = 0;
     this.on = false; this.run = 0; this.pend = 0; this.lens = []; this.igaps = []; this.code = '';

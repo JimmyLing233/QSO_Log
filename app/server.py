@@ -724,12 +724,19 @@ def host_allowed(host_header):
     return "." not in host or host.endswith(LOCAL_SUFFIXES)
 
 
+# 内网、本机、链路本地、Tailscale（100.64/10）。明确列出网段：ipaddress 的 is_private 把文档示例网段（如 203.0.113.0/24）也算作私有
+LAN_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16",
+                                              "100.64.0.0/10", "::1/128", "fc00::/7", "fe80::/10")]
+
+
 def is_private_ip(ip):
     try:
-        a = ipaddress.ip_address(ip)
+        a = ipaddress.ip_address(str(ip).split("%")[0])
     except ValueError:
         return False
-    return a.is_private or a.is_loopback or a.is_link_local or a in ipaddress.ip_network("100.64.0.0/10")
+    if a.version == 6 and a.ipv4_mapped:
+        a = a.ipv4_mapped
+    return any(a in n for n in LAN_NETS)
 
 
 class LoginLimiter:
@@ -3140,14 +3147,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
         fwd = any(self.headers.get(h) for h in ("X-Forwarded-For", "Forwarded", "X-Real-IP", "X-Forwarded-Host"))
         if fwd and not self.via_proxy():
             return True          # 前面有代理，但没开 TRUST_PROXY 或代理不在受信网段：看不出真实来源
+        if self.via_proxy() and not fwd:
+            return True          # 声明了在代理后面，代理却没带转发头（Nginx 默认就不带）：同样看不出真实来源
+        try:
+            pa = ipaddress.ip_address(self.client_address[0].split("%")[0])
+            pa = pa.ipv4_mapped or pa if pa.version == 6 else pa
+            local_peer = pa.is_loopback
+        except ValueError:
+            local_peer = False
+        if local_peer and self.request_version == "HTTP/1.0":
+            return True          # 本机发来的 HTTP/1.0：浏览器都用 HTTP/1.1，这是 Nginx 等代理默认的转发方式
         name = self.req_host()[1]
         try:
             ipaddress.ip_address(name)
-            custom = False
+            custom = not is_private_ip(name)   # 地址栏里是公网 IP：从外网直接打开的
         except ValueError:
-            custom = name != "localhost" and "." in name and not name.endswith(LOCAL_SUFFIXES)
+            custom = name != "localhost" and "." in name and not name.endswith(LOCAL_SUFFIXES)   # 自己的域名
         if custom:
-            return True          # 用自己的域名访问，多半是放到了公网
+            return True          # 用自己的域名或公网 IP 访问，多半是放到了公网
         return not is_private_ip(self.client_ip())
 
     def api_post_setup(self, route, params):

@@ -34,6 +34,8 @@ import urllib.parse
 import zipfile
 
 import linkage as L
+import i18n as I18N
+from i18n import T_
 import mcp as M
 import pki
 import webauthn as W
@@ -98,10 +100,17 @@ CDB = None  # CountryDB, 在 main() 中初始化
 
 
 class ApiError(Exception):
-    def __init__(self, status, message):
-        super().__init__(message)
+    """接口错误。message 是简体原文模板（{name} 占位），vars 是占位的值；
+    .message 是填好的简体文字（日志、MCP、测试用），.text(lang) 按请求语言翻译。"""
+    def __init__(self, status, message, **vars):
+        self.template = message
+        self.vars = vars
+        self.message = I18N.fill(message, vars)
+        super().__init__(self.message)
         self.status = status
-        self.message = message
+
+    def text(self, lang):
+        return I18N.tr(self.template, lang, self.vars)
 
 
 # --------------------------------------------------------------------------- #
@@ -792,10 +801,10 @@ MODE_RE = re.compile(r"^[A-Z0-9-]{0,16}$")
 RST_RE = re.compile(r"^[-+]?[0-9A-Z ]{0,8}$", re.I)
 TONE_RE = re.compile(r"^D[0-7]{3}[NI]?$")
 CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-LABELS = {"freq": "频率", "freq_rx": "接收频率", "power": "功率", "rx_pwr": "对方功率", "grid": "网格",
-          "my_grid": "我的网格", "ctcss": "亚音", "ctcss_rx": "接收亚音", "time_off": "结束时间",
-          "station_call": "我的呼号", "operator": "操作员呼号", "rst_sent": "信号报告", "rst_rcvd": "信号报告",
-          "dxcc": "DXCC", "cqz": "CQ 分区", "ituz": "ITU 分区"}
+LABELS = {"freq": T_("频率"), "freq_rx": T_("接收频率"), "power": T_("功率"), "rx_pwr": T_("对方功率"), "grid": T_("网格"),
+          "my_grid": T_("我的网格"), "ctcss": T_("亚音"), "ctcss_rx": T_("接收亚音"), "time_off": T_("结束时间"),
+          "station_call": T_("我的呼号"), "operator": T_("操作员呼号"), "rst_sent": T_("信号报告"), "rst_rcvd": T_("信号报告"),
+          "dxcc": "DXCC", "cqz": T_("CQ 分区"), "ituz": T_("ITU 分区")}
 
 
 def clean_text(value, limit):
@@ -830,9 +839,9 @@ def clean_value(col, kind, arg, raw):
         try:
             f = float(str(raw).replace(",", "."))
         except ValueError:
-            raise ApiError(400, f"{label}必须是数字（MHz）")
+            raise ApiError(400, "{label}必须是数字（MHz）", label=label)
         if not 0 < f < 300000:
-            raise ApiError(400, f"{label}超出范围")
+            raise ApiError(400, "{label}超出范围", label=label)
         return round(f, 6)
     if kind == "power":
         v = clean_text(raw, 12).upper().rstrip("W").strip()
@@ -841,19 +850,19 @@ def clean_value(col, kind, arg, raw):
         try:
             f = float(v)
         except ValueError:
-            raise ApiError(400, f"{label}请填写数字（单位 W）")
+            raise ApiError(400, "{label}请填写数字（单位 W）", label=label)
         if not 0 <= f <= 100000:
-            raise ApiError(400, f"{label}超出范围")
+            raise ApiError(400, "{label}超出范围", label=label)
         return f"{f:g}"
     if kind == "rst":
         v = clean_text(raw, 8)
         if not RST_RE.match(v):
-            raise ApiError(400, f"{label}格式不正确")
+            raise ApiError(400, "{label}格式不正确", label=label)
         return v
     if kind == "grid":
         g = clean_text(raw, 10)
         if not R.GRID_RE.match(g):
-            raise ApiError(400, f"{label}格式不正确（例如 OM89 或 OM89ax）")
+            raise ApiError(400, "{label}格式不正确（例如 OM89 或 OM89ax）", label=label)
         return g[:2].upper() + g[2:4] + g[4:6].lower() + g[6:8]
     if kind == "tone":
         v = clean_text(raw, 8).upper().replace("HZ", "").strip()
@@ -864,16 +873,16 @@ def clean_value(col, kind, arg, raw):
         try:
             f = float(v)
         except ValueError:
-            raise ApiError(400, f"{label}请填写 CTCSS 频率（如 88.5）或 DCS 码（如 D023N）")
+            raise ApiError(400, "{label}请填写 CTCSS 频率（如 88.5）或 DCS 码（如 D023N）", label=label)
         if not 33 <= f <= 300:
-            raise ApiError(400, f"{label}超出范围")
+            raise ApiError(400, "{label}超出范围", label=label)
         return f"{f:.1f}"
     if kind == "time":
         v = clean_text(raw, 8).replace(":", "")
         if not v:
             return ""
         if not re.fullmatch(r"\d{4}(\d{2})?", v) or int(v[:2]) > 23 or int(v[2:4]) > 59:
-            raise ApiError(400, f"{label}格式不正确")
+            raise ApiError(400, "{label}格式不正确", label=label)
         v = (v + "00")[:6]
         return f"{v[:2]}:{v[2:4]}:{v[4:6]}"
     if kind == "int":
@@ -881,12 +890,12 @@ def clean_value(col, kind, arg, raw):
         if not v:
             return ""
         if uint(v) is None or not arg[0] <= int(v) <= arg[1]:
-            raise ApiError(400, f"{label}超出范围")
+            raise ApiError(400, "{label}超出范围", label=label)
         return str(int(v))
     if kind == "callopt":
         v = clean_text(raw, 30).upper().replace(" ", "")
         if v and not CALL_RE.match(v):
-            raise ApiError(400, f"{label}格式不正确")
+            raise ApiError(400, "{label}格式不正确", label=label)
         return v
     raise ValueError(kind)
 
@@ -1013,7 +1022,7 @@ CERT_FIELDS = {"class": ("enum", {"A", "B", "B_OLD", "C"}), "version": ("enum", 
 def clean_date(v, label):
     v = clean_text(v, 10)
     if v and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
-        raise ApiError(400, f"{label}格式应为 YYYY-MM-DD")
+        raise ApiError(400, "{label}格式应为 YYYY-MM-DD", label=label)
     return v
 
 
@@ -1028,7 +1037,7 @@ def clean_station_license(data):
     out = {"id": re.sub(r"[^a-z0-9]", "", str(data.get("id", "")))[:16] or secrets.token_hex(4)}
     for k, (kind, arg) in STATION_LICENSE_FIELDS.items():
         if kind == "date":
-            out[k] = clean_date(data.get(k), "日期")
+            out[k] = clean_date(data.get(k), T_("日期"))
         elif kind == "bool":
             out[k] = bool(data.get(k))
         else:
@@ -1045,7 +1054,7 @@ def clean_cert(data):
     for k, (kind, arg) in CERT_FIELDS.items():
         v = data.get(k)
         if kind == "date":
-            out[k] = clean_date(v, "发证日期")
+            out[k] = clean_date(v, T_("发证日期"))
         elif kind == "bool":
             out[k] = bool(v)
         else:
@@ -1079,7 +1088,7 @@ def clean_obj(data, spec):
 
 def clean_list(items, fn, limit, label):
     if not isinstance(items, list) or len(items) > limit:
-        raise ApiError(400, f"{label}最多 {limit} 个")
+        raise ApiError(400, "{label}最多 {limit} 个", label=label, limit=limit)
     return [fn(x) for x in items]
 
 
@@ -1806,7 +1815,7 @@ def restore_from(upload_path):
                     else:
                         continue
                     if info.file_size > RESTORE_MAX or (info.compress_size and info.file_size / max(1, info.compress_size) > 200):
-                        raise ApiError(400, f"备份里的 {name} 异常（疑似压缩炸弹）")
+                        raise ApiError(400, "备份里的 {name} 异常（疑似压缩炸弹）", name=name)
                     with z.open(info) as src, open(target, "wb") as dst:
                         shutil.copyfileobj(src, dst, 1024 * 1024)
             db_path = os.path.join(work, "qsolog.db")
@@ -1997,7 +2006,7 @@ def online_sync(service):
     cfg_all = online_config()
     cfg = cfg_all.get(service, {})
     if not cfg.get("enabled"):
-        raise ApiError(400, f"未启用 {O.SERVICES[service]['label']}")
+        raise ApiError(400, "未启用 {service}", service=O.SERVICES[service]['label'])
     if not SYNC_LOCK.acquire(blocking=False):
         raise ApiError(409, "另一个同步正在进行，请稍候")
     try:
@@ -2059,7 +2068,7 @@ def clean_wsjtx(data, old):
         ips = [x.strip() for x in str(data["allow"] or "").replace("，", ",").split(",") if x.strip()]
         for ip in ips:
             if not re.fullmatch(r"[0-9a-fA-F:.]{2,45}", ip):
-                raise ApiError(400, f"来源地址格式不正确：{ip}")
+                raise ApiError(400, "来源地址格式不正确：{ip}", ip=ip)
         out["allow"] = ", ".join(ips[:10])
     return out
 
@@ -2552,7 +2561,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if length < 0:
             raise ApiError(400, "Content-Length 无效")
         if length > limit:
-            raise ApiError(413, "内容过大（上限 %d MB）" % max(1, limit // (1024 * 1024)) if limit >= 1024 * 1024 else "内容过大")
+            raise ApiError(413, "内容过大（上限 {mb} MB）", mb=max(1, limit // (1024 * 1024))) if limit >= 1024 * 1024 else ApiError(413, "内容过大")
         self._body_read = True
         return self.rfile.read(length) if length else b""
 
@@ -2674,7 +2683,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except ApiError as e:
             if method != "GET":
                 self.close_connection = True
-            self.json(e.status, {"error": e.message})
+            self.json(e.status, {"error": e.text(self.headers.get("X-QSO-Lang"))})
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception:  # noqa: BLE001
@@ -2693,12 +2702,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             rp, reason = self.webauthn_rp()[0], ""
         except ApiError as e:
-            rp, reason = self.req_host()[1], e.message
+            rp, reason = self.req_host()[1], e.text(self.headers.get("X-QSO-Lang"))
         with connect() as conn:
             rows = conn.execute("SELECT * FROM passkeys ORDER BY created ASC").fetchall()
         items = [passkey_public(r, rp) for r in rows]
         self.json(200, {"items": items, "rp_id": rp, "unavailable": reason,
-                        "admin": (get_json_setting("me", {}) or {}).get("name") or (get_json_setting("me", {}) or {}).get("call") or "管理员",
+                        "admin": (get_json_setting("me", {}) or {}).get("name") or (get_json_setting("me", {}) or {}).get("call") or T_("管理员"),
                         "session_days": SESSION_DAYS})
 
     def api_post_passkeys(self, route, params):
@@ -2728,7 +2737,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             info = W.verify_registration(cred, str(cd.get("challenge", "")), origin, rp)
         except (W.WebAuthnError, ValueError) as e:
-            raise ApiError(400, f"添加失败：{e}") from None
+            raise ApiError(400, "添加失败：{e}", e=e) from None
         name = clean_text(data.get("name"), 40) or W.KNOWN_AAGUIDS.get(info["aaguid"]) or ua_name(self.headers.get("User-Agent", ""))
         with connect() as conn:
             if conn.execute("SELECT COUNT(*) FROM passkeys").fetchone()[0] >= 50:
@@ -2770,7 +2779,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         ip = self.client_ip()
         wait = LIMITER.blocked(ip)
         if wait:
-            raise ApiError(429, f"尝试次数过多，请 {wait // 60 + 1} 分钟后再试")
+            raise ApiError(429, "尝试次数过多，请 {minutes} 分钟后再试", minutes=wait // 60 + 1)
         rp, origin = self.webauthn_rp()
         if route == "passkey-login/options":
             self.read_json(AUTH_JSON_MAX)
@@ -2793,7 +2802,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             res = W.verify_assertion(cred, str(cd.get("challenge", "")), origin, rp, stored)
         except (W.WebAuthnError, ValueError) as e:
             LIMITER.fail(ip)
-            raise ApiError(401, f"通行密钥校验失败：{e}") from None
+            raise ApiError(401, "通行密钥校验失败：{e}", e=e) from None
         LIMITER.reset(ip)
         with connect() as conn:
             conn.execute("UPDATE passkeys SET sign_count=?, backed_up=?, last_used=? WHERE id=?",
@@ -2927,7 +2936,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         limit_key = "mcp:" + ip
         wait = LIMITER.blocked(limit_key)
         if wait:
-            raise ApiError(429, f"密钥错误次数过多，请 {wait // 60 + 1} 分钟后再试")
+            raise ApiError(429, "密钥错误次数过多，请 {minutes} 分钟后再试", minutes=wait // 60 + 1)
         auth = self.headers.get("Authorization", "")
         token = auth[7:].strip() if auth[:7].lower() == "bearer " else ""
         key = mcp_auth(token, ip)
@@ -3034,7 +3043,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         now = time.time()
         with connect() as conn:
             if conn.execute("SELECT COUNT(*) FROM mcp_keys").fetchone()[0] >= MCP_MAX_KEYS:
-                raise ApiError(400, f"最多 {MCP_MAX_KEYS} 个密钥，请先吊销不用的")
+                raise ApiError(400, "最多 {n} 个密钥，请先吊销不用的", n=MCP_MAX_KEYS)
             cur = conn.execute("INSERT INTO mcp_keys(name, prefix, key_hash, scope, created, expires) VALUES(?,?,?,?,?,?)",
                                (name, token[:len(MCP_KEY_PREFIX) + 6], token_hash(token), scope, now, now + days * 86400 if days else 0))
             row = conn.execute("SELECT * FROM mcp_keys WHERE id=?", (cur.lastrowid,)).fetchone()
@@ -3151,7 +3160,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "power": {"journal": journal, "synchronous": {0: "OFF", 1: "NORMAL", 2: "FULL", 3: "EXTRA"}.get(sync, str(sync)),
                       "check": POWER["check"], "unclean": POWER["unclean"], "events": events[:5],
                       "supply": pi_power(), "disk": disk, "low_disk": LOW_DISK},
-            "security": {"https": self.is_https(), "cookie_days": SESSION_DAYS, "login_limit": "同一来源 10 分钟内错 5 次锁定",
+            "security": {"https": self.is_https(), "cookie_days": SESSION_DAYS, "login_limit": T_("同一来源 10 分钟内错 5 次锁定"),
                          "allowed_hosts": sorted(ALLOWED_HOSTS), "trust_proxy": TRUST_PROXY, "max_upload": MAX_BODY,
                          "wsjtx": WSJTX_PORT},
             "backup": {"latest": backups[0] if backups else None, "count": len(backups), "keep": BACKUP_KEEP},
@@ -3189,7 +3198,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         ip = self.client_ip()
         wait = LIMITER.blocked("setup:" + ip)
         if wait:
-            raise ApiError(429, f"尝试次数过多，请 {wait // 60 + 1} 分钟后再试")
+            raise ApiError(429, "尝试次数过多，请 {minutes} 分钟后再试", minutes=wait // 60 + 1)
         data = self.read_json(AUTH_JSON_MAX)
         # 不能确定是从内网直接打开的：要填首次设置码（在服务器日志和数据目录的 setup-code.txt 里）
         if self.setup_needs_code():
@@ -3202,7 +3211,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if len(pw) < 8:
             raise ApiError(400, "密码至少 8 位")
         if len(pw) > PASSWORD_MAX:
-            raise ApiError(400, "密码最多 %d 位" % PASSWORD_MAX)
+            raise ApiError(400, "密码最多 {n} 位", n=PASSWORD_MAX)
         call = clean_value("station_call", "callopt", None, data.get("station_call"))
         set_setting("password_hash", hash_password(pw))
         new_setup_code()
@@ -3217,7 +3226,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         ip = self.client_ip()
         wait = LIMITER.blocked(ip)
         if wait:
-            raise ApiError(429, f"尝试次数过多，请 {wait // 60 + 1} 分钟后再试")
+            raise ApiError(429, "尝试次数过多，请 {minutes} 分钟后再试", minutes=wait // 60 + 1)
         data = self.read_json(AUTH_JSON_MAX)
         stored = get_setting("password_hash")
         if not stored:
@@ -3245,7 +3254,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         key = "pw:" + self.client_ip()
         wait = LIMITER.blocked(key)
         if wait:
-            raise ApiError(429, f"尝试次数过多，请 {wait // 60 + 1} 分钟后再试")
+            raise ApiError(429, "尝试次数过多，请 {minutes} 分钟后再试", minutes=wait // 60 + 1)
         data = self.read_json(AUTH_JSON_MAX)
         old = str(data.get("old", ""))
         if len(old) > PASSWORD_MAX or not verify_password(old, get_setting("password_hash")):
@@ -3257,7 +3266,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if len(new) < 8:
             raise ApiError(400, "新密码至少 8 位")
         if len(new) > PASSWORD_MAX:
-            raise ApiError(400, "新密码最多 %d 位" % PASSWORD_MAX)
+            raise ApiError(400, "新密码最多 {n} 位", n=PASSWORD_MAX)
         set_setting("password_hash", hash_password(new))
         keep = token_hash(self.cookie_token())
         with connect() as conn:
@@ -3359,7 +3368,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not items:
             raise ApiError(400, "文件里没有认出中继（需要频率列）")
         if len(items) > RP.MAX_IMPORT:
-            raise ApiError(400, "一次最多导入 %d 条" % RP.MAX_IMPORT)
+            raise ApiError(400, "一次最多导入 {n} 条", n=RP.MAX_IMPORT)
         name = str(data.get("name") or "")[:80]
         set_setting("repeater_dir", json.dumps({"items": items, "name": name, "kind": kind, "updated": time.time()}, ensure_ascii=False))
         out = self.repeater_payload()
@@ -3513,7 +3522,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 raise ApiError(400, "没有要修改的内容")
             for k, v in vals.items():
                 if k not in self.BATCH_FIELDS or not isinstance(v, str) or v not in self.BATCH_FIELDS[k]:
-                    raise ApiError(400, f"不能批量修改 {k}")
+                    raise ApiError(400, "不能批量修改 {k}", k=k)
         if action == "fill_my":
             home = home_place()
             if not home:
@@ -3524,7 +3533,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             try:
                 make_backup(os.path.join(BACKUP_DIR, name))
             except (OSError, sqlite3.Error) as e:
-                raise ApiError(500, f"删除前备份失败，没有删除：{e}") from None
+                raise ApiError(500, "删除前备份失败，没有删除：{e}", e=e) from None
             prune_backups()
         # 每批最多 500 个编号，不受 SQLite 单条语句参数个数的限制
         chunks = [ids[i:i + 500] for i in range(0, len(ids), 500)]
@@ -3678,7 +3687,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             freq, mode = CAT.read_once(cfg)
         except (OSError, ValueError, L.xmlrpc.client.Error) as e:
-            raise ApiError(502, f"连接 {cfg['type']}（{cfg['host']}:{cfg['port']}）失败：{L.safe_error(e)}") from None
+            raise ApiError(502, "连接 {kind}（{host}:{port}）失败：{error}", kind=cfg['type'], host=cfg['host'], port=cfg['port'], error=L.safe_error(e)) from None
         self.json(200, {"ok": True, "freq": round(freq, 6), "mode": mode})
 
     def api_get_live(self, route, params):
@@ -3789,7 +3798,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         with connect() as conn:
             n, total = conn.execute("SELECT COUNT(*), COALESCE(SUM(size),0) FROM images").fetchone()
         if n >= IMAGE_COUNT_MAX or total + len(body) > IMAGE_TOTAL_MAX:
-            raise ApiError(507, "图片库已满（最多 %d 张、%d MB），请先删除一些图片" % (IMAGE_COUNT_MAX, IMAGE_TOTAL_MAX // (1024 * 1024)))
+            raise ApiError(507, "图片库已满（最多 {n} 张、{mb} MB），请先删除一些图片", n=IMAGE_COUNT_MAX, mb=IMAGE_TOTAL_MAX // (1024 * 1024))
         meta = clean_image_meta(params)
         name = f"{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(4)}.{ext}"
         os.makedirs(IMAGE_DIR, exist_ok=True)

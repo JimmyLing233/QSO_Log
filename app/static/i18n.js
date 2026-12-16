@@ -27,6 +27,8 @@
     { id: 'ja', name: '日本語', lang: 'ja' }
   ];
   var CHAIN = { 'zh-Hant-HK': ['zh-Hant-HK', 'zh-Hant-TW'], 'zh-Hant-TW': ['zh-Hant-TW'], 'en-GB': ['en-GB', 'en'], en: ['en'], ja: ['ja'] };
+  // 地名显示表（i18n-places-<x>.json，由 docs/tools/i18n_places.py 生成）：记录里存简体地名，显示时换写法
+  var PLACES = { 'zh-Hant-TW': 'zh-Hant', 'zh-Hant-HK': 'zh-Hant', en: 'en', 'en-GB': 'en', ja: 'ja' };
 
   // qps：测试用的伪语言，不在菜单里。每条经过 _() 的文字都套上 ⟦ ⟧，页面上没套住的中文就是漏翻的
   function known(id) { return id === 'qps' || LOCALES.some(function (l) { return l.id === id; }); }
@@ -46,7 +48,7 @@
     return 'en';
   }
 
-  var state = { locale: SOURCE, cats: [], missing: {} };
+  var state = { locale: SOURCE, cats: [], missing: {}, places: {} };
 
   function pick(v, vars) {
     if (v == null || typeof v === 'string') return v;
@@ -85,10 +87,19 @@
 
   function chainOf(id) { return CHAIN[id] || []; }
   // 设定界面语言；cats 为回退链上各层的翻译表（从具体到一般）。浏览器里用 load()
-  function use(id, cats) {
+  function use(id, cats, places) {
     state.locale = known(id) ? id : SOURCE;
     state.cats = cats || [];
     state.missing = {};
+    state.places = places || {};
+  }
+  // 地名：整名查表；“北京市 海淀区”这类用空格分开的按段查；查不到原样返回
+  function place(name) {
+    if (name == null || name === '') return name == null ? '' : name;
+    var s = String(name), m = state.places;
+    if (m[s] != null) return m[s];
+    if (s.indexOf(' ') < 0) return s;
+    return s.split(' ').map(function (x) { return m[x] != null ? m[x] : x; }).join(' ');
   }
   function load(id, fetcher) {
     id = known(id) ? id : SOURCE;
@@ -96,8 +107,10 @@
     fetcher = fetcher || function (x) {
       return fetch('/static/i18n-' + x + '.json', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
     };
-    return Promise.all(ids.map(function (x) { return fetcher(x).catch(function () { return {}; }); })).then(function (cats) {
-      use(id, cats);
+    var pl = PLACES[id] ? fetcher('places-' + PLACES[id]).catch(function () { return {}; }) : Promise.resolve({});
+    return Promise.all(ids.map(function (x) { return fetcher(x).catch(function () { return {}; }); }).concat([pl])).then(function (cats) {
+      var places = cats.pop();
+      use(id, cats, places);
       return id;
     });
   }
@@ -149,7 +162,7 @@
     }, function () { return SOURCE; });
   }
 
-  var api = { SOURCE: SOURCE, LOCALES: LOCALES, detect: detect, resolve: resolve, chainOf: chainOf, t: t, has: has, use: use, load: load, boot: boot,
+  var api = { SOURCE: SOURCE, LOCALES: LOCALES, detect: detect, resolve: resolve, chainOf: chainOf, t: t, has: has, place: place, use: use, load: load, boot: boot,
     applyI18n: applyI18n, applyRoot: applyRoot, chosen: chosen,
     locale: function () { return state.locale; }, missing: function () { return state.missing; } };
   // 浏览器里一加载就开始：定语言、下翻译表、翻静态页面（defer 脚本执行时页面已经解析完）；app.js 等它好了再运行

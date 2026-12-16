@@ -8,6 +8,11 @@
   // 界面文字：_('简体原文', { 占位符 })，见 i18n.js
   // N_('原文')：只标记“这是要翻译的原文”（给提取脚本看），不翻译；用在先选好原文、再交给 _() 的地方
   function N_(s) { return s; }
+  // 地名显示：记录里存简体地名，显示时按界面语言换写法（数据不变）
+  // 服务器初建时给的默认名称（用户没改过时按界面语言显示；改过的名称原样显示）
+  var DEFAULT_NAMES = {}; [N_('固定台'), N_('主电台'), N_('地址')].forEach(function (n) { DEFAULT_NAMES[n] = 1; });
+  function dn(name) { return DEFAULT_NAMES[name] ? _(name) : (name || ''); }
+  var P = window.QSOI18n && window.QSOI18n.place ? window.QSOI18n.place : function (x) { return x == null ? '' : String(x); };
   var _ = window.QSOI18n ? window.QSOI18n.t : function (s, v) { return v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s; };
   // 样式表里由 ::before / ::after 显示的文字，按当前语言放进 CSS 变量
   (function () {
@@ -75,7 +80,7 @@
     [_('4 区'), ['上海市', '山东省', '江苏省']], [_('5 区'), ['浙江省', '江西省', '福建省']], [_('6 区'), ['安徽省', '河南省', '湖北省']],
     [_('7 区'), ['湖南省', '广东省', '广西壮族自治区', '海南省']], [_('8 区'), ['四川省', '重庆市', '贵州省', '云南省']],
     [_('9 区'), ['陕西省', '甘肃省', '宁夏回族自治区', '青海省']], [_('0 区'), ['新疆维吾尔自治区', '西藏自治区']],
-    ['港澳台地区', ['香港特别行政区', '澳门特别行政区', '台湾省']]
+    [_('港澳台地区'), ['香港特别行政区', '澳门特别行政区', '台湾省']]
   ];
   // 各省无线电管理职能所在部门。第三列为 true 的已在官方页面核实，其余按现行机构名称列出，请以证书为准。
   var AUTHORITIES = [
@@ -176,29 +181,29 @@
     province: function (input) {
       if (!prefixOf(input) && countryOf(input.form) && !CHINA_NAMES[countryOf(input.form)]) return [];
       return PROVINCE_GROUPS.map(function (g) {
-        return { label: g[0], grid: true, items: g[1].map(function (p) { return { v: p, label: provShort(p), keys: pyKeys(p) }; }) };
+        return { label: g[0], grid: true, items: g[1].map(function (p) { return { v: p, label: P(provShort(p)), keys: pyKeys(p).concat([P(p)]) }; }) };
       });
     },
     city: function (input) {
       var prov = provOf(input.form, prefixOf(input)), r = GEO.regions && GEO.regions[prov];
       if (!r) return [];
-      return [{ label: prov, grid: true, items: Object.keys(r).filter(Boolean).map(function (c) { return { v: c, keys: pyKeys(c) }; }) }];
+      return [{ label: P(prov), grid: true, items: Object.keys(r).filter(Boolean).map(function (c) { return { v: c, label: P(c), keys: pyKeys(c).concat([P(c)]) }; }) }];
     },
     district: function (input) {
       var pre = prefixOf(input), prov = provOf(input.form, pre), r = GEO.regions && GEO.regions[prov];
       if (!r) return [];
       var city = input.form.elements[pre + 'city'].value.trim();
-      if (r[city]) return [{ label: city || prov, grid: true, items: r[city].map(function (d) { return { v: d }; }) }];
+      if (r[city]) return [{ label: P(city || prov), grid: true, items: r[city].map(function (d) { return { v: d, label: P(d), keys: [P(d)] }; }) }];
       return Object.keys(r).map(function (c) {
-        return { label: c || prov, grid: true, items: r[c].map(function (d) { return { v: d, city: c }; }) };
+        return { label: P(c || prov), grid: true, items: r[c].map(function (d) { return { v: d, label: P(d), keys: [P(d)], city: c }; }) };
       });
     },
     country: function () {
       var list = GEO.countries || [], groups = { cn: [], iso: [], dx: [] };
       list.forEach(function (c) {
-        groups[c.g].push({ v: c.n, hint: c.a2 || '', keys: [c.py, c.ab, c.a2, c.a3, c.en] });
+        groups[c.g].push({ v: c.n, label: P(c.n), hint: c.a2 || '', keys: [c.py, c.ab, c.a2, c.a3, c.en, P(c.n)] });
       });
-      return [{ label: '中国', items: groups.cn }, { label: _('国家与地区（按拼音排序）'), items: groups.iso },
+      return [{ label: P('中国'), items: groups.cn }, { label: _('国家与地区（按拼音排序）'), items: groups.iso },
         { label: _('业余无线电实体（DXCC，非 ISO 国家）'), items: groups.dx }].filter(function (g) { return g.items.length; });
     },
     // 核发机构：按证书版本与等级把相关的一组放在最前
@@ -472,7 +477,7 @@
   function place(q, mine) {
     var p = mine ? 'my_' : '';
     var parts = [q[p + 'province'], q[p + 'city'], q[p + 'district'], q[p + 'landmark']].filter(Boolean);
-    return parts.length ? parts.join(' ') : (q[p + 'qth'] || '');
+    return parts.length ? parts.map(P).join(' ') : (q[p + 'qth'] || '');
   }
 
   // 法规地区：功率合规、操作证等级、合规打印格式只内置了中国大陆的规定
@@ -1169,7 +1174,7 @@
         var region = REGION_PROVINCE[countryOf(form)];
         prov.readOnly = !!region;
         prov.classList.toggle('frozen', !!region);
-        if (region) { prov.value = ''; prov.placeholder = region; prov.setAttribute('data-auto', '1'); }
+        if (region) { prov.value = ''; prov.placeholder = P(region); prov.setAttribute('data-auto', '1'); }
         else if (prov.getAttribute('data-auto') && Object.keys(REGION_PROVINCE).some(function (k) { return REGION_PROVINCE[k] === prov.placeholder; })) {
           prov.placeholder = ''; prov.removeAttribute('data-auto');
         }
@@ -1178,7 +1183,7 @@
       city.readOnly = frozen;
       city.classList.toggle('frozen', frozen);
       if (frozen) { city.value = ''; city.placeholder = _('无市级'); city.title = _('直辖市、特别行政区没有市一级，直接选择区'); }
-      else if (city.placeholder === '无市级') { city.placeholder = ''; city.title = ''; }
+      else if (city.placeholder === _('无市级')) { city.placeholder = ''; city.title = ''; }
     });
   }
   function wireCascade(form) {
@@ -1455,7 +1460,8 @@
     var box = $('#repdir-body'), d = RepDir.data;
     if (!box || !d) return;
     var imp = d.imported;
-    box.innerHTML = _('<div class="repdir-row"><div><b>内置目录 ') + d.builtin.items.length + _(' 座</b><p>') + esc(d.builtin.about) + '</p>' +
+    N_('国内业余中继台公开信息，仅供查频参考；以当地无线电管理机构最新公示和实际参数为准。');   // 内置目录 about 字段的原文
+    box.innerHTML = _('<div class="repdir-row"><div><b>内置目录 ') + d.builtin.items.length + _(' 座</b><p>') + esc(_(d.builtin.about)) + '</p>' +
       _('<p class="hint-text">来源：') + d.builtin.sources.map(function (s) { return esc(s.name) + '（' + esc(s.date) + '）'; }).join('、') +
       _('；经 cn-repeater-index（MIT）整理，本程序统一了频率、亚音与模式写法。</p></div></div>') +
       '<div class="repdir-row"><div><b>' + (imp.items.length ? _('已导入 {0} 座{1}', [imp.items.length, imp.name ? '：' + esc(imp.name) : '']) : _('导入自己的中继列表')) + '</b>' +
@@ -1563,7 +1569,7 @@
       el.removeAttribute('data-auto');
       if (el.tagName === 'SELECT') { if (auto) el.value = ''; return; }
       el.placeholder = '';
-      if (auto && q[k]) { el.value = ''; el.placeholder = q[k]; el.setAttribute('data-auto', '1'); }
+      if (auto && q[k]) { el.value = ''; el.placeholder = P(q[k]); el.setAttribute('data-auto', '1'); }
     });
     applyState(form);
   }
@@ -1943,7 +1949,7 @@
     var sel = $('[data-profile]', Log.form);
     if (sel) {
       sel.innerHTML = (s.profiles || []).map(function (p) {
-        return '<option value="' + esc(p.id) + '">' + esc(p.name + ' · ' + (TYPE_NAME[p.type] || _('固定台'))) + '</option>';
+        return '<option value="' + esc(p.id) + '">' + esc(dn(p.name) + ' · ' + (TYPE_NAME[p.type] || _('固定台'))) + '</option>';
       }).join('');
       sel.value = prof.id || '';
       $('.profile-pick', Log.form).hidden = !(s.profiles || []).length;
@@ -1957,7 +1963,7 @@
     var fp = $('#flt-province');
     if (fp && fp.options.length <= 1) {
       fp.insertAdjacentHTML('beforeend', PROVINCE_GROUPS.map(function (g) {
-        return '<optgroup label="' + g[0] + '">' + g[1].map(function (p) { return '<option value="' + esc(p) + '">' + esc(provShort(p)) + '</option>'; }).join('') + '</optgroup>';
+        return '<optgroup label="' + g[0] + '">' + g[1].map(function (p) { return '<option value="' + esc(p) + '">' + esc(P(provShort(p))) + '</option>'; }).join('') + '</optgroup>';
       }).join(''));
     }
     if (Log.form) updatePowerHint(Log.form);
@@ -1971,7 +1977,7 @@
       item: function (p) {
         var S = App.settings, rig = byId(S.rigs, p.rig), ant = byId(S.antennas, p.antenna);
         var addr = byId(S.addresses, p.address) || (p.type === 'fixed' ? homeAddress() : null), op = byId(S.operators, p.operator);
-        return { title: p.name, badge: TYPE_NAME[p.type], current: p.id === currentProfile().id,
+        return { title: dn(p.name), badge: TYPE_NAME[p.type], current: p.id === currentProfile().id,
           sub: [p.call || myCall(), op ? _('操作员 {0}', [op.name || op.call]) : '', rig && rig.name, ant && ant.name, addr && addr.name,
             (function () { var l = byId(S.licenses, p.license); return l ? _('执照 {0}', [l.number || l.call]) : ''; })()].filter(Boolean).join(' · ') };
       },
@@ -2029,7 +2035,7 @@
           var v = (r.power || {})[row[0]] || {};
           return v.hf || v.vhf ? row[0] + ' ' + [v.hf, v.vhf].filter(Boolean).join('/') + 'W' : '';
         }).filter(Boolean).join('  ');
-        return { title: r.name, sub: [r.sn ? 'SN ' + r.sn : '', r.approval ? _('核准码 {0}', [r.approval]) : '', pw].filter(Boolean).join(' · ') || _('未填写详情') };
+        return { title: dn(r.name), sub: [r.sn ? 'SN ' + r.sn : '', r.approval ? _('核准码 {0}', [r.approval]) : '', pw].filter(Boolean).join(' · ') || _('未填写详情') };
       },
       form: function () {
         return [
@@ -2053,7 +2059,7 @@
     },
     addresses: {
       el: '#address-list', title: _('常用地址'),
-      item: function (a) { return { title: a.name, badge: a.home ? _('固定台地址') : '', sub: [place(a), a.grid].filter(Boolean).join(' · ') }; },
+      item: function (a) { return { title: dn(a.name), badge: a.home ? _('固定台地址') : '', sub: [place(a), a.grid].filter(Boolean).join(' · ') }; },
       form: function () {
         return [
           { k: 'name', label: _('名称'), type: 'text', max: 30, ph: _('例如 家、单位、香山'), cls: 'span-3 m-half' },
@@ -6735,7 +6741,7 @@
     wf.elements.allow.value = w.allow || '';
     var sel = wf.elements.profile;
     sel.innerHTML = _('<option value="">跟随第一个台站配置</option>') + (App.settings.profiles || []).map(function (p) {
-      return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>';
+      return '<option value="' + esc(p.id) + '">' + esc(dn(p.name)) + '</option>';
     }).join('');
     sel.value = w.profile || '';
     var stat;
@@ -7033,7 +7039,7 @@
     var pLabel = { ok: _('正常'), warn: _('需要注意'), err: _('发现问题') }[pState];
     var pLines = [];
     pLines.push(_('WAL 日志 · 每次保存立即写入（{0}）', [P.synchronous]));
-    pLines.push(chk.ok ? _('启动{0}自检通过{1}', [chk.kind === 'full' ? '完整' : '快速', chk.ms != null ? '（' + chk.ms + ' ms）' : '']) : _('自检发现问题：{0}', [(chk.detail || '').slice(0, 60)]));
+    pLines.push(chk.ok ? _('启动{0}自检通过{1}', [chk.kind === 'full' ? _('完整') : _('快速'), chk.ms != null ? _('（{0} ms）', [chk.ms]) : '']) : _('自检发现问题：{0}', [(chk.detail || '').slice(0, 60)]));
     if (P.unclean) pLines.push(_('本次启动前检测到异常关机（可能是断电），数据已检查'));
     else if (P.events && P.events.length) pLines.push(_('最近一次异常关机：{0}', [fmtEpoch(P.events[0].at)]));
     else pLines.push(_('上次为正常关机'));
@@ -7045,13 +7051,13 @@
       [_('运行环境'), 'Python ' + R.python + ' · ' + R.arch, host],
       [_('数据库'), fmtBytes(D.size + D.wal), 'SQLite ' + D.sqlite + (D.wal ? _(' · 日志 {0}', [fmtBytes(D.wal)]) : '')],
       [_('数据量'), _('{0} 条通联', [D.qsos.toLocaleString()]), (D.swl ? _('守听 {0} · ', [D.swl]) : '') + D.calls.toLocaleString() + _(' 个呼号 · ') + D.images + _(' 张图片') + (D.images ? '（' + fmtBytes(D.image_bytes) + '）' : '')],
-      [_('内存'), fmtBytes(M.rss), _('{0}主机共 {1}{2}', [M.limit ? '上限 ' + fmtBytes(M.limit) + ' · ' : '', fmtBytes(M.host_total), M.host_available ? '，可用 ' + fmtBytes(M.host_available) : ''])],
-      [_('数据库结构'), _('第 {0} 版', [D.schema]), _('{0} · 升级前自动备份', [D.schema >= D.schema_latest ? '已是最新' : '待升级'])],
+      [_('内存'), fmtBytes(M.rss), _('{0}主机共 {1}{2}', [M.limit ? _('上限 {0} · ', [fmtBytes(M.limit)]) : '', fmtBytes(M.host_total), M.host_available ? _('，可用 {0}', [fmtBytes(M.host_available)]) : ''])],
+      [_('数据库结构'), _('第 {0} 版', [D.schema]), _('{0} · 升级前自动备份', [D.schema >= D.schema_latest ? _('已是最新') : _('待升级')])],
       [_('断电保护'), '<span class="about-pill ' + pState + '">' + icon(pState === 'ok' ? 'i-check' : 'i-alert') + pLabel + '</span>', pLines.join('<br>'), true],
       [_('服务器时间'), fmtEpoch(a.now).replace(' UTC', '') + ' UTC', _('{0} · 记录以这台设备的时间为准', [driftText])],
-      [_('安全'), _('{0} · 登录保护', [S.https ? 'HTTPS' : 'HTTP（未加密）']), _('登录有效 ') + S.cookie_days + _(' 天 · ') + S.login_limit + _(' · 当前 ') + D.sessions + _(' 个登录<br>单次上传 ≤ ') + fmtBytes(S.max_upload) + (S.allowed_hosts.length ? _(' · 允许域名 {0}', [esc(S.allowed_hosts.join('、'))]) : ''), true],
+      [_('安全'), _('{0} · 登录保护', [S.https ? 'HTTPS' : _('HTTP（未加密）')]), _('登录有效 ') + S.cookie_days + _(' 天 · ') + _(S.login_limit) + _(' · 当前 ') + D.sessions + _(' 个登录<br>单次上传 ≤ ') + fmtBytes(S.max_upload) + (S.allowed_hosts.length ? _(' · 允许域名 {0}', [esc(S.allowed_hosts.join('、'))]) : ''), true],
       [_('最近备份'), B.latest ? B.latest.time + ' UTC' : _('还没有'), _('共 ') + B.count + _(' 份，保留 ') + B.keep + _(' 份 · 每天自动备份<br>完整备份（含图片）请在“数据”页下载'), true],
-      [_('存储空间'), disk ? _('{0} 可用', [fmtBytes(disk.free)]) : '—', disk ? _('共 {0}{1}', [fmtBytes(disk.total), lowDisk ? ' · <b class="bad-text">空间不足</b>' : ' · 充足']) : '', true],
+      [_('存储空间'), disk ? _('{0} 可用', [fmtBytes(disk.free)]) : '—', disk ? _('共 {0}{1}', [fmtBytes(disk.total), lowDisk ? _(' · <b class="bad-text">空间不足</b>') : _(' · 充足')]) : '', true],
       [_('硬件'), R.temp != null ? 'CPU ' + R.temp + ' °C' : '—', [esc(supply), R.temp != null ? (R.temp >= 80 ? _('温度过高，会降频') : R.temp >= 70 ? _('温度偏高，建议加散热') : _('温度正常')) : ''].filter(Boolean).join(' · ') || _('这台设备没有提供温度与供电信息'), true]
     ];
     $('#about-grid').innerHTML = cells.map(function (c) {
@@ -7249,13 +7255,13 @@
   }
   function renderAccount() {
     var d = Acct.data;
-    $('#acct-admin').textContent = d.admin;
+    $('#acct-admin').textContent = d.admin === '管理员' ? _('管理员') : d.admin;   // 服务器在没有姓名和呼号时给的默认称呼
     $('#acct-sub').textContent = _('网页需要登录才能使用；登录保持 {0} 天，每次使用自动续期', [d.session_days]);
     var here = d.items.filter(function (k) { return k.current; }), others = d.items.length - here.length;
     var supported = window.PublicKeyCredential && window.isSecureContext && !d.unavailable;
     $('#pk-title').textContent = here.length ? _('这个地址已添加 {0} 把通行密钥', [here.length]) : _('用通行密钥登录');
     $('#pk-desc').textContent = !window.PublicKeyCredential ? _('这个浏览器不支持通行密钥。')
-      : d.unavailable ? d.unavailable + '。'
+      : d.unavailable ? _('{0}。', [d.unavailable])
       : _('用指纹、面容或设备密码登录，不用输密码，也不怕钓鱼网站。苹果、安卓、Windows 都支持，同一账号的设备之间还能自动同步。');
     $('#pk-add').disabled = !supported;
     var list = d.items.slice().sort(function (a, b) { return (b.current - a.current) || (a.created - b.created); });
@@ -8350,7 +8356,7 @@
         var tag = q.qso_type === 'SWL' ? _('守听') : q.via ? VIA_NAME[q.via] : '';
         return '<li><button type="button" data-edit="' + q.id + '">' +
           '<span class="c">' + esc(q.call) + (tag ? '<i class="mini-tag">' + tag + '</i>' : '') + '</span><span class="t">' + esc(q.ts.slice(5, 16)) + '</span>' +
-          '<span class="s">' + esc(q.name || place(q) || q.country || '') + '</span>' +
+          '<span class="s">' + esc(q.name || place(q) || P(q.country || '')) + '</span>' +
           '<span class="b">' + esc([q.band, q.mode].filter(Boolean).join(' · ')) + '</span></button></li>';
       }).join('');
     }).catch(function () {});
@@ -8557,7 +8563,7 @@
         (q.mode ? '<span class="tag tag-mode">' + esc(q.mode) + '</span>' : '<span class="dim">—</span>') + '</td>' +
       '<td class="td-rst">' + rst + '</td>' +
       '<td class="td-who">' + who + '</td>' +
-      '<td class="td-country">' + esc(q.country || '') + '</td>' +
+      '<td class="td-country">' + esc(P(q.country || '')) + '</td>' +
       '<td class="td-qsl">' + qslCell(q) + '</td>' +
       '<td class="td-act"><button type="button" class="icon-btn" data-json="' + q.id + _('" title="复制 JSON" aria-label="复制 JSON">') + icon('i-copy') + '</button></td></tr>';
   }
@@ -8850,7 +8856,7 @@
   function mapInfo(i) {
     var p = App.awards.map.points[i];
     if (!p) return;
-    var kind = { grid: _('网格 {0}', [p.g]), prov: _('{0}（按省会估算）', [p.g]), country: _('{0}（按国家中心估算）', [p.g]) }[p.kind];
+    var kind = { grid: _('网格 {0}', [p.g]), prov: _('{0}（按省会估算）', [P(p.g)]), country: _('{0}（按国家中心估算）', [P(p.g)]) }[p.kind];
     $('#map-info').innerHTML = '<b>' + esc(kind) + '</b> · ' + p.n + _(' 次通联') + (p.ok ? _(' · 有确认') : '') + ' · ' +
       esc(p.calls.join('、') + (p.n > p.calls.length ? _(' 等') : '')) + (p.bands.length ? ' · ' + esc(p.bands.join(' ')) : '') +
       _(' · 最近 ') + esc(p.last.slice(0, 10));
@@ -8884,16 +8890,16 @@
     }
     var html = '';
     if (tab === 'provinces') {
-      html = bar(_('个省级行政区'), d, 34) + '<div class="aw-grid">' + d.all.map(function (p) { return chip(p.s, p.n, p.ok, p.n ? String(p.n) : ''); }).join('') + '</div>';
+      html = bar(_('个省级行政区'), d, 34) + '<div class="aw-grid">' + d.all.map(function (p) { return chip(P(p.s), p.n, p.ok, p.n ? String(p.n) : ''); }).join('') + '</div>';
     } else if (tab === 'waz') {
       html = bar(_('个 CQ 分区'), d, 40);
       html += !d.worked && a.cty_source === 'builtin'
         ? _('<p class="aw-empty">需要 CQ 分区数据：到“设置 → 数据 → 国家 / 地区数据”上传 AD1C 的 cty.dat，然后点“重新识别已有记录”。</p>')
         : '<div class="aw-grid zones">' + d.all.map(function (z) { return chip(String(z.k), z.n, z.ok); }).join('') + '</div>';
     } else if (tab === 'wac') {
-      html = bar(_('个大洲'), d, 6) + '<div class="aw-grid conts">' + d.all.map(function (c) { return chip(c.label, c.n, c.ok, c.n ? String(c.n) : ''); }).join('') + '</div>';
+      html = bar(_('个大洲'), d, 6) + '<div class="aw-grid conts">' + d.all.map(function (c) { return chip(P(c.label), c.n, c.ok, c.n ? String(c.n) : ''); }).join('') + '</div>';
     } else if (tab === 'dxcc') {
-      html = bar(_('个国家 / 地区'), d, null) + (d.items.length ? '<div class="aw-grid list">' + d.items.map(function (x) { return chip(x.label, x.n, x.ok, String(x.n)); }).join('') + '</div>' : _('<p class="aw-empty">还没有通联。</p>'));
+      html = bar(_('个国家 / 地区'), d, null) + (d.items.length ? '<div class="aw-grid list">' + d.items.map(function (x) { return chip(P(x.label), x.n, x.ok, String(x.n)); }).join('') + '</div>' : _('<p class="aw-empty">还没有通联。</p>'));
       html += _('<p class="aw-sub">DXCC 奖起点为 100 个实体（已确认）：当前已确认 <b>') + d.confirmed + '</b> / 100</p>';
     } else {
       var v = a.vucc;
@@ -8944,13 +8950,13 @@
     $('#stats-range').textContent = s.first ? (s.first.slice(0, 10) + ' — ' + s.last.slice(0, 10)) : '';
     bandGroups($('#chart-bands'), s.bands);
     barList($('#chart-modes'), s.modes.map(function (m) { return { k: modeLabel(m.k), n: m.n }; }), true);
-    barList($('#chart-countries'), s.countries_top, true);
-    barList($('#chart-via'), s.via, true);
+    barList($('#chart-countries'), s.countries_top.map(function (r) { return { k: P(r.k), n: r.n }; }), true);
+    barList($('#chart-via'), s.via.map(function (r) { return { k: _(r.k), n: r.n }; }), true);   // 服务器给的是简体名称（直频 / 中继 / 卫星 / 网络）
     colChart($('#chart-months'), s.months.map(function (m) { return { k: m.k.slice(5) === '01' ? _('{0}年', [m.k.slice(2, 4)]) : _('{0}月', [String(+m.k.slice(5))]), n: m.n, t: m.k }; }));
     colChart($('#chart-hours'), s.hours.map(function (h) { return { k: pad(h.k), n: h.n, t: pad(h.k) + ':00 UTC' }; }));
     $('#prov-note').textContent = _('已通联 {0} / {1}（含港澳台）', [s.provinces_worked, s.provinces.length]);
     $('#chart-provinces').innerHTML = s.provinces.map(function (p) {
-      return '<div class="prov' + (p.n ? ' on' : '') + '" title="' + esc(p.k) + '：' + p.n + _(' 次"><span class="pk">') + esc(p.s || provShort(p.k)) +
+      return '<div class="prov' + (p.n ? ' on' : '') + '" title="' + esc(P(p.k)) + '：' + p.n + _(' 次"><span class="pk">') + esc(P(p.s || provShort(p.k))) +
         '</span><span class="pn">' + (p.n || '—') + '</span></div>';
     }).join('');
     var c = $('#compliance');

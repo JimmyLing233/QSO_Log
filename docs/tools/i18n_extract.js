@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// 收集界面要翻译的简体原文：各脚本里的 _('…') 第一个参数，以及 index.html 里的静态中文（文字和 placeholder / title / aria-label / alt）。
+// 收集界面要翻译的简体原文：各脚本里的 _('…') 第一个参数，index.html 里的静态中文（文字和 placeholder / title / aria-label / alt），
+// 以及服务器 Python 代码里的 ApiError 模板与 T_("…") 标记。
 // 输出 docs/i18n/source.json：{ "原文": ["文件", ...] }。翻译文件以它为准；tests/test_i18n.js 检查每种语言都有译文。
 // 用法：node docs/tools/i18n_extract.js
 'use strict';
@@ -28,6 +29,13 @@ function fromHtml(html) {
   html.replace(/\s(?:placeholder|title|aria-label|alt|data-tip)="([^"]*)"/g, function (m, v) { const k = v.trim(); if (k && CJK.test(k)) out.push(decode(k)); return m; });
   return out;
 }
+// 服务器：ApiError(状态, "模板", …) 的模板，以及 T_("…") 标记的文字（由 app/i18n.py 按请求语言翻译，或网页按 _() 显示）
+function fromPy(src) {
+  const out = [], re = /(?:ApiError\(\s*\d+,\s*|\bT_\(\s*)"((?:[^"\\\n]|\\.)*)"/g;
+  let m;
+  while ((m = re.exec(src))) { const k = unescapeJs(m[1]); if (CJK.test(k)) out.push(k); }
+  return out;
+}
 function decode(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); }
 
 function collect() {
@@ -35,6 +43,8 @@ function collect() {
   const add = (k, f) => { (keys[k] = keys[k] || []).indexOf(f) < 0 && keys[k].push(f); };
   fs.readdirSync(STATIC).filter(f => f.endsWith('.js') && !/^(cwpy|sw)\.js$/.test(f)).forEach(f => fromJs(fs.readFileSync(path.join(STATIC, f), 'utf8')).forEach(k => add(k, f)));
   fromHtml(fs.readFileSync(path.join(STATIC, 'index.html'), 'utf8')).forEach(k => add(k, 'index.html'));
+  const APP = path.join(ROOT, 'app');
+  fs.readdirSync(APP).filter(f => f.endsWith('.py')).forEach(f => fromPy(fs.readFileSync(path.join(APP, f), 'utf8')).forEach(k => add(k, f)));
   return keys;
 }
 if (require.main === module) {
@@ -44,4 +54,4 @@ if (require.main === module) {
   fs.writeFileSync(path.join(ROOT, 'docs', 'i18n', 'source.json'), JSON.stringify(sorted, null, 1) + '\n');
   console.log('源文', Object.keys(sorted).length, '条');
 }
-module.exports = { collect, fromJs, fromHtml };
+module.exports = { collect, fromJs, fromHtml, fromPy };

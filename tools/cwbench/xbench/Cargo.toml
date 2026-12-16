@@ -1,0 +1,13 @@
+[package]
+name = "xbench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# 对照组：开源比赛解码器 CW4I（MIT）的仿真器和解码器，只在本地评测时编译，不打包进 QSO Log
+[dependencies]
+cw4i = { git = "https://github.com/nextzlog/cw4i" }
+hound = "3.5"
+
+[profile.release]
+opt-level = 3

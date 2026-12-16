@@ -1903,6 +1903,7 @@
     // 固定音调：先不解码，等设定音调附近确实出现键控信号，再像自动模式锁定那样估底噪、补解缓冲里的开头。
     // 否则从第一个采样就开始解，底噪和速度都还没摸清，开头的字会丢或解错（快码的短报文甚至整段乱掉）
     this.armed = !this.fixedHz; this.armQ = 0; this.armT = null;
+    this.otsu = opts.otsu !== false && !root.QSODSP_NO_OTSU;   // 两类分界门限（见 tick），可关掉做对比
     this.buf = new Float32Array(Math.round(fs * 2.0)); this.bufN = 0; this.bufPos = 0;   // 2 秒：第一次对准前补解用；找音调只看最近 1 秒
     this.sinceScan = 0;
     this.ph = 0; this.i1 = 0; this.q1 = 0; this.i2 = 0; this.q2 = 0; this.i3 = 0; this.q3 = 0;
@@ -2047,7 +2048,7 @@
         var cb = -1, wr = Math.round(tr / 10);
         for (var k = Math.max(1, fi0 - wr); k <= Math.min(acc.length - 2, fi0 + wr); k++)
           if (acc[k] >= acc[k - 1] && acc[k] >= acc[k + 1] && acc[k] / med > 3 && acc[k] >= acc[cur] * 0.25 && Math.abs(k - fi0) < Math.abs(cur - fi0) && (cb < 0 || Math.abs(k - fi0) < Math.abs(cb - fi0))) cb = k;
-        if (cb >= 0) { var ch = 300 + cb * 10; if (this.tcand && Math.abs(ch - this.tcand) <= 10) { this.tcand = 0; this.fxRe = 0; this.relearn(ch); this.hzArm = ch; this.lockQ = acc[cb] / med; this.replay(2); } else this.tcand = ch; }
+        if (cb >= 0) { var ch = 300 + cb * 10; if (this.tcand && Math.abs(ch - this.tcand) <= 10) { this.tcand = 0; this.fxRe = 0; this.relearn(ch, true); this.hzArm = ch; this.lockQ = acc[cb] / med; this.replay(2); } else this.tcand = ch; }
         else this.tcand = 0;
       } else {
         this.tcand = 0;
@@ -2059,9 +2060,14 @@
     }
     if (!this.hz) {
       // 刚找到音调（连续两次在同一处）：把缓冲里的最近 1 秒补解，开头的字符不丢
-      if (ratio > 3 && sharp && this.cand && Math.abs(best - this.cand) <= 20) { this.hz = best; this.cand = 0; this.lockQ = ratio; this.lockAt = this.text.length; this.replay(); }   // 锁定质量先记上，补解时静噪才起作用
+      if (ratio > 3 && sharp && this.cand && Math.abs(best - this.cand) <= 20) { this.hz = best; this.cand = 0; this.lockQ = ratio; this.lockAt = this.text.length; this.lockAtHz = best; this.replay(); }   // 锁定质量先记上，补解时静噪才起作用
       else this.cand = ratio > 3 && sharp ? best : 0;
       return;
+    }
+    // 换了台（频率跳了 30 Hz 以上；慢漂移不算）：记下锁上的时刻、点划数；删字的起点若不是在锁上这一路时记的，也从这里记起
+    if (this.lockT == null || Math.abs(this.lockHz - this.hz) > 30) {
+      this.lockT = this.tms; this.lockHz = this.hz; this.lockMk = this.marks;
+      if (this.lockAtHz == null || Math.abs(this.lockAtHz - this.hz) > 30) { this.lockAt = this.text.length; this.lockAtHz = this.hz; }
     }
     if (Math.abs(best - this.hz) <= 40) { if (ratio > 2.5) this.hz += (best - this.hz) * 0.3; this.cand = 0; this.near = 0; return; }
     var ci = Math.max(0, Math.min(acc.length - 1, Math.round((this.hz - 300) / 10)));
@@ -2092,7 +2098,6 @@
       return;
     }
     this.lkN = 0;
-    if (this.lockT == null || this.lockHz !== this.hz) { this.lockT = this.tms; this.lockHz = this.hz; this.lockMk = this.marks; }
     // 刚锁上不久（8 秒内、只解出二十来个点划），别处出现强 3 倍以上的尖峰、这一次扫描也强得多：先前锁的多半是音符、喇叭声，CW 刚出现。
     // 换过去（当成锁错，删字、重新摸规律、补解）。锁上久了、解出很多字以后不再这样换，正在抄的台不会被旁边更强的台抢走
     if (!this.noDom && sharp && this.tms - this.lockT < 8000 && this.marks - this.lockMk <= 20 && acc[bi] > acc[ci] * 3 && scores[bi] > scores[ci] * 2 && Math.abs(bi - ci) >= 5 && ratio > 5) {
@@ -2112,13 +2117,15 @@
   // 当成锁错，删掉锁错期间的字、重新摸规律，补解最近 1.5 秒（开头的字不丢；再长会把 CW 出现前的干扰也算进电平）；否则照旧（quietSw：当前的台安静了换台，不补解）
   CWDecoder.prototype.switchTo = function (hz, quietSw) {
     if (this.lockT != null && this.tms - this.lockT < 8000 && this.marks - this.lockMk <= 20) { this.relearn(hz); this.replay(1.5); return; }
-    this.hz = hz; if (!quietSw) this.replay();
+    this.hz = hz; this.lockAt = this.text.length; this.lockAtHz = hz; if (!quietSw) this.replay();
   };
   // 换到另一个信号、而之前锁着的是噪声：滤波器、电平、速度和长短分界都从头来
-  CWDecoder.prototype.relearn = function (hz) {
+  CWDecoder.prototype.relearn = function (hz, drop) {
     if (this.lens.length) this.endChar();
-    // 锁在噪声上时解出来的全是噪声冒出的字：删掉
-    if (this.lockAt != null && this.text.length > this.lockAt) {
+    // 刚锁上不久（8 秒内、只解出二十来个点划）就换走：锁错期间解出来的全是噪声冒出的字，删掉。
+    // 锁上很久、已经解出很多字的不删（以前没有这个限制，长录音里换台会把前面几分钟的字全删掉）
+    var fresh = drop || (this.lockT != null && this.tms - this.lockT < 8000 && this.marks - this.lockMk <= 20);
+    if (fresh && this.lockAt != null && this.text.length > this.lockAt) {
       var cut = this.text.length - this.lockAt; this.text = this.text.slice(0, this.lockAt);
       if (this.cb.onRewrite) this.cb.onRewrite(this.text, this.status(), { cut: cut, text: '', p: this.wordParams() });
     }
@@ -2131,7 +2138,7 @@
     this.recentMarks = []; this.recentGaps = []; this.allGaps = []; this.goodDit = 0; this.setBw();
     if (this.text && !/\n$/.test(this.text)) this.emit('\n');
     this.seg = null; this.newSeg('start');
-    this.lockAt = this.text.length;
+    this.lockAt = this.text.length; this.lockAtHz = hz;
   };
   CWDecoder.prototype.setHz = function (hz, track) {
     if (this.lens.length) this.endChar();
@@ -2304,6 +2311,30 @@
     if (!this.noRev && tl && tl.length >= 12) { var ts = tl.slice().sort(function (p, q) { return p - q; }); rev = ts[ts.length >> 1] > 0.035 && ts[ts.length >> 2] > 0.015; }
     this.reverb = rev;
     var want = this.on ? e > this.noise + span * (rev ? 0.5 : 0.35) : e > this.noise + span * 0.5;   // 带回差的门限
+    // 两类分界门限：最近 3 秒包络（对数）按 Otsu 分成“有信号 / 没信号”两类，每 100 ms 重算；两类分得开（类间方差占比够大、
+    // 电平差 10 dB 以上）时，按两类均值的线性中点给出门限，和原来跟踪峰值、底噪得出的门限取较高的一个——
+    // 人声、城市噪声、接收机底噪起伏时，原来的门限常被拉低而冒出假点划。衰落时不用（3 秒统计跟不上，原来的门限能跟着降）
+    if (this.otsu) {
+      var O = this.ot || (this.ot = { b: new Float32Array(3000), n: 0, p: 0, th: 0, ok: false, k: 0 });
+      O.b[O.p] = Math.log(e + 1e-9); O.p = (O.p + 1) % 3000; if (O.n < 3000) O.n++;
+      if (++O.k >= 100 && O.n >= 1200) {
+        O.k = 0; var lo = Infinity, hi = -Infinity, j; for (j = 0; j < O.n; j++) { if (O.b[j] < lo) lo = O.b[j]; if (O.b[j] > hi) hi = O.b[j]; }
+        var NB = 48, H = new Float64Array(NB), w = (hi - lo) / NB || 1; for (j = 0; j < O.n; j++) H[Math.min(NB - 1, Math.floor((O.b[j] - lo) / w))]++;
+        var tot = O.n, sum = 0; for (j = 0; j < NB; j++) sum += j * H[j];
+        var wb = 0, sb = 0, best = -1, bt = 0, mu = sum / tot, vt = 0; for (j = 0; j < NB; j++) vt += H[j] * (j - mu) * (j - mu);
+        for (j = 0; j < NB - 1; j++) { wb += H[j]; sb += j * H[j]; var wf = tot - wb; if (!wb || !wf) continue; var mb = sb / wb, mf = (sum - sb) / wf, bv = wb * wf * (mb - mf) * (mb - mf) / tot; if (bv > best) { best = bv; bt = j; } }
+        // 两类的均值（对数域）换回线性：门限放在两者的线性中点，断开门限在 35% 处（和原来的回差一致）
+        var w0 = 0, s0 = 0, w1 = 0, s1 = 0; for (j = 0; j < NB; j++) { if (j <= bt) { w0 += H[j]; s0 += H[j] * (lo + (j + 0.5) * w); } else { w1 += H[j]; s1 += H[j] * (lo + (j + 0.5) * w); } }
+        O.ok = vt > 0 && best / vt > 0.55 && w0 && w1; if (O.ok) { O.nz = Math.exp(s0 / w0); O.sg = Math.exp(s1 / w1); O.ok = O.sg > O.nz * 3.2 && w1 > tot * 0.08; }
+      }
+      // 衰落（最近 20 个点划的峰值高低相差约 3.5 dB 以上）时不用：两类分界按 3 秒统计，跟不上衰落，原来的跟踪门限能跟着降
+      var mp = this.mpks, fadeQ = false;
+      if (mp && mp.length >= 8) { var ms2 = mp.slice().sort(function (p, q) { return p - q; }); fadeQ = ms2[Math.floor(ms2.length * 0.85)] > 1.5 * ms2[Math.floor(ms2.length * 0.15)]; }
+      if (O.ok && !fadeQ) {
+        var sp2 = O.sg - O.nz, tOn = Math.max(O.nz + sp2 * 0.5, this.noise + span * 0.5), tOff = Math.max(O.nz + sp2 * (rev ? 0.5 : 0.35), this.noise + span * (rev ? 0.5 : 0.35));
+        want = this.on ? e > tOff : e > tOn;
+      }
+    }
     // 只在确实没有信号时更新底噪（刚断开时包络还在回落、或信号刚来还在防抖时都不计入）
     if (!this.on && !want && !this.pend && (warm || this.run > this.dit)) this.noise += (e - this.noise) * (warm ? 0.1 : 0.01);
     if (warm) { this.on = false; this.run = 0; return; }
@@ -2324,6 +2355,7 @@
   CWDecoder.prototype.edge = function (on, len, pend) {
     if (on && this.cb.prob && !this.wraw && !this.lens.length && this.wFrom == null) this.wFrom = this.envN - Math.round(pend) - Math.round(this.dit);   // 词的第一个点划（往前留一个点长）
     if (!on && this.cb.prob) this.wLast = this.envN - Math.round(pend);
+    if (!on && this.mpk > 0) { var pk2 = this.mpks || (this.mpks = []); pk2.push(this.mpk); if (pk2.length > 20) pk2.shift(); }
     if (!on) { this.tailAt = this.tms - pend + 25; this.tailPk = this.mpk; this.tailE1 = null; } else this.tailAt = 0;   // 间隔不到 100 ms 就又有信号：这次不量
     if (on) { this.mpk = 0; this.mcnt = 0; this.lone = !this.lens.length && (!this.text || /\s$/.test(this.text)); }   // 词首的点划（前面暂存着一个 E/T 时不算：EE、IT 之类）
     this.on = on; this.run = pend; this.pend = 0;

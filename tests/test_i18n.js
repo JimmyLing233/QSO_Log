@@ -174,5 +174,18 @@ ok(I.t('保存') === '保存' && I.place('中国台湾') === '中国台湾', '�
   ok(out[6] === 'rigctld がエラーを返しました：データなし', '占位的值是 Msg 时也翻译', out[6]);
 }
 
+// ---- 后台线程（没有翻译表）里的报错：记下原文模板，主线程按界面语言翻译
+{
+  require(path.join(STATIC, 'dsp.js'));
+  const D = globalThis.QSODSP, keep = globalThis.QSOI18n;
+  const tpl = '像是 SSTV 信号（没收到 VIS），但频率偏了约 {0} Hz，超出能可靠识别的范围（±600 Hz），请把收信机调准后再试';
+  delete globalThis.QSOI18n;                       // 后台线程里就是这样
+  const msg = D.t(tpl, [123]), src = D.i18nSrc(msg), plain = D.i18nSrc(D.t('不支持的 SSTV 模式'));
+  globalThis.QSOI18n = keep;
+  ok(msg.indexOf('123 Hz') > 0 && src && src[0] === tpl && src[1][0] === 123 && plain === null, '后台线程：填好的简体报错能找回原文模板和占位值', [msg.slice(0, 30), src]);
+  I.use('en', [FULL.en]);
+  ok(I.t(src[0], src[1]).indexOf('about 123 Hz') > 0 && I.t('不支持的 SSTV 模式') === 'Unsupported SSTV mode', '主线程按模板翻译', I.t(src[0], src[1]));
+}
+
 console.log('\n' + pass + ' / ' + (pass + fail) + ' 通过');
 process.exit(fail ? 1 : 0);

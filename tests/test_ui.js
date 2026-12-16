@@ -372,6 +372,20 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
         const au = await lp.evaluate(() => { const f = document.querySelector('#log-form') || document.getElementById('f-call').form, e = f.elements;
           return { cph: e.country.placeholder, cv: e.country.getAttribute('data-auto-v'), pph: e.province.placeholder, pv: e.province.getAttribute('data-auto-v'), pro: e.province.readOnly }; });
         check('en：自动识别的地区显示英文名、内部仍是原值，省份按它联动', au.cph === 'Hong Kong, China' && au.cv === '中国香港' && au.pph === 'Hong Kong SAR' && au.pv === '香港特别行政区' && au.pro, au);
+        // 编辑弹窗里的地名框：显示英文，读出、存档仍是简体；输入英文名按地名表换回，国家名不会被当成省份
+        const qid = await lp.evaluate(async () => (await (await fetch('/api/qso', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'QSOLog' },
+          body: JSON.stringify({ call: 'BG1PLC', freq: '14.074', mode: 'FT8', ts: '2026-12-01 10:00', country: '中国', province: '北京市', district: '海淀区' }) })).json()).id);
+        await lp.goto(U + '/#book'); await lp.waitForTimeout(800);
+        await lp.click('.qso-table tbody tr[data-id="' + qid + '"]'); await lp.waitForTimeout(700);
+        const pe = await lp.evaluate(() => { const f = document.getElementById('edit-form'), d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+          const r = { shown: [d.get.call(f.elements.country), d.get.call(f.elements.province), d.get.call(f.elements.district)], read: [f.elements.country.value, f.elements.province.value, f.elements.district.value] };
+          d.set.call(f.elements.province, 'Georgia'); r.geo = f.elements.province.value; d.set.call(f.elements.province, 'Beijing');
+          d.set.call(f.elements.district, 'Chaoyang District'); r.typed = f.elements.district.value; return r; });
+        check('en：编辑弹窗地名显示英文、读出简体', pe.shown.join('|') === 'China|Beijing|Haidian District' && pe.read.join('|') === '中国|北京市|海淀区', JSON.stringify(pe));
+        check('en：输入英文地名按地名表换回简体；省份栏不认国家名', pe.typed === '朝阳区' && pe.geo === 'Georgia', pe);
+        const sv = await lp.$('#edit-form button[type=submit], #edit-form .btn-primary'); if (sv) { await sv.click(); await lp.waitForTimeout(900); }
+        const stored = await lp.evaluate(async id => (await (await fetch('/api/qso/' + id, { headers: { 'X-Requested-With': 'QSOLog' } })).json()), qid);
+        check('en：保存后存的仍是简体地名', stored.country === '中国' && /^北京/.test(stored.province) && stored.district === '朝阳区', [stored.country, stored.province, stored.district]);
       }
       const st = await lp.evaluate(() => ({ lang: document.documentElement.lang, loc: document.documentElement.getAttribute('data-locale'), miss: Object.keys(QSOI18n.missing()) }));
       check(loc + '：<html lang> 与 data-locale 正确', st.lang === lang && st.loc === loc, st);

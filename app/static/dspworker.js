@@ -22,7 +22,7 @@ function sstvMsg(m) {
       },
       onFskId: function (call) { self.postMessage({ sstv: 'fsk', call: call }); },
       onDigital: function (r) { self.postMessage({ sstv: 'digital', r: r }); },
-      onError: function (msg) { self.postMessage({ sstv: 'error', msg: msg }); }
+      onError: function (msg) { self.postMessage({ sstv: 'error', msg: msg, src: D.i18nSrc(msg) }); }
     });
     self.postMessage({ sstv: 'ready' });
   } else if (m.sstv === 'push' && sstv) {
@@ -37,11 +37,13 @@ function sstvMsg(m) {
     self.postMessage({ sstv: 'finished', n: seen });
   }
 }
+// 报错用简体原文传回主线程，由主线程按界面语言翻译（N_ 只是让收集脚本找到它）
+function N_(s) { return s; }
 self.onmessage = function (e) {
   var m = e.data || {};
   if (m.sstv) { sstvMsg(m); return; }
   var fn = D.tasks[m.cmd], r;
-  if (!fn) { self.postMessage({ id: m.id, error: '未知任务' }); return; }
-  try { r = fn(m.p); } catch (err) { self.postMessage({ id: m.id, error: String((err && err.message) || err) }); return; }
+  if (!fn) { self.postMessage({ id: m.id, error: N_('未知任务') }); return; }
+  try { r = fn(m.p); } catch (err) { var msg = String((err && err.message) || err); self.postMessage({ id: m.id, error: msg, src: D.i18nSrc(msg) }); return; }
   self.postMessage({ id: m.id, r: r }, D.taskTransfer(r));
 };

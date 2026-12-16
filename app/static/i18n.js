@@ -92,8 +92,23 @@
     state.cats = cats || [];
     state.missing = {};
     state.places = places || {};
+    state.unplaces = null;
   }
   // 地名：整名查表；“北京市 海淀区”这类用空格分开的按段查；查不到原样返回
+  // 反查：当前语言的地名 → 简体原名（不分大小写）。ok(原名) 可以限定范围（例如只认国家名）；
+  // 同一个译名对应几个原名时取第一个符合的；查不到返回 null
+  function unplace(text, ok) {
+    var m = state.places, t = String(text == null ? '' : text).trim().toLowerCase();
+    if (!t) return null;
+    if (!state.unplaces) {
+      state.unplaces = {};
+      Object.keys(m).forEach(function (k) { if (k.charAt(0) !== '_') { var v = String(m[k]).toLowerCase(); (state.unplaces[v] = state.unplaces[v] || []).push(k); } });
+    }
+    var list = Object.prototype.hasOwnProperty.call(state.unplaces, t) ? state.unplaces[t] : [];
+    for (var i = 0; i < list.length; i++) if (!ok || ok(list[i])) return list[i];
+    return null;
+  }
+  function hasPlaces() { for (var k in state.places) if (k.charAt(0) !== '_') return true; return false; }
   function place(name) {
     if (name == null || name === '') return name == null ? '' : name;
     var s = String(name), m = state.places;
@@ -162,7 +177,7 @@
     }, function () { return SOURCE; });
   }
 
-  var api = { SOURCE: SOURCE, LOCALES: LOCALES, detect: detect, resolve: resolve, chainOf: chainOf, t: t, has: has, place: place, use: use, load: load, boot: boot,
+  var api = { SOURCE: SOURCE, LOCALES: LOCALES, detect: detect, resolve: resolve, chainOf: chainOf, t: t, has: has, place: place, unplace: unplace, hasPlaces: hasPlaces, use: use, load: load, boot: boot,
     applyI18n: applyI18n, applyRoot: applyRoot, chosen: chosen,
     locale: function () { return state.locale; }, missing: function () { return state.missing; } };
   // 浏览器里一加载就开始：定语言、下翻译表、翻静态页面（defer 脚本执行时页面已经解析完）；app.js 等它好了再运行

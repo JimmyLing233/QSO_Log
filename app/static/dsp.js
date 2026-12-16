@@ -3,7 +3,15 @@
 (function (root) {
   'use strict';
   // 界面文字：_('简体原文', { 占位符 })，见 i18n.js
-  var _ = function (s, v) { var I = root.QSOI18n; return I ? I.t(s, v) : (v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s); };
+  // 后台线程里没有翻译表：先填成简体，同时记下“文字 → 原文模板和占位值”，报错传回主线程时带上，由主线程翻译（i18nSrc）
+  var I18N_SRC = {}, I18N_N = 0;
+  var _ = function (s, v) {
+    var I = root.QSOI18n; if (I) return I.t(s, v);
+    var out = v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s;
+    if (v && !I18N_SRC[out]) { if (++I18N_N > 200) { I18N_SRC = {}; I18N_N = 1; } I18N_SRC[out] = [s, v]; }
+    return out;
+  };
+  function i18nSrc(text) { return I18N_SRC[text] || null; }
 
   // ================================================================== 通用 DSP
   // 加窗 sinc 低通 FIR（Blackman 窗）
@@ -899,7 +907,7 @@
     if (root.QSODSP_DEBUG) root.QSODSP_DEBUG('novis', best.m.name, best.hits, 'F', Math.round(off), 'sh', sh && Math.round(sh.low), sh && Math.round(sh.pulse), 'cur', this.off);
     var nvSkip = function (self) {
       // 等间隔的脉冲对上了某种模式，但频率偏得太多：硬解只会出错图，提示调准
-      if (self.cb.onError && (self.lastErr || 0) < best.t - 10000 * ms) { self.lastErr = best.t; self.cb.onError(_('像是 SSTV 信号（没收到 VIS），但频率偏了约 ') + Math.round(o2) + _(' Hz，超出能可靠识别的范围（±600 Hz），请把收信机调准后再试')); }
+      if (self.cb.onError && (self.lastErr || 0) < best.t - 10000 * ms) { self.lastErr = best.t; self.cb.onError(_('像是 SSTV 信号（没收到 VIS），但频率偏了约 {0} Hz，超出能可靠识别的范围（±600 Hz），请把收信机调准后再试', [Math.round(o2)])); }
       self.nvPulses = []; self.nvFrom = Math.round(best.t + 8 * best.m.line * ms); self.nvRetune = 0;
     };
     if (Math.abs(o2) > 600) { nvSkip(this); return; }
@@ -2687,6 +2695,6 @@
     return t;
   }
 
-  root.QSODSP = { DigitalSstvDetector: DigitalSstvDetector, probWord: probWord, sstvRows: sstvRows, cleanImage: cleanImage, estimateEcho: estimateEcho, encodeCW: encodeCW, CWDecoder: CWDecoder, cwTiming: cwTiming, cwUnits: cwUnits, MORSE: MORSE, PROSIGNS: PROSIGNS, WABUN: WABUN, fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, ToneCanceller: ToneCanceller, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
+  root.QSODSP = { t: _, i18nSrc: i18nSrc, DigitalSstvDetector: DigitalSstvDetector, probWord: probWord, sstvRows: sstvRows, cleanImage: cleanImage, estimateEcho: estimateEcho, encodeCW: encodeCW, CWDecoder: CWDecoder, cwTiming: cwTiming, cwUnits: cwUnits, MORSE: MORSE, PROSIGNS: PROSIGNS, WABUN: WABUN, fskIdText: fskIdText, tasks: tasks, taskTransfer: taskTransfer, encodeSSTV: encodeSSTV, testTone: testTone, simulateRadio: simulateRadio, WefaxDecoder: WefaxDecoder, SSTVDecoder: SSTVDecoder, MODES: MODES, decodeAPT: decodeAPT, ToneCanceller: ToneCanceller, APT_RATE: APT_RATE, decodeAudioFile: decodeAudioFile,
     FreqDemod: FreqDemod, lowpass: lowpass, Resampler: Resampler, median3: median3 };
 })(typeof window !== 'undefined' ? window : globalThis);

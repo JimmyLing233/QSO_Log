@@ -13,6 +13,54 @@
   var DEFAULT_NAMES = {}; [N_('固定台'), N_('主电台'), N_('地址'), N_('车载'), N_('便携'), N_('野外'), N_('MCP 密钥')].forEach(function (n) { DEFAULT_NAMES[n] = 1; });
   function dn(name) { return DEFAULT_NAMES[name] ? _(name) : (name || ''); }
   var P = window.QSOI18n && window.QSOI18n.place ? window.QSOI18n.place : function (x) { return x == null ? '' : String(x); };
+  // 地名输入框（国家、省、市、区县）：框里显示当前语言的写法，程序读写的仍是简体原名。
+  // 只换这几个框的 value：写入时记下原名、显示译名；读出时译名换回原名，用户自己输入的译名按地名表反查，查不到原样。
+  (function () {
+    var I = window.QSOI18n, desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement && HTMLInputElement.prototype, 'value');
+    if (!I || !I.unplace || !I.hasPlaces || !I.hasPlaces() || !desc || !desc.get || !document.documentElement.addEventListener) return;
+    var SEL = 'input[data-combo="country"],input[data-combo="province"],input[data-combo="city"],input[data-combo="district"]';
+    // 反查只认这一栏该有的地名：国家栏只认国家，省、市、区县栏只认国内区划（不会把美国的 Georgia 认成格鲁吉亚）
+    function kindOk(kind) {
+      return function (name) {
+        if (kind === 'country') return !GEO.countries || GEO.countries.some(function (c) { return c.n === name; });
+        var R = GEO.regions; if (!R) return true;
+        if (kind === 'province') return !!(R[name] || R[fullProvince(name)]);
+        return Object.keys(R).some(function (p) { return Object.keys(R[p]).some(function (c) { return kind === 'city' ? c === name : R[p][c].indexOf(name) >= 0; }); });
+      };
+    }
+    function install(el) {
+      if (el.__placeV) return;
+      el.__placeV = true;
+      var raw = desc.get.call(el);
+      Object.defineProperty(el, 'value', {
+        configurable: true,
+        get: function () {
+          var shown = desc.get.call(this), v = this.getAttribute('data-place-v');
+          if (v != null && shown === P(v)) return v;
+          var back = I.unplace(shown, kindOk(this.getAttribute('data-combo')));
+          return back != null ? back : shown;
+        },
+        set: function (x) {
+          x = x == null ? '' : String(x);
+          var shown = P(x);
+          if (shown !== x) this.setAttribute('data-place-v', x); else this.removeAttribute('data-place-v');
+          desc.set.call(this, shown);
+        }
+      });
+      if (raw) el.value = raw;
+    }
+    function scan(root) {
+      if (!root || root.nodeType !== 1) return;
+      if (root.matches && root.matches(SEL)) install(root);
+      if (root.querySelectorAll) Array.prototype.forEach.call(root.querySelectorAll(SEL), install);
+    }
+    scan(document.body);
+    if (window.MutationObserver) new MutationObserver(function (list) { list.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, scan); }); })
+      .observe(document.body, { childList: true, subtree: true });
+    // 读数据的代码有时就在渲染之后同一刻，等不到 MutationObserver：聚焦、取值前再补一次
+    document.addEventListener('focusin', function (e) { if (e.target && e.target.matches && e.target.matches(SEL)) install(e.target); }, true);
+    window.QSOPlaceInputs = scan;
+  })();
   var _ = window.QSOI18n ? window.QSOI18n.t : function (s, v) { return v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s; };
   // 样式表里由 ::before / ::after 显示的文字，按当前语言放进 CSS 变量
   (function () {
@@ -2691,7 +2739,7 @@
           var m = e.data, h = DspWorker.wait[m.id];
           if (!h) return;
           delete DspWorker.wait[m.id];
-          if (m.error) h.no(new Error(m.error)); else h.ok(m.r);
+          if (m.error) h.no(new Error(m.src ? _(m.src[0], m.src[1]) : _(m.error))); else h.ok(m.r);   // 后台线程没有翻译表，报错在这里按界面语言翻译
         };
         DspWorker.w.onerror = function (e) {
           if (e && e.preventDefault) e.preventDefault();
@@ -4811,7 +4859,7 @@
           else if (m.sstv === 'done') { var r = m.r; r.mode = QSODSP.MODES[r.vis]; ui.onDone(r); }
           else if (m.sstv === 'fsk') { if (ui.onFskId) ui.onFskId(m.call); }
           else if (m.sstv === 'digital') { if (ui.onDigital) ui.onDigital(m.r); }
-          else if (m.sstv === 'error') { if (ui.onError) ui.onError(m.msg); }
+          else if (m.sstv === 'error') { if (ui.onError) ui.onError(m.src ? _(m.src[0], m.src[1]) : _(m.msg)); }
           else if (m.sstv === 'ack') { acked = m.n; if (ui.onAck) ui.onAck(acked); }
           else if (m.sstv === 'finished') { acked = m.n; if (doneCb) { var cb = doneCb; doneCb = null; cb(); } try { w.terminate(); } catch (x) { /* ignore */ } w = null; }
         };

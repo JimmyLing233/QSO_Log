@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3b82f6" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/version-1.8.1-e0763c" alt="Version 1.8.1">
+  <img src="https://img.shields.io/badge/version-1.8.2--rc1-e0763c" alt="Version 1.8.2-rc1">
   <img src="https://img.shields.io/badge/python-3.9%2B-3776ab?logo=python&logoColor=white" alt="Python 3.9+">
   <img src="https://img.shields.io/badge/docker-ready-2496ed?logo=docker&logoColor=white" alt="Docker">
   <img src="https://img.shields.io/badge/Raspberry%20Pi-arm64%20%7C%20armv7-c51a4a?logo=raspberrypi&logoColor=white" alt="Raspberry Pi">

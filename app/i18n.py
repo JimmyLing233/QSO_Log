@@ -62,14 +62,38 @@ def fill(tpl, vars):
     return re.sub(r'\{(\w+)\}', lambda m: str(vars[m.group(1)]) if m.group(1) in vars and vars[m.group(1)] is not None else m.group(0), tpl)
 
 
+class Msg(str):
+    """带模板的文字：值是填好的简体文字（照常当字符串用、写日志），另记着模板和占位的值，
+    到了要回给网页时由 tr() 按请求语言重新翻译。各模块抛给用户看的异常把文字包成 Msg 再抛出。"""
+    def __new__(cls, tpl, **vars):
+        s = str.__new__(cls, fill(tpl, vars))
+        s.tpl, s.vars = tpl, vars
+        return s
+
+
+def msg_of(e):
+    """异常 → 它带的 Msg（没有时退回 str(e)）。"""
+    a = e.args[0] if getattr(e, 'args', None) else None
+    return a if isinstance(a, Msg) else str(e)
+
+
 def tr(src, lang, vars=None):
-    """翻译并填入占位。值本身是简体原文（例如字段名“频率”）时也一并翻译。"""
+    """翻译并填入占位。src 可以是 Msg；占位的值是简体原文（例如字段名“频率”）、Msg 或带 Msg 的异常时也一并翻译。"""
+    if isinstance(src, Msg):
+        vars = dict(src.vars, **(vars or {}))
+        src = src.tpl
     lang = norm(lang)
-    if lang == SOURCE:
-        return fill(src, vars)
-    out = lookup(src, lang) or src
-    if vars:
-        vars = {k: (lookup(v, lang) or v) if isinstance(v, str) and CJK.search(v) else v for k, v in vars.items()}
+
+    def val(v):
+        if isinstance(v, BaseException):
+            v = msg_of(v)
+        if isinstance(v, Msg):
+            return tr(v, lang)
+        if lang != SOURCE and isinstance(v, str) and CJK.search(v):
+            return lookup(v, lang) or v
+        return v
+    vars = {k: val(v) for k, v in (vars or {}).items()}
+    out = src if lang == SOURCE else (lookup(src, lang) or src)
     return fill(out, vars)
 
 

@@ -9,6 +9,7 @@ import hmac
 import json
 
 import pki
+from i18n import Msg
 
 # --------------------------------------------------------------------------- #
 #  工具
@@ -21,7 +22,7 @@ def b64u(b):
 
 def b64u_dec(s):
     if not isinstance(s, str) or len(s) > 20000 or not all(c.isalnum() or c in "-_=" for c in s):
-        raise ValueError("base64url 格式不正确")
+        raise ValueError(Msg("base64url 格式不正确"))
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
@@ -35,9 +36,9 @@ class WebAuthnError(Exception):
 
 def cbor_decode(data, i=0, depth=0):
     if depth > 16:
-        raise WebAuthnError("CBOR 嵌套过深")
+        raise WebAuthnError(Msg("CBOR 嵌套过深"))
     if i >= len(data):
-        raise WebAuthnError("CBOR 数据不完整")
+        raise WebAuthnError(Msg("CBOR 数据不完整"))
     ib = data[i]
     major, ai = ib >> 5, ib & 0x1F
     i += 1
@@ -46,23 +47,23 @@ def cbor_decode(data, i=0, depth=0):
     elif ai in (24, 25, 26, 27):
         n = 1 << (ai - 24)
         if i + n > len(data):
-            raise WebAuthnError("CBOR 数据不完整")
+            raise WebAuthnError(Msg("CBOR 数据不完整"))
         arg = int.from_bytes(data[i:i + n], "big")
         i += n
     else:
-        raise WebAuthnError("不支持不定长 CBOR")
+        raise WebAuthnError(Msg("不支持不定长 CBOR"))
     if major == 0:
         return arg, i
     if major == 1:
         return -1 - arg, i
     if major in (2, 3):
         if i + arg > len(data):
-            raise WebAuthnError("CBOR 数据不完整")
+            raise WebAuthnError(Msg("CBOR 数据不完整"))
         v = data[i:i + arg]
         return (v if major == 2 else v.decode("utf-8")), i + arg
     if major == 4:
         if arg > 1000:
-            raise WebAuthnError("CBOR 数组过大")
+            raise WebAuthnError(Msg("CBOR 数组过大"))
         out = []
         for _ in range(arg):
             v, i = cbor_decode(data, i, depth + 1)
@@ -70,7 +71,7 @@ def cbor_decode(data, i=0, depth=0):
         return out, i
     if major == 5:
         if arg > 1000:
-            raise WebAuthnError("CBOR 映射过大")
+            raise WebAuthnError(Msg("CBOR 映射过大"))
         out = {}
         for _ in range(arg):
             k, i = cbor_decode(data, i, depth + 1)
@@ -81,7 +82,7 @@ def cbor_decode(data, i=0, depth=0):
         return cbor_decode(data, i, depth + 1)
     if major == 7:
         return {20: False, 21: True, 22: None}.get(arg), i
-    raise WebAuthnError("CBOR 类型不支持")
+    raise WebAuthnError(Msg("CBOR 类型不支持"))
 
 # --------------------------------------------------------------------------- #
 #  P-256 ECDSA 验签
@@ -143,7 +144,7 @@ def _jmul(pt, k):
 def _der_sig(sig):
     tag, items = pki.parse(sig)
     if tag != 0x30 or len(items) != 2 or any(t != 0x02 for t, _ in items):
-        raise WebAuthnError("ECDSA 签名格式不正确")
+        raise WebAuthnError(Msg("ECDSA 签名格式不正确"))
     return int.from_bytes(items[0][1], "big"), int.from_bytes(items[1][1], "big")
 
 
@@ -240,21 +241,21 @@ def cose_to_stored(cose):
     if kty == 2 and alg == -7 and cose.get(-1) == 1:
         x, y = cose.get(-2), cose.get(-3)
         if not (isinstance(x, bytes) and isinstance(y, bytes) and len(x) == 32 and len(y) == 32):
-            raise WebAuthnError("公钥格式不正确")
+            raise WebAuthnError(Msg("公钥格式不正确"))
         if not _on_curve((int.from_bytes(x, "big"), int.from_bytes(y, "big"))):
-            raise WebAuthnError("公钥不在 P-256 曲线上")
+            raise WebAuthnError(Msg("公钥不在 P-256 曲线上"))
         return {"alg": -7, "x": b64u(x), "y": b64u(y)}
     if kty == 3 and alg == -257:
         n, e = cose.get(-1), cose.get(-2)
         if not (isinstance(n, bytes) and isinstance(e, bytes)) or len(n) < 256:
-            raise WebAuthnError("RSA 公钥过短")
+            raise WebAuthnError(Msg("RSA 公钥过短"))
         return {"alg": -257, "n": b64u(n), "e": b64u(e)}
     if kty == 1 and alg == -8 and cose.get(-1) == 6:
         x = cose.get(-2)
         if not isinstance(x, bytes) or len(x) != 32:
-            raise WebAuthnError("公钥格式不正确")
+            raise WebAuthnError(Msg("公钥格式不正确"))
         return {"alg": -8, "x": b64u(x)}
-    raise WebAuthnError("不支持这种通行密钥的签名算法")
+    raise WebAuthnError(Msg("不支持这种通行密钥的签名算法"))
 
 
 def verify_sig(stored, msg, sig):
@@ -278,29 +279,29 @@ def _client_data(b64, kind, challenge, origin):
     try:
         cd = json.loads(raw)
     except ValueError:
-        raise WebAuthnError("clientDataJSON 格式不正确") from None
+        raise WebAuthnError(Msg("clientDataJSON 格式不正确")) from None
     if cd.get("type") != kind:
-        raise WebAuthnError("请求类型不对")
+        raise WebAuthnError(Msg("请求类型不对"))
     if not hmac.compare_digest(str(cd.get("challenge", "")), challenge):
-        raise WebAuthnError("挑战值不匹配或已过期，请重试")
+        raise WebAuthnError(Msg("挑战值不匹配或已过期，请重试"))
     if cd.get("origin") != origin:
-        raise WebAuthnError(f"来源不匹配（{str(cd.get('origin'))[:80]}）")
+        raise WebAuthnError(Msg("来源不匹配（{origin}）", origin=str(cd.get('origin'))[:80]))
     if cd.get("crossOrigin"):
-        raise WebAuthnError("不接受跨站嵌入的请求")
+        raise WebAuthnError(Msg("不接受跨站嵌入的请求"))
     return raw
 
 
 def _auth_data_head(ad, rp_id):
     if len(ad) < 37:
-        raise WebAuthnError("authenticatorData 过短")
+        raise WebAuthnError(Msg("authenticatorData 过短"))
     if not hmac.compare_digest(ad[:32], hashlib.sha256(rp_id.encode()).digest()):
-        raise WebAuthnError("通行密钥不属于这个地址")
+        raise WebAuthnError(Msg("通行密钥不属于这个地址"))
     flags = ad[32]
     if not flags & FLAG_UP:
-        raise WebAuthnError("没有检测到用户操作")
+        raise WebAuthnError(Msg("没有检测到用户操作"))
     # 通行密钥代替密码登录，必须验证本人（指纹、面容或设备 PIN），只“碰一下”的安全密钥不算
     if not flags & FLAG_UV:
-        raise WebAuthnError("没有验证本人（指纹、面容或设备密码）")
+        raise WebAuthnError(Msg("没有验证本人（指纹、面容或设备密码）"))
     return flags, int.from_bytes(ad[33:37], "big")
 
 
@@ -310,21 +311,21 @@ def verify_registration(resp, challenge, origin, rp_id):
     _client_data(r.get("clientDataJSON", ""), "webauthn.create", challenge, origin)
     att, _ = cbor_decode(b64u_dec(r.get("attestationObject", "")))
     if not isinstance(att, dict) or not isinstance(att.get("authData"), bytes):
-        raise WebAuthnError("attestationObject 格式不正确")
+        raise WebAuthnError(Msg("attestationObject 格式不正确"))
     ad = att["authData"]
     flags, count = _auth_data_head(ad, rp_id)
     if not flags & FLAG_AT or len(ad) < 55:
-        raise WebAuthnError("缺少凭证数据")
+        raise WebAuthnError(Msg("缺少凭证数据"))
     aaguid = ad[37:53]
     ln = int.from_bytes(ad[53:55], "big")
     cred_id = ad[55:55 + ln]
     if not 16 <= ln <= 1023 or len(cred_id) != ln:
-        raise WebAuthnError("凭证编号不正确")
+        raise WebAuthnError(Msg("凭证编号不正确"))
     cose, _ = cbor_decode(ad, 55 + ln)
     if not isinstance(cose, dict):
-        raise WebAuthnError("公钥格式不正确")
+        raise WebAuthnError(Msg("公钥格式不正确"))
     if b64u(cred_id) != resp.get("id"):
-        raise WebAuthnError("凭证编号与响应不一致")
+        raise WebAuthnError(Msg("凭证编号与响应不一致"))
     return {"id": b64u(cred_id), "public_key": cose_to_stored(cose), "sign_count": count,
             "aaguid": aaguid.hex(), "backup_eligible": bool(flags & FLAG_BE), "backed_up": bool(flags & FLAG_BS),
             "uv": bool(flags & FLAG_UV)}
@@ -338,10 +339,10 @@ def verify_assertion(resp, challenge, origin, rp_id, stored):
     flags, count = _auth_data_head(ad, rp_id)
     sig = b64u_dec(r.get("signature", ""))
     if not verify_sig(stored["public_key"], ad + hashlib.sha256(raw_cd).digest(), sig):
-        raise WebAuthnError("签名校验失败")
+        raise WebAuthnError(Msg("签名校验失败"))
     old = stored.get("sign_count") or 0
     if count and old and count <= old:
-        raise WebAuthnError("签名计数异常，这把通行密钥可能被复制过")
+        raise WebAuthnError(Msg("签名计数异常，这把通行密钥可能被复制过"))
     return {"sign_count": count, "backed_up": bool(flags & FLAG_BS)}
 
 

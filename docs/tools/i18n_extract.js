@@ -29,9 +29,9 @@ function fromHtml(html) {
   html.replace(/\s(?:placeholder|title|aria-label|alt|data-tip)="([^"]*)"/g, function (m, v) { const k = v.trim(); if (k && CJK.test(k)) out.push(decode(k)); return m; });
   return out;
 }
-// 服务器：ApiError(状态, "模板", …) 的模板，以及 T_("…") 标记的文字（由 app/i18n.py 按请求语言翻译，或网页按 _() 显示）
+// 服务器：ApiError(状态, "模板", …) 与 Msg("模板", …) 的模板，以及 T_("…") 标记的文字（由 app/i18n.py 按请求语言翻译，或网页按 _() 显示）
 function fromPy(src) {
-  const out = [], re = /(?:ApiError\(\s*\d+,\s*|\bT_\(\s*)"((?:[^"\\\n]|\\.)*)"/g;
+  const out = [], re = /(?:ApiError\(\s*\d+,\s*|\b(?:T_|Msg)\(\s*)"((?:[^"\\\n]|\\.)*)"/g;
   let m;
   while ((m = re.exec(src))) { const k = unescapeJs(m[1]); if (CJK.test(k)) out.push(k); }
   return out;

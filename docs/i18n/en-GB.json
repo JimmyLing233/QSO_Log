@@ -88,6 +88,7 @@
 "色盲友好": "Colour-blind friendly",
 "色盲友好：“好 / 正常”用蓝色，“注意”用琥珀色，“错误 / 危险”用品红色，红色盲、绿色盲、蓝黄色盲都能分清；只靠颜色区分的地方（图表、电平表、对照结果等）另加花纹或符号。如果已经在手机或电脑的系统设置里打开了色盲用的“颜色滤镜 / 色彩校正”，这里保持“标准”即可，两个一起开颜色会被调两次。": "Colour-blind friendly: “good / normal” is blue, “caution” amber and “error / danger” magenta, distinguishable with red, green or blue-yellow colour blindness; places that rely on colour alone (charts, metres, comparison results) also get patterns or symbols. If you already use a system colour filter / colour correction, keep this on “Standard” — turning both on adjusts colours twice.",
 "色觉": "Colour vision",
+"认不出表头：需要“下行 / 接收频率 / rx”这样的一列（或直接导入 CHIRP 导出的 CSV）": "Header not recognised: a column such as “downlink / RX frequency / rx” is required (or import a CSV exported from CHIRP)",
 "设为主执照": "Set as primary licence",
 "设在北京宣武青少年科技馆，后来还帮助其他学校建台，培养了不少学生火腿。": "Located at the Xuanwu Youth Science and Technology Centre in Beijing; it later helped other schools set up stations and trained many student hams.",
 "证书格式无法识别": "Certificate format not recognised",

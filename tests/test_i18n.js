@@ -81,7 +81,7 @@ ok(!lint(hkAll, avoid('hk_avoid')).length, 'zh-Hant-HK：没有出现术语表�
 const PLACES = { 'zh-Hant': load(path.join(STATIC, 'i18n-places-zh-Hant.json')), en: load(path.join(STATIC, 'i18n-places-en.json')), ja: load(path.join(STATIC, 'i18n-places-ja.json')) };
 const EXPECT = {
   'zh-Hant': { 中国香港: '中國香港', 中国澳门: '中國澳門', 中国台湾: '中國台灣', 台湾省: '台灣省', 香港特别行政区: '香港特別行政區', 澳门特别行政区: '澳門特別行政區' },
-  en: { 中国香港: 'Hong Kong, China', 中国澳门: 'Macao, China', 中国台湾: 'Taiwan, China', 台湾省: 'Taiwan Province', 香港特别行政区: 'Hong Kong SAR', 澳门特别行政区: 'Macao SAR' },
+  en: { 西藏自治区: 'Xizang Autonomous Region', 中国香港: 'Hong Kong, China', 中国澳门: 'Macao, China', 中国台湾: 'Taiwan, China', 台湾省: 'Taiwan Province', 香港特别行政区: 'Hong Kong SAR', 澳门特别行政区: 'Macao SAR' },
   ja: { 中国澳门: '中国マカオ', 香港特别行政区: '香港特別行政区', 澳门特别行政区: 'マカオ特別行政区' }
 };
 for (const [loc, m] of Object.entries(EXPECT)) {
@@ -149,6 +149,29 @@ ok(I.t('保存') === '保存' && I.place('中国台湾') === '中国台湾', '�
   let out = '';
   try { out = cp.execFileSync('python3', ['-c', py], { cwd: ROOT, env: Object.assign({}, process.env, { DATA_DIR: fs.mkdtempSync(path.join(require('os').tmpdir(), 'qi')) }) }).toString().trim().split('\n'); } catch (e) { out = [String(e)]; }
   ok(out[0] === '频率超出范围' && out[1] === 'Frequency is out of range' && out[2] === '周波数が範囲外です' && out[3] === '頻率超出範圍' && out[4] === '频率超出范围', '服务器错误：模板和其中的字段名都按 X-QSO-Lang 翻译，不认识的语言用简体', out);
+}
+
+// ---- 服务器：其他模块抛出的 Msg（在线服务、电台联动、证书、中继导入、通行密钥）也按请求语言翻译
+{
+  const py = [
+    'import sys, socket; sys.path.insert(0, "app"); import server as S, i18n as I, linkage as L, online as O',
+    'try:',
+    '    O.clean_config({"hamqth": {"enabled": True}}, {})',
+    'except O.OnlineError as e:',
+    '    a = S.ApiError(400, I.msg_of(e))',
+    'print(a.message); print(a.text("en"))',
+    'b = S.ApiError(502, "连接 {kind}（{host}:{port}）失败：{error}", kind="rigctld", host="h", port=1, error=L.safe_error(socket.timeout()))',
+    'print(b.text("en")); print(b.text("ja"))',
+    'm = I.Msg("存储空间只剩 {mb} MB，空间耗尽时无法保存记录和备份。请清理磁盘，或删除 data/backups 里的旧文件。", mb=5)',
+    'print(str(m)[:9]); print(I.tr(m, "en")[:22])',
+    'print(I.tr(I.Msg("rigctld 返回错误：{error}", error=I.Msg("无数据")), "ja"))',
+  ].join('\n');
+  let out = [];
+  try { out = cp.execFileSync('python3', ['-c', py], { cwd: ROOT, env: Object.assign({}, process.env, { DATA_DIR: fs.mkdtempSync(path.join(require('os').tmpdir(), 'qi')) }) }).toString().trim().split('\n'); } catch (e) { out = [String(e.stderr || e)]; }
+  ok(/HamQTH/.test(out[0] || '') && /需要填写用户名和密码/.test(out[0]) && /^Enabling HamQTH requires a username and password$/.test(out[1] || ''), '其他模块的异常：简体照常，按请求语言翻译', out.slice(0, 2));
+  ok(out[2] === 'Failed to connect to rigctld (h:1): Connection timed out' && out[3] === 'rigctld（h:1）への接続に失敗しました：接続がタイムアウトしました', '嵌套的 Msg（连接失败的原因）也一并翻译', out.slice(2, 4));
+  ok(out[4] === '存储空间只剩 5 ' && out[5] === 'Only 5 MB of storage l', 'Msg 当字符串用时是简体，tr() 时按语言', out.slice(4, 6));
+  ok(out[6] === 'rigctld がエラーを返しました：データなし', '占位的值是 Msg 时也翻译', out[6]);
 }
 
 console.log('\n' + pass + ' / ' + (pass + fail) + ' 通过');

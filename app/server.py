@@ -103,6 +103,9 @@ class ApiError(Exception):
     """接口错误。message 是简体原文模板（{name} 占位），vars 是占位的值；
     .message 是填好的简体文字（日志、MCP、测试用），.text(lang) 按请求语言翻译。"""
     def __init__(self, status, message, **vars):
+        if isinstance(message, I18N.Msg):   # 其他模块抛出的带模板文字
+            vars = dict(message.vars, **vars)
+            message = message.tpl
         self.template = message
         self.vars = vars
         self.message = I18N.fill(message, vars)
@@ -397,15 +400,15 @@ def system_warnings():
     out = []
     c = POWER.get("check")
     if c and not c["ok"]:
-        out.append({"key": "db", "level": "err", "text": "数据库自检发现问题（" + c["detail"][:80] + "）。数据没有被改动，建议到“设置 → 数据”从最近的自动备份恢复。"})
+        out.append({"key": "db", "level": "err", "text": I18N.Msg("数据库自检发现问题（{detail}）。数据没有被改动，建议到“设置 → 数据”从最近的自动备份恢复。", detail=c["detail"][:80])})
     pw = pi_power()
     if pw and (pw["now"] or pw.get("since_boot")):
-        out.append({"key": "volt", "level": "warn", "text": ("树莓派正在欠压" if pw["now"] else "树莓派开机以来出现过欠压") +
-                    "：电源或数据线供电不足，容易导致 SD 卡损坏、数据丢失。建议换用官方电源（树莓派 4 用 5V 3A，树莓派 5 用 5V 5A）和短而粗的线。"})
+        out.append({"key": "volt", "level": "warn", "text": I18N.Msg("树莓派正在欠压：电源或数据线供电不足，容易导致 SD 卡损坏、数据丢失。建议换用官方电源（树莓派 4 用 5V 3A，树莓派 5 用 5V 5A）和短而粗的线。") if pw["now"]
+                    else I18N.Msg("树莓派开机以来出现过欠压：电源或数据线供电不足，容易导致 SD 卡损坏、数据丢失。建议换用官方电源（树莓派 4 用 5V 3A，树莓派 5 用 5V 5A）和短而粗的线。")})
     try:
         du = shutil.disk_usage(DATA_DIR)
         if du.free < LOW_DISK:
-            out.append({"key": "disk", "level": "warn", "text": f"存储空间只剩 {du.free // (1024 * 1024)} MB，空间耗尽时无法保存记录和备份。请清理磁盘，或删除 data/backups 里的旧文件。"})
+            out.append({"key": "disk", "level": "warn", "text": I18N.Msg("存储空间只剩 {mb} MB，空间耗尽时无法保存记录和备份。请清理磁盘，或删除 data/backups 里的旧文件。", mb=du.free // (1024 * 1024))})
     except OSError:
         pass
     return out
@@ -1988,7 +1991,7 @@ def callbook_lookup(call, refresh=False):
     except O.OnlineError as e:
         if data is not None:  # 联网失败时用旧缓存
             return data, True
-        raise ApiError(502, str(e)) from None
+        raise ApiError(502, I18N.msg_of(e)) from None
     if raw is None and "/" in call:
         try:
             raw = HAMQTH.lookup(cfg, R.base_call(call), "QSOLog")
@@ -2021,7 +2024,7 @@ def online_sync(service):
         try:
             body = fetch(ONLINE_CLIENT, cfg, since)
         except O.OnlineError as e:
-            raise ApiError(502, str(e)) from None
+            raise ApiError(502, I18N.msg_of(e)) from None
         records = parse_adif(body) if body else []
         with connect() as conn:
             result = O.match_confirmations(conn, records, service, R.band_from_freq, mode_family)
@@ -2210,9 +2213,12 @@ def rig_state():
     return CAT.rig_state() or WSJTX.rig_state()
 
 
-def linkage_payload():
-    return {"wsjtx": wsjtx_config(), "cat": cat_config(), "wsjtx_status": WSJTX.snapshot(),
-            "cat_status": {"state": CAT.rig_state(), "error": CAT.error if cat_config().get("enabled") else ""},
+def linkage_payload(lang=None):
+    snap = WSJTX.snapshot()
+    if snap.get("error"):
+        snap["error"] = I18N.tr(snap["error"], lang)
+    return {"wsjtx": wsjtx_config(), "cat": cat_config(), "wsjtx_status": snap,
+            "cat_status": {"state": CAT.rig_state(), "error": I18N.tr(CAT.error, lang) if CAT.error and cat_config().get("enabled") else ""},
             "rig": rig_state()}
 
 
@@ -2342,12 +2348,12 @@ def read_key(name):
         try:
             return seal.unseal(text, wrap_key()).decode("ascii")
         except (seal.SealError, UnicodeDecodeError) as e:
-            raise ValueError(f"{name} 无法解密（{e}），请重新生成或粘贴证书") from None
+            raise ValueError(I18N.Msg("{name} 无法解密（{error}），请重新生成或粘贴证书", name=name, error=e)) from None
     if "PRIVATE KEY-----" in text:
         write_key(name, text)
         log.info("已把明文私钥 %s 改为加密保存", name)
         return text
-    raise ValueError(f"{name} 不是私钥文件")
+    raise ValueError(I18N.Msg("{name} 不是私钥文件", name=name))
 
 
 class plain_key_file:
@@ -2394,7 +2400,7 @@ def reload_tls():
             with plain_key_file(read_key("server.key")) as kp:
                 ctx.load_cert_chain(https_path("server.crt"), kp)
         except (OSError, ssl.SSLError, ValueError) as e:
-            ctx, err = None, f"证书加载失败：{e}"
+            ctx, err = None, I18N.Msg("证书加载失败：{error}", error=I18N.msg_of(e))
             log.error("HTTPS %s", err)
     with TLS["lock"]:
         TLS["ctx"], TLS["error"] = ctx, err
@@ -2548,6 +2554,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def tr(self, text):
+        """服务器生成、要给网页看的文字按请求语言翻译（Msg 或简体原文；空值原样）。"""
+        return I18N.tr(text, self.headers.get("X-QSO-Lang")) if text else text
+
+    def tr_list(self, items, key):
+        return [dict(x, **{key: self.tr(x[key])}) for x in items]
+
     def json(self, status, obj, headers=None):
         hdrs = {"Cache-Control": "no-store"}
         hdrs.update(headers or {})
@@ -2688,7 +2701,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             pass
         except Exception:  # noqa: BLE001
             log.exception("Unhandled error on %s %s", method, path)
-            self.json(500, {"error": "服务器内部错误"})
+            self.json(500, {"error": self.tr(I18N.Msg("服务器内部错误"))})
 
     # ---- 通行密钥 -------------------------------------------------------------
     def webauthn_user_id(self):
@@ -2819,7 +2832,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         names = list(dict.fromkeys(([name] if name else []) + (chain[0]["dns"] + chain[0]["ips"] if chain else []) + ["localhost", "127.0.0.1"]))
         covers = bool(chain) and pki.cert_covers({"dns": chain[0]["dns"], "ips": chain[0]["ips"]}, name)
         return {"enabled": bool(cfg.get("enabled")), "force": bool(cfg.get("force")), "source": cfg.get("source", ""),
-                "active": TLS["ctx"] is not None, "error": TLS["error"], "is_https": self.is_https(),
+                "active": TLS["ctx"] is not None, "error": self.tr(TLS["error"]), "is_https": self.is_https(),
                 "host": host, "hostname": name, "covers": covers, "chain": chain, "suggested": names,
                 "ca": os.path.exists(https_path("ca.crt")) and cfg.get("source") == "generated"}
 
@@ -2846,7 +2859,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         set_setting("https", json.dumps(cfg))
         reload_tls()
         if cfg.get("enabled") and TLS["ctx"] is None:
-            raise ApiError(400, TLS["error"] or "证书无法加载")
+            raise ApiError(400, TLS["error"] or I18N.Msg("证书无法加载"))
         log.info("网页 HTTPS：%s，强制跳转：%s", "开启" if cfg.get("enabled") else "关闭", "开" if cfg.get("force") else "关")
         self.json(200, self.https_payload())
 
@@ -2859,7 +2872,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             try:
                 dns, ips = pki.split_names(names)
             except ValueError as e:
-                raise ApiError(400, str(e)) from None
+                raise ApiError(400, I18N.msg_of(e)) from None
             if not dns and not ips:
                 raise ApiError(400, "请至少填写一个地址")
             all_names = [*dns, *[str(i) for i in ips]]
@@ -3104,7 +3117,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             pk = 0
         setup = not get_setting("password_hash")
         out = {"setup_needed": setup, "passkey_login": pk > 0, "authenticated": authed,
-               "server_time": time.time(), "warnings": system_warnings() if authed else []}
+               "server_time": time.time(), "warnings": self.tr_list(system_warnings(), "text") if authed else []}
         if setup:
             out["setup_code"] = self.setup_needs_code()
         if authed:
@@ -3164,7 +3177,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                          "allowed_hosts": sorted(ALLOWED_HOSTS), "trust_proxy": TRUST_PROXY, "max_upload": MAX_BODY,
                          "wsjtx": WSJTX_PORT},
             "backup": {"latest": backups[0] if backups else None, "count": len(backups), "keep": BACKUP_KEEP},
-            "warnings": system_warnings(),
+            "warnings": self.tr_list(system_warnings(), "text"),
         })
 
     def setup_needs_code(self):
@@ -3364,7 +3377,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             items, kind = RP.parse_csv(text)
         except (ValueError, csv.Error) as e:
-            raise ApiError(400, str(e)) from None
+            raise ApiError(400, I18N.msg_of(e)) from None
         if not items:
             raise ApiError(400, "文件里没有认出中继（需要频率列）")
         if len(items) > RP.MAX_IMPORT:
@@ -3637,7 +3650,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             cfg = O.clean_config(self.read_json(), online_config())
         except O.OnlineError as e:
-            raise ApiError(400, str(e)) from None
+            raise ApiError(400, I18N.msg_of(e)) from None
         set_setting("online", json.dumps(cfg, ensure_ascii=False))
         self.json(200, O.public_config(cfg))
 
@@ -3656,20 +3669,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             if service == "hamqth":
                 HAMQTH.login(cfg, force=True)
-                msg = "HamQTH 登录成功"
+                msg = I18N.Msg("HamQTH 登录成功")
             elif service == "eqsl":
                 body = O.eqsl_download(ONLINE_CLIENT, cfg, dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1))
-                msg = f"eQSL 连接成功（最近一天 {len(parse_adif(body)) if body else 0} 张确认）"
+                msg = I18N.Msg("eQSL 连接成功（最近一天 {n} 张确认）", n=len(parse_adif(body)) if body else 0)
             else:
                 body = O.lotw_download(ONLINE_CLIENT, cfg, dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1))
-                msg = f"LoTW 连接成功（最近一天 {len(parse_adif(body))} 条确认）"
+                msg = I18N.Msg("LoTW 连接成功（最近一天 {n} 条确认）", n=len(parse_adif(body)))
         except O.OnlineError as e:
-            raise ApiError(502, str(e)) from None
-        self.json(200, {"ok": True, "message": msg})
+            raise ApiError(502, I18N.msg_of(e)) from None
+        self.json(200, {"ok": True, "message": self.tr(msg)})
 
     # ---- 电台联动 ----------------------------------------------------------
     def api_get_linkage(self, route, params):
-        self.json(200, linkage_payload())
+        self.json(200, linkage_payload(self.headers.get("X-QSO-Lang")))
 
     def api_put_linkage(self, route, params):
         data = self.read_json()
@@ -3678,7 +3691,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if "cat" in data:
             set_setting("cat", json.dumps(clean_cat(data["cat"], cat_config()), ensure_ascii=False))
         start_linkage()
-        self.json(200, linkage_payload())
+        self.json(200, linkage_payload(self.headers.get("X-QSO-Lang")))
 
     def api_post_linkage(self, route, params):
         if route != "linkage/test/cat":
@@ -3710,7 +3723,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         refresh = params.get("refresh") == "1"
         # 断网时：失败后 5 分钟内不再自动重试，直接给上次的数据，免得每次打开都要等超时
         if not fresh and not refresh and time.time() - SOLAR_FAIL["at"] < 300:
-            return self.json(200, {"enabled": True, "data": cache, "error": SOLAR_FAIL["error"], "offline": True})
+            return self.json(200, {"enabled": True, "data": cache, "error": self.tr(SOLAR_FAIL["error"]), "offline": True})
         if not fresh or refresh and time.time() - (cache or {}).get("fetched_at", 0) > 60:
             with SOLAR_LOCK:
                 try:
@@ -3718,8 +3731,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     set_setting("solar_cache", json.dumps(cache, ensure_ascii=False))
                     SOLAR_FAIL.update(at=0, error="")
                 except O.OnlineError as e:
-                    SOLAR_FAIL.update(at=time.time(), error=str(e))
-                    return self.json(200, {"enabled": True, "data": cache, "error": str(e), "offline": True})
+                    SOLAR_FAIL.update(at=time.time(), error=I18N.msg_of(e))
+                    return self.json(200, {"enabled": True, "data": cache, "error": self.tr(I18N.msg_of(e)), "offline": True})
         self.json(200, {"enabled": True, "data": cache})
 
     def api_put_solar(self, route, params):

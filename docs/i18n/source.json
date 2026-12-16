@@ -2237,6 +2237,21 @@
  "C 类考核与换发组织单位": [
   "app.js"
  ],
+ "CBOR 嵌套过深": [
+  "webauthn.py"
+ ],
+ "CBOR 数据不完整": [
+  "webauthn.py"
+ ],
+ "CBOR 数组过大": [
+  "webauthn.py"
+ ],
+ "CBOR 映射过大": [
+  "webauthn.py"
+ ],
+ "CBOR 类型不支持": [
+  "webauthn.py"
+ ],
  "CQ 分区": [
   "app.js",
   "index.html",
@@ -2296,6 +2311,12 @@
  "DDH/DDK 汉堡（德国气象局）": [
   "app.js"
  ],
+ "DER 数据不完整": [
+  "pki.py"
+ ],
+ "DER 长度不支持": [
+  "pki.py"
+ ],
  "DX 报告": [
   "aprs.js"
  ],
@@ -2311,6 +2332,9 @@
  ],
  "Docker 运行环境，基于 Alpine Linux，所含系统软件各按其许可发布": [
   "app.js"
+ ],
+ "ECDSA 签名格式不正确": [
+  "webauthn.py"
  ],
  "EIRP、路径损耗、接收电平与视距": [
   "app.js"
@@ -2366,6 +2390,15 @@
  "HamQTH 用于输入呼号时自动查询姓名、QTH 与网格；eQSL 和 LoTW 用于下载对方的确认，自动更新日志里的确认状态。账号密码保存在服务器的数据库里，不会发回浏览器；不开启时日志照常使用。": [
   "index.html"
  ],
+ "HamQTH 登录失败：{err}": [
+  "online.py"
+ ],
+ "HamQTH 登录成功": [
+  "server.py"
+ ],
+ "HamQTH 返回的内容无法解析": [
+  "online.py"
+ ],
  "Hiram Percy Maxim 纪念电台，位于 ARRL 总部院内。紧急通信期间每小时播发一次公告。听它的 CW 练习很适合练抄收。": [
   "famous.js"
  ],
@@ -2417,7 +2450,17 @@
   "app.js",
   "index.html"
  ],
+ "LoTW 返回的不是 ADIF 文件": [
+  "online.py"
+ ],
+ "LoTW 连接成功（最近一天 {n} 条确认）": [
+  "server.py"
+ ],
+ "LoTW：用户名或密码错误": [
+  "online.py"
+ ],
  "MCP 密钥": [
+  "app.js",
   "index.html"
  ],
  "MCP 能做的事有限": [
@@ -2524,6 +2567,12 @@
  "RG-6（有线电视线）": [
   "calc.js"
  ],
+ "RSA 公钥过短": [
+  "webauthn.py"
+ ],
+ "RSA 签名自检失败": [
+  "pki.py"
+ ],
  "RST 发": [
   "app.js"
  ],
@@ -2599,11 +2648,23 @@
  "XSQ 广州海岸电台": [
   "app.js"
  ],
+ "attestationObject 格式不正确": [
+  "webauthn.py"
+ ],
+ "authenticatorData 过短": [
+  "webauthn.py"
+ ],
  "bad-text\">未通过": [
   "app.js"
  ],
  "band plan 频段 ft4 ft8 频率 功率 操作证": [
   "app.js"
+ ],
+ "base64url 格式不正确": [
+  "webauthn.py"
+ ],
+ "clientDataJSON 格式不正确": [
+  "webauthn.py"
  ],
  "client_id 格式不正确": [
   "server.py"
@@ -2635,8 +2696,17 @@
  "eQSL 确认": [
   "index.html"
  ],
+ "eQSL 返回了其他站点的下载链接，已拒绝": [
+  "online.py"
+ ],
+ "eQSL 连接成功（最近一天 {n} 张确认）": [
+  "server.py"
+ ],
  "eirp erp fspl dbi 增益 视距 自由空间": [
   "app.js"
+ ],
+ "flrig 返回了错误": [
+  "linkage.py"
  ],
  "good-text\">通过": [
   "app.js"
@@ -2673,6 +2743,9 @@
  ],
  "rigctld 或 flrig 和 QSO Log 运行在同一台服务器上（用 Docker 部署）时，主机填": [
   "index.html"
+ ],
+ "rigctld 返回错误：{error}": [
+  "linkage.py"
  ],
  "sfi flux k a 指数 黑子 muf 电离层 传播": [
   "app.js"
@@ -2887,6 +2960,9 @@
  "{0}：日志里没有网格。可以直接输入对方网格。": [
   "app.js"
  ],
+ "{host} 返回 HTTP {code}": [
+  "online.py"
+ ],
  "{label}必须是数字（MHz）": [
   "server.py"
  ],
@@ -2909,6 +2985,12 @@
   "server.py"
  ],
  "{label}超出范围": [
+  "server.py"
+ ],
+ "{name} 不是私钥文件": [
+  "server.py"
+ ],
+ "{name} 无法解密（{error}），请重新生成或粘贴证书": [
   "server.py"
  ],
  "· 业余无线电通联日志": [
@@ -3113,14 +3195,26 @@
  "不可发射": [
   "app.js"
  ],
+ "不接受跨站嵌入的请求": [
+  "webauthn.py"
+ ],
  "不支持": [
   "app.js"
+ ],
+ "不支持不定长 CBOR": [
+  "webauthn.py"
  ],
  "不支持的 SSTV 模式": [
   "dsp.js"
  ],
  "不支持的图片类型": [
   "server.py"
+ ],
+ "不支持这种通行密钥的签名算法": [
+  "webauthn.py"
+ ],
+ "不是 RSA 私钥": [
+  "pki.py"
  ],
  "不是 TNC2 格式。应为“源呼号>目的地址,路径:信息”，例如 BG1ABC-9>APRS,WIDE1-1:!3954.12N/11623.45E>": [
   "aprs.js"
@@ -3842,6 +3936,12 @@
  "公开规范": [
   "app.js"
  ],
+ "公钥不在 P-256 曲线上": [
+  "webauthn.py"
+ ],
+ "公钥格式不正确": [
+  "webauthn.py"
+ ],
  "六": [
   "app.js"
  ],
@@ -3958,6 +4058,12 @@
  ],
  "减少动效": [
   "index.html"
+ ],
+ "凭证编号不正确": [
+  "webauthn.py"
+ ],
+ "凭证编号与响应不一致": [
+  "webauthn.py"
  ],
  "凯尔盖朗群岛": [
   "famous.js"
@@ -4530,6 +4636,9 @@
  "启用 {0}": [
   "app.js"
  ],
+ "启用 {service} 需要填写用户名和密码": [
+  "online.py"
+ ],
  "启用图集": [
   "app.js"
  ],
@@ -4839,6 +4948,9 @@
  "地址": [
   "app.js"
  ],
+ "地址格式不正确：{value}": [
+  "pki.py"
+ ],
  "地影中开转发器": [
   "famous.js"
  ],
@@ -5100,6 +5212,9 @@
  ],
  "存储空间": [
   "app.js"
+ ],
+ "存储空间只剩 {mb} MB，空间耗尽时无法保存记录和备份。请清理磁盘，或删除 data/backups 里的旧文件。": [
+  "server.py"
  ],
  "学校": [
   "aprs.js"
@@ -6185,6 +6300,9 @@
  "按频率查询": [
   "app.js"
  ],
+ "挑战值不匹配或已过期，请重试": [
+  "webauthn.py"
+ ],
  "振子": [
   "app.js"
  ],
@@ -6426,6 +6544,9 @@
  "数据库结构": [
   "app.js"
  ],
+ "数据库自检发现问题（{detail}）。数据没有被改动，建议到“设置 → 数据”从最近的自动备份恢复。": [
+  "server.py"
+ ],
  "数据类型": [
   "app.js"
  ],
@@ -6443,6 +6564,9 @@
  ],
  "文件太大（上限 3 MB）": [
   "app.js"
+ ],
+ "文件是空的": [
+  "repeaters.py"
  ],
  "文件服务器": [
   "aprs.js"
@@ -6571,6 +6695,9 @@
  "无担保": [
   "app.js"
  ],
+ "无数据": [
+  "linkage.py"
+ ],
  "无法使用麦克风": [
   "app.js"
  ],
@@ -6580,8 +6707,14 @@
  "无法取得标签页声音：{0}": [
   "app.js"
  ],
+ "无法监听 UDP {port}：{error}": [
+  "linkage.py"
+ ],
  "无法解析": [
   "app.js"
+ ],
+ "无法解析主机 {host}": [
+  "linkage.py"
  ],
  "无法识别该文件，请上传 AD1C Country Files 的 cty.dat 或 cty.csv": [
   "server.py"
@@ -6591,6 +6724,9 @@
  ],
  "无法读取这张图片": [
   "app.js"
+ ],
+ "无法连接 {host}：{reason}（服务器需要能访问外网）": [
+  "online.py"
  ],
  "无法连接服务器，请检查网络": [
   "app.js"
@@ -6817,6 +6953,9 @@
  "服务器不再转发": [
   "aprs.js"
  ],
+ "服务器内部错误": [
+  "server.py"
+ ],
  "服务器只保存密钥的哈希值，丢了只能重新生成。备份文件里不含 MCP 密钥，从备份恢复后需要重新生成。": [
   "app.js"
  ],
@@ -6882,6 +7021,9 @@
  ],
  "未知的电台联动方式": [
   "server.py"
+ ],
+ "未知错误": [
+  "online.py"
  ],
  "未确认": [
   "index.html"
@@ -6959,6 +7101,9 @@
  "权限只能是只读或读写": [
   "server.py"
  ],
+ "来源不匹配（{origin}）": [
+  "webauthn.py"
+ ],
  "来源地址格式不正确：{ip}": [
   "server.py"
  ],
@@ -6989,6 +7134,12 @@
  ],
  "标识发送的软件或设备（tocall），不是收件人{0}": [
   "app.js"
+ ],
+ "树莓派开机以来出现过欠压：电源或数据线供电不足，容易导致 SD 卡损坏、数据丢失。建议换用官方电源（树莓派 4 用 5V 3A，树莓派 5 用 5V 5A）和短而粗的线。": [
+  "server.py"
+ ],
+ "树莓派正在欠压：电源或数据线供电不足，容易导致 SD 卡损坏、数据丢失。建议换用官方电源（树莓派 4 用 5V 3A，树莓派 5 用 5V 5A）和短而粗的线。": [
+  "server.py"
  ],
  "核准码 {0}": [
   "app.js"
@@ -7234,6 +7385,9 @@
  "没有匹配项，可以直接输入": [
   "app.js"
  ],
+ "没有取到任何数据：{errors}": [
+  "online.py"
+ ],
  "没有取到声音：选择标签页时请勾选“同时分享标签页音频”": [
   "app.js"
  ],
@@ -7276,6 +7430,9 @@
  "没有收到文件内容": [
   "server.py"
  ],
+ "没有检测到用户操作": [
+  "webauthn.py"
+ ],
  "没有符合条件的记录": [
   "app.js"
  ],
@@ -7296,6 +7453,9 @@
  ],
  "没有识别出气象数据": [
   "aprs.js"
+ ],
+ "没有验证本人（指纹、面容或设备密码）": [
+  "webauthn.py"
  ],
  "法兰士约瑟夫地群岛": [
   "famous.js"
@@ -7702,6 +7862,9 @@
  "电台联动": [
   "index.html"
  ],
+ "电台联动只能连接内网或本机地址": [
+  "linkage.py"
+ ],
  "电台联动（CAT）": [
   "index.html"
  ],
@@ -7983,6 +8146,12 @@
  "筛选": [
   "index.html"
  ],
+ "签名校验失败": [
+  "webauthn.py"
+ ],
+ "签名计数异常，这把通行密钥可能被复制过": [
+  "webauthn.py"
+ ],
  "简体原文": [
   "app.js",
   "aprs.js",
@@ -8138,6 +8307,9 @@
  ],
  "缺少{0}": [
   "app.js"
+ ],
+ "缺少凭证数据": [
+  "webauthn.py"
  ],
  "缺少呼号": [
   "server.py"
@@ -8460,6 +8632,9 @@
  "计算与检查": [
   "app.js"
  ],
+ "认不出表头：需要“下行 / 接收频率 / rx”这样的一列（或直接导入 CHIRP 导出的 CSV）": [
+  "repeaters.py"
+ ],
  "让 Claude、Cursor、Codex 等 AI 助手通过 MCP 查询或记录你的日志": [
   "index.html"
  ],
@@ -8556,6 +8731,9 @@
  "设置完成，开始记录吧": [
   "app.js"
  ],
+ "证书加载失败：{error}": [
+  "server.py"
+ ],
  "证书和私钥不匹配，或格式不受支持": [
   "server.py"
  ],
@@ -8566,6 +8744,9 @@
   "app.js"
  ],
  "证书已经过期": [
+  "server.py"
+ ],
+ "证书无法加载": [
   "server.py"
  ],
  "证书格式无法识别": [
@@ -8672,6 +8853,9 @@
  ],
  "请求格式不正确": [
   "server.py"
+ ],
+ "请求类型不对": [
+  "webauthn.py"
  ],
  "请求被拒绝": [
   "server.py"
@@ -8911,6 +9095,15 @@
  "返回中（Returning）": [
   "aprs.js"
  ],
+ "返回的数据格式不对，请确认这个端口运行的是 rigctld / flrig": [
+  "linkage.py"
+ ],
+ "返回的数据格式异常": [
+  "online.py"
+ ],
+ "返回的数据过大": [
+  "online.py"
+ ],
  "还剩 {0} 天": [
   "app.js"
  ],
@@ -9040,8 +9233,17 @@
  "连接 {kind}（{host}:{port}）失败：{error}": [
   "server.py"
  ],
+ "连接失败": [
+  "linkage.py"
+ ],
  "连接成功：{0} MHz {1}": [
   "app.js"
+ ],
+ "连接被拒绝（端口没有程序在监听）": [
+  "linkage.py"
+ ],
+ "连接超时": [
+  "linkage.py"
  ],
  "迪西岛": [
   "famous.js"
@@ -9155,6 +9357,9 @@
  ],
  "通行密钥不存在": [
   "server.py"
+ ],
+ "通行密钥不属于这个地址": [
+  "webauthn.py"
  ],
  "通行密钥太多了，请先删除不用的": [
   "server.py"

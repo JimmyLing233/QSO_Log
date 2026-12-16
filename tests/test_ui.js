@@ -365,6 +365,14 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
         if (o > 1) over.push(v + ' ' + o + 'px');
         if ((await smallText(lp)).length) small.push(v);
       }
+      if (loc === 'en') {
+        // 自动识别的国家 / 省份：框里显示英文名，但程序读到的仍是原值（省份联动、存档都靠它）
+        await lp.goto(U + '/#log'); await lp.waitForSelector('#shell:not([hidden])');
+        await lp.fill('#f-call', 'VR2XMT'); await lp.waitForTimeout(1200);
+        const au = await lp.evaluate(() => { const f = document.querySelector('#log-form') || document.getElementById('f-call').form, e = f.elements;
+          return { cph: e.country.placeholder, cv: e.country.getAttribute('data-auto-v'), pph: e.province.placeholder, pv: e.province.getAttribute('data-auto-v'), pro: e.province.readOnly }; });
+        check('en：自动识别的地区显示英文名、内部仍是原值，省份按它联动', au.cph === 'Hong Kong, China' && au.cv === '中国香港' && au.pph === 'Hong Kong SAR' && au.pv === '香港特别行政区' && au.pro, au);
+      }
       const st = await lp.evaluate(() => ({ lang: document.documentElement.lang, loc: document.documentElement.getAttribute('data-locale'), miss: Object.keys(QSOI18n.missing()) }));
       check(loc + '：<html lang> 与 data-locale 正确', st.lang === lang && st.loc === loc, st);
       check(loc + '：手机各页没有横向溢出', !over.length, over);

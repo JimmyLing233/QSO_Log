@@ -10,7 +10,7 @@
   function N_(s) { return s; }
   // 地名显示：记录里存简体地名，显示时按界面语言换写法（数据不变）
   // 服务器初建时给的默认名称（用户没改过时按界面语言显示；改过的名称原样显示）
-  var DEFAULT_NAMES = {}; [N_('固定台'), N_('主电台'), N_('地址')].forEach(function (n) { DEFAULT_NAMES[n] = 1; });
+  var DEFAULT_NAMES = {}; [N_('固定台'), N_('主电台'), N_('地址'), N_('车载'), N_('便携'), N_('野外'), N_('MCP 密钥')].forEach(function (n) { DEFAULT_NAMES[n] = 1; });
   function dn(name) { return DEFAULT_NAMES[name] ? _(name) : (name || ''); }
   var P = window.QSOI18n && window.QSOI18n.place ? window.QSOI18n.place : function (x) { return x == null ? '' : String(x); };
   var _ = window.QSOI18n ? window.QSOI18n.t : function (s, v) { return v ? String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; }) : s; };
@@ -158,14 +158,18 @@
   }
   // 下拉组件的选项来源
   function prefixOf(input) { return /^my_/.test(input.name || '') ? 'my_' : ''; }
+  // 自动识别的国家、省份显示在占位文字里（按界面语言换了写法），原值另存在 data-auto-v，读数据时用它
+  function autoVal(el) { return el ? (el.getAttribute('data-auto-v') || (el.getAttribute('data-auto') ? el.placeholder : '')) : ''; }
+  function setAuto(el, v) { el.value = ''; el.placeholder = P(v); el.setAttribute('data-auto', '1'); el.setAttribute('data-auto-v', v); }
+  function clearAuto(el) { el.placeholder = ''; el.removeAttribute('data-auto'); el.removeAttribute('data-auto-v'); }
   function countryOf(form) {
     var c = form.elements.country;
-    return c ? (c.value.trim() || c.placeholder || '') : '';
+    return c ? (c.value.trim() || autoVal(c) || c.placeholder || '') : '';
   }
   function provOf(form, prefix) {
     var el = form.elements[prefix + 'province'];
     if (!el) return '';
-    return fullProvince(el.value.trim() || (el.getAttribute('data-auto') ? el.placeholder : ''));
+    return fullProvince(el.value.trim() || autoVal(el));
   }
   var COMBO = {
     net: function () {
@@ -1178,10 +1182,8 @@
         var region = REGION_PROVINCE[countryOf(form)];
         prov.readOnly = !!region;
         prov.classList.toggle('frozen', !!region);
-        if (region) { prov.value = ''; prov.placeholder = P(region); prov.setAttribute('data-auto', '1'); }
-        else if (prov.getAttribute('data-auto') && Object.keys(REGION_PROVINCE).some(function (k) { return REGION_PROVINCE[k] === prov.placeholder; })) {
-          prov.placeholder = ''; prov.removeAttribute('data-auto');
-        }
+        if (region) setAuto(prov, region);
+        else if (prov.getAttribute('data-auto') && Object.keys(REGION_PROVINCE).some(function (k) { return REGION_PROVINCE[k] === autoVal(prov); })) clearAuto(prov);
       }
       var frozen = cityFrozen(provOf(form, pre));
       city.readOnly = frozen;
@@ -1508,7 +1510,7 @@
     var el = $('[data-place-sum]', form);
     if (!el) return;
     var e = form.elements;
-    var parts = [e.country.value || e.country.placeholder, e.province.value || e.province.placeholder, e.city.value, e.district.value, e.grid.value]
+    var parts = [P(e.country.value || autoVal(e.country) || e.country.placeholder), P(e.province.value || autoVal(e.province) || e.province.placeholder), e.city.value, e.district.value, e.grid.value]
       .filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; });
     el.textContent = parts.join(' · ') || _('未填写');
   }
@@ -1523,7 +1525,7 @@
     if (radio) parts.push(radio);
     if (s.via) parts.push(VIA_NAME[s.via] + (els.rpt_name.value && s.via !== 'SAT' ? ' ' + els.rpt_name.value : els.sat_name.value && s.via === 'SAT' ? ' ' + els.sat_name.value : ''));
     if (!isSWL(s) && els.power.value) parts.push(els.power.value + 'W');
-    var where = [els.province.value || els.province.placeholder, els.city.value, els.district.value].filter(Boolean).join(' ');
+    var where = [P(els.province.value || autoVal(els.province) || els.province.placeholder), P(els.city.value), P(els.district.value)].filter(Boolean).join(' ');
     if (where) parts.push(where);
     box.innerHTML = (isSWL(s) ? _('<i class="mini-tag swl">守听</i>') : '') +
       '<b>' + esc(call || _('未填呼号')) + '</b>' + (parts.length ? '<span>' + esc(parts.join(' · ')) + '</span>' : '');
@@ -1570,10 +1572,10 @@
     AUTO_KEYS.forEach(function (k) {
       var el = els[k];
       var auto = (k === 'province' ? q.auto_province : q.auto_country) === '1';
-      el.removeAttribute('data-auto');
+      el.removeAttribute('data-auto'); el.removeAttribute('data-auto-v');
       if (el.tagName === 'SELECT') { if (auto) el.value = ''; return; }
       el.placeholder = '';
-      if (auto && q[k]) { el.value = ''; el.placeholder = P(q[k]); el.setAttribute('data-auto', '1'); }
+      if (auto && q[k]) setAuto(el, q[k]);
     });
     applyState(form);
   }
@@ -8203,7 +8205,7 @@
       DATA_FIELDS.forEach(function (f) { if (!KEEP_AFTER_SAVE[f.k] && els[f.k]) els[f.k].value = ''; });
       if (!els.power.value) els.power.value = currentProfile().power || '';
     }
-    AUTO_KEYS.forEach(function (k) { if (els[k].tagName !== 'SELECT') { els[k].placeholder = ''; els[k].removeAttribute('data-auto'); } });
+    AUTO_KEYS.forEach(function (k) { if (els[k].tagName !== 'SELECT') clearAuto(els[k]); });
     setRstDefaults(true);
     updateChips();
     Log.prefilled = {};
@@ -8300,7 +8302,7 @@
     var box = $('#lookup'), meta = $('#call-meta'), els = Log.form.elements;
     Object.keys(Log.prefilled).forEach(function (k) { if (els[k].value === Log.prefilled[k]) els[k].value = ''; });
     Log.prefilled = {};
-    AUTO_KEYS.forEach(function (k) { if (els[k].tagName !== 'SELECT') { els[k].placeholder = ''; els[k].removeAttribute('data-auto'); } });
+    AUTO_KEYS.forEach(function (k) { if (els[k].tagName !== 'SELECT') clearAuto(els[k]); });
     if (!r) {
       box.innerHTML = '<div class="lookup-empty">' + icon('i-search') + _('<p>输入呼号后，这里会显示该电台的历史通联、所在地区与距离。</p></div>');
       meta.innerHTML = '';
@@ -8308,7 +8310,7 @@
       return;
     }
     var autoVals = { country: r.country, province: r.province, dxcc: r.dxcc, cqz: r.cqz, ituz: r.ituz };
-    Object.keys(autoVals).forEach(function (k) { if (autoVals[k]) { els[k].placeholder = autoVals[k]; els[k].setAttribute('data-auto', '1'); } });
+    Object.keys(autoVals).forEach(function (k) { if (autoVals[k]) { els[k].placeholder = P(String(autoVals[k])); els[k].setAttribute('data-auto', '1'); els[k].setAttribute('data-auto-v', autoVals[k]); } });
     applyPlace(Log.form);
 
     var band = els.band.value, mode = els.mode.value, swl = els.qso_type.value === 'SWL';

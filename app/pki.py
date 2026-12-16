@@ -13,6 +13,7 @@ import hmac
 import ipaddress
 import re
 import secrets
+from i18n import Msg
 
 # --------------------------------------------------------------------------- #
 #  DER 编码
@@ -153,7 +154,7 @@ def rsa_sign(key, msg):
     h = (key["qi"] * (m1 - m2)) % key["p"]
     s = m2 + h * key["q"]
     if pow(s, key["e"], key["n"]) != m:     # 防御故障注入：签完自检
-        raise ValueError("RSA 签名自检失败")
+        raise ValueError(Msg("RSA 签名自检失败"))
     return s.to_bytes(k, "big")
 
 
@@ -185,7 +186,7 @@ def rsa_private_pem(key):
 def rsa_private_from_pem(text):
     der = pem_blocks(text, "RSA PRIVATE KEY")
     if not der:
-        raise ValueError("不是 RSA 私钥")
+        raise ValueError(Msg("不是 RSA 私钥"))
     vals = [v for t, v in parse(der[0])[1]]
     n, e, d, p, q, dp, dq, qi = (int.from_bytes(v, "big") for v in vals[1:9])
     return {"n": n, "e": e, "d": d, "p": p, "q": q, "dp": dp, "dq": dq, "qi": qi}
@@ -252,7 +253,7 @@ def split_names(names):
         except ValueError:
             pass
         if not re.fullmatch(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*", s):
-            raise ValueError(f"地址格式不正确：{raw.strip()[:60]}")
+            raise ValueError(Msg("地址格式不正确：{value}", value=raw.strip()[:60]))
         if s not in dns:
             dns.append(s)
     return dns, ips
@@ -329,11 +330,11 @@ def _read(der, i):
     if ln & 0x80:
         n = ln & 0x7F
         if n == 0 or n > 4:
-            raise ValueError("DER 长度不支持")
+            raise ValueError(Msg("DER 长度不支持"))
         ln = int.from_bytes(der[i:i + n], "big")
         i += n
     if i + ln > len(der):
-        raise ValueError("DER 数据不完整")
+        raise ValueError(Msg("DER 数据不完整"))
     return tag, der[i:i + ln], i + ln
 
 

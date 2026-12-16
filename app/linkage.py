@@ -10,6 +10,7 @@ import struct
 import threading
 import time
 import xmlrpc.client
+from i18n import Msg
 
 log = logging.getLogger("qsolog.linkage")
 
@@ -97,7 +98,7 @@ class WsjtxListener:
                 s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 s.bind(("0.0.0.0", self.port))
             except OSError as e:
-                self.error = f"无法监听 UDP {self.port}：{e}"
+                self.error = Msg("无法监听 UDP {port}：{error}", port=self.port, error=e)
                 log.warning(self.error)
                 return
             self.error = ""
@@ -187,26 +188,28 @@ def internal_address(host, port):
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except OSError:
-        raise OSError(f"无法解析主机 {host}") from None
+        raise OSError(Msg("无法解析主机 {host}", host=host)) from None
     ips = [i[4][0] for i in infos]
     for ip in ips:
         a = ipaddress.ip_address(ip.split("%")[0])
         if not (a.is_private or a.is_loopback or a.is_link_local or a in ipaddress.ip_network("100.64.0.0/10")):
-            raise OSError("电台联动只能连接内网或本机地址")
+            raise OSError(Msg("电台联动只能连接内网或本机地址"))
     return ips[0]
 
 
 def safe_error(e):
     """给用户看的错误信息：只说明原因，不回显对方返回的原始数据。"""
     if isinstance(e, socket.timeout):
-        return "连接超时"
+        return Msg("连接超时")
     if isinstance(e, ConnectionRefusedError):
-        return "连接被拒绝（端口没有程序在监听）"
+        return Msg("连接被拒绝（端口没有程序在监听）")
+    if isinstance(e, OSError) and e.args and isinstance(e.args[0], Msg):
+        return e.args[0]
     if isinstance(e, OSError) and e.args and isinstance(e.args[0], str):
         return e.args[0][:120]
     if isinstance(e, OSError) and e.strerror:
         return e.strerror
-    return "连接失败"
+    return Msg("连接失败")
 
 
 def read_rigctld(host, port, timeout=2.0):
@@ -222,7 +225,7 @@ def read_rigctld(host, port, timeout=2.0):
             buf += chunk
     lines = [ln.strip() for ln in buf.decode("ascii", errors="replace").splitlines()]
     if not lines or lines[0].startswith("RPRT"):
-        raise OSError("rigctld 返回错误：" + (lines[0] if lines else "无数据"))
+        raise OSError(Msg("rigctld 返回错误：{error}", error=lines[0] if lines else Msg("无数据")))
     freq = float(lines[0])
     mode = lines[1] if len(lines) > 1 and not lines[1].startswith("RPRT") else ""
     return freq / 1e6, mode
@@ -259,9 +262,9 @@ class RigPoller:
         try:
             return fn(host, int(cfg.get("port") or 0))
         except ValueError:
-            raise OSError("返回的数据格式不对，请确认这个端口运行的是 rigctld / flrig") from None
+            raise OSError(Msg("返回的数据格式不对，请确认这个端口运行的是 rigctld / flrig")) from None
         except xmlrpc.client.Error:
-            raise OSError("flrig 返回了错误") from None
+            raise OSError(Msg("flrig 返回了错误")) from None
 
     def _loop(self):
         fails = 0

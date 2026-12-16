@@ -9,6 +9,7 @@ import io
 import json
 import os
 import re
+from i18n import Msg
 
 BUILTIN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "repeaters_cn.json")
 MAX_IMPORT = 5000
@@ -124,7 +125,7 @@ def parse_csv(text):
     rows = list(csv.reader(io.StringIO(text)))
     rows = [r for r in rows if any(c.strip() for c in r)]
     if not rows:
-        raise ValueError("文件是空的")
+        raise ValueError(Msg("文件是空的"))
     header = rows[0]
     low = [h.strip().lower() for h in header]
     items = []
@@ -153,7 +154,7 @@ def parse_csv(text):
         return items, "CHIRP"
     ix = {k: _find(header, k) for k in HEADERS}
     if ix["rx"] < 0:
-        raise ValueError("认不出表头：需要“下行 / 接收频率 / rx”这样的一列（或直接导入 CHIRP 导出的 CSV）")
+        raise ValueError(Msg("认不出表头：需要“下行 / 接收频率 / rx”这样的一列（或直接导入 CHIRP 导出的 CSV）"))
     g = lambda r, k: r[ix[k]].strip() if 0 <= ix[k] < len(r) else ""
     for r in rows[1:]:
         rx = _num(g(r, "rx"))

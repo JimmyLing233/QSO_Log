@@ -14,6 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from i18n import Msg
 
 log = logging.getLogger("qsolog.online")
 
@@ -68,7 +69,7 @@ def clean_config(data, old):
             if f in prev:
                 item[f] = prev[f]
         if item["enabled"] and not (item.get("user") and item.get("password")):
-            raise OnlineError(f"启用 {spec['label']} 需要填写用户名和密码")
+            raise OnlineError(Msg("启用 {service} 需要填写用户名和密码", service=spec['label']))
         out[key] = item
     return out
 
@@ -107,12 +108,12 @@ class Client:
                 body = res.read(limit + 1)
                 final = res.geturl()
         except urllib.error.HTTPError as e:
-            raise OnlineError(f"{urllib.parse.urlsplit(url).netloc} 返回 HTTP {e.code}") from None
+            raise OnlineError(Msg("{host} 返回 HTTP {code}", host=urllib.parse.urlsplit(url).netloc, code=e.code)) from None
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             reason = getattr(e, "reason", e)
-            raise OnlineError(f"无法连接 {urllib.parse.urlsplit(url).netloc}：{reason}（服务器需要能访问外网）") from None
+            raise OnlineError(Msg("无法连接 {host}：{reason}（服务器需要能访问外网）", host=urllib.parse.urlsplit(url).netloc, reason=reason)) from None
         if len(body) > limit:
-            raise OnlineError("返回的数据过大")
+            raise OnlineError(Msg("返回的数据过大"))
         return body, final
 
 
@@ -148,10 +149,10 @@ class HamQTH:
         try:
             head = body[:4096].lower()
             if b"<!doctype" in head or b"<!entity" in head:
-                raise OnlineError("返回的数据格式异常")
+                raise OnlineError(Msg("返回的数据格式异常"))
             return _strip_ns(ET.fromstring(body))
         except ET.ParseError:
-            raise OnlineError("HamQTH 返回的内容无法解析") from None
+            raise OnlineError(Msg("HamQTH 返回的内容无法解析")) from None
 
     def login(self, cfg, force=False):
         with self.lock:
@@ -163,7 +164,7 @@ class HamQTH:
             if not sid:
                 err = root.findtext("session/error") or "未知错误"
                 self.session = None
-                raise OnlineError(f"HamQTH 登录失败：{err}")
+                raise OnlineError(Msg("HamQTH 登录失败：{err}", err=err))
             self.session = (cfg["user"], sid, time.time() + 50 * 60)
             return sid
 
@@ -184,7 +185,7 @@ class HamQTH:
                 return None
             if "session" in err.lower() and attempt == 0:
                 continue
-            raise OnlineError(f"HamQTH：{err or '未知错误'}")
+            raise OnlineError(Msg("HamQTH：{error}", error=err or Msg("未知错误")))
         return None
 
 
@@ -237,7 +238,7 @@ def eqsl_download(client, cfg, since=None):
         raise OnlineError("eQSL：" + msg)
     url = urllib.parse.urljoin(final, m.group(1))
     if urllib.parse.urlsplit(url).netloc != urllib.parse.urlsplit(final).netloc:
-        raise OnlineError("eQSL 返回了其他站点的下载链接，已拒绝")
+        raise OnlineError(Msg("eQSL 返回了其他站点的下载链接，已拒绝"))
     data, _ = client.get(url, limit=64 * 1024 * 1024)
     return data
 
@@ -253,8 +254,8 @@ def lotw_download(client, cfg, since=None):
     if not re.search(rb"<eoh>", body, re.I):
         text = body[:4000].decode("utf-8", errors="replace")
         if re.search(r"password|username|log ?in", text, re.I):
-            raise OnlineError("LoTW：用户名或密码错误")
-        raise OnlineError("LoTW 返回的不是 ADIF 文件")
+            raise OnlineError(Msg("LoTW：用户名或密码错误"))
+        raise OnlineError(Msg("LoTW 返回的不是 ADIF 文件"))
     return body
 
 
@@ -448,5 +449,5 @@ def fetch_solar(client):
         errors.append(f"太阳黑子数：{e}")
     out["errors"] = errors
     if not any(k in out for k in ("sfi", "kp", "xray", "ssn")):
-        raise OnlineError("没有取到任何数据：" + "；".join(errors))
+        raise OnlineError(Msg("没有取到任何数据：{errors}", errors="；".join(errors)))
     return out

@@ -26,7 +26,7 @@ function testImage(w, h) {
 function yuvOf(r, g, b) { const Y = 0.299 * r + 0.587 * g + 0.114 * b; return [Y, (b - Y) * 0.564 + 128, (r - Y) * 0.713 + 128]; }
 
 function encodeSSTV(vis, fsOut, opt) {
-  const m = D.MODES[vis], W = m.w, H = m.h, img = testImage(W, H);
+  const m = D.MODES[vis], W = m.w, H = m.h, img = opt.fill ? new Uint8ClampedArray(W * H * 3).map((_, i) => opt.fill[i % 3]) : testImage(W, H);
   const clock = opt.clock || 1, pieces = [];
   const tone = (f, ms) => pieces.push([f, ms * clock]);
   const val = v => 1500 + Math.max(0, Math.min(255, v)) / 255 * 800;
@@ -115,6 +115,7 @@ function hurt(x, fsr, opt) {
 function runSSTV(vis, opt) {
   const fsDec = 12000, enc = encodeSSTV(vis, fsDec, opt);
   enc.samples = hurt(enc.samples, fsDec, opt);
+  if (opt.cut) enc.samples = enc.samples.subarray(Math.round(opt.cut * fsDec));   // 从图像中间开始（没有 VIS）
   let result = null, started = null;
   const dec = new D.SSTVDecoder(fsDec, { file: true, mode: opt.force ? vis : 0, onStart: (m, code) => { started = code; }, onDone: r => { result = result || r; } });
   for (let i = 0; i < enc.samples.length; i += 2048) dec.push(enc.samples.subarray(i, i + 2048));
@@ -213,6 +214,28 @@ r = runSSTV(8, { noise: 0.15, clock: 1, carrier: 1700, lead: 4 });
 check('SSTV 图像频带内有一样强的载波（干扰单音消除）', r.result && r.mae < 35, 'MAE ' + r.mae.toFixed(1));
 r = runSSTV(95, { noise: 0.15, clock: 1, carrier: 1000, lead: 4 });
 check('SSTV PD 120 + 1000 Hz 载波', r.result && r.mae < 35, 'MAE ' + r.mae.toFixed(1));
+// 干扰载波正好落在图像自己的参考频点上（黑 1500、白 2300、同步 1200）：照样要消掉
+for (const [vis, hz] of [[8, 1500], [95, 1500], [8, 2300], [8, 1200]]) {
+  r = runSSTV(vis, { noise: 0.15, clock: 1, carrier: hz, lead: 4 });
+  check('SSTV ' + r.name + ' + ' + hz + ' Hz 载波（参考频点）', r.started === vis && r.mae < 35, 'MAE ' + r.mae.toFixed(1));
+}
+// 反过来：大片纯色图像自己的音调不能被当成干扰消掉（长行周期模式 1.4 秒里只有一个同步，最容易误判）
+for (const [vis, fill] of [[76, [255, 255, 255]], [94, [128, 128, 128]], [95, [128, 128, 128]], [76, [0, 0, 0]]]) {
+  r = runSSTV(vis, { noise: 0.15, clock: 1, fill });
+  check('SSTV ' + r.name + ' 纯色 ' + fill[0] + ' 不被当成干扰', r.started === vis && r.mae < 20, 'MAE ' + r.mae.toFixed(1));
+}
+// 偏调超过 ±350 Hz：VIS 照样认得出，解调中心跟着挪（±600 Hz 内）
+for (const [vis, sh] of [[8, 500], [44, -600], [95, 420]]) {
+  r = runSSTV(vis, { noise: 0.15, clock: 1, shift: sh });
+  check('SSTV ' + r.name + ' 偏调 ' + sh + ' Hz', r.started === vis && Math.abs(r.result.offset - sh) <= 20 && r.mae < 35, 'got ' + r.started + ' offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
+}
+// 没有 VIS、偏调很多：图像里的黑色会落到 1200 Hz 附近像同步。宁可不出图，也不能认成别的模式
+for (const [vis, sh] of [[8, -420], [44, -420], [44, -600], [8, -600]]) {
+  r = runSSTV(vis, { noise: 0.15, clock: 1, shift: sh, cut: 20 });
+  check('SSTV ' + r.name + ' 无 VIS 偏调 ' + sh + ' Hz 不认错模式', r.started == null || r.started === vis, 'got ' + r.started);
+}
+r = runSSTV(95, { noise: 0.15, clock: 1, shift: -420, cut: 20 });
+check('SSTV PD 120 无 VIS 偏调 -420 Hz', r.started === 95 && Math.abs(r.result.offset + 420) <= 20, 'got ' + r.started + ' offset ' + (r.result && r.result.offset));
 r = runSSTV(8, { noise: 0.35, clock: 1 });
 check('SSTV 较强噪声仍能出图', r.result && r.mae < 70, 'MAE ' + r.mae.toFixed(1));
 

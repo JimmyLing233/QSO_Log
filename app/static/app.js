@@ -834,7 +834,7 @@
       var it = st.items[i];
       if (!it) return;
       input.value = it.v;
-      input.classList.remove('invalid');
+      unmarkField(input);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
       close();
@@ -1100,7 +1100,7 @@
     function close() { panel.hidden = true; wrap.classList.remove('open'); if (openCombo === api) openCombo = null; }
     function set(v) {
       input.value = v;
-      input.classList.remove('invalid');
+      unmarkField(input);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
     }
@@ -1566,8 +1566,60 @@
     return out;
   }
 
+  // ---- 字段报错（所有表单共用）：红框之外，也让读屏知道“哪个框错了、错在哪”。
+  //   框上设 aria-invalid，aria-describedby 指向本表单的报错文字；先写文字、再设属性、最后聚焦，
+  //   读屏聚焦到这个框时就会念出原因。字段报错时报错文字暂不当 alert 播报（否则会念两遍），
+  //   服务器返回这类不属于某个框的错误照旧是 alert。改了这个框，红框和报错文字一起消失。
+  var fieldErrN = 0;
+  function unmarkField(el) {
+    if (!el || !el.getAttribute) return;
+    el.classList.remove('invalid');
+    el.removeAttribute('aria-invalid');
+    var id = el.getAttribute('data-err-for');
+    if (id) {
+      var d = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== id; });
+      if (d.length) el.setAttribute('aria-describedby', d.join(' ')); else el.removeAttribute('aria-describedby');
+      el.removeAttribute('data-err-for');
+    }
+  }
+  function resetErrBox(form) {
+    var box = $('.form-error', form);
+    if (box && box.hasAttribute('data-field-err')) { box.removeAttribute('data-field-err'); box.textContent = ''; box.setAttribute('role', 'alert'); }
+  }
+  function clearFieldErrors(form) {
+    $$('.invalid, [aria-invalid="true"]', form).forEach(unmarkField);
+    resetErrBox(form);
+  }
+  function markFieldError(form, el, msg, noFocus) {
+    clearFieldErrors(form);
+    if (!el) return msg;
+    var box = $('.form-error', form);
+    if (box) {
+      if (!box.id) box.id = 'form-err-' + (++fieldErrN);
+      box.removeAttribute('role'); box.setAttribute('data-field-err', ''); box.textContent = msg;
+      var d = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+      if (d.indexOf(box.id) < 0) d.push(box.id);
+      el.setAttribute('aria-describedby', d.join(' ')); el.setAttribute('data-err-for', box.id);
+    }
+    el.classList.add('invalid'); el.setAttribute('aria-invalid', 'true');
+    var more = el.closest('details');
+    if (more) more.open = true;
+    if (!form.qsoErrWatch) {
+      form.qsoErrWatch = true;
+      var off = function (e) {
+        var t = e.target;
+        if (t && t.getAttribute && t.getAttribute('aria-invalid') === 'true') unmarkField(t);
+        // 有的框自己的输入处理已经先清掉了红框：只要表单里没有出错的框了，报错文字也清掉
+        if (!$('[aria-invalid="true"]', form)) resetErrBox(form);
+      };
+      form.addEventListener('input', off); form.addEventListener('change', off);
+    }
+    if (!noFocus) el.focus();
+    return msg;
+  }
+
   function validate(form, data) {
-    $$('.invalid', form).forEach(function (el) { el.classList.remove('invalid'); });
+    clearFieldErrors(form);
     var bad = null, msg = '';
     function fail(name, m) { if (!bad) { bad = form.elements[name]; msg = m; } }
     var callRe = /^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/;
@@ -1592,13 +1644,7 @@
       if (data[k] && !callRe.test(data[k].toUpperCase())) fail(k, '呼号格式不正确');
     });
     if (data.via === 'RPT' && !data.freq_rx && !data.freq) fail('freq_rx', '请填写中继频率');
-    if (bad) {
-      bad.classList.add('invalid');
-      var more = bad.closest('details');
-      if (more) more.open = true;
-      bad.focus();
-      return msg;
-    }
+    if (bad) return markFieldError(form, bad, msg);
     return '';
   }
 
@@ -1674,9 +1720,9 @@
       e.preventDefault();
       var setup = this.getAttribute('data-setup') === '1';
       var pw = $('#auth-password').value, err = $('#auth-error');
-      err.textContent = '';
-      if (pw.length < 8) { err.textContent = '密码至少 8 位'; return; }
-      if (setup && pw !== $('#auth-confirm').value) { err.textContent = '两次输入的密码不一致'; return; }
+      clearFieldErrors(this); err.textContent = '';
+      if (pw.length < 8) { markFieldError(this, $('#auth-password'), '密码至少 8 位'); return; }
+      if (setup && pw !== $('#auth-confirm').value) { markFieldError(this, $('#auth-confirm'), '两次输入的密码不一致'); return; }
       var btn = $('#auth-submit');
       btn.disabled = true;
       var req = setup
@@ -2381,9 +2427,9 @@
     $('#password-form').addEventListener('submit', function (e) {
       e.preventDefault();
       var f = this, err = $('.form-error', f);
-      err.textContent = '';
-      if (f.elements['new'].value.length < 8) { err.textContent = '新密码至少 8 位'; return; }
-      if (f.elements['new'].value !== f.elements.confirm.value) { err.textContent = '两次输入的新密码不一致'; return; }
+      clearFieldErrors(f); err.textContent = '';
+      if (f.elements['new'].value.length < 8) { markFieldError(f, f.elements['new'], '新密码至少 8 位'); return; }
+      if (f.elements['new'].value !== f.elements.confirm.value) { markFieldError(f, f.elements.confirm, '两次输入的新密码不一致'); return; }
       api('POST', '/api/password', { old: f.elements.old.value, 'new': f.elements['new'].value }).then(function () {
         f.reset();
         toast('密码已修改，其他设备已退出登录');
@@ -2538,7 +2584,7 @@
     $('#onb-next').addEventListener('click', function () {
       if (Onb.step === 0) {
         var c = $('[name=call]', box).value.trim().toUpperCase();
-        if (!/^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/.test(c) || !/\d/.test(c)) { $('.form-error', box).textContent = '请填写有效的呼号'; return; }
+        if (!/^[A-Z0-9]{1,8}(\/[A-Z0-9]{1,8}){0,2}$/.test(c) || !/\d/.test(c)) { markFieldError(box, $('[name=call]', box), '请填写有效的呼号'); return; }
       }
       if (Onb.step === 2) { finishOnboard(); return; }
       Onb.step++; showOnbStep();
@@ -3034,8 +3080,8 @@
       '<p class="tl-note">灰线（晨昏线）附近 D 层吸收弱，低波段（160 / 80 / 40 m）远距离通联的机会更好。双方同时处在日出或日落前后时最理想。示意图，只画陆地轮廓，不含国界。</p>' +
       '<section class="tl-sec"><h3 class="sol-h">月亮与 EME（月面反射）</h3><div class="tl-grid">' + toolNum('gf', '频率', 'MHz', { v: emeFreq(), ph: '144.1' }) + toolNum('gm', '最低仰角', '°', { v: '10', ph: '10' }) + '</div>' +
       '<div class="tl-cards" data-r="gmoon"></div><div data-r="gwin"></div></section>' +
-      '<p class="tl-note">EME 常见做法：双方约好先后发射（例如 144 MHz 常按约定由东边的台先发 2 分钟、430 MHz 由西边的台先发 2.5 分钟，具体以对方或网上约定为准）；报告用 T（能听出信号）、M（抄到部分呼号）、O（双方呼号都抄到）、RO、RRR；144 MHz 的 JT65 / Q65 等数字模式多在 144.100–144.160 MHz。' +
-      '月亮位置为低精度计算（误差约 0.2° 以内），劣化、天空噪声为粗估，只作安排时间参考。</p>';
+      '<details class="tl-note tl-fold"><summary>EME 怎么约、怎么发</summary><p>EME 常见做法：双方约好先后发射（例如 144 MHz 常按约定由东边的台先发 2 分钟、430 MHz 由西边的台先发 2.5 分钟，具体以对方或网上约定为准）；报告用 T（能听出信号）、M（抄到部分呼号）、O（双方呼号都抄到）、RO、RRR；144 MHz 的 JT65 / Q65 等数字模式多在 144.100–144.160 MHz。' +
+      '月亮位置为低精度计算（误差约 0.2° 以内），劣化、天空噪声为粗估，只作安排时间参考。</p></details>';
     function emeFreq() {
       var f = parseFloat(Log.form && Log.form.elements.freq ? Log.form.elements.freq.value : '');
       return f >= 50 ? String(f) : '144.1';   // 记录页的频率在 VHF 以上就直接用
@@ -3326,9 +3372,11 @@
     };
     box.innerHTML =
       '<section class="tl-sec"><h3>发报</h3>' +
-        '<label class="field tl-field"><span class="field-label">要发的内容<em>勤务符号写成 &lt;SK&gt;、&lt;AR&gt;、&lt;KN&gt;、&lt;BT&gt;</em></span>' +
+        '<label class="field tl-field"><span class="field-label">要发的内容<em>勤务符号写成 &lt;SK&gt;、&lt;AR&gt;、&lt;KN&gt;、&lt;BT&gt;；中文报头 &lt;CH&gt;，和文 &lt;DO&gt; … &lt;SN&gt;，假名直接写</em></span>' +
           '<textarea class="input mono upper cw-text" data-cw-text rows="2" maxlength="500" spellcheck="false" autocapitalize="characters">' + esc('CQ CQ DE ' + (me.call || 'BG1ABC') + ' ' + (me.call || 'BG1ABC') + ' K') + '</textarea></label>' +
         cwSettingsHtml(o) +
+        '<div class="tl-actions cw-tpl"><span class="hint-text">范例：</span><button type="button" class="link-btn" data-cw-tpl="py">中文拼音报文</button><button type="button" class="link-btn" data-cw-tpl="wb">日文和文</button>' +
+          '<button type="button" class="link-btn" data-cw-tpl="hz">把框里的汉字转成拼音报文</button></div>' +
         '<div class="tl-actions"><button type="button" class="btn btn-primary" data-cw-play>' + icon('i-wave') + '播放</button>' +
           '<button type="button" class="btn btn-ghost" data-cw-stop>停止</button>' +
           '<button type="button" class="btn btn-ghost" data-cw-wav>' + icon('i-down') + '下载 WAV</button><span class="tl-hint" data-cw-dur></span></div>' +
@@ -3373,6 +3421,21 @@
         return;
       }
       if (e.target.closest('[data-cw-stop]')) { stop(); return; }
+      var tp = e.target.closest('[data-cw-tpl]');
+      if (tp && tp.getAttribute('data-cw-tpl') === 'hz') {
+        // 汉字 → 拼音报文：按常用词定多音字的读音，轻声不写数字，数字字母放进括号，句号处断开
+        if (!/[\u4e00-\u9fff]/.test(text.value)) { toast('先在“要发的内容”里输入汉字', 'err'); return; }
+        var hzSrc = text.value;
+        (toolCw.pyDict ? Promise.resolve(toolCw.pyDict) : fetch('/static/cw_py.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (j) { return (toolCw.pyDict = new QSOCWLang.PyDict(j)); }))
+          .then(function (P) { text.value = P.toPinyin(hzSrc); calc(); toast('已转成拼音报文，请核对多音字的读音', 'ok'); }, function (e) { toast('拼音词典下载失败：' + e.message, 'err'); });
+        return;
+      }
+      if (tp) {
+        // 中文：按《CW 发送汉字报文的推荐操作规范》——CH 和 = 开头，拼音带声调数字，括号（—·——·—）里是数字，AR 结束
+        text.value = tp.getAttribute('data-cw-tpl') === 'py' ? 'UR RST 599 <CH> = NI3 HAO3 HUAN1 YING2 )73) <AR> KN' : '<DO> コチラハ ヤマダ デス <SN> K';
+        calc(); return;
+      }
       if (e.target.closest('[data-cw-play]')) {
         stop();
         var b = build(), units = $$('.cw-u', show), marks = b.enc.marks, idx = -1;
@@ -3494,8 +3557,8 @@
       '<div class="cw-out mono ks-out" data-ks-out role="log" aria-live="polite" aria-label="译出的文字"></div>' +
       '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-ks-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-ks-next hidden>换一题</button><span class="hint-text" data-ks-score></span></div>' +
       '<div class="ks-stats" data-ks-stats></div>' +
-      '<p class="tl-note">手键：按住就是发，松开就停，点约 1 个单位、划约 3 个，点划之间停 1 个，字与字之间停 3 个，词之间停 7 个。双桨：左桨（点）、右桨（划）由程序按设定速度自动出点划，两桨同时按会点划交替；Iambic B 在挤压后松开时还会补一个相反的点划，A 不补。' +
-        '外接电键：USB 电键转接器多数模拟键盘（例如 Vail 转接器默认左 Ctrl 发点、右 Ctrl 发划），点“改键”按一下电键就记住；也支持 MIDI 方式。3.5 mm 插头的电键不能直接插电脑：可以用 USB 转接器，或者把练习振荡器 / 电台侧音的声音接进麦克风，用“声音输入”检测。</p>';
+      '<details class="tl-note tl-fold"><summary>手法要点与外接电键</summary><p>手键：按住就是发，松开就停，点约 1 个单位、划约 3 个，点划之间停 1 个，字与字之间停 3 个，词之间停 7 个。双桨：左桨（点）、右桨（划）由程序按设定速度自动出点划，两桨同时按会点划交替；Iambic B 在挤压后松开时还会补一个相反的点划，A 不补。' +
+        '外接电键：USB 电键转接器多数模拟键盘（例如 Vail 转接器默认左 Ctrl 发点、右 Ctrl 发划），点“改键”按一下电键就记住；也支持 MIDI 方式。3.5 mm 插头的电键不能直接插电脑：可以用 USB 转接器，或者把练习振荡器 / 电台侧音的声音接进麦克风，用“声音输入”检测。</p></details>';
     var q = function (k) { return $('[data-ks="' + k + '"]', box); };
     var paddle = function () { return st.type !== 'straight'; };
     // ---- 侧音
@@ -3536,7 +3599,10 @@
     // ---- 译码输出、跟着发的核对
     function onChar(c) {
       sent += c;
-      var out = $('[data-ks-out]', box); out.textContent = sent; out.scrollTop = out.scrollHeight;
+      // 只往后追加一个文字节点（不整段替换）：读屏的 log 区只念新发的这个字
+      var out = $('[data-ks-out]', box);
+      if (out.textContent === sent.slice(0, -c.length)) out.appendChild(document.createTextNode(c)); else out.textContent = sent;
+      out.scrollTop = out.scrollHeight;
       if (target) check();
       if (c === ' ' || /\S$/.test(sent)) stats();
     }
@@ -3841,6 +3907,8 @@
       '<div class="tl-grid tl-3 cw-dec-opts">' +
         '<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2500 Hz）</option>' +
           [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + '">固定 ' + v + ' Hz</option>'; }).join('') + '</select></label>' +
+        '<label class="field tl-field"><span class="field-label">语种<em>另出译文</em></span><select class="input select" data-d="lang">' +
+          [['auto', '自动（按报头切换）'], ['en', '只看英文'], ['py', '中文拼音报文'], ['wb', '日文和文'], ['ctc', '四位中文电码']].map(function (k) { return '<option value="' + k[0] + '"' + ((store('cwLang') || 'auto') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + '><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-prob' + (store('cwProb') ? ' checked' : '') + '><span class="switch-ui"></span><span>概率解码<em class="muted">实验：手键节奏乱、信号弱时更准，强衰落时可能稍差</em></span></label>' +
       '</div>' +
@@ -3852,14 +3920,47 @@
           '<label class="switch"><input type="checkbox" data-d-multi' + (store('cwMulti') ? ' checked' : '') + '><span class="switch-ui"></span><span>同时解其他信号<em>最多 3 路，点一行换成主解码</em></span></label></div>' +
       '</div>' +
       '<div class="cw-multi" data-d-multiout hidden></div>' +
-      '<div class="cw-out mono" data-d-out tabindex="0" role="log" aria-live="polite" aria-label="解码结果"></div>' +
-      '<div class="tl-actions"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span data-d-calls></span></div>' +
-      '<p class="tl-note">自动寻找最强的单音并跟踪 5–50 WPM 的速度变化；信号弱、有干扰或手键节奏不稳时会有错字（显示为 *），结果只作参考，以自己抄收为准。“DE”后面的呼号会列出来，点一下可以填进记录。' +
-      '打开“智能校正”后，只在点划或间隔本来就听不准的地方，按通联习惯（Q 简语、缩语、报告、呼号格式、本次已出现的呼号和词）挑最合理的读法，原文已经合理就不动；改过的地方有底色，点一下可以看原文。</p>';
+      // 显示区每来一个字都整段重画（智能校正会回头改字），不能做 live 区，否则读屏会反复整段重读；
+      // 新内容由下面隐藏的播报区每隔两三秒念一次“刚收完的词”
+      '<div class="cw-out mono" data-d-out tabindex="0" role="region" aria-label="解码结果"></div>' +
+      '<div class="cw-trans" data-d-trans hidden tabindex="0" role="region" aria-label="译文（拼音 / 和文 / 电码）"></div>' +
+      '<p class="sr-only" data-d-say aria-live="polite"></p>' +
+      '<div class="tl-actions cw-acts"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span class="cw-calls" data-d-calls></span>' +
+        '<label class="switch cw-say-sw"><input type="checkbox" data-d-say-on' + (store('cwSay') === false ? '' : ' checked') + '><span class="switch-ui"></span><span>读屏播报新词</span></label></div>' +
+      '<details class="tl-note tl-fold"><summary>使用说明</summary><ul>' +
+        '<li>自动找最强的单音，跟踪 5–50 WPM；听不清的字显示为 *，结果只作参考。“DE”后面的呼号点一下就填进记录。</li>' +
+        '<li><b>智能校正</b>：只改本来就听不准的地方，改过的有底色，点一下看原文。</li>' +
+        '<li><b>语种</b>：收到 CH + = 按中文拼音转写并转成汉字，收到 DO 转成日文假名；原文不改。没有报头但很像时只提示，点了才转。</li>' +
+        '<li><b>读屏</b>：打开“读屏播报新词”，每隔两三秒念一次新收完的词。</li>' +
+        '<li>拼音词典、电码表第一次用到时下载，之后断网也能用。</li></ul></details>';
     initControls(box);
     var out = $('[data-d-out]', box), live = null;
     // 文字拼装（原文 + 智能校正后的词）在 cwview.js 里，不依赖页面，可单独测试
-    var view = new QSOCWView.View(null), fx = { on: !!store('cwFix') };
+    var lang = window.QSOCWLang ? new QSOCWLang.Lang({ mode: store('cwLang') || 'auto' }) : null;
+    var view = new QSOCWView.View(null, lang), fx = { on: !!store('cwFix') }, trans = $('[data-d-trans]', box);
+    // 词典（拼音转汉字、和文常用词、四位电码表）：用到哪个才下载哪个（Service Worker 会缓存，之后断网也能用）
+    var dictBusy = {}, dictFail = {};
+    function loadDicts() {
+      if (!lang) return;
+      lang.needs().forEach(function (k) {
+        if (dictBusy[k] || dictFail[k]) return;
+        dictBusy[k] = true;
+        fetch('/static/cw_' + k + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (t) { lang.setDict(k, t); render(); }, function (e) { dictFail[k] = true; toast({ py: '拼音词典', wb: '和文词典', ctc: '电码表' }[k] + '下载失败：' + e.message, 'err'); })
+          .then(function () { dictBusy[k] = false; });
+      });
+    }
+    $('[data-d="lang"]', box).addEventListener('change', function () {
+      store('cwLang', this.value);
+      if (lang) lang.setMode(this.value);
+      render();
+    });
+    // 没有报头但像中文拼音 / 和文 / 电码：只提示，点了才按它显示
+    trans.addEventListener('click', function (e) {
+      if (!lang) return;
+      if (e.target.closest('[data-d-hint-ok]')) { lang.acceptHint(); render(); return; }
+      if (e.target.closest('[data-d-hint-no]')) { lang.dismissHint(); render(); }
+    });
     function myCalls() {
       var S = App.settings || {}, list = [myCall()];
       (S.profiles || []).forEach(function (p) { list.push(p.call); });
@@ -3869,17 +3970,50 @@
     function shown() { return view.shown(fx.on); }
     $('[data-d-fix]', box).addEventListener('change', function (e) { fx.on = e.target.checked; store('cwFix', fx.on); render(); });
     $('[data-d-prob]', box).addEventListener('change', function (e) { store('cwProb', e.target.checked); if (live) live.dec.cb.prob = e.target.checked; });   // 收听中切换：从下一个词起生效
+    // 只在内容真的变了时才动页面（实时收听时每 150 ms 刷一次状态，以前每次都整段重画）
+    var lastOut = null, lastCalls = null;
     function render(st) {
-      if (fx.on) out.innerHTML = view.fixedHtml(); else out.textContent = view.text;
-      out.scrollTop = out.scrollHeight;
+      var oh = fx.on ? view.fixedHtml() : esc(view.text);
+      if (oh !== lastOut) { lastOut = oh; out.innerHTML = oh; out.scrollTop = out.scrollHeight; }
+      var hint = lang && lang.hint, hasT = !!(lang && (lang.has() || hint));
+      if (trans.hidden === hasT) trans.hidden = !hasT;
+      if (hasT) {
+        loadDicts();
+        var th = (lang.has() ? '<div class="cw-l-line">' + lang.html() + '</div>' : '') + (hint ? '<div class="cw-l-hint">' + icon('i-spark') +
+          '<span>' + { py: '这一段像是中文拼音报文（没收到 CH 报头）', wb: '这一段像是日文和文（没收到 DO）', ctc: '这一段像是四位中文电码' }[hint.kind] + '</span>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-d-hint-ok>' + { py: '按拼音显示', wb: '按和文显示', ctc: '按电码显示' }[hint.kind] + '</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-d-hint-no>不是</button></div>' : '');
+        if (trans.getAttribute('data-h') !== th) { trans.innerHTML = th; trans.setAttribute('data-h', th); trans.scrollTop = trans.scrollHeight; }
+      }
       if (st) {
         $('[data-d-hz]', box).textContent = st.hz ? st.hz + ' Hz' : '—';
         $('[data-d-wpm]', box).textContent = st.wpm ? st.wpm + ' WPM' : '—';
         $('[data-d-snr]', box).textContent = st.snr ? Math.round(st.snr) + ' dB' : '—';
       }
-      // DE 后面的呼号
-      $('[data-d-calls]', box).innerHTML = view.calls(fx.on).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
+      // DE 后面的呼号（没变就不重画：键盘焦点停在“记录”按钮上时不会被冲掉）
+      var ch = view.calls(fx.on).map(function (c) { return '<button type="button" class="btn btn-ghost btn-sm" data-d-call="' + esc(c) + '">记录 ' + esc(c) + '</button>'; }).join('');
+      if (ch !== lastCalls) { lastCalls = ch; $('[data-d-calls]', box).innerHTML = ch; }
+      sayHint();
     }
+    // ---- 读屏播报：每隔约 2.5 秒把这段时间里收完的词念一遍（还没收完的词、回头改过的字都不念）
+    var say = $('[data-d-say]', box), sayOn = store('cwSay') !== false, saidAt = 0, saidHint = null;
+    function sayNow(t) { if (!sayOn || !t) return; say.textContent = ''; setTimeout(function () { say.textContent = t; }, 30); }
+    function sayWords() {
+      var t = view.text, end = Math.max(t.lastIndexOf(' '), t.lastIndexOf('\n'));
+      if (saidAt > t.length) saidAt = Math.max(0, end);   // 原文被改写或截短
+      if (end <= saidAt) return;
+      var chunk = t.slice(saidAt, end).replace(/\s+/g, ' ').trim();
+      saidAt = end;
+      if (chunk) sayNow(chunk);
+    }
+    function sayHint() {
+      var h = lang && lang.hint, k = h ? h.kind : null;
+      if (k === saidHint) return;
+      saidHint = k;
+      if (k) sayNow({ py: '这一段像是中文拼音报文', wb: '这一段像是日文和文', ctc: '这一段像是四位中文电码' }[k] + '，可以在译文区按它显示');
+    }
+    var sayTimer = setInterval(function () { if (!document.body.contains(box)) { clearInterval(sayTimer); return; } if (live) sayWords(); }, 2500);
+    $('[data-d-say-on]', box).addEventListener('change', function () { sayOn = this.checked; store('cwSay', sayOn); saidAt = view.text.length; });
     function makeDec() {
       var hz = +$('[data-d="hz"]', box).value || 0;
       view.fixer = window.QSOCWFix ? new QSOCWFix.Fixer({ calls: myCalls() }) : null;
@@ -3952,8 +4086,8 @@
       var f = fileIn.files[0]; fileIn.value = '';
       if (!f) return;
       if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
-      view.clear(); render();
-      out.textContent = '正在读取 ' + f.name + ' …';
+      view.clear(); saidAt = 0; render();
+      out.textContent = '正在读取 ' + f.name + ' …'; lastOut = null;
       var led = $('[data-d-led]', box); stSet(led, 'wait', '正在解码', true);
       readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
         var d = makeDec(), pos = 0;
@@ -3965,13 +4099,13 @@
           d.finish(); render(d.status());
           var got = view.text.trim();
           stSet(led, got ? 'ok' : 'bad', got ? '解码完成' : '没有解出电码', true);
-          if (!got) out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。';
+          if (!got) { lastOut = null; out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。'; }
         })();
-      }).catch(function (e) { stSet(led, 'bad', '读取失败', true); out.textContent = e.message; });
+      }).catch(function (e) { stSet(led, 'bad', '读取失败', true); lastOut = null; out.textContent = e.message; });
     });
     box.addEventListener('click', function (e) {
-      if (e.target.closest('[data-d-clear]')) { view.clear(); render(); return; }
-      if (e.target.closest('[data-d-copy]')) { copyText(shown().trim()).then(function (ok) { toast(ok ? '已复制' : '复制失败', ok ? 'ok' : 'err'); }); return; }
+      if (e.target.closest('[data-d-clear]')) { view.clear(); saidAt = 0; render(); return; }
+      if (e.target.closest('[data-d-copy]')) { copyText(shown().trim() + (lang && lang.has() ? '\n\n' + lang.text() : '')).then(function (ok) { toast(ok ? '已复制' : '复制失败', ok ? 'ok' : 'err'); }); return; }
       var mk = e.target.closest('mark.cw-fix');
       if (mk) { var showRaw = mk.textContent === mk.getAttribute('data-out'); mk.textContent = mk.getAttribute(showRaw ? 'data-raw' : 'data-out'); mk.classList.toggle('raw', showRaw); return; }
       var c = e.target.closest('[data-d-call]');
@@ -4464,9 +4598,9 @@
     form.elements.call.addEventListener('change', function () { fillQsoOptions(form, +form.elements.qso_id.value || null); });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
-      var err = $('.form-error', form); err.textContent = '';
+      var err = $('.form-error', form); clearFieldErrors(form); err.textContent = '';
       var data = readSaveForm(form);
-      if (data.ts && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(data.ts)) { err.textContent = '时间格式应为 YYYY-MM-DD HH:MM（UTC）'; return; }
+      if (data.ts && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(data.ts)) { markFieldError(form, form.elements.ts, '时间格式应为 YYYY-MM-DD HH:MM（UTC）'); return; }
       onSubmit(data).catch(function (e2) { err.textContent = e2.message; });
     });
   }
@@ -4768,7 +4902,7 @@
         '<button type="button" class="dec-zoom" data-zoom title="放大查看（也可以直接点图）" aria-label="放大查看">' + icon('i-expand') + '</button></div></div>' +
       '<div class="dec-list" data-list></div>' +
       '<div data-save></div>' +
-      '<p class="tl-note">支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p>';
+      '<details class="tl-note tl-fold"><summary>支持的模式与使用说明</summary><p>支持 28 种模式：Robot 24/36/72 与黑白 B/W 8/12/24、Martin M1/M2、Scottie S1/S2/DX、PD 50/90/120/160/180/240/290、Wraase SC2-60/120/180、Pasokon P3/P5/P7，以及 MMSSTV 的 MP73/115/140/175。自动识别 VIS 码（含 MMSSTV 扩展 VIS），自动校正收发双方声卡时钟偏差造成的图像倾斜，并按 VIS 引导音自动校正 SSB 调谐偏差（约 ±140 Hz 以内）。国际空间站（ISS）的 SSTV 活动通常在 145.800 MHz FM，用 PD 120 或 PD 180。</p></details>';
     // 两块画布：rxc 专门画正在接收的图，canvas 显示已收到的图。接收中也可以点开别的图看、保存，两边互不覆盖
     var canvas = $('[data-canvas]', box), rxc = $('[data-rxcanvas]', box), ctx = rxc.getContext('2d'), status = $('[data-status]', box);
     var mode = $('[name=mode]', box), dn = $('[name=denoise]', box), rxbar = $('[data-rxbar]', box);
@@ -7257,7 +7391,10 @@
       ['china-division', '2.7.0', '省、市、区县区划数据，源自国家统计局区划代码', 'MIT', 'https://github.com/modood/Administrative-divisions-of-China'],
       ['i18n-iso-countries', '7.14.0', '国家与地区中文名、ISO 代码', 'MIT', 'https://github.com/michaelwittig/node-i18n-iso-countries'],
       ['pypinyin', '', '国家与地区的拼音检索数据（打包时生成，运行时不需要）', 'MIT', 'https://github.com/mozillazg/python-pinyin'],
-      ['cn-repeater-index', '', '内置中继目录，由 bei（BG5FSN）从 CRAC、深圳市工业和信息化局等公开信息整理；本程序统一了字段写法', 'MIT', 'https://github.com/Tbe1998/cn-repeater-index']
+      ['cn-repeater-index', '', '内置中继目录，由 bei（BG5FSN）从 CRAC、深圳市工业和信息化局等公开信息整理；本程序统一了字段写法', 'MIT', 'https://github.com/Tbe1998/cn-repeater-index'],
+      ['Unicode Unihan Database', '2026-07-31', 'CW 解码的四位中文电码表（大陆标准电码本）和汉语拼音音节表（打包时生成）。Copyright © 1991-2026 Unicode, Inc.', 'Unicode License v3', 'https://www.unicode.org/license.txt'],
+      ['phrase-pinyin-data', '', 'CW 解码拼音转汉字词典里多音词的读音（打包时生成）。Copyright (c) 2017 mozillazg', 'MIT', 'https://github.com/mozillazg/phrase-pinyin-data'],
+      ['jieba', '', 'CW 解码拼音转汉字词典的常用词与词频（打包时生成）。Copyright (c) 2013 Sun Junyi', 'MIT', 'https://github.com/fxsjy/jieba']
     ]],
     ['在线服务（可选，默认关闭）', [
       ['NOAA SWPC', '', '太阳与地磁指数，开启后由服务器联网获取', 'Public Domain', 'https://www.swpc.noaa.gov/'],
@@ -7935,7 +8072,7 @@
 
     var doLookup = debounce(lookup, 280);
     bindCallInput(els.call, function () {
-      els.call.classList.remove('invalid');
+      unmarkField(els.call);
       updatePhonetic();
       doLookup();
     });
@@ -8025,7 +8162,7 @@
     Log.prefilled = {};
     Log.live = true;
     $('[data-live]', form).checked = true;
-    $$('.invalid', form).forEach(function (el) { el.classList.remove('invalid'); });
+    clearFieldErrors(form);
     $('#log-error').textContent = '';
     Log.powerManual = false;
     if (!first) autoPower();
@@ -8634,7 +8771,7 @@
       Edit.id = id;
       Edit.data = q;
       var form = Edit.form;
-      $$('.invalid', form).forEach(function (el) { el.classList.remove('invalid'); });
+      clearFieldErrors(form);
       $('.form-error', form).textContent = '';
       fillForm(form, q);
       $('#edit-title').textContent = q.call;

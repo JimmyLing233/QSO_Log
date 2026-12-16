@@ -35,7 +35,9 @@
   var NUM_RE = /^(?:[0-9]{1,5}|[0-9]{1,3}W|[0-9]{1,4}M|[0-9]{3}N|5NN[0-9]{1,4}|[0-9]{1,3}[0-9]{0,2}K?W)$/;
   var PROSIGN_RE = /^<(?:SK|KN|BK|AR|BT|AS)>$/;
 
-  function softplus(z) { return z > 30 ? z : Math.log(1 + Math.exp(z)); }
+  // 点划网格（软判决、束搜索）在 cwgrid.js：这里只给它拉丁码表
+  var G = root.QSOGrid || (typeof require === 'function' ? (require('./cwgrid.js'), root.QSOGrid) : null);
+  var LATIN = { rev: REV, rare: RARE, maxLen: 8 };
 
   function Fixer(opts) {
     opts = opts || {};
@@ -47,65 +49,8 @@
     this.beam = opts.beam || 300;
   }
 
-  // 点 / 划的代价：离此人点划分界越远越确定；衰落时（电平低）更不确定
-  function markCost(len, sym, p, q) {
-    var s = q < 0.6 ? 0.22 : 0.13, d = (Math.log(Math.max(1, len)) - Math.log(p.cut)) / s;
-    return sym === '.' ? softplus(d) : softplus(-d);
-  }
-  // 间隔：点划之间（i）/ 字间（c）/ 词间（w），按此人的两条分界
-  function gapCost(len, kind, p) {
-    // 词间隔因人而异、变化大得多（快手常把词间隔压得很短），这条分界放宽些
-    var s = 0.16, s2 = 0.28, d1 = (Math.log(Math.max(1, len)) - Math.log(p.t1)) / s, d2 = (Math.log(Math.max(1, len)) - Math.log(p.t2)) / s2;
-    if (kind === 'i') return softplus(d1);
-    if (kind === 'c') return softplus(-d1) + softplus(d2);
-    return softplus(-d2);
-  }
-
   // 列出这一串点划 / 间隔可能的读法（束搜索），返回 { 文字: 声学代价 }
-  Fixer.prototype.candidates = function (ev, p) {
-    var beam = [{ code: '', text: '', cost: 0 }], B = this.beam;
-    function prune(list) {
-      var best = {}, out = [];
-      list.forEach(function (s) { var k = s.code + '|' + s.text; if (!(k in best) || best[k].cost > s.cost) best[k] = s; });
-      Object.keys(best).forEach(function (k) { out.push(best[k]); });
-      out.sort(function (a, b) { return a.cost - b.cost; });
-      return out.slice(0, B);
-    }
-    for (var i = 0; i < ev.length; i++) {
-      var e = ev[i], next = [];
-      if (e.m) {
-        for (var b = 0; b < beam.length; b++) {
-          var st = beam[b];
-          if (st.code.length >= 8) continue;
-          next.push({ code: st.code + '.', text: st.text, cost: st.cost + markCost(e.len, '.', p, e.q) });
-          next.push({ code: st.code + '-', text: st.text, cost: st.cost + markCost(e.len, '-', p, e.q) });
-        }
-      } else {
-        var ci = gapCost(e.len, 'i', p), cc = gapCost(e.len, 'c', p), cw = gapCost(e.len, 'w', p);
-        for (b = 0; b < beam.length; b++) {
-          st = beam[b];
-          next.push({ code: st.code, text: st.text, cost: st.cost + ci });
-          var ch = REV[st.code];
-          if (ch) {
-            var rare = RARE[ch] || 0;
-            next.push({ code: '', text: st.text + ch, cost: st.cost + cc + rare });
-            next.push({ code: '', text: st.text + ch + ' ', cost: st.cost + cw + rare });
-          }
-        }
-      }
-      beam = prune(next);
-    }
-    var res = {};
-    beam.forEach(function (st) {
-      var ch = st.code ? REV[st.code] : '';
-      if (st.code && !ch) return;
-      var t = (st.text + (ch || '')).trim();
-      if (!t) return;
-      var c = st.cost + (RARE[ch] || 0);
-      if (!(t in res) || res[t] > c) res[t] = c;
-    });
-    return res;
-  };
+  Fixer.prototype.candidates = function (ev, p) { return G.lattice(ev, p, LATIN, this.beam); };
 
   // 一个词的“合理程度”（越小越合理）及类别
   Fixer.prototype.tokCost = function (tok, prev) {

@@ -24,6 +24,43 @@ async function waitUp(url) {
   }
   return false;
 }
+// 默认字号下页面上可见文字的大小：正文不小于 12px；快捷键、时钟、栏目小标题、底部标签栏、徽章、图表刻度与数值这类不小于 11px
+// （手机统计图 24 根小时柱下的刻度为 9.5px，排得下才这么小）
+async function smallText(page) {
+  return page.evaluate(() => {
+    const SMALL_OK = 'kbd, .clock-label, .eyebrow, .sec-label, .tool-gh, .tab, .badge, .col-v, .col-k, .prov .pn, .tag, .mini-tag, .cb-src, .qso-table th, .combo-group, .qsl, .worked, .flt-badge, .wf-scale, .swr-scale, .net-chip, .saved-chip, .bcn-cell i, .tl-table thead th em';
+    const bad = new Set();
+    document.querySelectorAll('body *').forEach(el => {
+      if (!el.getClientRects().length || el.closest('svg, [hidden], [aria-hidden="true"]')) return;
+      if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
+      const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') return;
+      const fs = parseFloat(cs.fontSize), ok = el.closest(SMALL_OK);
+      if (fs < 12 && !(ok && (fs >= 11 || (el.closest('.col-k') && fs >= 9.5)))) bad.add(el.tagName.toLowerCase() + '.' + [...el.classList].join('.') + ' ' + fs + 'px');
+    });
+    return [...bad].slice(0, 8);
+  });
+}
+// 手机（粗指针）上小按钮、图标按钮、分段按钮、文字按钮的可点范围：从中心往上、往下找到不再点中它的位置，高、宽都要 ≥ 40px
+async function smallTargets(page) {
+  return page.evaluate(async () => {
+    const out = [], els = [...document.querySelectorAll('.btn-sm, .icon-btn, .seg-sm button, .segmented button, .link-btn')].filter(e => e.getClientRects().length && !e.closest('[hidden]')).slice(0, 30);
+    for (const el of els) {
+      el.scrollIntoView({ block: 'center', inline: 'center' });
+      await new Promise(r => requestAnimationFrame(r));
+      const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const hit = (x, y) => { const h = document.elementFromPoint(x, y); return h && (h === el || el.contains(h)); };
+      if (!hit(cx, cy)) continue;   // 被别的东西盖着（固定栏等），不算
+      let up = 0, dn = 0, lf = 0, rt = 0;
+      while (up < 40 && hit(cx, cy - up - 1)) up++;
+      while (dn < 40 && hit(cx, cy + dn + 1)) dn++;
+      while (lf < 40 && hit(cx - lf - 1, cy)) lf++;
+      while (rt < 40 && hit(cx + rt + 1, cy)) rt++;
+      const h = up + dn + 1, w = lf + rt + 1;
+      if (h < 39.5 || w < 39.5) out.push((el.textContent.trim().slice(0, 10) || el.getAttribute('aria-label') || el.className) + ' ' + w + '×' + h);
+    }
+    return out.slice(0, 8);
+  });
+}
 function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length; }
 
 (async () => {
@@ -52,6 +89,22 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
     await p.click('#auth-submit');
     await p.waitForSelector('#shell:not([hidden])');
     check('初始化后进入主界面', true);
+
+    // ---- 表单报错：读屏要能知道哪个框错了、错在哪（aria-invalid + aria-describedby 指向报错文字，聚焦时就念出原因）
+    await p.goto(U + '/#log');
+    await p.fill('#f-call', ''); await p.fill('[name=freq]', 'abc');
+    await p.click('#log-save'); await p.waitForTimeout(200);
+    const fe = await p.evaluate(() => { const a = document.activeElement, box = document.getElementById('log-error');
+      return { name: a && a.name, inv: a && a.getAttribute('aria-invalid'), desc: a && a.getAttribute('aria-describedby'), msg: box.textContent, role: box.getAttribute('role') }; });
+    check('表单报错：焦点到出错的框，标为 aria-invalid', fe.name === 'call' && fe.inv === 'true', fe);
+    check('表单报错：框的说明指向报错文字（聚焦时念出原因），不另作 alert 重复播报', (fe.desc || '').split(' ').indexOf('log-error') >= 0 && /呼号/.test(fe.msg) && fe.role === null, fe);
+    await p.fill('#f-call', 'JA1UI'); await p.waitForTimeout(100);
+    const fe2 = await p.evaluate(() => { const c = document.getElementById('f-call'); return { inv: c.getAttribute('aria-invalid'), desc: c.getAttribute('aria-describedby') || '', msg: document.getElementById('log-error').textContent, role: document.getElementById('log-error').getAttribute('role') }; });
+    check('表单报错：改了这个框，红框、说明和报错文字一起清掉', fe2.inv === null && fe2.desc.indexOf('log-error') < 0 && !fe2.msg && fe2.role === 'alert', fe2);
+    await p.click('#log-save'); await p.waitForTimeout(200);
+    const fe3 = await p.evaluate(() => { const a = document.activeElement; return { name: a && a.name, inv: a && a.getAttribute('aria-invalid'), msg: document.getElementById('log-error').textContent }; });
+    check('表单报错：下一个出错的框（频率）接着标出来', fe3.name === 'freq' && fe3.inv === 'true' && /频率/.test(fe3.msg), fe3);
+    await p.fill('[name=freq]', '');
 
     // ---- 记一条通联
     await p.goto(U + '/#log');
@@ -243,15 +296,17 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
         const f = path.join(data, 'cw-' + o.wpm + '-' + (o.eff || 0) + '.wav'); fs.writeFileSync(f, b); return f; };
       const cc = await browser.newContext({ locale: 'zh-CN', storageState: await ctx.storageState() }), cp = await cc.newPage(), cerr = []; cp.on('pageerror', e => cerr.push(e.message));
       await cp.addInitScript(() => localStorage.setItem('qsolog.cwFix', 'true'));
-      const got = [];
+      const got = []; let cwLive = null;
       for (const [txt, o] of [['CQ CQ DE BG1UX BG1UX K', { wpm: 18, eff: 8 }], ['CQ CQ DE BG1UX BG1UX K', { wpm: 15, eff: 5, noise: 0.15 }], ['CQ CQ CQ DE BA4ALC BA4ALC PSE K', { wpm: 20 }]]) {
         await cp.goto(U + '/#tools/cwdec'); await cp.waitForSelector('[data-d-fix]'); await cp.click('[data-src="file"]');
         await cp.setInputFiles('[data-file]', mk(txt, o)); await cp.waitForTimeout(3500);
         const on = (await cp.textContent('[data-d-out]')).trim(), fixOn = await cp.isChecked('[data-d-fix]');
+        if (!cwLive) cwLive = await cp.evaluate(() => { const o = document.querySelector('[data-d-out]'), say = document.querySelector('[data-d-say]'); return { live: o.getAttribute('aria-live'), role: o.getAttribute('role'), say: say && say.getAttribute('aria-live') }; });
         got.push({ want: txt, on, fixOn });
       }
       await cc.close();
       check('CW 解码：智能校正打开时 Farnsworth 慢速开头不丢字', got.every(g => g.fixOn && g.on === g.want) && !cerr.length, JSON.stringify(got) + cerr.join(' | '));
+      check('CW 解码：显示区不是 live 区（逐字重画不会让读屏反复整段重读），另有播报区只念收完的词', cwLive && !cwLive.live && cwLive.role === 'region' && cwLive.say === 'polite', cwLive);
     }
 
     // ---- 老浏览器提示：IE、缺必需功能的旧浏览器只显示提示页；旧版 Edge 右下角卡片、应用照常可用；新版 Edge 不提示；关掉脚本显示“请开启 JavaScript”
@@ -290,6 +345,12 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       await mp.waitForTimeout(300);
       const over = await mp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       check('手机 ' + v + ' 页没有横向溢出', over <= 1, over + 'px');
+      check('手机 ' + v + ' 页默认字号下正文不小于 12px', !(await smallText(mp)).length, await smallText(mp));
+      if (v === 'log' || v === 'tools' || v === 'settings') { const t = await smallTargets(mp); check('手机 ' + v + ' 页小按钮的可点范围不小于 40px', !t.length, t); }
+    }
+    for (const v of ['log', 'book', 'stats', 'tools', 'settings', 'tools/cw', 'tools/cwdec']) {
+      await p.goto(U + '/#' + v); await p.waitForSelector('#shell:not([hidden])'); await p.waitForTimeout(300);
+      check('桌面 ' + v + ' 页默认字号下正文不小于 12px', !(await smallText(p)).length, await smallText(p));
     }
     check('全程没有脚本错误', !errs.length, errs.join(' | '));
   } catch (e) {

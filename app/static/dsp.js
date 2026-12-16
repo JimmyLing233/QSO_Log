@@ -1948,6 +1948,7 @@
       lowSc.push(Math.sqrt(so1[Math.floor(nb * 0.85)]) - Math.sqrt(so1[Math.floor(nb * 0.2)]));
     }
     if (lowSc.length) { var al = this.accLo && this.accLo.length === lowSc.length ? this.accLo : lowSc.slice(); for (var la = 0; la < lowSc.length; la++) al[la] = al[la] * 0.65 + lowSc[la] * 0.35; this.accLo = al; }
+    var allAm = [];
     for (var fi = 0, f = 300; f <= hiHz; f += 10, fi++) {
       if (this.fixedHz && Math.abs(f - this.fixedHz) > 200) { scores.push(0); his.push(0); continue; }   // 固定了频率（点选的那一路、多路解码）：只看附近，省电
       var tc2 = this.tab.c[fi], ts2 = this.tab.s[fi];
@@ -1956,12 +1957,16 @@
         for (var k = 0; k < L; k++) { var v = xs[o + k]; re += v * tc2[k]; im += v * ts2[k]; }
         pw[b] = re * re + im * im;
       }
+      if (!this.fixedHz) { var am = new Float64Array(nb); for (b = 0; b < nb; b++) am[b] = Math.sqrt(pw[b]); allAm[fi] = am; }
       var sorted = Array.prototype.slice.call(pw).sort(function (p, q) { return p - q; });
       var lo = sorted[Math.floor(nb * 0.2)], hi = sorted[Math.floor(nb * 0.85)];
       var sc = Math.sqrt(hi) - Math.sqrt(lo);        // 用幅度差打分
       scores.push(sc); his.push(Math.sqrt(hi));
       if (sc > bv) { bv = sc; best = f; }
     }
+    // 乐器、人声的音符带谐波：基频和二倍频的强弱一起变（同时起、同时落），CW 是纯正弦，二倍频上只有噪声。
+    // 和二倍频（或二分之一频）起落一致、那边又有相当能量的，多半是音符，得分打折，免得锁到音乐上（只看偶次谐波：削波的 CW 主要产生奇次谐波）
+    if (!this.fixedHz && !this.noHarm && allAm.length) this.harmonic(scores, allAm, nb);
     // 各频率的得分跨多次扫描累积平均（约 2 秒）：噪声的起伏被平均掉，真信号的得分保持住，弱信号也能锁定
     var acc = this.acc && this.acc.length === scores.length ? this.acc : scores.slice();
     for (var i2 = 0; i2 < scores.length; i2++) acc[i2] = acc[i2] * 0.65 + scores[i2] * 0.35;
@@ -1984,7 +1989,8 @@
     { var pk = bi; for (i2 = Math.max(0, bi - 15); i2 <= Math.min(ah.length - 1, bi + 15); i2++) if (ah[i2] > ah[pk] && acc[i2] > acc[bi] * 0.5) pk = i2; bi = pk; }
     // 底噪按 300–2000 Hz 估（和扩大范围以前一样）：高频那段常被电台滤波器压低，混进来会让门槛偏松
     var accN = this.fixedHz ? acc.filter(function (v) { return v > 0; }) : acc.slice(0, b20 + 1);
-    var med = accN.slice().sort(function (p, q) { return p - q; })[accN.length >> 1] || 1e-12;
+    // 固定音调只看 ±200 Hz：旁边的强邻台（主瓣、旁瓣）占了其中一大片，中位数会被抬高、锁定质量被算低而被静噪——这时取较低的 30% 处
+    var med = accN.slice().sort(function (p, q) { return p - q; })[this.fixedHz ? Math.floor(accN.length * 0.3) : accN.length >> 1] || 1e-12;
     this.med = med;
     var ratio = acc[bi] / med;
     best = 300 + bi * 10;
@@ -1996,6 +2002,8 @@
       if (this.lockQ < 2.5) this.lowQ++; else { if (this.lowQ >= 4 && this.marks > 0) this.newSeg('resume'); this.lowQ = 0; }
       if (this.seg) this.seg.maxQ = Math.max(this.seg.maxQ || 0, this.lockQ);
     }
+    // 设定音调和实际差一点时，真正的台可能就在“旁边”：开始解、并确认在当前频率上清楚地解出过信号以后才放
+    if (this.fixedHz && this.hz && this.armed && this.fxGood && !this.noNotch) this.setNotch(acc, med); else if (!this.armed) this.notch = null;   // 只在指定了频率时（点选、设定音调、多路解码）：自动寻找时人声、风噪的谐波常被当成邻台
     if (this.fixedHz && !this.armed) {
       // 还没开始解：设定音调上（或 ±track Hz 内更强的键控峰上）连续两次看到键控信号，就对准它、补解最近 2 秒
       var a0 = Math.round((this.fixedHz - 300) / 10), aw = Math.max(1, Math.round((this.track || 10) / 10)), ab = -1;
@@ -2004,10 +2012,14 @@
       // 底噪用 ±200 Hz 内得分的下四分位：旁边有强邻台时它的主瓣、旁瓣占了一大片，中位数会被抬高，设定音调上的信号就一直“不够强”、永远不开始解
       var fl = accN.slice().sort(function (p, q) { return p - q; })[Math.floor(accN.length * 0.25)] || med;
       var pkAt = a0 > 0 && a0 < acc.length - 1 && acc[a0] >= acc[a0 - 1] * 0.9 && acc[a0] >= acc[a0 + 1] * 0.9;
-      var onSet = a0 >= 0 && a0 < acc.length && (acc[a0] / med > 3 || (pkAt && acc[a0] / fl > 5)), tgt = onSet ? a0 : (ab >= 0 && acc[ab] / med > 3 && acc[ab] > 2 * acc[a0] ? ab : -1);
+      // 这里按中位数判断（锁定质量另用较低的分位数）：设定音调只在别的台的旁瓣、坡上时，不能当成“设定音调上有信号”
+      var mid = accN.slice().sort(function (p, q) { return p - q; })[accN.length >> 1] || med;
+      // 设定音调本身是个峰（那里有台）：就对准它，旁边更强的邻台不管；不是峰、只在坡上，且附近有强一倍以上的峰：挪过去
+      var onSet = a0 >= 0 && a0 < acc.length && (pkAt ? (acc[a0] / med > 3 || acc[a0] / fl > 5) && !(ab >= 0 && ab !== a0 && acc[ab] > 4 * acc[a0]) : (acc[a0] / mid > 3 && !(ab >= 0 && ab !== a0 && acc[ab] > 2 * acc[a0])));
+      var tgt = onSet ? a0 : (ab >= 0 && acc[ab] / mid > 3 && acc[ab] > 2 * acc[a0] ? ab : -1);
       if (tgt >= 0 && (this.armT == null || this.armT === tgt)) { this.armQ++; this.armT = tgt; } else { this.armQ = tgt >= 0 ? 1 : 0; this.armT = tgt >= 0 ? tgt : null; }
       if (this.armQ >= 2) {
-        this.hz = 300 + tgt * 10; this.hzArm = this.hz; this.armed = true; this.lockQ = acc[tgt] / med; this.lockAt = this.text.length;
+        this.hz = 300 + tgt * 10; this.hzArm = this.hz; this.armed = true; this.notch = null; this.nSeen = null; this.lockQ = acc[tgt] / med; this.lockAt = this.text.length;
         if (tgt !== a0) { this.fxGood = true; this.fxRe = 20; } else if (this.lockQ >= 4) this.fxGood = true;
         this.replay(2);
       }
@@ -2081,6 +2093,13 @@
     }
     this.lkN = 0;
     if (this.lockT == null || this.lockHz !== this.hz) { this.lockT = this.tms; this.lockHz = this.hz; this.lockMk = this.marks; }
+    // 刚锁上不久（8 秒内、只解出二十来个点划），别处出现强 3 倍以上的尖峰、这一次扫描也强得多：先前锁的多半是音符、喇叭声，CW 刚出现。
+    // 换过去（当成锁错，删字、重新摸规律、补解）。锁上久了、解出很多字以后不再这样换，正在抄的台不会被旁边更强的台抢走
+    if (!this.noDom && sharp && this.tms - this.lockT < 8000 && this.marks - this.lockMk <= 20 && acc[bi] > acc[ci] * 3 && scores[bi] > scores[ci] * 2 && Math.abs(bi - ci) >= 5 && ratio > 5) {
+      if ((this.domN = (this.domN || 0) + 1) >= 2) { this.domN = 0; this.cand = 0; this.quiet = 0; this.switchTo(best); }
+      return;
+    }
+    this.domN = 0;
     // 当前频率上还有明显的键控信号时不换台（旁边出现别的电台不会把解码拉走）；当前的台安静了才考虑换
     this.quiet = acc[ci] / med > 2.5 ? 0 : (this.quiet || 0) + 1;
     if (this.quiet < 8) { this.cand = 0; return; }   // 当前的台安静了约 2 秒，才考虑换台
@@ -2090,9 +2109,9 @@
   };
   // 换到指定频率只解那一路（hz 为 0：改回自动寻找）。另起一行，速度规律沿用（同一个台的可能性大），电平、门限重新开始
   // 自动寻找时换到另一个频率。刚锁上几秒、只解出寥寥几个点划就要换：多半是锁在了一个音符、一声喇叭上，CW 随后才出现——
-  // 当成锁错，删掉锁错期间的字、重新摸规律，补解最近 2 秒（开头的字不丢）；否则照旧（quietSw：当前的台安静了换台，不补解）
+  // 当成锁错，删掉锁错期间的字、重新摸规律，补解最近 1.5 秒（开头的字不丢；再长会把 CW 出现前的干扰也算进电平）；否则照旧（quietSw：当前的台安静了换台，不补解）
   CWDecoder.prototype.switchTo = function (hz, quietSw) {
-    if (this.lockT != null && this.tms - this.lockT < 6000 && this.marks - this.lockMk <= 8) { this.relearn(hz); this.replay(2); return; }
+    if (this.lockT != null && this.tms - this.lockT < 8000 && this.marks - this.lockMk <= 20) { this.relearn(hz); this.replay(1.5); return; }
     this.hz = hz; if (!quietSw) this.replay();
   };
   // 换到另一个信号、而之前锁着的是噪声：滤波器、电平、速度和长短分界都从头来
@@ -2104,7 +2123,7 @@
       if (this.cb.onRewrite) this.cb.onRewrite(this.text, this.status(), { cut: cut, text: '', p: this.wordParams() });
     }
     this.wev = []; this.wraw = ''; this.wgap = 0;
-    this.tent = null; this.tentSp = null; this.hz = hz;
+    this.tent = null; this.tentSp = null; this.hz = hz; this.notch = null; this.nSeen = null;
     this.i1 = this.q1 = this.i2 = this.q2 = this.i3 = this.q3 = 0; this.nb = null; this.rn = 0;
     this.on = false; this.run = 0; this.pend = 0; this.lens = []; this.igaps = []; this.code = '';
     this.peak = 0; this.noise = 0; this.sig = 0; this.ticks = 0; this.lowQ = 0; this.hist = null;
@@ -2125,6 +2144,51 @@
     this.peak = 0; this.noise = 0; this.sig = 0; this.ticks = 0; this.acc = null; this.accHi = null; this.lowQ = 0; this.lockQ = undefined; this.hist = null;
     if (this.text && !/\n$/.test(this.text)) this.emit('\n');
     this.seg = null; this.newSeg('start');
+  };
+  CWDecoder.prototype.harmonic = function (scores, A, nb) {
+    var nbin = A.length, mean = new Float64Array(nbin), sd = new Float64Array(nbin), i, b;
+    for (i = 0; i < nbin; i++) { var m = 0, q = 0, a = A[i]; for (b = 0; b < nb; b++) m += a[b]; m /= nb; for (b = 0; b < nb; b++) q += (a[b] - m) * (a[b] - m); mean[i] = m; sd[i] = Math.sqrt(q / nb) || 1e-12; }
+    var corr = function (x, y) { var a = A[x], c = A[y], s = 0; for (var k = 0; k < nb; k++) s += (a[k] - mean[x]) * (c[k] - mean[y]); return s / nb / (sd[x] * sd[y]); };
+    var pen = new Float64Array(nbin);
+    for (i = 0; i < nbin; i++) {
+      var f = 300 + i * 10, hit = false;
+      // 二倍频（±20 Hz）：能量至少是基频的十分之一、起落相关系数 0.7 以上
+      var h = Math.round((2 * f - 300) / 10);
+      for (var d = -2; d <= 2 && !hit; d++) { var j = h + d; if (j >= 0 && j < nbin && mean[j] > 0.1 * mean[i] && corr(i, j) > 0.85) hit = true; }
+      // 二分之一频：这里是谐波，基频在下面（基频通常更强）
+      var g = Math.round((f / 2 - 300) / 10);
+      for (d = -1; d <= 1 && !hit; d++) { j = g + d; if (j >= 0 && j < nbin && mean[j] > 0.5 * mean[i] && corr(i, j) > 0.85) hit = true; }
+      if (hit) pen[i] = 1;
+    }
+    for (i = 0; i < nbin; i++) if (pen[i]) scores[i] *= 0.25;
+  };
+  // 锁定频率两旁 30–250 Hz 内明显的键控峰（至少有锁定信号的四成强）：在基带上各放一个陷波。频率按相邻三格抛物线插值，精确到几赫兹
+  CWDecoder.prototype.setNotch = function (acc, med) {
+    var ci = Math.round((this.hz - 300) / 10), want = [], self = this;
+    if (ci < 0 || ci >= acc.length) { this.notch = null; return; }
+    var ref = Math.max(acc[ci], med * 3);
+    for (var k = 1; k < acc.length - 1; k++) {
+      var d = Math.abs(k - ci) * 10;
+      if (d < 30 || d > 250 || !(acc[k] >= acc[k - 1] && acc[k] > acc[k + 1]) || acc[k] < ref * 0.4 || acc[k] / med < 4) continue;
+      var den = acc[k - 1] - 2 * acc[k] + acc[k + 1], dk = den < 0 ? 0.5 * (acc[k - 1] - acc[k + 1]) / den : 0;
+      want.push(300 + (k + Math.max(-0.5, Math.min(0.5, dk))) * 10);
+    }
+    // 连续 3 次扫描都在同一处（±5 Hz）才算邻台：电台的音调是稳的，人声、音乐的谐波一直在变，跟着它们来回改陷波只会引入瞬变
+    var seen = this.nSeen || [], ns = [];
+    want.forEach(function (f) { var o = seen.filter(function (v) { return Math.abs(v.f - f) <= 5; })[0]; ns.push({ f: f, n: o ? o.n + 1 : 1 }); });
+    this.nSeen = ns;
+    want = ns.filter(function (v) { return v.n >= 3; }).map(function (v) { return v.f; });
+    want = want.sort(function (p, q) { return acc[Math.round((q - 300) / 10)] - acc[Math.round((p - 300) / 10)]; }).slice(0, 2);
+    var old = this.notch || [], out = [];
+    want.forEach(function (f) {
+      var o = old.filter(function (t) { return Math.abs(t.f - f) < 4; })[0];
+      if (o) { out.push(o); return; }
+      var w = 2 * Math.PI * (f - self.hz) / self.fs;
+      out.push({ f: f, c: Math.cos(w), s: Math.sin(w), xr: 0, xi: 0, zr: 0, zi: 0 });
+    });
+    // 自己的音调慢慢跟着漂了：陷波相对位置跟着改
+    out.forEach(function (t) { var w = 2 * Math.PI * (t.f - self.hz) / self.fs; t.c = Math.cos(w); t.s = Math.sin(w); });
+    this.notch = out.length ? out : null;
   };
   // 通带里正在键控的信号（最近一次扫描）：[{ hz, q }]，按强弱排序
   CWDecoder.prototype.peaks = function (n) {
@@ -2176,6 +2240,12 @@
     var a = this.a;
     this.ph += 2 * Math.PI * this.hz / this.fs; if (this.ph > 6.283185307179586) this.ph -= 6.283185307179586;
     var ii = x * Math.cos(this.ph), qq = -x * Math.sin(this.ph);
+    // 旁边的强邻台：在基带上它在 +Δf 处，用复数单极点陷波只去掉那一侧（宽约 25 Hz），自己的信号（0 Hz）几乎不受影响
+    var NT = this.notch;
+    if (NT) for (var nk = 0; nk < NT.length; nk++) {
+      var t = NT[nk], zr = ii - (t.c * t.xr - t.s * t.xi) + 0.99 * (t.c * t.zr - t.s * t.zi), zi = qq - (t.c * t.xi + t.s * t.xr) + 0.99 * (t.c * t.zi + t.s * t.zr);
+      t.xr = ii; t.xi = qq; t.zr = zr; t.zi = zi; ii = zr; qq = zi;
+    }
     this.i1 += a * (ii - this.i1); this.q1 += a * (qq - this.q1);
     this.i2 += a * (this.i1 - this.i2); this.q2 += a * (this.q1 - this.q2);
     this.i3 += a * (this.i2 - this.i3); this.q3 += a * (this.q2 - this.q3);   // 第三级：对邻近电台抑制更好
@@ -2228,13 +2298,22 @@
     if (this.on && this.run > this.dit * 0.5) this.sig = this.sig ? this.sig + (Math.min(e, this.sig * 3) - this.sig) * 0.002 : e;
     if (this.sig && this.peak > this.sig * 2) this.peak = this.sig * 2;   // 雷电等强脉冲不会把电平顶得太高，后面的字不会漏
     var lvl = Math.max(this.peak, this.noise * 3, (this.sig || 0) * 0.4), span = lvl - this.noise;
-    var want = this.on ? e > this.noise + span * 0.35 : e > this.noise + span * 0.5;   // 带回差的门限
+    // 有回声拖尾（点划结束后 25 ms 包络还明显高于底噪，至少量过 8 个点划）：断开门限抬高到和接通一样，点划按时结束，不被拖尾拉长、吞掉后面的间隔
+    // 中位数和下四分位都要明显高于零：真正的回声每个点划后面都有拖尾；弱信号、阵风只是偶尔有几个偏高
+    var tl = this.tails, rev = false;
+    if (!this.noRev && tl && tl.length >= 12) { var ts = tl.slice().sort(function (p, q) { return p - q; }); rev = ts[ts.length >> 1] > 0.035 && ts[ts.length >> 2] > 0.015; }
+    this.reverb = rev;
+    var want = this.on ? e > this.noise + span * (rev ? 0.5 : 0.35) : e > this.noise + span * 0.5;   // 带回差的门限
     // 只在确实没有信号时更新底噪（刚断开时包络还在回落、或信号刚来还在防抖时都不计入）
     if (!this.on && !want && !this.pend && (warm || this.run > this.dit)) this.noise += (e - this.noise) * (warm ? 0.1 : 0.01);
     if (warm) { this.on = false; this.run = 0; return; }
     // 防抖：新状态要持续约 1/4 个点长才算数，噪声造成的闪断不会把一划拆成两点
     var deb = Math.max(4, Math.min(20, this.dit * 0.25));
     if (this.on) { if (e > this.mpk) this.mpk = e; this.mcnt++; }
+    // 回声拖尾：每个点划结束后 25 ms 时包络还剩峰值的几成（干净信号、衰落都在一两成以下，外放加房间混响时明显更高）
+    // 量的是“回落”：结束后 25 ms 比 100 ms 时高出多少（回声的拖尾在衰减；阵风、谈话这类起伏的噪声两个时刻差不多高，不算）
+    if (!this.on && this.tailAt && this.tms >= this.tailAt && this.tailE1 == null) this.tailE1 = e;
+    if (!this.on && this.tailAt && this.tms >= this.tailAt + 75) { var tr = this.tails || (this.tails = []); if (this.tailPk > this.noise) tr.push((this.tailE1 - e) / (this.tailPk - this.noise)); if (tr.length > 24) tr.shift(); this.tailAt = 0; this.tailE1 = null; }
     if (want === this.on) { this.pend = 0; this.run += ms; if (!this.on) this.idle(); return; }
     this.pend = (this.pend || 0) + ms;
     if (this.pend < deb) { this.run += ms; if (!this.on) this.idle(); return; }
@@ -2245,6 +2324,7 @@
   CWDecoder.prototype.edge = function (on, len, pend) {
     if (on && this.cb.prob && !this.wraw && !this.lens.length && this.wFrom == null) this.wFrom = this.envN - Math.round(pend) - Math.round(this.dit);   // 词的第一个点划（往前留一个点长）
     if (!on && this.cb.prob) this.wLast = this.envN - Math.round(pend);
+    if (!on) { this.tailAt = this.tms - pend + 25; this.tailPk = this.mpk; this.tailE1 = null; } else this.tailAt = 0;   // 间隔不到 100 ms 就又有信号：这次不量
     if (on) { this.mpk = 0; this.mcnt = 0; this.lone = !this.lens.length && (!this.text || /\s$/.test(this.text)); }   // 词首的点划（前面暂存着一个 E/T 时不算：EE、IT 之类）
     this.on = on; this.run = pend; this.pend = 0;
     if (this.hz) {

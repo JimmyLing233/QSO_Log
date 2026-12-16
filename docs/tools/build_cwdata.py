@@ -10,6 +10,10 @@
 
 输出（都放在 app/static/ 根下，服务器自动提供、自动压缩）：
   cw_ctc.json  四位中文电码（大陆标准电码本，kMainlandTelegraph）→ 汉字
+  cw_ctct.json 四位中文电码（中国港澳台地区通用的繁体电码本，kTaiwanTelegraph）→ 繁体字；
+               另附 _s：繁体字 → 简体字（按前后字搭配挑字时查简体词典用）
+  cw_hant.json 拼音报文转出的汉字改用繁体显示时的对照：c 单字（简 → 繁），w 词（字字对照不对的词）。
+               只做字形转换（OpenCC s2t，臺 → 台），不换用词；需要 pip install opencc，没有时跳过
   cwpy.js      汉语拼音音节表：每个音节可用的声调（页面一打开就有，几 KB）
   cw_py.json   拼音 → 汉字：常用单字（按音节和声调）与常用词（按无调音节）及词频等级，进入拼音时才下载
   cw_wb.json   和文：业余无线电常用的日文词（片假名）与例句，用来按上下文纠错，进入和文时才下载
@@ -136,6 +140,18 @@ def build_unihan(z):
     for ch, code in tele.items():
         for c in code.split():
             ctc.setdefault(c, ch)
+    # 港澳台通用的繁体电码本：同一个码有几个字时取繁体本字（没有简体对应的那个）
+    ctct = {}
+    for ch, code in sorted(other.get('kTaiwanTelegraph', {}).items(), key=lambda x: (x[0] in trad) is False):
+        for c in code.split():
+            ctct.setdefault(c, ch)
+    simp = {}
+    for ch in set(ctct.values()):
+        v = var.get('kSimplifiedVariant', {}).get(ch)
+        if v:
+            sc = chr(int(v.split()[0][2:], 16))
+            if sc != ch:
+                simp[ch] = sc
     common = set(tele) | set(rd.get('kHanyuPinlu', {}))
     tones = {}
     reads = {}       # 字 -> [(音节, 声调, 词频)]，词频高的在前
@@ -157,7 +173,7 @@ def build_unihan(z):
             reads[ch] = r
         for s, t, _ in r:
             tones.setdefault(s, set()).add(t)
-    return ctc, tones, reads
+    return ctc, tones, reads, ctct, simp
 
 
 def write_py_table(tones):
@@ -253,17 +269,54 @@ def main():
     if len(sys.argv) not in (2, 4):
         sys.exit(__doc__)
     z = zipfile.ZipFile(sys.argv[1])
-    ctc, tones, reads = build_unihan(z)
+    ctc, tones, reads, ctct, simp = build_unihan(z)
     ctc_out = {'_notice': NOTICE}
     ctc_out.update(dict(sorted(ctc.items())))
     with open(os.path.join(STATIC, 'cw_ctc.json'), 'w', encoding='utf-8') as f:
         json.dump(ctc_out, f, ensure_ascii=False, separators=(',', ':'))
+    ctct_out = {'_notice': NOTICE.replace('Unihan_Readings.txt', 'Unihan_Variants.txt'), '_s': dict(sorted(simp.items()))}
+    ctct_out.update(dict(sorted(ctct.items())))
+    with open(os.path.join(STATIC, 'cw_ctct.json'), 'w', encoding='utf-8') as f:
+        json.dump(ctct_out, f, ensure_ascii=False, separators=(',', ':'))
+    print('繁体电码', len(ctct), '字')
     write_py_table(tones)
     print('电码', len(ctc), '字；音节', len(tones), '个；音节+声调', sum(len(v - {0}) for v in tones.values()), '个')
     if len(sys.argv) == 4:
         n = build_py(reads, tones, sys.argv[2], sys.argv[3])
         print('拼音词', n, '条')
     print('和文词', build_wb(), '个')
+    n = build_hant()
+    if n:
+        print('繁体对照', n[0], '字，', n[1], '词')
+
+
+def build_hant():
+    """拼音报文转出的汉字改用繁体显示时的对照表（只换字形）。"""
+    try:
+        import opencc
+    except ImportError:
+        print('没有安装 opencc，跳过 cw_hant.json')
+        return None
+    path = os.path.join(STATIC, 'cw_py.json')
+    if not os.path.exists(path):
+        return None
+    py = json.load(open(path, encoding='utf-8'))
+    cv = opencc.OpenCC('s2t')
+    t = lambda x: cv.convert(x).replace('臺', '台')  # noqa: E731
+    chars = set(re.sub(r'[0-9]', '', ''.join(py['c'].values())))
+    words = set()
+    for v in py['w'].values():
+        words.update(re.findall(r'[\u4e00-\u9fff]{2,}', v))
+    cmap = {c: t(c) for c in sorted(chars) if t(c) != c}
+    wmap = {}
+    for w in sorted(words):
+        tw = t(w)
+        if tw != ''.join(cmap.get(c, c) for c in w):
+            wmap[w] = tw
+    out = {'_notice': 'Traditional forms by OpenCC (s2t), Copyright (c) 2010-2026 OpenCC contributors, Apache License 2.0.', 'c': cmap, 'w': wmap}
+    with open(os.path.join(STATIC, 'cw_hant.json'), 'w', encoding='utf-8') as f:
+        json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
+    return len(cmap), len(wmap)
 
 
 if __name__ == '__main__':

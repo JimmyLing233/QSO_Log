@@ -481,6 +481,10 @@
   }
 
   // 法规地区：功率合规、操作证等级、合规打印格式只内置了中国大陆的规定
+  // CW 四位电码的电码本：用户选过就用选过的；以前只有大陆电码本、选过“四位电码”的照旧；否则繁体界面默认用港澳台繁体电码本
+  function cwBookPref() {
+    return store('cwBook') || (store('cwLang') === 'ctc' ? 'cn' : window.QSOI18n && /^zh-Hant/.test(QSOI18n.locale()) ? 'tw' : 'cn');
+  }
   function regRegion() { return (App.settings && App.settings.reg_region) || 'CN'; }
 
   // 功率合规：与服务器端 refdata.power_check 一致
@@ -3457,9 +3461,11 @@
         // 汉字 → 拼音报文：按常用词定多音字的读音，轻声不写数字，数字字母放进括号，句号处断开
         if (!/[\u4e00-\u9fff]/.test(text.value)) { toast(_('先在“要发的内容”里输入汉字'), 'err'); return; }
         var hzSrc = text.value;
-        (toolCw.pyDict ? Promise.resolve(toolCw.pyDict) : fetch('/static/cw_py.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-          .then(function (j) { return (toolCw.pyDict = new QSOCWLang.PyDict(j)); }))
-          .then(function (P) { text.value = P.toPinyin(hzSrc); calc(); toast(_('已转成拼音报文，请核对多音字的读音'), 'ok'); }, function (e) { toast(_('拼音词典下载失败：{0}', [e.message]), 'err'); });
+        var getJson = function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); };
+        Promise.all([toolCw.pyDict ? Promise.resolve(toolCw.pyDict) : getJson('/static/cw_py.json').then(function (j) { return (toolCw.pyDict = new QSOCWLang.PyDict(j)); }),
+          // 繁体也能转：先按对照表换成简体（拿不到对照表时照常按简体转）
+          toolCw.hant ? Promise.resolve(toolCw.hant) : getJson('/static/cw_hant.json').then(function (j) { return (toolCw.hant = j); }, function () { return null; })])
+          .then(function (r) { text.value = r[0].toPinyin(QSOCWLang.toSimp(hzSrc, r[1])); calc(); toast(_('已转成拼音报文，请核对多音字的读音'), 'ok'); }, function (e) { toast(_('拼音词典下载失败：{0}', [e.message]), 'err'); });
         return;
       }
       if (tp) {
@@ -3939,7 +3945,9 @@
         _('<label class="field tl-field"><span class="field-label">音调</span><select class="input select" data-d="hz"><option value="0">自动寻找（300–2500 Hz）</option>') +
           [500, 600, 650, 700, 750, 800].map(function (v) { return '<option value="' + v + _('">固定 ') + v + ' Hz</option>'; }).join('') + '</select></label>' +
         _('<label class="field tl-field"><span class="field-label">语种<em>另出译文</em></span><select class="input select" data-d="lang">') +
-          [['auto', _('自动（按报头切换）')], ['en', _('只看英文')], ['py', _('中文拼音报文')], ['wb', _('日文和文')], ['ctc', _('四位中文电码')]].map(function (k) { return '<option value="' + k[0] + '"' + ((store('cwLang') || 'auto') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>' +
+          [['auto', _('自动（按报头切换）')], ['en', _('只看英文')], ['py', _('中文拼音报文')], ['wb', _('日文和文')], ['ctc', _('四位中文电码（大陆标准电码本）')], ['ctct', _('四位中文电码（港澳台繁体电码本）')]].map(function (k) {
+            var cur = store('cwLang') || 'auto'; if (cur === 'ctc' && cwBookPref() === 'tw') cur = 'ctct';
+            return '<option value="' + k[0] + '"' + (cur === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + _('><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>') +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-prob' + (store('cwProb') ? ' checked' : '') + _('><span class="switch-ui"></span><span>概率解码<em class="muted">实验：手键节奏乱、信号弱时更准，强衰落时可能稍差</em></span></label>') +
       '</div>' +
@@ -3967,7 +3975,11 @@
     initControls(box);
     var out = $('[data-d-out]', box), live = null;
     // 文字拼装（原文 + 智能校正后的词）在 cwview.js 里，不依赖页面，可单独测试
-    var lang = window.QSOCWLang ? new QSOCWLang.Lang({ mode: store('cwLang') || 'auto' }) : null;
+    // 四位电码的电码本：大陆标准电码本或中国港澳台地区通用的繁体电码本；繁体界面默认用后者，拼音转出的汉字也显示成繁体
+    var uiHant = window.QSOI18n && /^zh-Hant/.test(QSOI18n.locale());
+    var cwBook = cwBookPref();
+    var cwMode = function (v) { return v === 'ctct' ? 'ctc' : (v || 'auto'); };
+    var lang = window.QSOCWLang ? new QSOCWLang.Lang({ mode: cwMode(store('cwLang')), book: cwBook, script: uiHant ? 'hant' : 'hans' }) : null;
     var view = new QSOCWView.View(null, lang), fx = { on: !!store('cwFix') }, trans = $('[data-d-trans]', box);
     // 词典（拼音转汉字、和文常用词、四位电码表）：用到哪个才下载哪个（Service Worker 会缓存，之后断网也能用）
     var dictBusy = {}, dictFail = {};
@@ -3977,13 +3989,15 @@
         if (dictBusy[k] || dictFail[k]) return;
         dictBusy[k] = true;
         fetch('/static/cw_' + k + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-          .then(function (t) { lang.setDict(k, t); render(); }, function (e) { dictFail[k] = true; toast(_('{0}下载失败：{1}', [{ py: _('拼音词典'), wb: _('和文词典'), ctc: _('电码表') }[k], e.message]), 'err'); })
+          .then(function (t) { lang.setDict(k, t); render(); }, function (e) { dictFail[k] = true; toast(_('{0}下载失败：{1}', [{ py: _('拼音词典'), wb: _('和文词典'), ctc: _('电码表'), ctct: _('繁体电码表'), hant: _('繁体对照表') }[k], e.message]), 'err'); })
           .then(function () { dictBusy[k] = false; });
       });
     }
     $('[data-d="lang"]', box).addEventListener('change', function () {
-      store('cwLang', this.value);
-      if (lang) lang.setMode(this.value);
+      var v = this.value;
+      if (v === 'ctc' || v === 'ctct') { cwBook = v === 'ctct' ? 'tw' : 'cn'; store('cwBook', cwBook); if (lang) lang.setBook(cwBook); }
+      store('cwLang', v === 'ctct' ? 'ctc' : v);
+      if (lang) lang.setMode(cwMode(v));
       render();
     });
     // 没有报头但像中文拼音 / 和文 / 电码：只提示，点了才按它显示
@@ -7422,8 +7436,9 @@
       ['china-division', '2.7.0', _('省、市、区县区划数据，源自国家统计局区划代码'), 'MIT', 'https://github.com/modood/Administrative-divisions-of-China'],
       ['i18n-iso-countries', '7.14.0', _('国家与地区中文名、ISO 代码'), 'MIT', 'https://github.com/michaelwittig/node-i18n-iso-countries'],
       ['pypinyin', '', _('国家与地区的拼音检索数据（打包时生成，运行时不需要）'), 'MIT', 'https://github.com/mozillazg/python-pinyin'],
+      ['OpenCC', '', _('CW 解码拼音报文转出汉字的繁体字形对照（打包时生成）'), 'Apache-2.0', 'https://github.com/BYVoid/OpenCC'],
       ['cn-repeater-index', '', _('内置中继目录，由 bei（BG5FSN）从 CRAC、深圳市工业和信息化局等公开信息整理；本程序统一了字段写法'), 'MIT', 'https://github.com/Tbe1998/cn-repeater-index'],
-      ['Unicode Unihan Database', '2026-07-31', _('CW 解码的四位中文电码表（大陆标准电码本）和汉语拼音音节表（打包时生成）。Copyright © 1991-2026 Unicode, Inc.'), 'Unicode License v3', 'https://www.unicode.org/license.txt'],
+      ['Unicode Unihan Database', '2026-07-31', _('CW 解码的四位中文电码表（大陆标准电码本、港澳台繁体电码本）和汉语拼音音节表（打包时生成）。Copyright © 1991-2026 Unicode, Inc.'), 'Unicode License v3', 'https://www.unicode.org/license.txt'],
       ['phrase-pinyin-data', '', _('CW 解码拼音转汉字词典里多音词的读音（打包时生成）。Copyright (c) 2017 mozillazg'), 'MIT', 'https://github.com/mozillazg/phrase-pinyin-data'],
       ['jieba', '', _('CW 解码拼音转汉字词典的常用词与词频（打包时生成）。Copyright (c) 2013 Sun Junyi'), 'MIT', 'https://github.com/fxsjy/jieba']
     ]],

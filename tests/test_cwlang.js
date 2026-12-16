@@ -235,5 +235,43 @@ function acc(a, b) { const m = a.length, n = b.length, d = Array.from({ length: 
   check('发送：<CH> <DO> 报头、假名拆浊点', u === '<CH> = JI2 <AR> <DO> カ゛ツコウ <SN>', u);
 }
 
+// ---- 港澳台繁体电码本、繁体显示
+{
+  const CTT = JSON.parse(fs.readFileSync(S('cw_ctct.json'), 'utf8')), HANT = JSON.parse(fs.readFileSync(S('cw_hant.json'), 'utf8'));
+  const rev = {}; Object.keys(CTT).forEach(k => { if (/^\d{4}$/.test(k) && !rev[CTT[k]]) rev[CTT[k]] = k; });
+  const word = '香港無線電通聯', codes = [...word].map(c => rev[c]);
+  check('繁体电码本：常用繁体字都有电码（' + codes.join(' ') + '）', codes.every(Boolean), codes);
+  check('繁体电码本：与大陆电码本同码的字对得上（0022 中、0948 國 / 国）', CTT['0022'] === '中' && CTT['0948'] === '國' && CTCD['0948'] === '国');
+  const diff = Object.keys(CTT).filter(k => /^\d{4}$/.test(k) && CTCD[k] && CTCD[k] !== CTT[k] && (CTT._s[CTT[k]] || CTT[k]) !== CTCD[k]).length;
+  check('两本电码本确有不同的码（' + diff + ' 组），需要分开', diff > 100);
+  const mk = (book, script) => { const l = new L.Lang({ mode: 'ctc', book, script }); l.setDict('py', PYD); l.setDict('ctc', CTCD); l.setDict('ctct', CTT); l.setDict('hant', HANT); return l; };
+  const lt = mk('tw', 'hant'); let end = 0;
+  codes.forEach(c => { end += 5; lt.onWord(wordEv(c, 60, 0, () => 0.5), end); });
+  check('按繁体电码本解出：' + lt.text().replace(/\s/g, ''), lt.text().replace(/\s/g, '') === word, lt.text());
+  check('缺词典时要的是繁体电码本', new L.Lang({ mode: 'ctc', book: 'tw' }).needs().indexOf('ctct') >= 0 && new L.Lang({ mode: 'ctc' }).needs().indexOf('ctc') >= 0);
+  const lc = mk('cn', 'hans'); end = 0;
+  codes.forEach(c => { end += 5; lc.onWord(wordEv(c, 60, 0, () => 0.5), end); });
+  check('同样的码按大陆电码本解：结果不同（说明选对电码本要紧）', lc.text().replace(/\s/g, '') !== word, lc.text());
+  // 繁体抖动：按搭配挑字照样能用（搭配查简体词典）
+  let t0 = 0, t1 = 0;
+  for (let k = 0; k < 8; k++) {
+    for (const fix of [false, true]) {
+      let s2 = 400 + k; const r2 = () => { s2 = (s2 * 1664525 + 1013904223) >>> 0; return s2 / 4294967296; };   // 两种情况用同样的抖动
+      const l = new L.Lang({ mode: 'ctc', fix, book: 'tw' }); l.setDict('py', PYD); l.setDict('ctct', CTT); let e = 0;
+      codes.forEach(c => { e += 5; l.onWord(wordEv(c, 60, 0.2, r2), e); });
+      const a = acc(word, l.text().replace(/\s/g, '').slice(0, word.length)); if (fix) t1 += a; else t0 += a;
+    }
+  }
+  check(`繁体电码，手键抖动 20%：纠错后不降（${(t0 / 8 * 100).toFixed(0)}% → ${(t1 / 8 * 100).toFixed(0)}%）`, t1 >= t0);
+  // 拼音报文转出的汉字：繁体界面显示繁体
+  const ZH = '<CH> = XIN4 HAO4 HEN3 HAO3 XIE4XIE4 ZAI4 JIAN4 <AR>';
+  const run2 = script => { const l = new L.Lang({ mode: 'auto', script }); l.setDict('py', PYD); l.setDict('hant', HANT); let e = 0; ZH.split(' ').forEach(w => { e += w.length + 1; l.onWord(wordEv(w, 60, 0, () => 0.5), e); }); return (l.text().split('\n')[1] || '').replace(/[ |]/g, ''); };
+  check('拼音转汉字：简体 ' + run2('hans'), run2('hans') === '信号很好谢谢再见', run2('hans'));
+  check('拼音转汉字：繁体 ' + run2('hant'), run2('hant') === '信號很好謝謝再見', run2('hant'));
+  // 发报：繁体输入也能转拼音报文
+  const P = new L.PyDict(PYD);
+  check('繁体输入先换简体再转拼音', P.toPinyin(L.toSimp('信號很好', HANT)) === P.toPinyin('信号很好') && L.toSimp('香港無線電', HANT) === '香港无线电', L.toSimp('信號很好', HANT));
+}
+
 console.log(`\n${pass} / ${pass + fail} 通过`);
 process.exit(fail ? 1 : 0);

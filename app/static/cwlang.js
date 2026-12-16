@@ -192,6 +192,22 @@
     });
     keys(this.c).forEach(function (s) { self.chars(s).forEach(function (x) { if (!rc[x.ch] || rc[x.ch].rank > x.rank) rc[x.ch] = { s: s, t: x.t, rank: x.rank }; }); });
   };
+  // 繁体输入先换成简体再查拼音（cw_hant.json 的对照倒过来用：先按词，再逐字）
+  function toSimp(text, H) {
+    if (!H || !text) return text;
+    if (!H.rev) {
+      H.rev = { c: {}, w: {} };
+      Object.keys(H.c).forEach(function (k) { if (!H.rev.c[H.c[k]]) H.rev.c[H.c[k]] = k; });
+      Object.keys(H.w).forEach(function (k) { H.rev.w[H.w[k]] = k; });
+    }
+    var R = H.rev, out = '', i = 0, s = String(text);
+    while (i < s.length) {
+      var hit = null;
+      for (var n = Math.min(4, s.length - i); n >= 2 && !hit; n--) if (R.w[s.substr(i, n)]) hit = s.substr(i, n);
+      if (hit) { out += R.w[hit]; i += hit.length; } else { out += R.c[s.charAt(i)] || s.charAt(i); i++; }
+    }
+    return out;
+  }
   PyDict.prototype.toPinyin = function (text) {
     this.reverse();
     var out = [], i = 0, rw = this.rw, rc = this.rc, buf = '';
@@ -266,8 +282,13 @@
     opts = opts || {};
     this.mode = opts.mode || 'auto';
     this.beam = opts.beam || 200;
-    this.dict = { py: null, wb: null, ctc: null };
+    this.dict = { py: null, wb: null, ctc: null, ctct: null, hant: null };
     if (opts.ctc) this.dict.ctc = opts.ctc;
+    if (opts.ctct) this.dict.ctct = opts.ctct;
+    // book：四位电码用哪本电码本，'cn' 大陆标准电码本，'tw' 中国港澳台地区通用的繁体电码本
+    // script：拼音转出的汉字用 'hans' 简体还是 'hant' 繁体（只换字形）
+    this.book = opts.book === 'tw' ? 'tw' : 'cn';
+    this.script = opts.script === 'hant' ? 'hant' : 'hans';
     this.fix = opts.fix !== false;     // 按上下文纠错（测评时关掉对比）
     this.clear();
   }
@@ -277,7 +298,24 @@
     this.hint = null; this.quiet = {}; this.ev = [];
   };
   Lang.prototype.setMode = function (m) { this.mode = m; this.clear(); };
-  // kind：'py' | 'wb' | 'ctc'；raw 为对应 JSON
+  Lang.prototype.setBook = function (b) { this.book = b === 'tw' ? 'tw' : 'cn'; this.redo(0); };
+  Lang.prototype.setScript = function (s) { this.script = s === 'hant' ? 'hant' : 'hans'; };
+  // 当前电码本；简体字（按搭配挑字时查词典用）
+  Lang.prototype.ctcTable = function () { return this.book === 'tw' ? this.dict.ctct : this.dict.ctc; };
+  Lang.prototype.ctcSimp = function (ch) { var m = this.book === 'tw' && this.dict.ctct && this.dict.ctct._s; return (m && m[ch]) || ch; };
+  // 拼音转出的汉字改用繁体：先按词，再逐字
+  Lang.prototype.toHant = function (w) {
+    var H = this.dict.hant; if (this.script !== 'hant' || !H || !w) return w;
+    if (H.w[w]) return H.w[w];
+    var out = '', i = 0;
+    while (i < w.length) {
+      var hit = null;
+      for (var n = Math.min(4, w.length - i); n >= 2 && !hit; n--) if (H.w[w.substr(i, n)]) hit = w.substr(i, n);
+      if (hit) { out += H.w[hit]; i += hit.length; } else { out += H.c[w[i]] || w[i]; i++; }
+    }
+    return out;
+  };
+  // kind：'py' | 'wb' | 'ctc' | 'ctct' | 'hant'；raw 为对应 JSON
   Lang.prototype.setDict = function (kind, raw) {
     this.dict[kind] = !raw ? null : kind === 'py' ? new PyDict(raw) : kind === 'wb' ? new WbDict(raw) : raw;
     this.redo(Math.max(0, this.items.length - 200));
@@ -288,7 +326,9 @@
     var cur = this.state(), out = [];
     if ((cur === 'py' || cur === 'ctc' || (this.hint && this.hint.kind === 'py')) && !this.dict.py) out.push('py');
     if ((cur === 'wb' || (this.hint && this.hint.kind === 'wb')) && !this.dict.wb) out.push('wb');
-    if ((cur === 'ctc' || (this.hint && this.hint.kind === 'ctc')) && !this.dict.ctc) out.push('ctc');
+    var book = this.book === 'tw' ? 'ctct' : 'ctc';
+    if ((cur === 'ctc' || (this.hint && this.hint.kind === 'ctc')) && !this.dict[book]) out.push(book);
+    if (this.script === 'hant' && (cur === 'py' || cur === 'ctc') && !this.dict.hant) out.push('hant');
     return out;
   };
   // 解码器改写了 P 之后的文字：这一段的译文作废（状态退回到那时）
@@ -456,7 +496,7 @@
 
   // ---- 四位电码：每组保留声学上可能的几种读法（电码本里有的），显示时按前后字搭配挑
   Lang.prototype.telegraphWord = function (lc, text) {
-    var T = this.dict.ctc, st = this.st, parts = [], any = false;
+    var T = this.ctcTable(), st = this.st, parts = [], any = false;
     var alt = [];
     lc.forEach(function (c) { if (/^[0-9]{4}$/.test(c.text) && (!T || T[c.text])) alt.push({ code: c.text, ch: T ? T[c.text] : '', cost: c.cost }); });
     text.split(' ').filter(Boolean).forEach(function (tok) {
@@ -557,7 +597,7 @@
     return runs;
   };
   Lang.prototype.hanzi = function () {
-    var P = this.dict.py; if (!P) return null;
+    var P = this.dict.py, self = this; if (!P) return null;
     var runs = this.runs(), out = [];
     // 示例词
     runs.forEach(function (r) {
@@ -582,13 +622,13 @@
     });
     runs.forEach(function (r) {
       var src = r.use || r, cv = P.convert(src.sy, src.force);
-      out.push(cv.out.map(function (seg) { return { w: seg.w, alts: seg.alts }; }));
+      out.push(cv.out.map(function (seg) { return { w: self.toHant(seg.w), alts: seg.alts.map(function (a) { return self.toHant(a); }) }; }));
     });
     return out;
   };
   // 四位电码：连续的几组一起按前后字搭配挑（只在声学上相近、电码本里有的读法之间换）
   Lang.prototype.ctcPick = function () {
-    var P = this.dict.py, groups = [], cur = [];
+    var P = this.dict.py, groups = [], cur = [], self = this;
     this.items.forEach(function (it) { it.parts.forEach(function (p) { if (p.k === 'ctc') cur.push(p); else { if (cur.length) groups.push(cur); cur = []; } }); });
     if (cur.length) groups.push(cur);
     groups.forEach(function (g) {
@@ -600,7 +640,7 @@
         V.push(g[i].cands.map(function (c) {
           var best = null;
           V[i - 1].forEach(function (v) {
-            var pr = P.pair(v.path[v.path.length - 1].ch, c.ch), s = v.c + c.cost - (pr >= 0 ? TUNE.ctcBase + pr * TUNE.ctcLv : 0);
+            var pr = P.pair(self.ctcSimp(v.path[v.path.length - 1].ch), self.ctcSimp(c.ch)), s = v.c + c.cost - (pr >= 0 ? TUNE.ctcBase + pr * TUNE.ctcLv : 0);
             if (!best || s < best.c) best = { c: s, path: v.path.concat([c]) };
           });
           return best;
@@ -610,7 +650,7 @@
       if (!last) return;
       // 与“逐组取声学最好、同样算搭配”的那条比：要顺出 ctcMargin 才换
       var base = 0, prev = null;
-      g.forEach(function (p) { var c0 = p.cands.filter(function (c) { return c.code === p.code; })[0] || p.cands[0]; base += c0.cost; if (prev) { var pr = P.pair(prev, c0.ch); base -= pr >= 0 ? TUNE.ctcBase + pr * TUNE.ctcLv : 0; } prev = c0.ch; });
+      g.forEach(function (p) { var c0 = p.cands.filter(function (c) { return c.code === p.code; })[0] || p.cands[0]; base += c0.cost; if (prev) { var pr = P.pair(self.ctcSimp(prev), self.ctcSimp(c0.ch)); base -= pr >= 0 ? TUNE.ctcBase + pr * TUNE.ctcLv : 0; } prev = c0.ch; });
       if (last.c > base - TUNE.ctcMargin) return;
       last.path.forEach(function (c, i) { if (c && c.code !== g[i].code) { g[i].pick = c.ch; g[i].was = g[i].code + '（' + g[i].t + '）'; g[i].pcode = c.code; } });
     }, this);
@@ -653,7 +693,7 @@
   Lang.prototype.text = function () { return joinParts(this, false); };
   Lang.prototype.state = function () { return this.mode === 'auto' ? this.st.cur : this.mode; };
 
-  var api = { TUNE: TUNE, Lang: Lang, splitPinyin: splitPinyin, toneMark: toneMark, kanaJoin: kanaJoin, PyDict: PyDict, WbDict: WbDict, PY: PY, LAT: LAT, WB: WB, pyCost: pyCost };
+  var api = { TUNE: TUNE, Lang: Lang, toSimp: toSimp, splitPinyin: splitPinyin, toneMark: toneMark, kanaJoin: kanaJoin, PyDict: PyDict, WbDict: WbDict, PY: PY, LAT: LAT, WB: WB, pyCost: pyCost };
   root.QSOCWLang = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

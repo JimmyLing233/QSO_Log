@@ -47,7 +47,7 @@
   var CWLIKE = { CW: 1, RTTY: 1, PSK31: 1, OLIVIA: 1 };
   var QSL_OPTS = [['', '—'], ['N', _('否')], ['Y', _('是')], ['R', _('已请求')], ['Q', _('排队中')], ['I', _('忽略')]];
   var QSL_VIA_OPTS = [['', '—'], ['B', _('卡片局')], ['D', _('直邮')], ['E', _('电子')], ['M', _('经管理员')]];
-  var CONT_OPTS = [['', _('自动')], ['AS', _('亚洲')], ['EU', _('欧洲')], ['NA', _('北美洲')], ['SA', _('南美洲')], ['AF', _('非洲')], ['OC', _('大洋洲')], ['AN', '南极洲']];
+  var CONT_OPTS = [['', _('自动')], ['AS', _('亚洲')], ['EU', _('欧洲')], ['NA', _('北美洲')], ['SA', _('南美洲')], ['AF', _('非洲')], ['OC', _('大洋洲')], ['AN', _('南极洲')]];
   var PROP_OPTS = [['', '—'], ['F2', _('F2 电离层')], ['ES', _('Es 偶发 E 层')], ['TEP', _('跨赤道')], ['GWAVE', _('地波')],
     ['LOS', _('视距')], ['TR', _('对流层')], ['MS', _('流星余迹')], ['EME', _('月面反射')], ['AUR', _('极光')], ['AUE', _('极光 E')],
     ['BS', _('后向散射')], ['RS', _('雨散射')], ['FAI', _('场向不规则体')], ['ION', _('电离层散射')], ['IRL', _('激光')], ['ECH', _('回波')]];
@@ -551,7 +551,7 @@
         }
         return data;
       });
-    }, function () { var e = new Error('无法连接服务器，请检查网络'); e.offline = true; throw e; });
+    }, function () { var e = new Error(_('无法连接服务器，请检查网络')); e.offline = true; throw e; });
   }
 
   // ================================================================== 提示与对话框
@@ -1879,7 +1879,7 @@
   function reminders() {
     var S = App.settings, out = [];
     function cert(c, who) {
-      if (c && c.version === 'old') out.push(_('{0}的旧版操作证书{1}', [who, utcParts().date > RENEW_DEADLINE ? '已过换发期限' : '需在 ' + RENEW_DEADLINE + ' 前换发']));
+      if (c && c.version === 'old') out.push(_('{0}的旧版操作证书{1}', [who, utcParts().date > RENEW_DEADLINE ? _('已过换发期限') : _('需在 ') + RENEW_DEADLINE + _(' 前换发')]));
     }
     cert((S.me || {}).license, _('你'));
     (S.operators || []).forEach(function (o) { cert(o.license, o.name || o.call); });
@@ -2007,7 +2007,7 @@
         var badge = d === null ? '' : d < 0 ? _('已过期') : d <= 60 ? _('即将到期') : '';
         return { title: (l.number || _('未填编号')) + (l.call ? ' · ' + l.call : ''), badge: [l.primary ? _('主执照') : '', badge].filter(Boolean).join(' · '),
           sub: [l.kind === 'area' ? _('设置区域 {0}', [l.site || '—']) : _('台址 {0}', [l.site || '—']), l.freqs,
-            l.hf_max || l.vhf_max ? _('核定功率 {0}{1}', [l.hf_max ? '短波 ' + l.hf_max + 'W' : '', l.vhf_max ? ' 超短波 ' + l.vhf_max + 'W' : '']) : '',
+            l.hf_max || l.vhf_max ? _('核定功率 {0}{1}', [l.hf_max ? _('短波 ') + l.hf_max + 'W' : '', l.vhf_max ? _(' 超短波 ') + l.vhf_max + 'W' : '']) : '',
             l.expires ? _('有效期至 {0}', [l.expires]) : ''].filter(Boolean).join(' · ') };
       },
       form: function () {
@@ -2195,7 +2195,7 @@
     var isC = c['class'] === 'C';
     if ((c.version || 'new') === 'old') {
       var renew = isC ? _('新版 C 类由中国无线电协会统一组织换发') : _('新版 A、B 类按核发地向所在省级无线电管理机构换发');
-      return _('旧版 A、B、C 类证书都是中国无线电协会核发的《中国无线电协会业余电台操作证书》。{0}{1}。', [utcParts().date > RENEW_DEADLINE ? '换发期限（' + RENEW_DEADLINE + '）已过，请尽快换发；' : '可使用至 ' + RENEW_DEADLINE + '，请在此前换发；', renew]);
+      return _('旧版 A、B、C 类证书都是中国无线电协会核发的《中国无线电协会业余电台操作证书》。{0}{1}。', [utcParts().date > RENEW_DEADLINE ? _('换发期限（') + RENEW_DEADLINE + _('）已过，请尽快换发；') : _('可使用至 ') + RENEW_DEADLINE + _('，请在此前换发；'), renew]);
     }
     if (isC) return _('C 类由国家层面组织：中国无线电协会业余无线电分会组织考核和换发，工业和信息化部无线电管理局监督。核发机构以证书上印的为准。');
     return _('新版 A、B 类证书由省级无线电管理机构（各省工业和信息化厅、经济和信息化厅等）核发，以证书上印的为准。');
@@ -2289,6 +2289,11 @@
     var rows = [['A', _('A 类'), _('不可发射'), '≤ 25W（30–3000MHz）'], ['B', _('B 类'), '< 15W', '≤ 25W'],
       ['B_OLD', _('B 类（2024-03-01 前取得）'), '≤ 100W', '≤ 25W'], ['C', _('C 类'), '≤ 1000W', '≤ 25W'], ['MINOR', _('未成年人'), _('不可发射'), '≤ 25W（30–3000MHz）']];
     var lic = primaryLicense();
+    if (regRegion() !== 'CN') {   // 只内置了中国大陆的规定；其他法规地区只保留执照到期提醒
+      $('#license-rules').innerHTML = '<ul class="reminders" id="reminders" hidden></ul><p class="muted">' + _('当前法规地区没有内置功率与操作证规定，记录时不做功率检查。可在“语言与地区”里更改法规地区。') + '</p>';
+      renderReminders();
+      return;
+    }
     $('#license-rules').innerHTML = '<ul class="reminders" id="reminders" hidden></ul>' +
       _('<table class="rules-table"><thead><tr><th>操作证</th><th>30MHz 以下</th><th>30MHz 以上</th><th>适用人员</th></tr></thead><tbody>') +
       rows.map(function (r) {
@@ -2297,7 +2302,7 @@
       }).join('') + '</tbody></table>' +
       '<ul class="rules-notes">' +
       _('<li>操作证等级按人设置；记录时按所选操作员的等级检查，实习或未登记等级时按本人。</li>') +
-      _('<li>电台执照载明的核定功率优先，与操作证上限取更严格的值') + (lic ? _('（当前主执照：{0}{1}{2}）', [esc(lic.number || lic.call), lic.hf_max ? '，短波 ' + esc(lic.hf_max) + 'W' : '', lic.vhf_max ? '，超短波 ' + esc(lic.vhf_max) + 'W' : '']) : '') + '。</li>' +
+      _('<li>电台执照载明的核定功率优先，与操作证上限取更严格的值') + (lic ? _('（当前主执照：{0}{1}{2}）', [esc(lic.number || lic.call), lic.hf_max ? _('，短波 {0}W', [esc(lic.hf_max)]) : '', lic.vhf_max ? _('，超短波 {0}W', [esc(lic.vhf_max)]) : '']) : '') + '。</li>' +
       _('<li>设置、使用 15 瓦以上的短波业余无线电台，需向国家无线电管理机构申请（第十条）。</li>') +
       _('<li>电台执照有效期不超过 5 年（第二十条）；到期前 60 天起在这里提醒。</li>') +
       _('<li>日志应如实记入通信时间、频率、模式和对象，并保留 2 年以上（第三十六条）；每次通信开始、结束时发送呼号，通信中间隔不超过 10 分钟（第三十七条）。</li>') +
@@ -2535,7 +2540,7 @@
     var cls = LICENSE_RULES[lic['class']];
     var hfLim = powerLimitText(14, '', lic).replace('上限 ', ''), vLim = powerLimitText(145, '', lic).replace('上限 ', '');
     if (cls && cls.hf === null) hfLim = _('不能发射');
-    var rule = hfLim || vLim ? _('按你的操作证与执照：短波 {0}，超短波 {1}。', [hfLim || '不限', vLim || '不限']) : '';
+    var rule = hfLim || vLim ? _('按你的操作证与执照：短波 {0}，超短波 {1}。', [hfLim || _('不限'), vLim || _('不限')]) : '';
     var issue = [hfIssue && _('短波{0}', [hfIssue.replace(/^超出/, '超出')]), vIssue && _('超短波{0}', [vIssue])].filter(Boolean).join('；');
     el.textContent = issue ? _('{0}。请填实际常用的发射功率，否则每条记录都会提示。', [issue]) : rule;
     el.classList.toggle('bad', !!issue);
@@ -2696,7 +2701,7 @@
       var id = ++DspWorker.seq;
       // 交给 Worker 的数组会被转移；保留副本，Worker 出错时还能在页面里重算
       var keep = transfer && transfer.length ? null : p;
-      DspWorker.wait[id] = { ok: ok, no: no, retry: function () { (keep ? Promise.resolve() : Promise.reject(new Error('后台计算失败，请重试'))).then(function () { return local(); }).then(ok, no); } };
+      DspWorker.wait[id] = { ok: ok, no: no, retry: function () { (keep ? Promise.resolve() : Promise.reject(new Error(_('后台计算失败，请重试')))).then(function () { return local(); }).then(ok, no); } };
       DspWorker.w.postMessage({ id: id, cmd: cmd, p: p }, transfer || []);
     });
   }
@@ -2805,7 +2810,7 @@
         $('[name=lon]', box).value = pos.coords.longitude.toFixed(5);
         msg.textContent = _('精度约 {0} m', [Math.round(pos.coords.accuracy)]);
         calc();
-      }, function (e) { msg.textContent = _('定位失败：{0}', [e.code === 1 ? '没有定位权限' : e.message]); }, { enableHighAccuracy: true, timeout: 15000 });
+      }, function (e) { msg.textContent = _('定位失败：{0}', [e.code === 1 ? _('没有定位权限') : e.message]); }, { enableHighAccuracy: true, timeout: 15000 });
     });
     calc();
   }
@@ -2993,7 +2998,7 @@
       var v = toolFloat(q('sdbm').value), hf = $('[data-sband] [aria-checked="true"]', box).getAttribute('data-v') === 'hf', r = $('[data-r="s5"]', box);
       if (v == null) { r.innerHTML = ''; return; }
       var R = QSOCalc.sMeter(v, hf), uv = R.microvolts;
-      r.innerHTML = '<div class="tl-result">' + outRow(_('S 表读数'), R.text, _('{0} S9 = {1} dBm，每级 6 dB', [hf ? '短波' : '超短波', R.s9])) + outRow(_('50 Ω 电压'), uv >= 1 ? fixed(uv, 2) + ' µV' : fixed(uv * 1000, 1) + ' nV') + '</div>';
+      r.innerHTML = '<div class="tl-result">' + outRow(_('S 表读数'), R.text, _('{0} S9 = {1} dBm，每级 6 dB', [hf ? _('短波') : _('超短波'), R.s9])) + outRow(_('50 Ω 电压'), uv >= 1 ? fixed(uv, 2) + ' µV' : fixed(uv * 1000, 1) + ' nV') + '</div>';
     }
     box.addEventListener('click', function (e) {
       var t;
@@ -3203,7 +3208,7 @@
       var ageH = d.fetched_at ? (Date.now() / 1000 - d.fetched_at) / 3600 : 0;
       var age = ageH < 1 ? _('{0} 分钟前', [Math.max(1, Math.round(ageH * 60))]) : ageH < 48 ? _('{0} 小时前', [Math.round(ageH)]) : _('{0} 天前', [Math.round(ageH / 24)]);
       el.innerHTML = (local ? _('<p class="tl-warn">连不上服务器，下面是这台设备上次看到的数据（') + age + _('获取）。</p>') :
-          r.error ? '<p class="tl-warn">' + (r.offline ? _('暂时无法联网更新') : _('更新失败')) + '：' + esc(r.error) + (d.fetched_at ? _('。下面是 {0}获取的数据{1}。', [age, ageH > 6 ? '，已经比较旧，只作参考' : '']) : '') + '</p>' : '') +
+          r.error ? '<p class="tl-warn">' + (r.offline ? _('暂时无法联网更新') : _('更新失败')) + '：' + esc(r.error) + (d.fetched_at ? _('。下面是 {0}获取的数据{1}。', [age, ageH > 6 ? _('，已经比较旧，只作参考') : '']) : '') + '</p>' : '') +
         (d.fetched_at ? '<div class="sol-kpis">' +
           _('<div class="sol-kpi"><span>太阳通量 SFI</span><b>') + (sfi == null ? '—' : sfi) + '</b><em>' + (sfi == null ? '' : sfi >= 150 ? _('很高') : sfi >= 120 ? _('较高') : sfi >= 90 ? _('中等') : _('偏低')) + '</em></div>' +
           _('<div class="sol-kpi"><span>K 指数（Kp）</span><b>') + (k == null ? '—' : fixed(k, 1)) + '</b><em>' + kTxt + '</em></div>' +
@@ -3972,7 +3977,7 @@
         if (dictBusy[k] || dictFail[k]) return;
         dictBusy[k] = true;
         fetch('/static/cw_' + k + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-          .then(function (t) { lang.setDict(k, t); render(); }, function (e) { dictFail[k] = true; toast(_('{0}下载失败：{1}', [{ py: '拼音词典', wb: '和文词典', ctc: '电码表' }[k], e.message]), 'err'); })
+          .then(function (t) { lang.setDict(k, t); render(); }, function (e) { dictFail[k] = true; toast(_('{0}下载失败：{1}', [{ py: _('拼音词典'), wb: _('和文词典'), ctc: _('电码表') }[k], e.message]), 'err'); })
           .then(function () { dictBusy[k] = false; });
       });
     }
@@ -4036,7 +4041,7 @@
       var h = lang && lang.hint, k = h ? h.kind : null;
       if (k === saidHint) return;
       saidHint = k;
-      if (k) sayNow(_('{0}，可以在译文区按它显示', [{ py: '这一段像是中文拼音报文', wb: '这一段像是日文和文', ctc: '这一段像是四位中文电码' }[k]]));
+      if (k) sayNow(_('{0}，可以在译文区按它显示', [{ py: _('这一段像是中文拼音报文'), wb: _('这一段像是日文和文'), ctc: _('这一段像是四位中文电码') }[k]]));
     }
     var sayTimer = setInterval(function () { if (!document.body.contains(box)) { clearInterval(sayTimer); return; } if (live) sayWords(); }, 2500);
     $('[data-d-say-on]', box).addEventListener('change', function () { sayOn = this.checked; store('cwSay', sayOn); saidAt = view.text.length; });
@@ -4104,7 +4109,7 @@
         lb.innerHTML = _('{0}停止收听', [icon('i-x')]); lb.classList.add('btn-danger');
         stSet($('[data-d-led]', box), 'wait', _('等待信号'), true);
         Tools.cleanup = stopLive;
-      }, function (e) { stSet($('[data-d-led]', box), 'bad', _('无法使用麦克风'), true); toast(_('无法使用麦克风：{0}', [e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message]), 'err'); });
+      }, function (e) { stSet($('[data-d-led]', box), 'bad', _('无法使用麦克风'), true); toast(_('无法使用麦克风：{0}', [e.name === 'NotAllowedError' ? _('没有授权，请在浏览器地址栏允许麦克风') : e.message]), 'err'); });
     });
     var fileIn = $('[data-file]', box);
     $('[data-pick]', box).addEventListener('click', function () { fileIn.click(); });
@@ -4363,7 +4368,7 @@
             im.onerror = function () { no(new Error(_('{0} 不是有效的 PNG 图片', [f.name]))); };
             im.src = fr.result;
           };
-          fr.onerror = function () { no(new Error('读取失败')); };
+          fr.onerror = function () { no(new Error(_('读取失败'))); };
           fr.readAsDataURL(f);
         });
       })).then(function (urls) {
@@ -4648,7 +4653,7 @@
   function openImageViewer(o) {
     var prevFocus = document.activeElement, crisp = !!o.crisp, live = !!o.live;
     var wrap = document.createElement('div');
-    wrap.className = 'iv'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', _('放大查看：{0}', [o.title || '图片']));
+    wrap.className = 'iv'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', _('放大查看：{0}', [o.title || _('图片')]));
     wrap.innerHTML = '<div class="iv-bar"><b class="iv-title">' + esc(o.title || '') + '</b><span class="iv-sub" data-iv-sub></span>' +
       _('<div class="iv-tools"><button type="button" class="iv-btn" data-iv="out" aria-label="缩小" title="缩小（-）">') + icon('i-minus') + '</button>' +
       _('<button type="button" class="iv-btn iv-pct" data-iv="fit" title="适应窗口（0）"><span data-iv-pct>适应</span></button>') +
@@ -4832,7 +4837,7 @@
   function getTabAudio() {
     return navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' }).then(function (st) {
       st.getVideoTracks().forEach(function (t) { t.stop(); });
-      if (!st.getAudioTracks().length) throw new Error('没有取到声音：选择标签页时请勾选“同时分享标签页音频”');
+      if (!st.getAudioTracks().length) throw new Error(_('没有取到声音：选择标签页时请勾选“同时分享标签页音频”'));
       return new MediaStream(st.getAudioTracks());
     });
   }
@@ -5131,7 +5136,7 @@
         startBtn.innerHTML = _('{0}停止收听', [icon('i-x')]); startBtn.classList.add('btn-danger');
         stSet(status, 'wait', _('正在收听，等待 VIS 码…'), true);
         Tools.cleanup = stopLive;
-      }, function (e) { stSet(status, 'bad', fromTab ? (e.name === 'NotAllowedError' ? _('已取消共享') : _('无法取得标签页声音：{0}', [e.message])) : _('无法使用麦克风：{0}', [e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message]), true); });
+      }, function (e) { stSet(status, 'bad', fromTab ? (e.name === 'NotAllowedError' ? _('已取消共享') : _('无法取得标签页声音：{0}', [e.message])) : _('无法使用麦克风：{0}', [e.name === 'NotAllowedError' ? _('没有授权，请在浏览器地址栏允许麦克风') : e.message]), true); });
     }
   }
 
@@ -5577,7 +5582,7 @@
 
     var res = null, info = null, live = null;
     function faxParams(lpm, ioc, pulse) {
-      return _('行速 {0} 行/分（rpm）· IOC {1}{2}', [lpm, ioc, pulse ? ' · 同步信号 ' + pulse + ' ms' : '']);
+      return _('行速 {0} 行/分（rpm）· IOC {1}{2}', [lpm, ioc, pulse ? _(' · 同步信号 ') + pulse + ' ms' : '']);
     }
     box.addEventListener('change', function (e) { if (e.target.matches('[data-fax-opt]')) store('fax_' + e.target.name, e.target.value); });
     function makeDecoder(file) {
@@ -5714,7 +5719,7 @@
         startBtn.innerHTML = _('{0}停止收听', [icon('i-x')]); startBtn.classList.add('btn-danger');
         stSet(status, q('manual').checked ? 'live' : 'wait', q('manual').checked ? _('正在接收…') : _('正在收听，等待开始信号…'), true);
         Tools.cleanup = stop;
-      }, function (e) { stSet(status, 'bad', _('无法使用麦克风：{0}', [e.name === 'NotAllowedError' ? '没有授权，请在浏览器地址栏允许麦克风' : e.message]), true); });
+      }, function (e) { stSet(status, 'bad', _('无法使用麦克风：{0}', [e.name === 'NotAllowedError' ? _('没有授权，请在浏览器地址栏允许麦克风') : e.message]), true); });
     });
   }
 
@@ -6375,7 +6380,7 @@
       }).join('') + '</tbody>';
   }
   function beaconNote() {
-    return _('NCDXF/IARU 信标{0}', [Bcn.step ? ' · ' + (Bcn.step === 'call' ? '只听到呼号' : '最低听到 ' + Bcn.step + ' W 档') : '']);
+    return _('NCDXF/IARU 信标{0}', [Bcn.step ? ' · ' + (Bcn.step === 'call' ? _('只听到呼号') : _('最低听到 ') + Bcn.step + _(' W 档')) : '']);
   }
   // 把信标填进表单（守听、CW、频率、网格、备注）
   function fillBeacon(call, bandIdx) {
@@ -6577,7 +6582,7 @@
     var up = rng(sat.up) + (lin ? (sat.inv ? ' LSB' : ' USB') : ' FM') + (sat.tone ? _(' · 亚音 {0}', [sat.tone]) : '');
     var down = rng(sat.down) + (lin ? ' USB' : ' FM');
     return '<div class="special-card fame sat-card">' + icon('i-sat') + '<div><div class="fame-h"><b>' + esc(sat.name) + '</b>' +
-      '<span class="fame-tag t-space">' + (lin ? _('线性转发{0}', [sat.inv ? '（反相）' : '']) : _('FM 中继')) + '</span><span class="fame-tag">' + esc(sat.mode) + '</span>' +
+      '<span class="fame-tag t-space">' + (lin ? _('线性转发{0}', [sat.inv ? _('（反相）') : '']) : _('FM 中继')) + '</span><span class="fame-tag">' + esc(sat.mode) + '</span>' +
       '<span class="fame-tag ' + (sat.st === 'ok' ? 't-hist' : 't-dx') + '">' + (sat.st === 'ok' ? _('正常') : _('不稳定')) + '</span></div>' +
       fameKv([[_('上行'), up], [_('下行'), down]]) + (sat.note ? '<p class="fame-one">' + esc(sat.note) + '</p>' : '') +
       (mode && !md.ok(mode) ? '<p class="fame-warn">' + icon('i-alert') + '<span>' + esc(sat.name) + _(' 通常用 ') + esc(md.text) + '，' + esc(mode) + _(' 不常见，请确认</span></p>') : '') +
@@ -6842,7 +6847,7 @@
     if (!box || !Online.cfg) return;
     box.innerHTML = ONLINE_SPEC.map(function (sp) {
       var c = Online.cfg[sp.k] || {}, on = !!c.enabled;
-      var last = c.last_sync ? _('上次同步 {0}{1}', [fmtLocal(c.last_sync), c.last_result ? ' · 新确认 ' + c.last_result.updated + ' 条' : '']) : (sp.sync ? _('尚未同步') : '');
+      var last = c.last_sync ? _('上次同步 {0}{1}', [fmtLocal(c.last_sync), c.last_result ? _(' · 新确认 ') + c.last_result.updated + _(' 条') : '']) : (sp.sync ? _('尚未同步') : '');
       return '<section class="svc' + (on ? ' on' : '') + '" data-svc="' + sp.k + '">' +
         '<header class="svc-head"><div><h3>' + esc(c.label || sp.k) + '</h3><p>' + esc(sp.desc) + '</p></div>' +
         '<label class="switch"><input type="checkbox" data-o="enabled"' + (on ? ' checked' : '') + ' aria-label="' + esc(_('启用 {0}', [c.label || sp.k])) + '"><span class="switch-ui"></span></label></header>' +
@@ -6963,7 +6968,7 @@
       (d.qsl_via ? _('<dt>QSL 经由</dt><dd class="mono">') + esc(d.qsl_via) + '</dd>' : '') +
       (d.iota ? '<dt>IOTA</dt><dd class="mono">' + esc(d.iota) + '</dd>' : '') +
       '</dl>' + (filled.length ? _('<p class="prefill-note">已从 HamQTH 填入空白的') + filled.map(function (k) {
-        return { name: _('姓名'), grid: _('网格'), qsl_via: _('QSL 经由'), city: '城市' }[k];
+        return { name: _('姓名'), grid: _('网格'), qsl_via: _('QSL 经由'), city: _('城市') }[k];
       }).join('、') + '</p>' : '');
   }
 
@@ -6975,7 +6980,7 @@
       var f = file.files[0]; file.value = '';
       if (!f) return;
       if (f.size > 2 * 1024 * 1024 * 1024) { toast(_('备份文件过大（上限 2 GB）'), 'err'); return; }
-      ask(_('从备份恢复？'), _('将用“{0}”替换当前全部记录和设置{1}。当前数据会先另存到 data/backups/。恢复后可能需要用备份里的密码重新登录。', [f.name, /\.zip$/i.test(f.name) ? '以及图片库' : '']), _('恢复'), true).then(function (ok) {
+      ask(_('从备份恢复？'), _('将用“{0}”替换当前全部记录和设置{1}。当前数据会先另存到 data/backups/。恢复后可能需要用备份里的密码重新登录。', [f.name, /\.zip$/i.test(f.name) ? _('以及图片库') : '']), _('恢复'), true).then(function (ok) {
         if (!ok) return;
         var prog = $('#restore-progress'), bar = $('i', prog), xhr = new XMLHttpRequest();
         prog.hidden = false; bar.style.width = '0%';
@@ -6987,7 +6992,7 @@
           prog.hidden = true;
           var r = {}; try { r = JSON.parse(xhr.responseText); } catch (e) { /* ignore */ }
           if (xhr.status !== 200) { toast(r.error || _('恢复失败（{0}）', [xhr.status]), 'err'); return; }
-          toast(_('已恢复 {0} 条记录{1}，原数据已另存为 {2}。请用备份里的密码重新登录', [r.qsos, r.images ? '和图片库' : '', r.saved_as]));
+          toast(_('已恢复 {0} 条记录{1}，原数据已另存为 {2}。请用备份里的密码重新登录', [r.qsos, r.images ? _('和图片库') : '', r.saved_as]));
           setTimeout(function () { location.reload(); }, 2600);
         };
         xhr.onerror = function () { prog.hidden = true; toast(_('上传失败，请检查网络'), 'err'); };
@@ -7044,7 +7049,7 @@
     else if (P.events && P.events.length) pLines.push(_('最近一次异常关机：{0}', [fmtEpoch(P.events[0].at)]));
     else pLines.push(_('上次为正常关机'));
     var supply = !sup ? '' : sup.now ? _('正在欠压！请检查电源') : sup.since_boot ? _('开机以来出现过欠压，建议更换电源') : _('供电正常，未检测到欠压');
-    var drift = Math.round(a.now - clientNow), driftText = Math.abs(drift) < 120 ? _('与这台设备一致') : _('比这台设备{0}{1}', [drift > 0 ? '快 ' : '慢 ', fmtDur(Math.abs(drift))]);
+    var drift = Math.round(a.now - clientNow), driftText = Math.abs(drift) < 120 ? _('与这台设备一致') : _('比这台设备{0}{1}', [drift > 0 ? _('快 ') : _('慢 '), fmtDur(Math.abs(drift))]);
     var host = [R.model, R.cpus ? _('{0} 核', [R.cpus]) : '', R.docker ? 'Docker · ' + R.os : R.os].filter(Boolean).join(' · ');
     var cells = [
       [_('已运行'), fmtDur(a.now - a.started), _('自 {0}', [fmtEpoch(a.started)])],
@@ -7397,7 +7402,7 @@
       : api('POST', '/api/https/paste', { cert: $('#https-cert').value, key: $('#https-key').value });
     req.then(function (d) {
       Https.data = d; renderHttps();
-      toast(gen ? _('证书已生成{0}', [d.enabled ? '，已立即生效' : '，打开上面的“开启 HTTPS”即可使用']) : _('证书已更换{0}', [d.enabled ? '，已立即生效' : '']));
+      toast(gen ? _('证书已生成{0}', [d.enabled ? _('，已立即生效') : _('，打开上面的“开启 HTTPS”即可使用')]) : _('证书已更换{0}', [d.enabled ? _('，已立即生效') : '']));
     }, function (er) { btn.disabled = false; btn.textContent = label; toast(er.message, 'err'); });
   }
 
@@ -7621,21 +7626,21 @@
   // 标志：在浏览器里重新绘制成 PNG（只保留像素，去掉文件里的其他内容），存在本机
   function loadLogo(file) {
     return new Promise(function (resolve, reject) {
-      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('请选择 PNG、JPEG 或 WebP 图片'));
-      if (file.size > 5 * 1024 * 1024) return reject(new Error('图片不能超过 5 MB'));
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error(_('请选择 PNG、JPEG 或 WebP 图片')));
+      if (file.size > 5 * 1024 * 1024) return reject(new Error(_('图片不能超过 5 MB')));
       var fr = new FileReader(), img = new Image();
       fr.onload = function () { img.src = fr.result; };
-      fr.onerror = function () { reject(new Error('无法读取这张图片')); };
+      fr.onerror = function () { reject(new Error(_('无法读取这张图片'))); };
       img.onload = function () {
         var max = 480, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
         var c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(img.naturalWidth * k));
         c.height = Math.max(1, Math.round(img.naturalHeight * k));
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        try { store('printLogo', c.toDataURL('image/png')); } catch (e) { return reject(new Error('保存标志失败')); }
+        try { store('printLogo', c.toDataURL('image/png')); } catch (e) { return reject(new Error(_('保存标志失败'))); }
         resolve();
       };
-      img.onerror = function () { reject(new Error('无法读取这张图片')); };
+      img.onerror = function () { reject(new Error(_('无法读取这张图片'))); };
       fr.readAsDataURL(file);
     });
   }
@@ -7657,9 +7662,9 @@
   }
   function remarksOf(q) {
     var r = [];
-    if (q.qso_type === 'SWL') r.push(_('守听{0}', [q.heard_with ? '（与 ' + q.heard_with + '）' : '']));
-    if (q.via === 'RPT') r.push(_('中继{0}{1}{2}', [q.rpt_name ? ' ' + q.rpt_name : '', q.freq_rx ? ' 收 ' + fmtFreq(q.freq_rx) : '', q.ctcss ? ' 亚音 ' + q.ctcss : '']));
-    if (q.via === 'SAT') r.push(_('卫星{0}{1}{2}', [q.sat_name ? ' ' + q.sat_name : '', q.sat_mode ? ' ' + q.sat_mode : '', q.freq_rx ? ' 下行 ' + fmtFreq(q.freq_rx) : '']));
+    if (q.qso_type === 'SWL') r.push(_('守听{0}', [q.heard_with ? _('（与 {0}）', [q.heard_with]) : '']));
+    if (q.via === 'RPT') r.push(_('中继{0}{1}{2}', [q.rpt_name ? ' ' + q.rpt_name : '', q.freq_rx ? _(' 收 ') + fmtFreq(q.freq_rx) : '', q.ctcss ? _(' 亚音 ') + q.ctcss : '']));
+    if (q.via === 'SAT') r.push(_('卫星{0}{1}{2}', [q.sat_name ? ' ' + q.sat_name : '', q.sat_mode ? ' ' + q.sat_mode : '', q.freq_rx ? _(' 下行 ') + fmtFreq(q.freq_rx) : '']));
     if (q.via === 'NET') r.push(_('网络{0}', [q.rpt_name ? ' ' + q.rpt_name : '']));
     if (q.contest_id) r.push(q.contest_id + (q.stx || q.srx ? ' ' + (q.stx || '') + '/' + (q.srx || '') : ''));
     if (q.net) r.push(_('点名 {0}', [q.net]));
@@ -7717,7 +7722,7 @@
       item(_('设台地点'), esc(site || '')) +
       item(_('操作员'), esc(opText), '', S.operators.length ? _('<em>其他操作员：') + esc(S.operators.join('、')) + '</em>' : '') +
       item(_('日志期间（UTC）'), esc(period), 'mono') +
-      item(_('记录'), _('通联 {0} 条{1}', [d.qsos, d.swl ? '，守听 ' + d.swl + ' 条' : ''])) +
+      item(_('记录'), _('通联 {0} 条{1}', [d.qsos, d.swl ? _('，守听 ') + d.swl + _(' 条') : ''])) +
       _('</dl><p class="pg-note">时间均为 UTC。频率为发射频率（中继、卫星的接收频率见备注）。依据《业余无线电台管理办法》第三十六条记录，日志保存不少于两年。</p></section>');
     var table = function (body) {
       return '<table class="pg-table"><colgroup><col class="c-no"><col class="c-date"><col class="c-time"><col class="c-freq"><col class="c-band"><col class="c-mode"><col class="c-pwr"><col class="c-call"><col class="c-rst"><col class="c-qth">' +
@@ -7874,7 +7879,7 @@
     if (!list.length && !App.offline) { box.hidden = true; return; }
     box.hidden = false;
     box.innerHTML = '<div class="ob-head">' + icon(App.offline ? 'i-alert' : 'i-up') + '<b>' + (App.offline ? _('离线记录模式') : _('待同步')) + '</b>' +
-      '<span>' + (list.length ? _('{0} 条记录保存在这台设备上，{1}', [list.length, App.offline ? '恢复连接后自动同步' : '正在同步']) : _('新记录会先保存在这台设备上')) + '</span>' +
+      '<span>' + (list.length ? _('{0} 条记录保存在这台设备上，{1}', [list.length, App.offline ? _('恢复连接后自动同步') : _('正在同步')]) : _('新记录会先保存在这台设备上')) + '</span>' +
       (list.length ? _('<button type="button" class="link-btn" data-ob-sync>立即同步</button>') : '') + '</div>' +
       (list.length ? '<ul class="ob-list">' + list.map(function (it) {
         var d = it.data;
@@ -7928,7 +7933,7 @@
         r.duplicates + _('</strong>，失败 <strong>') + r.failed + '</strong>' +
         (r.filled_my ? _('；其中 <strong>') + r.filled_my + _('</strong> 条补上了我方网格') : '') +
         (r.errors.length ? '<ul>' + r.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '');
-      toast(_('导入完成：新增 {0} 条{1}{2}', [r.added, r.duplicates ? '，跳过重复 ' + r.duplicates + ' 条' : '', r.failed ? '，失败 ' + r.failed + ' 条' : '']), r.failed ? 'err' : undefined);
+      toast(_('导入完成：新增 {0} 条{1}{2}', [r.added, r.duplicates ? _('，跳过重复 ') + r.duplicates + _(' 条') : '', r.failed ? _('，失败 ') + r.failed + _(' 条') : '']), r.failed ? 'err' : undefined);
     }, function (err) { box.textContent = err.message; toast(err.message, 'err'); });
   }
 
@@ -7972,7 +7977,7 @@
       var col = mhz != null && mhz >= 30 ? 'vhf' : 'hf';
       var v = ((rig.power || {})[g] || {})[col];
       if (v) {
-        Log.powerSrc = _('按 {0} {1}{2}', [rig.name, g, col === 'hf' ? ' 短波' : ' 超短波']);
+        Log.powerSrc = _('按 {0} {1}{2}', [rig.name, g, col === 'hf' ? _(' 短波') : _(' 超短波')]);
         if (!Log.powerManual) els.power.value = v;
       }
     }
@@ -8210,11 +8215,11 @@
     var issue = data.qso_type === 'SWL' ? null : updatePowerHint(form);
     var confirmIt = Promise.resolve(true);
     if (!data.freq || !data.mode) {
-      confirmIt = ask(_('缺少{0}', [!data.freq ? '通信频率' : '通信模式']), _('《业余无线电台管理办法》第三十六条要求日志如实记入通信时间、频率、模式和对象。{0}仍要保存吗？', [!data.freq && data.band ? '目前只填了波段。' : '']), _('仍然保存'));
+      confirmIt = ask(_('缺少{0}', [!data.freq ? _('通信频率') : _('通信模式')]), _('《业余无线电台管理办法》第三十六条要求日志如实记入通信时间、频率、模式和对象。{0}仍要保存吗？', [!data.freq && data.band ? _('目前只填了波段。') : '']), _('仍然保存'));
     }
     if (contestDupe(Contest.worked) && Contest.worked.id === (data.contest_id || '').toUpperCase()) {
       confirmIt = confirmIt.then(function (ok) {
-        return ok ? ask(_('比赛内重复'), _('{0} 在本比赛中{1}已经联络过，通常不计分。仍要保存吗？', [data.call, { band: '本波段', bandmode: '本波段本模式', once: '' }[contestState().dupe]]), _('仍然保存')) : false;
+        return ok ? ask(_('比赛内重复'), _('{0} 在本比赛中{1}已经联络过，通常不计分。仍要保存吗？', [data.call, { band: _('本波段'), bandmode: _('本波段本模式'), once: '' }[contestState().dupe]]), _('仍然保存')) : false;
       });
     }
     // 同一种超限在本次打开页面期间只确认一次；功率框下方的红字提示一直保留
@@ -8297,7 +8302,7 @@
       ? '<span class="badge badge-new">' + (swl ? _('首次守听') : _('首次通联')) + '</span>'
       : dupe ? '<span class="badge badge-dupe">' + icon('i-alert') + _('本波段模式已联络</span>')
         : _('<span class="badge badge-worked">已通联 ') + r.count + _(' 次</span>');
-    var region = r.mobile ? _('{0}（不属于任何国家/地区）', [r.mobile === 'MM' ? '海上移动' : '航空移动']) : [r.country, r.province].filter(Boolean).join(' · ');
+    var region = r.mobile ? _('{0}（不属于任何国家/地区）', [r.mobile === 'MM' ? _('海上移动') : _('航空移动')]) : [r.country, r.province].filter(Boolean).join(' · ');
     var mini = r.count === 0 ? '<span class="badge badge-new">' + (swl ? _('首次守听') : _('首次')) + '</span>'
       : dupe ? '<span class="badge badge-dupe">' + icon('i-alert') + _('重复</span>')
         : _('<span class="badge badge-worked">联过 ') + r.count + _(' 次</span>');
@@ -8412,7 +8417,7 @@
     return new Promise(function (ok, no) {
       var r = new FileReader();
       r.onload = function () { ok(r.result); };
-      r.onerror = function () { no(r.error || new Error('读取文件失败')); };
+      r.onerror = function () { no(r.error || new Error(_('读取文件失败'))); };
       r.readAsArrayBuffer(f);
     });
   }
@@ -8660,7 +8665,7 @@
     $('#batch-delete').addEventListener('click', function () {
       var n = selCount();
       var young = Book.items.some(function (q) { return Book.sel[q.id] && daysUntil(q.ts.slice(0, 10)) > -730; });
-      ask(_('删除 {0} 条记录？', [n]), _('所选 {0} 条记录将被删除，无法撤销（建议先在“设置 → 备份”里下载完整备份）。{1}', [n, young ? '注意：《业余无线电台管理办法》第三十六条要求电台日志保留 2 年以上，其中有不满 2 年的记录。' : '']), _('删除 {0} 条', [n]), true).then(function (ok) {
+      ask(_('删除 {0} 条记录？', [n]), _('所选 {0} 条记录将被删除，无法撤销（建议先在“设置 → 备份”里下载完整备份）。{1}', [n, young ? _('注意：《业余无线电台管理办法》第三十六条要求电台日志保留 2 年以上，其中有不满 2 年的记录。') : '']), _('删除 {0} 条', [n]), true).then(function (ok) {
         if (!ok) return;
         batchCall({ action: 'delete' }).then(function (r) { toast(_('已删除 {0} 条记录', [r.changed])); Book.sel = {}; loadBook(true); },
           function (err) { toast(err.message, 'err'); });
@@ -8752,7 +8757,7 @@
     $('#edit-delete').addEventListener('click', function () {
       var call = form.elements.call.value, snapshot = Edit.data;
       var young = snapshot && snapshot.ts && daysUntil(snapshot.ts.slice(0, 10)) > -730;
-      ask(_('删除这条记录？'), _('与 {0} 的这条记录将被删除。{1}', [call, young ? '注意：《业余无线电台管理办法》第三十六条要求电台日志保留 2 年以上，这条记录还不满 2 年。' : '']), _('删除'), true).then(function (ok) {
+      ask(_('删除这条记录？'), _('与 {0} 的这条记录将被删除。{1}', [call, young ? _('注意：《业余无线电台管理办法》第三十六条要求电台日志保留 2 年以上，这条记录还不满 2 年。') : '']), _('删除'), true).then(function (ok) {
         if (!ok) return;
         api('DELETE', '/api/qso/' + Edit.id).then(function () {
           toast(_('已删除 {0}', [call]), 'ok', snapshot ? { label: _('撤销'), fn: function () {
@@ -8849,7 +8854,7 @@
       '<use href="#land" xlink:href="#land" class="land" x="-360"/><use href="#land" xlink:href="#land" class="land" x="360"/>' +
       '<g class="arcs" stroke-width="' + (0.18 * k) + '">' + lines + '</g><g class="dots">' + dots + '</g>' + home + '</svg>';
     $('#map-info').textContent = m.points.length
-      ? _('共 {0} 个位置。点按圆点查看详情{1}。示意图，只画陆地轮廓，不含国界。', [m.points.length, m.unplaced ? '；另有 ' + m.unplaced + ' 条无法定位' : ''])
+      ? _('共 {0} 个位置。点按圆点查看详情{1}。示意图，只画陆地轮廓，不含国界。', [m.points.length, m.unplaced ? _('；另有 ') + m.unplaced + _(' 条无法定位') : ''])
       : _('还没有可以在地图上显示的通联。填写对方网格后位置最准确。');
   }
 
@@ -8885,7 +8890,7 @@
         (total ? '<div class="aw-bar"><i class="w" data-w="' + w + '"></i><i class="c" data-w="' + c + '"></i></div>' : '') + '</div>';
     }
     function chip(text, n, ok, sub) {
-      return '<span class="aw-chip' + (n ? (ok ? ' ok' : ' w') : '') + '" title="' + esc(text + (n ? _('：{0} 次{1}', [n, ok ? '，已确认' : '']) : _('：未通联'))) + '">' +
+      return '<span class="aw-chip' + (n ? (ok ? ' ok' : ' w') : '') + '" title="' + esc(text + (n ? _('：{0} 次{1}', [n, ok ? _('，已确认') : '']) : _('：未通联'))) + '">' +
         esc(text) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>';
     }
     var html = '';
@@ -8935,7 +8940,7 @@
     var pct = s.total ? Math.round(s.confirmed / s.total * 100) : 0;
     var useDxcc = s.dxcc > 0;
     var kpis = [
-      [_('通联'), s.total, _('{0} 本月{1}', [s.this_month, s.swl ? ' · 守听 ' + s.swl : ''])],
+      [_('通联'), s.total, _('{0} 本月{1}', [s.this_month, s.swl ? _(' · 守听 ') + s.swl : ''])],
       [_('独立呼号'), s.calls, s.total ? _('{0} 次 / 呼号', [(s.total / Math.max(s.calls, 1)).toFixed(1)]) : '—'],
       [useDxcc ? _('DXCC 实体') : _('国家 / 地区'), useDxcc ? s.dxcc : s.countries, s.cty_source === 'builtin' ? _('按呼号前缀估算') : _('按 AD1C 数据识别')],
       [_('中国省份'), s.provinces_worked, _('共 {0} 个省级行政区（含港澳台）', [(s.provinces || []).length])],
@@ -8960,7 +8965,9 @@
         '</span><span class="pn">' + (p.n || '—') + '</span></div>';
     }).join('');
     var c = $('#compliance');
-    if (!s.license_set) {
+    if (regRegion() !== 'CN') {
+      c.innerHTML = '<p class="muted">' + _('当前法规地区没有内置功率规定，未做检查。') + '</p>';
+    } else if (!s.license_set) {
       c.innerHTML = _('<p class="muted">还没有设置操作证类别或执照功率。</p><button class="btn btn-ghost btn-sm" data-goto="settings">去设置</button>');
     } else if (!s.power_issues) {
       c.innerHTML = '<div class="ok-line">' + icon('i-check') + _('所有填写了功率的记录都在上限之内</div>');

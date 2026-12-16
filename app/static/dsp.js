@@ -1228,7 +1228,7 @@
   var SYNC_A = (function () { var t = [-1, -1, -1, -1]; for (var i = 0; i < 7; i++) t.push(1, 1, -1, -1); for (i = 0; i < 7; i++) t.push(-1); return t; })();
 
   function decodeAPT(samples, fs, progress) {
-    if (fs !== APT_RATE) throw new Error('APT 需要 20800 Hz 采样');
+    if (fs !== APT_RATE) throw new Error(_('APT 需要 20800 Hz 采样'));
     // 整段文件：先用前 10 秒找出干扰单音，再从头处理，开头几行也能干净（APT 自己的 2400 Hz 载波不动）
     var tcA = new ToneCanceller(fs, { lo: 300, hi: 4800, protect: [[2370, 2430]] });
     tcA.process(samples.subarray(0, Math.min(samples.length, fs * 10)));
@@ -1326,9 +1326,9 @@
   // ================================================================== 音频文件解码与重采样（浏览器）
   function decodeAudioFile(arrayBuffer, rate) {
     var AC = root.OfflineAudioContext || root.webkitOfflineAudioContext;
-    if (!AC) return Promise.reject(new Error('浏览器不支持音频解码'));
+    if (!AC) return Promise.reject(new Error(_('浏览器不支持音频解码')));
     var probe = new AC(1, 1, 44100);
-    return new Promise(function (res, rej) { probe.decodeAudioData(arrayBuffer.slice(0), res, function () { rej(new Error('无法识别这个音频文件，请用 WAV、MP3、M4A 或 OGG')); }); })
+    return new Promise(function (res, rej) { probe.decodeAudioData(arrayBuffer.slice(0), res, function () { rej(new Error(_('无法识别这个音频文件，请用 WAV、MP3、M4A 或 OGG'))); }); })
       .then(function (buf) {
         var len = Math.ceil(buf.duration * rate), off = new AC(1, len, rate), src = off.createBufferSource();
         // 多声道混成单声道
@@ -2511,7 +2511,7 @@
   function encodeSSTV(img, vis, opts) {
     opts = opts || {};
     var m = MODES[vis];
-    if (!m) throw new Error('不支持的 SSTV 模式');
+    if (!m) throw new Error(_('不支持的 SSTV 模式'));
     if (!img || img.width !== m.w || img.height !== m.h) throw new Error(_('图像尺寸应为 {0}×{1}', [m.w, m.h]));
     var fs = opts.fs || 22050, amp = Math.max(0.05, Math.min(1, opts.level == null ? 0.7 : opts.level));
     var W = m.w, H = m.h, px = img.data, segs = [];   // [频率 Hz（0 为静音）, 时长 ms]

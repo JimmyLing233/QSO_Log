@@ -12,6 +12,68 @@
 (function () {
   var ua = navigator.userAgent || '';
   var isIE = !!document.documentMode || /Trident\/|MSIE /.test(ua);
+
+  // 界面语言：这个脚本在最老的浏览器里也要能跑（不用 fetch、JSON 也可能没有），所以自带一张小翻译表。
+  // 语言取自用户在设置里选的（localStorage 'qsolog.locale'），否则按浏览器语言；与 i18n.js 的规则一致。
+  var LANG = (function () {
+    var v = '';
+    try { v = String(localStorage.getItem('qsolog.locale') || '').replace(/"/g, ''); } catch (e) { v = ''; }
+    if (!v || v === 'auto') v = String(navigator.language || navigator.userLanguage || navigator.browserLanguage || 'en');
+    v = v.toLowerCase();
+    if (/^zh-(hant|tw|hk|mo)/.test(v)) return 'zht';
+    if (/^zh/.test(v)) return 'zh';
+    if (/^ja/.test(v)) return 'ja';
+    return 'en';
+  }());
+  var T = {
+    '业余无线电通联日志': ['業餘無線電通聯日誌', 'Amateur radio logbook', 'アマチュア無線ログ'],
+    '请换一个浏览器打开': ['請換一個瀏覽器開啟', 'Please open this in another browser', '別のブラウザで開いてください'],
+    '这个浏览器太旧，打不开 QSO Log': ['這個瀏覽器太舊，打不開 QSO Log', 'This browser is too old to run QSO Log', 'このブラウザは古すぎて QSO Log を開けません'],
+    '旧浏览器大多已经停止安全更新，在里面登录、输入密码，可能泄露你的密码和日志数据；本应用用到的录音解码、深色主题等功能，它也做不到。': ['舊瀏覽器大多已經停止安全更新，在裡面登入、輸入密碼，可能洩露你的密碼和日誌資料；本應用用到的錄音解碼、深色主題等功能，它也做不到。', 'Most old browsers no longer get security updates, so signing in and typing passwords there may leak your password and log data; it also can\'t do things this app needs, such as decoding recordings or the dark theme.', '古いブラウザの多くはセキュリティ更新が終了しており、ログインやパスワード入力でパスワードやログのデータが漏れるおそれがあります。録音のデコードやダークテーマなど、本アプリに必要な機能も使えません。'],
+    '三步换浏览器': ['三步換瀏覽器', 'Switch browsers in three steps', '3 ステップでブラウザを変更'],
+    '打开一个新浏览器': ['開啟一個新瀏覽器', 'Open a modern browser', '新しいブラウザを開く'],
+    '电脑上用新版 Edge、Chrome 或 Firefox；手机上用系统自带的浏览器。老式按键手机（功能机）打不开本应用，请换用电脑或智能手机。': ['電腦上用新版 Edge、Chrome 或 Firefox；手機上用系統內建的瀏覽器。老式按鍵手機（功能機）打不開本應用，請換用電腦或智慧型手機。', 'On a computer use the new Edge, Chrome or Firefox; on a phone use the built-in browser. Feature phones can\'t run this app; please use a computer or smartphone.', 'パソコンでは新しい Edge、Chrome、Firefox、スマートフォンでは標準のブラウザを使ってください。従来型の携帯電話では使えないので、パソコンかスマートフォンをお使いください。'],
+    '记下本页地址': ['記下本頁網址', 'Note this page\'s address', 'このページのアドレスを控える'],
+    '把地址栏里的网址抄下来。': ['把網址列裡的網址抄下來。', 'Copy down the address from the address bar.', 'アドレスバーの URL を控えてください。'],
+    '在新浏览器里打开，照常登录': ['在新瀏覽器裡開啟，照常登入', 'Open it in the new browser and sign in as usual', '新しいブラウザで開き、いつもどおりログイン'],
+    '登录信息和日志都保存在服务器上，换浏览器不会丢。': ['登入資訊和日誌都儲存在伺服器上，換瀏覽器不會遺失。', 'Your sign-in and logs are stored on the server, so nothing is lost when you switch browsers.', 'ログイン情報とログはサーバーに保存されているので、ブラウザを変えても失われません。'],
+    '下载新浏览器：': ['下載新瀏覽器：', 'Download a new browser: ', '新しいブラウザをダウンロード：'],
+    '浏览器版本较旧': ['瀏覽器版本較舊', 'Your browser is out of date', 'ブラウザのバージョンが古いです'],
+    '可以继续使用，但个别按钮、表格的排版可能不太整齐。更新系统或浏览器后显示会更好（iPhone、iPad 请更新 iOS；安卓请更新“Android System WebView”或换用新版 Chrome）。': ['可以繼續使用，但個別按鈕、表格的排版可能不太整齊。更新系統或瀏覽器後顯示會更好（iPhone、iPad 請更新 iOS；Android 請更新「Android System WebView」或換用新版 Chrome）。', 'You can keep using it, but some buttons and tables may not line up neatly. Updating the system or browser will look better (on iPhone and iPad update iOS; on Android update “Android System WebView” or use a current Chrome).', 'このまま使えますが、一部のボタンや表の配置が崩れることがあります。システムやブラウザを更新すると表示が改善します（iPhone、iPad は iOS を更新、Android は「Android System WebView」を更新するか新しい Chrome をお使いください）。'],
+    '知道了': ['知道了', 'Got it', '了解'],
+    'QSO Log 不支持 Internet Explorer': ['QSO Log 不支援 Internet Explorer', 'QSO Log doesn\'t support Internet Explorer', 'QSO Log は Internet Explorer に対応していません'],
+    'Internet Explorer 已于 2022 年 6 月停止支持，不再有安全更新。在里面登录、输入密码，可能泄露你的密码和日志数据。本应用用到的许多功能（录音解码、深色主题等）IE 也做不到。': ['Internet Explorer 已於 2022 年 6 月停止支援，不再有安全更新。在裡面登入、輸入密碼，可能洩露你的密碼和日誌資料。本應用用到的許多功能（錄音解碼、深色主題等）IE 也做不到。', 'Internet Explorer reached end of support in June 2022 and no longer gets security updates. Signing in and typing passwords there may leak your password and log data. Many features this app uses (decoding recordings, the dark theme, etc.) don\'t work in IE either.', 'Internet Explorer は 2022 年 6 月にサポートが終了し、セキュリティ更新もありません。ログインやパスワード入力でパスワードやログのデータが漏れるおそれがあります。本アプリが使う多くの機能（録音のデコード、ダークテーマなど）も IE では動きません。'],
+    '打开新版 Microsoft Edge': ['開啟新版 Microsoft Edge', 'Open the new Microsoft Edge', '新しい Microsoft Edge を開く'],
+    'Windows 10 / 11 自带：在开始菜单里搜索“Edge”，没有的话装好 Windows 更新就会有。Windows 7 / 8 请装 Chrome 或 Firefox。': ['Windows 10 / 11 內建：在開始選單裡搜尋「Edge」，沒有的話裝好 Windows 更新就會有。Windows 7 / 8 請裝 Chrome 或 Firefox。', 'It comes with Windows 10 / 11: search for “Edge” in the Start menu; if it isn\'t there, install Windows updates. On Windows 7 / 8, install Chrome or Firefox.', 'Windows 10 / 11 に標準搭載：スタートメニューで「Edge」を検索してください。見つからない場合は Windows Update を適用すると入ります。Windows 7 / 8 では Chrome か Firefox をインストールしてください。'],
+    '复制地址': ['複製網址', 'Copy address', 'アドレスをコピー'],
+    '本页地址': ['本頁網址', 'This page\'s address', 'このページのアドレス'],
+    '已复制': ['已複製', 'Copied', 'コピーしました'],
+    '请按 Ctrl+C 复制': ['請按 Ctrl+C 複製', 'Press Ctrl+C to copy', 'Ctrl+C でコピーしてください'],
+    '点下面的“复制地址”，或者把地址栏里的网址抄下来。': ['點下面的「複製網址」，或者把網址列裡的網址抄下來。', 'Click “Copy address” below, or copy down the address from the address bar.', '下の「アドレスをコピー」を押すか、アドレスバーの URL を控えてください。'],
+    '你在用旧版 Microsoft Edge': ['你在用舊版 Microsoft Edge', 'You\'re using the legacy Microsoft Edge', '旧版の Microsoft Edge をお使いです'],
+    '它已于 2021 年停止支持，不再有安全更新。在里面登录、输入密码，可能泄露你的密码和日志数据。部分显示和功能也可能不正常，建议换成新版 Edge。': ['它已於 2021 年停止支援，不再有安全更新。在裡面登入、輸入密碼，可能洩露你的密碼和日誌資料。部分顯示和功能也可能不正常，建議換成新版 Edge。', 'It reached end of support in 2021 and no longer gets security updates. Signing in and typing passwords there may leak your password and log data. Some display and features may not work properly either; switching to the new Edge is recommended.', '2021 年にサポートが終了し、セキュリティ更新もありません。ログインやパスワード入力でパスワードやログのデータが漏れるおそれがあります。一部の表示や機能も正しく動かない場合があるので、新しい Edge への切り替えをおすすめします。'],
+    '打开“设置 → 更新和安全 → Windows 更新”': ['開啟「設定 → 更新與安全性 → Windows Update」', 'Open “Settings → Update & Security → Windows Update”', '「設定 → 更新とセキュリティ → Windows Update」を開く'],
+    '装好更新后，旧版 Edge 会自动换成新版。': ['裝好更新後，舊版 Edge 會自動換成新版。', 'After the updates are installed, the legacy Edge is replaced by the new one automatically.', '更新を適用すると、旧版 Edge は自動的に新しい Edge に置き換わります。'],
+    '或者下载新版 Edge、Chrome、Firefox': ['或者下載新版 Edge、Chrome、Firefox', 'Or download the new Edge, Chrome or Firefox', 'または新しい Edge、Chrome、Firefox をダウンロード'],
+    '用新浏览器打开本页，登录信息和日志都在服务器上，不会丢。': ['用新瀏覽器開啟本頁，登入資訊和日誌都在伺服器上，不會遺失。', 'Open this page in the new browser; your sign-in and logs are on the server and won\'t be lost.', '新しいブラウザでこのページを開いてください。ログイン情報とログはサーバーにあるので失われません。'],
+    '怎么换？': ['怎麼換？', 'How?', '変更方法'],
+    '知道了，继续使用': ['知道了，繼續使用', 'Got it, continue', '了解、このまま使う'],
+    '收起': ['收起', 'Hide', '閉じる']
+  };
+  function t(s) { var r = T[s]; if (!r || LANG === 'zh') return s; return r[{ zht: 0, en: 1, ja: 2 }[LANG]] || s; }
+  // 整页提示里写死在 index.html 的文字
+  function localizePage(root) {
+    if (LANG === 'zh' || !root) return;
+    var tags = ['b', 'small', 'h1', 'h2', 'p', 'span'];
+    for (var i = 0; i < tags.length; i++) {
+      var list = root.getElementsByTagName(tags[i]);
+      for (var j = 0; j < list.length; j++) {
+        var n = list[j].firstChild;
+        if (n && n.nodeType === 3 && T[n.nodeValue.replace(/^\s+|\s+$/g, '')]) n.nodeValue = t(n.nodeValue.replace(/^\s+|\s+$/g, ''));
+      }
+    }
+    try { document.documentElement.lang = { zht: 'zh-Hant', en: 'en', ja: 'ja' }[LANG]; } catch (e) { /* 忽略 */ }
+  }
   var isOldEdge = !isIE && /Edge\/\d+/.test(ua);   // 新版 Edge 的标识是“Edg/”，不受影响
   var isOld = !isIE && !capable();
   if (window.QSO_EDGEFIX_TEST) loadFix();   // 测试用：在新浏览器里也加载旧版 Edge 补丁
@@ -48,9 +110,9 @@
     try { if (sessionStorage.getItem('qsolog.liteOk') === '1') return; } catch (e) { /* 隐私模式等 */ }
     var card = el('div', 'obw-toast');
     card.setAttribute('role', 'status');
-    var title = el('b', 'obw-toast-t', '浏览器版本较旧');
-    var desc = el('p', 'obw-toast-d', '可以继续使用，但个别按钮、表格的排版可能不太整齐。更新系统或浏览器后显示会更好（iPhone、iPad 请更新 iOS；安卓请更新“Android System WebView”或换用新版 Chrome）。');
-    var ok = el('button', 'obw-btn obw-btn-dark', '知道了');
+    var title = el('b', 'obw-toast-t', t('浏览器版本较旧'));
+    var desc = el('p', 'obw-toast-d', t('可以继续使用，但个别按钮、表格的排版可能不太整齐。更新系统或浏览器后显示会更好（iPhone、iPad 请更新 iOS；安卓请更新“Android System WebView”或换用新版 Chrome）。'));
+    var ok = el('button', 'obw-btn obw-btn-dark', t('知道了'));
     ok.type = 'button';
     ok.onclick = function () {
       try { sessionStorage.setItem('qsolog.liteOk', '1'); } catch (e) { /* 忽略 */ }
@@ -76,30 +138,30 @@
   function addClass(node, cls) { if ((' ' + node.className + ' ').indexOf(' ' + cls + ' ') < 0) node.className += (node.className ? ' ' : '') + cls; }
   // 序号由 app.css 的计数器画出（不认识 CSS 时退回有序列表自带的 1. 2.）
   function step(title, text) { var li = el('li', 'obw-step'); add(li, add(el('div', 'obw-step-body'), el('b', 'obw-step-t', title), el('span', 'obw-step-d', text))); return li; }
-  var RISK = '停止支持，不再有安全更新。在里面登录、输入密码，可能泄露你的密码和日志数据。';
 
   // 整页提示：页面里已经写好，这里按浏览器换文字，再加上复制地址
   function showPage() {
     if (!$('obw-legacy')) return;
     addClass(document.documentElement, 'obw-old');   // app.css：整页只留提示
+    localizePage($('obw-legacy'));
     if (isIE) {
-      setText($('obw-lead'), 'QSO Log 不支持 Internet Explorer');
-      setText($('obw-text'), 'Internet Explorer 已于 2022 年 6 月' + RISK + '本应用用到的许多功能（录音解码、深色主题等）IE 也做不到。');
-      setText($('obw-s1-t'), '打开新版 Microsoft Edge');
-      setText($('obw-s1-d'), 'Windows 10 / 11 自带：在开始菜单里搜索“Edge”，没有的话装好 Windows 更新就会有。Windows 7 / 8 请装 Chrome 或 Firefox。');
+      setText($('obw-lead'), t('QSO Log 不支持 Internet Explorer'));
+      setText($('obw-text'), t('Internet Explorer 已于 2022 年 6 月停止支持，不再有安全更新。在里面登录、输入密码，可能泄露你的密码和日志数据。本应用用到的许多功能（录音解码、深色主题等）IE 也做不到。'));
+      setText($('obw-s1-t'), t('打开新版 Microsoft Edge'));
+      setText($('obw-s1-d'), t('Windows 10 / 11 自带：在开始菜单里搜索“Edge”，没有的话装好 Windows 更新就会有。Windows 7 / 8 请装 Chrome 或 Firefox。'));
     }
-    var url = location.href, box = el('div', 'obw-url'), input = el('input', 'obw-url-in'), copy = el('button', 'obw-btn obw-btn-dark', '复制地址');
+    var url = location.href, box = el('div', 'obw-url'), input = el('input', 'obw-url-in'), copy = el('button', 'obw-btn obw-btn-dark', t('复制地址'));
     try { input.type = 'text'; } catch (e) { /* 老 IE 不许改 type，默认就是文本框 */ }
-    input.readOnly = true; input.value = url; input.setAttribute('aria-label', '本页地址');
+    input.readOnly = true; input.value = url; input.setAttribute('aria-label', t('本页地址'));
     input.onclick = function () { input.select(); };
     try { copy.type = 'button'; } catch (e2) { /* 同上 */ }
     copy.onclick = function () {
       var ok = false;
       try { ok = window.clipboardData ? window.clipboardData.setData('Text', url) : false; } catch (e) { ok = false; }
       if (!ok) { input.focus(); input.select(); try { ok = document.execCommand('copy'); } catch (e3) { ok = false; } }
-      setText(copy, ok ? '已复制' : '请按 Ctrl+C 复制');
+      setText(copy, ok ? t('已复制') : t('请按 Ctrl+C 复制'));
     };
-    setText($('obw-s2-d'), '点下面的“复制地址”，或者把地址栏里的网址抄下来。');
+    setText($('obw-s2-d'), t('点下面的“复制地址”，或者把地址栏里的网址抄下来。'));
     var slot = $('obw-url-slot');
     if (slot) add(slot, add(box, input, copy));
   }
@@ -109,19 +171,19 @@
     try { if (sessionStorage.getItem('qsolog.oldEdgeOk') === '1') return; } catch (e) { /* 隐私模式等 */ }
     var card = el('div', 'obw-toast');
     card.setAttribute('role', 'alert');   // 读屏软件会念出来；不抢键盘焦点，免得打断正在输入的内容
-    var title = el('b', 'obw-toast-t', '你在用旧版 Microsoft Edge'); title.id = 'obw-toast-t';
-    var desc = el('p', 'obw-toast-d', '它已于 2021 年' + RISK + '部分显示和功能也可能不正常，建议换成新版 Edge。'); desc.id = 'obw-toast-d';
+    var title = el('b', 'obw-toast-t', t('你在用旧版 Microsoft Edge')); title.id = 'obw-toast-t';
+    var desc = el('p', 'obw-toast-d', t('它已于 2021 年停止支持，不再有安全更新。在里面登录、输入密码，可能泄露你的密码和日志数据。部分显示和功能也可能不正常，建议换成新版 Edge。')); desc.id = 'obw-toast-d';
     var more = add(el('ol', 'obw-steps obw-steps-sm'),
-      step('打开“设置 → 更新和安全 → Windows 更新”', '装好更新后，旧版 Edge 会自动换成新版。'),
-      step('或者下载新版 Edge、Chrome、Firefox', '用新浏览器打开本页，登录信息和日志都在服务器上，不会丢。'));
-    var how = el('button', 'obw-btn obw-btn-ghost', '怎么换？'), ok = el('button', 'obw-btn obw-btn-dark', '知道了，继续使用');
+      step(t('打开“设置 → 更新和安全 → Windows 更新”'), t('装好更新后，旧版 Edge 会自动换成新版。')),
+      step(t('或者下载新版 Edge、Chrome、Firefox'), t('用新浏览器打开本页，登录信息和日志都在服务器上，不会丢。')));
+    var how = el('button', 'obw-btn obw-btn-ghost', t('怎么换？')), ok = el('button', 'obw-btn obw-btn-dark', t('知道了，继续使用'));
     how.type = 'button'; ok.type = 'button';
     how.setAttribute('aria-expanded', 'false');
     how.onclick = function () {
       var open = (' ' + card.className + ' ').indexOf(' obw-open ') < 0;
       card.className = open ? 'obw-toast obw-open' : 'obw-toast';
       how.setAttribute('aria-expanded', open ? 'true' : 'false');
-      setText(how, open ? '收起' : '怎么换？');
+      setText(how, open ? t('收起') : t('怎么换？'));
     };
     ok.onclick = function () {
       try { sessionStorage.setItem('qsolog.oldEdgeOk', '1'); } catch (e) { /* 忽略 */ }

@@ -67,6 +67,7 @@
 "文件里没有认出中继（需要频率列）": "No repeaters recognised in the file (a frequency column is required)",
 "新增电台执照": "Add station licence",
 "无法识别该文件，请上传 AD1C Country Files 的 cty.dat 或 cty.csv": "File not recognised; upload AD1C Country Files' cty.dat or cty.csv",
+"无法识别这个音频文件，请用 WAV、MP3、M4A 或 OGG": "Can't recognise this audio file; use WAV, MP3, M4A or OGG",
 "日月与灰线": "Sun, moon & grey line",
 "暂无常用中继": "No favourite repeaters yet",
 "本程序是供业余无线电爱好者自行部署使用的通联日志工具，与工业和信息化部、各级无线电管理机构、中国无线电协会、ARRL、QRZ、HamQTH、eQSL 等任何机构均无隶属或合作关系。文中提到的名称与商标归各自所有者。": "This app is a QSO logbook for radio amateurs to deploy and use themselves. It has no affiliation or partnership with the Ministry of Industry and Information Technology, radio regulators at any level, the CRSA, ARRL, QRZ, HamQTH, eQSL or any other organisation. Names and trademarks mentioned belong to their respective owners.",

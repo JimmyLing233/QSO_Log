@@ -102,3 +102,4 @@ microphone,麦克风,麥克風,麥克風,microphone,マイク,,,
 type,类型,類型,類型,type,種類,型別,,s2twp 會把「類型」轉成程式術語「型別」
 track,跟踪,追蹤,追蹤,track,追跡,跟蹤,跟蹤,
 via (method),方式,方式,方式,via,方式,,,
+global,全局,全域,全局,global,全体,全域性,,s2twp 会把“全局”转成“全域性”

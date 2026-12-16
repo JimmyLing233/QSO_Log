@@ -7207,7 +7207,7 @@
     }
     if (t === 'examples') {
       var ex = [
-        [_('查询'), [_('JA1ABC 以前和我联络过吗？用过哪些波段？'), _('我上个月一共通联了多少个国家？哪个波段最多？'), _('中国 34 个省份里，我还差哪几个没通联？'), _('列出 11 月所有还没收到确认的 FT8 通联。')]],
+        [_('查询'), [_('JA1ABC 以前和我联络过吗？用过哪些波段？'), _('我上个月一共通联了多少个国家？哪个波段最多？'), _('全国 34 个省级行政区里，我还差哪几个没通联？'), _('列出 11 月所有还没收到确认的 FT8 通联。')]],
         [_('计算与检查'), [_('从我家到 PM95 有多远？天线该朝哪个方向？'), _('我用 50 W 在 14.2 MHz 发射，合规吗？'), _('现在太阳通量和 K 指数怎么样，适合上短波吗？')]],
         [_('记录（需要读写密钥）'), [_('刚和 BG7ABC 在 145.500 FM 通联，互报 59，对方叫小王，在深圳，帮我记一下。'), _('把刚才那条记录的功率改成 5 W。'), _('导出 2026 年 11 月的 ADIF，我要上传到 LoTW。')]]
       ];
@@ -8937,7 +8937,7 @@
 
   // ================================================================== 奖状进度
   var AWARD_NOTES = {
-    provinces: _('按对方省份统计，包括港澳台共 34 个省级行政区。'),
+    provinces: _('按对方所在的省级行政区统计：全国共 34 个，即 23 个省、5 个自治区、4 个直辖市、2 个特别行政区。'),
     dxcc: _('按国家 / 地区统计；上传 AD1C cty.dat 后按 DXCC 实体统计更准确。'),
     waz: _('CQ 分区（WAZ）共 40 个。'),
     wac: _('六大洲（WAC）。没有 cty.dat 时按国家估算大洲。'),
@@ -9008,7 +9008,7 @@
       [_('通联'), s.total, _('{0} 本月{1}', [s.this_month, s.swl ? _(' · 守听 ') + s.swl : ''])],
       [_('独立呼号'), s.calls, s.total ? _('{0} 次 / 呼号', [(s.total / Math.max(s.calls, 1)).toFixed(1)]) : '—'],
       [useDxcc ? _('DXCC 实体') : _('国家 / 地区'), useDxcc ? s.dxcc : s.countries, s.cty_source === 'builtin' ? _('按呼号前缀估算') : _('按 AD1C 数据识别')],
-      [_('中国省份'), s.provinces_worked, _('共 {0} 个省级行政区（含港澳台）', [(s.provinces || []).length])],
+      [_('省级行政区'), s.provinces_worked, _('全国共 {0} 个（省、自治区、直辖市、特别行政区）', [(s.provinces || []).length])],
       [_('QSL 确认'), s.confirmed, _('{0}% · 含 LoTW/eQSL', [pct])],
       [_('最远距离'), s.farthest ? Math.round(s.farthest.distance) : 0, s.farthest ? 'km · ' + s.farthest.call : _('填写双方网格后计算'),
         s.no_my_grid ? '<button type="button" class="linklike kpi-fix" data-fillmy>' + s.no_my_grid + _(' 条缺少我方网格，用本台网格补上</button>') : '']
@@ -9024,7 +9024,7 @@
     barList($('#chart-via'), s.via.map(function (r) { return { k: _(r.k), n: r.n }; }), true);   // 服务器给的是简体名称（直频 / 中继 / 卫星 / 网络）
     colChart($('#chart-months'), s.months.map(function (m) { return { k: m.k.slice(5) === '01' ? _('{0}年', [m.k.slice(2, 4)]) : _('{0}月', [String(+m.k.slice(5))]), n: m.n, t: m.k }; }));
     colChart($('#chart-hours'), s.hours.map(function (h) { return { k: pad(h.k), n: h.n, t: pad(h.k) + ':00 UTC' }; }));
-    $('#prov-note').textContent = _('已通联 {0} / {1}（含港澳台）', [s.provinces_worked, s.provinces.length]);
+    $('#prov-note').textContent = _('已通联 {0} / {1} 个省级行政区', [s.provinces_worked, s.provinces.length]);
     $('#chart-provinces').innerHTML = s.provinces.map(function (p) {
       return '<div class="prov' + (p.n ? ' on' : '') + '" title="' + esc(P(p.k)) + '：' + p.n + _(' 次"><span class="pk">') + esc(P(p.s || provShort(p.k))) +
         '</span><span class="pn">' + (p.n || '—') + '</span></div>';
@@ -9255,8 +9255,9 @@
     var I = window.QSOI18n, sel = $('#locale-select'), reg = $('#reg-select');
     if (!sel || !I) return;
     var cur = I.chosen(), auto = I.LOCALES.filter(function (l) { return l.id === I.locale(); })[0];
+    if (cur === 'en-GB') cur = 'en';   // 英式、美式合在一个 English 里
     sel.innerHTML = '<option value="auto">' + esc(_('跟随浏览器')) + (auto ? '（' + esc(auto.name) + '）' : '') + '</option>' +
-      I.LOCALES.map(function (l) { return '<option value="' + l.id + '" lang="' + l.lang + '">' + esc(l.name) + '</option>'; }).join('');
+      I.LOCALES.filter(function (l) { return l.menu !== false; }).map(function (l) { return '<option value="' + l.id + '" lang="' + l.lang + '">' + esc(l.name) + '</option>'; }).join('');
     sel.value = cur;
     sel.addEventListener('change', function () { store('locale', sel.value); location.reload(); });
     if (reg) {

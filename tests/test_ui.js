@@ -353,9 +353,10 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       check('桌面 ' + v + ' 页默认字号下正文不小于 12px', !(await smallText(p)).length, await smallText(p));
     }
     // ---- 其他界面语言：手机宽度下各页不横向溢出、没有漏翻的文字、<html lang> 正确
-    for (const [loc, lang] of [['zh-Hant-TW', 'zh-Hant-TW'], ['zh-Hant-HK', 'zh-Hant-HK'], ['en', 'en'], ['en-GB', 'en-GB'], ['ja', 'ja']]) {
-      const lc = await browser.newContext(Object.assign({}, devices['iPhone 13'], { locale: 'zh-CN', storageState: await ctx.storageState() }));
-      await lc.addInitScript(l => localStorage.setItem('qsolog.locale', JSON.stringify(l)), loc);
+    // 菜单里只有一个 English：拼写跟浏览器地区（英国浏览器选 English → 英式拼写）
+    for (const [loc, lang, pick, bl] of [['zh-Hant-TW', 'zh-Hant-TW'], ['zh-Hant-HK', 'zh-Hant-HK'], ['en', 'en', 'en', 'en-US'], ['en-GB', 'en-GB', 'en', 'en-GB'], ['ja', 'ja']]) {
+      const lc = await browser.newContext(Object.assign({}, devices['iPhone 13'], { locale: bl || 'zh-CN', storageState: await ctx.storageState() }));
+      await lc.addInitScript(l => localStorage.setItem('qsolog.locale', JSON.stringify(l)), pick || loc);
       const lp = await lc.newPage();
       lp.on('pageerror', e => errs.push(loc + ': ' + e.message));
       const over = [], small = [];
@@ -389,6 +390,12 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       }
       const st = await lp.evaluate(() => ({ lang: document.documentElement.lang, loc: document.documentElement.getAttribute('data-locale'), miss: Object.keys(QSOI18n.missing()) }));
       check(loc + '：<html lang> 与 data-locale 正确', st.lang === lang && st.loc === loc, st);
+      if (loc === 'en') {
+        await lp.goto(U + '/#settings'); await lp.waitForTimeout(400);
+        const sys = await lp.$('button[data-tab="system"]'); if (sys) { await sys.click(); await lp.waitForTimeout(300); }
+        const w = await lp.evaluate(() => { const a = document.getElementById('locale-select'), b = document.getElementById('reg-select'); return [a ? a.getBoundingClientRect().width : 0, b ? b.getBoundingClientRect().width : 0, [...(a ? a.options : [])].map(o => o.textContent).join('|')]; });
+        check('语言与地区：两个下拉宽度正常，菜单只有一个 English', w[0] >= 120 && w[1] >= 120 && w[2].split('|').filter(t => t === 'English').length === 1, w);
+      }
       check(loc + '：手机各页没有横向溢出', !over.length, over);
       check(loc + '：手机各页正文不小于 12px', !small.length, small);
       check(loc + '：各页没有缺译文的文字', !st.miss.length, st.miss.slice(0, 5));

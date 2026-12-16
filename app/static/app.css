@@ -2909,3 +2909,6 @@ html.obw-nozoom .obw-zoom-note { display: block; margin: 6px 0 0; }
 .switch.obw-has-dis { cursor: not-allowed; }
 .dec-live.obw-has-idle .dec-meter, .dec-live.obw-has-idle .wf-box { display: none; }
 body.obw-has-modal .toast.keep { opacity: 0; pointer-events: none; }
+
+/* 语言与地区：两个下拉各占一半（表单网格默认 6 列，不加会挤成一小格） */
+.form-fields.lang-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }

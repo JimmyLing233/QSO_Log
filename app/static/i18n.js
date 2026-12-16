@@ -7,7 +7,7 @@
  *   zh-Hans-CN 简体中文（源语言，没有翻译文件）
  *   zh-Hant-TW 繁体中文（中国台湾）——全量
  *   zh-Hant-HK 繁体中文（中国香港）——只写和 zh-Hant-TW 不同的条目，其余回退到 zh-Hant-TW
- *   en         英语——全量；en-GB 只写拼写差异（colour、licence…），其余回退到 en
+ *   en         英语——全量；en-GB 只写拼写差异（colour、licence…），其余回退到 en。菜单里只有一个 English，按浏览器地区选拼写
  *   ja         日语——全量
  * 浏览器语言 → 界面语言：zh-HK、zh-MO → zh-Hant-HK；zh-TW、泛用 zh-Hant → zh-Hant-TW；其他 zh → 简体；
  *   ja → 日语；en-GB / en-AU / en-NZ / en-IE / en-IN / en-ZA → en-GB；其他 en → en；都不是时用 en。
@@ -23,7 +23,7 @@
     { id: 'zh-Hant-TW', name: '繁體中文（中國台灣）', lang: 'zh-Hant-TW' },
     { id: 'zh-Hant-HK', name: '繁體中文（中國香港）', lang: 'zh-Hant-HK' },
     { id: 'en', name: 'English', lang: 'en' },
-    { id: 'en-GB', name: 'English (UK)', lang: 'en-GB' },
+    { id: 'en-GB', name: 'English', lang: 'en-GB', menu: false },   // 不单列在菜单里：选 English 时按浏览器地区用英式或美式拼写
     { id: 'ja', name: '日本語', lang: 'ja' }
   ];
   var CHAIN = { 'zh-Hant-HK': ['zh-Hant-HK', 'zh-Hant-TW'], 'zh-Hant-TW': ['zh-Hant-TW'], 'en-GB': ['en-GB', 'en'], en: ['en'], ja: ['ja'] };
@@ -166,7 +166,10 @@
   function chosen() {
     try { var v = JSON.parse(localStorage.getItem('qsolog.locale') || 'null'); return v && (v === 'auto' || known(v)) ? v : 'auto'; } catch (e) { return 'auto'; }
   }
-  function resolve(choice, langs) { return choice && choice !== 'auto' && known(choice) ? choice : detect(langs); }
+  function resolve(choice, langs) {
+    if (choice === 'en' || choice === 'en-GB') return detect(langs) === 'en-GB' ? 'en-GB' : 'en';   // English 一个选项，拼写跟浏览器地区
+    return choice && choice !== 'auto' && known(choice) ? choice : detect(langs);
+  }
   // 开机：定下界面语言、下载翻译表、翻译静态页面；之后才画界面（不会先闪一下中文）
   function boot() {
     var nav = typeof navigator !== 'undefined' ? (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]) : [];

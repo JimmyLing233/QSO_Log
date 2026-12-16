@@ -483,6 +483,30 @@ for (const [name, opt, maxMae] of [
   check(name, ok, f ? ('LPM ' + f.res.lpm + ' IOC ' + f.res.ioc + ' ppm ' + f.res.ppm + ' 行 ' + f.rows + ' 同步 ' + f.res.pulseMs + 'ms MAE ' + f.mae.toFixed(1)) : '没有出图');
 }
 
+// ---- 问题报告回归：没有 VIS 时频偏、1200 Hz 载波、超出 ±600 Hz 的提示
+function runE(vis, opt) {
+  const fsDec = 12000, enc = encodeSSTV(vis, fsDec, opt);
+  enc.samples = hurt(enc.samples, fsDec, opt);
+  if (opt.cut) enc.samples = enc.samples.subarray(Math.round(opt.cut * fsDec));
+  let result = null, started = null; const errs = [];
+  const dec = new D.SSTVDecoder(fsDec, { file: true, onStart: (m, code) => { started = code; }, onDone: r => { result = result || r; }, onError: e => errs.push(String(e)) });
+  for (let i = 0; i < enc.samples.length; i += 2048) dec.push(enc.samples.subarray(i, i + 2048));
+  dec.finish();
+  return { name: enc.m.name, started, result, errs, mae: result ? compare(enc.img, result, enc.m) : Infinity };
+}
+for (const sh of [100, 200, 300, -200, -300]) {
+  r = runE(44, { noise: 0.15, clock: 1, shift: sh, cut: 20 });
+  check('SSTV Martin M1 无 VIS 偏调 ' + sh + ' Hz 照样出图', r.started === 44 && Math.abs(r.result.offset - sh) <= 40 && r.mae < 50, 'got ' + r.started + ' offset ' + (r.result && r.result.offset) + ' MAE ' + r.mae.toFixed(1));
+}
+for (const [vis, lim] of [[44, 20], [95, 30], [8, 30]]) {
+  r = runE(vis, { noise: 0.1, clock: 1, carrier: 1200 });
+  check('SSTV ' + r.name + ' 录音一开头就有 1200 Hz 等强载波：VIS 读对、画面正常', r.started === vis && r.mae < lim && !r.errs.length, 'got ' + r.started + ' MAE ' + r.mae.toFixed(1) + ' ' + r.errs.join('|'));
+}
+r = runE(8, { noise: 0.02, clock: 1, shift: 650 });
+check('SSTV 偏调 +650 Hz（有 VIS）：提示偏了约 +650 Hz', r.errs.some(e => /偏了约 6[2-7]\d Hz/.test(e)), r.errs.join('|'));
+r = runE(44, { noise: 0.02, clock: 1, shift: 650, cut: 20 });
+check('SSTV 偏调 +650 Hz（无 VIS）：提示的偏差是正的', r.errs.some(e => /偏了约 6\d\d Hz/.test(e)) && !r.errs.some(e => /偏了约 -/.test(e)), r.errs.join('|'));
+
 const pass = results.filter(Boolean).length;
 console.log('\n' + pass + ' / ' + results.length + ' 通过');
 process.exit(pass === results.length ? 0 : 1);

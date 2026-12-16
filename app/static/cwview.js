@@ -30,11 +30,13 @@
   // rw.cut 是末尾被替换的字数、rw.text 是新内容；这一段之前已经校正好的词保留，这一段里的词先按原文显示
   View.prototype.onRewrite = function (t, rw) {
     if (!rw) {
-      if (this.text.length <= t.length + 50) { var c0 = t.lastIndexOf(' ') + 1; this.text = t; this.base = t.slice(0, c0).trim(); this.words = []; this.at = c0; if (this.lang) this.lang.clear(); }
+      if (this.text.length <= t.length + 50) { var c0 = t.lastIndexOf(' ') + 1; if (this.lang) this.lang.remap(0, this.text.length, t.length); this.text = t; this.base = t.slice(0, c0).trim(); this.words = []; this.at = c0; }
       return;
     }
     var P = Math.max(0, this.text.length - rw.cut);
-    if (this.lang) this.lang.cut(P);
+    // 语言层（拼音 / 和文 / 电码）按点划长短自己断字，不受这里重断的影响：只是重断时保留它的译文，
+    // 改写把这一段删空了（去掉的是噪声冒出的字）才跟着作废
+    if (this.lang) { if (/\S/.test(rw.text)) { this.lang.remap(P, this.text.length, P + rw.text.length); this.lang.reseg(P, rw.p, rw.text); } else this.lang.cut(P); }
     this.text = this.text.slice(0, P) + rw.text;
     while (this.words.length && this.words[this.words.length - 1].end > P) this.words.pop();
     if (this.words.length) this.at = this.words[this.words.length - 1].end;

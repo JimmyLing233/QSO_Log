@@ -146,6 +146,7 @@
 - **色盲友好**模式：蓝 / 琥珀 / 品红配色，图表加花纹、提示加图标，三种色盲模拟测试
 - **增强对比度**：跟随系统“增强对比度”自动加深文字和边框，也可手动开启
 - 浅色 / 深色、字号放大、减少动效、Windows 高对比度
+- **多语言界面**：简体中文、繁体中文（中国台湾 / 中国香港）、英文（美式 / 英式）、日文；地名、服务器提示一并翻译
 
 </td>
 </tr>
@@ -244,6 +245,7 @@ QSO Log 用到了这些开放数据与项目，感谢它们的作者：
 - [i18n-iso-countries](https://github.com/michaelwittig/node-i18n-iso-countries)、[pypinyin](https://github.com/mozillazg/python-pinyin)：国家中文名与拼音检索
 - [cn-repeater-index](https://github.com/Tbe1998/cn-repeater-index)（BG5FSN）：内置中继目录
 - [Unicode Unihan](https://www.unicode.org/charts/unihan.html)、[phrase-pinyin-data](https://github.com/mozillazg/phrase-pinyin-data)、[jieba](https://github.com/fxsjy/jieba)：CW 解码的四位中文电码表、拼音音节表与拼音转汉字词典
+- [OpenCC](https://github.com/BYVoid/OpenCC)、pypinyin、Unicode CLDR（浏览器内置）：繁体界面的字形转换、英文地名拼音、各语言的国家名（只在生成翻译文件时使用）
 - WSJT-X、JTDX、Hamlib、flrig：电台联动所用的公开协议
 
 完整的许可与声明见 [使用手册 · 数据来源](docs/GUIDE.md#数据来源)，以及程序里的“设置 → 系统 → 开源许可与声明”。

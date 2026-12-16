@@ -2057,7 +2057,7 @@
         var cb = -1, wr = Math.round(tr / 10);
         for (var k = Math.max(1, fi0 - wr); k <= Math.min(acc.length - 2, fi0 + wr); k++)
           if (acc[k] >= acc[k - 1] && acc[k] >= acc[k + 1] && acc[k] / med > 3 && acc[k] >= acc[cur] * 0.25 && Math.abs(k - fi0) < Math.abs(cur - fi0) && (cb < 0 || Math.abs(k - fi0) < Math.abs(cb - fi0))) cb = k;
-        if (cb >= 0) { var ch = 300 + cb * 10; if (this.tcand && Math.abs(ch - this.tcand) <= 10) { this.tcand = 0; this.fxRe = 0; this.relearn(ch); this.hzArm = ch; this.lockQ = acc[cb] / med; this.replay(2); } else this.tcand = ch; }
+        if (cb >= 0) { var ch = 300 + cb * 10; if (this.tcand && Math.abs(ch - this.tcand) <= 10) { this.tcand = 0; this.fxRe = 0; this.relearn(ch, true); this.hzArm = ch; this.lockQ = acc[cb] / med; this.replay(2); } else this.tcand = ch; }
         else this.tcand = 0;
       } else {
         this.tcand = 0;
@@ -2069,9 +2069,14 @@
     }
     if (!this.hz) {
       // 刚找到音调（连续两次在同一处）：把缓冲里的最近 1 秒补解，开头的字符不丢
-      if (ratio > 3 && sharp && this.cand && Math.abs(best - this.cand) <= 20) { this.hz = best; this.cand = 0; this.lockQ = ratio; this.lockAt = this.text.length; this.replay(); }   // 锁定质量先记上，补解时静噪才起作用
+      if (ratio > 3 && sharp && this.cand && Math.abs(best - this.cand) <= 20) { this.hz = best; this.cand = 0; this.lockQ = ratio; this.lockAt = this.text.length; this.lockAtHz = best; this.replay(); }   // 锁定质量先记上，补解时静噪才起作用
       else this.cand = ratio > 3 && sharp ? best : 0;
       return;
+    }
+    // 换了台（频率跳了 30 Hz 以上；慢漂移不算）：记下锁上的时刻、点划数；删字的起点若不是在锁上这一路时记的，也从这里记起
+    if (this.lockT == null || Math.abs(this.lockHz - this.hz) > 30) {
+      this.lockT = this.tms; this.lockHz = this.hz; this.lockMk = this.marks;
+      if (this.lockAtHz == null || Math.abs(this.lockAtHz - this.hz) > 30) { this.lockAt = this.text.length; this.lockAtHz = this.hz; }
     }
     if (Math.abs(best - this.hz) <= 40) { if (ratio > 2.5) this.hz += (best - this.hz) * 0.3; this.cand = 0; this.near = 0; return; }
     var ci = Math.max(0, Math.min(acc.length - 1, Math.round((this.hz - 300) / 10)));
@@ -2102,7 +2107,6 @@
       return;
     }
     this.lkN = 0;
-    if (this.lockT == null || this.lockHz !== this.hz) { this.lockT = this.tms; this.lockHz = this.hz; this.lockMk = this.marks; }
     // 刚锁上不久（8 秒内、只解出二十来个点划），别处出现强 3 倍以上的尖峰、这一次扫描也强得多：先前锁的多半是音符、喇叭声，CW 刚出现。
     // 换过去（当成锁错，删字、重新摸规律、补解）。锁上久了、解出很多字以后不再这样换，正在抄的台不会被旁边更强的台抢走
     if (!this.noDom && sharp && this.tms - this.lockT < 8000 && this.marks - this.lockMk <= 20 && acc[bi] > acc[ci] * 3 && scores[bi] > scores[ci] * 2 && Math.abs(bi - ci) >= 5 && ratio > 5) {
@@ -2122,13 +2126,15 @@
   // 当成锁错，删掉锁错期间的字、重新摸规律，补解最近 1.5 秒（开头的字不丢；再长会把 CW 出现前的干扰也算进电平）；否则照旧（quietSw：当前的台安静了换台，不补解）
   CWDecoder.prototype.switchTo = function (hz, quietSw) {
     if (this.lockT != null && this.tms - this.lockT < 8000 && this.marks - this.lockMk <= 20) { this.relearn(hz); this.replay(1.5); return; }
-    this.hz = hz; if (!quietSw) this.replay();
+    this.hz = hz; this.lockAt = this.text.length; this.lockAtHz = hz; if (!quietSw) this.replay();
   };
   // 换到另一个信号、而之前锁着的是噪声：滤波器、电平、速度和长短分界都从头来
-  CWDecoder.prototype.relearn = function (hz) {
+  CWDecoder.prototype.relearn = function (hz, drop) {
     if (this.lens.length) this.endChar();
-    // 锁在噪声上时解出来的全是噪声冒出的字：删掉
-    if (this.lockAt != null && this.text.length > this.lockAt) {
+    // 刚锁上不久（8 秒内、只解出二十来个点划）就换走：锁错期间解出来的全是噪声冒出的字，删掉。
+    // 锁上很久、已经解出很多字的不删（以前没有这个限制，长录音里换台会把前面几分钟的字全删掉）
+    var fresh = drop || (this.lockT != null && this.tms - this.lockT < 8000 && this.marks - this.lockMk <= 20);
+    if (fresh && this.lockAt != null && this.text.length > this.lockAt) {
       var cut = this.text.length - this.lockAt; this.text = this.text.slice(0, this.lockAt);
       if (this.cb.onRewrite) this.cb.onRewrite(this.text, this.status(), { cut: cut, text: '', p: this.wordParams() });
     }
@@ -2141,7 +2147,7 @@
     this.recentMarks = []; this.recentGaps = []; this.allGaps = []; this.goodDit = 0; this.setBw();
     if (this.text && !/\n$/.test(this.text)) this.emit('\n');
     this.seg = null; this.newSeg('start');
-    this.lockAt = this.text.length;
+    this.lockAt = this.text.length; this.lockAtHz = hz;
   };
   CWDecoder.prototype.setHz = function (hz, track) {
     if (this.lens.length) this.endChar();

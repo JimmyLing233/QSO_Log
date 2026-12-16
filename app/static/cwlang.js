@@ -136,7 +136,12 @@
     var n = sy.length, best = new Array(n + 1), self = this, i, j;
     best[0] = { c: 0, out: [] };
     // 发报人写明了声调却对不上：基本排除（一、不 有变调，宽容些）
-    function toneCost(given, have, s) { return given > 0 && have > 0 && given !== have ? (s === 'yi' || s === 'bu' ? 0.5 : 5) : 0; }
+    // 字典里没标声调（0）的是轻声字（吗、呢、啦、吧……）：发报人明写了 1–4 声，就不能把它当“哪个声调都行”
+    function toneCost(given, have, s) {
+      if (!(given > 0) || given === have) return 0;
+      if (have > 0) return s === 'yi' || s === 'bu' ? 0.5 : 5;
+      return given === 5 ? 0 : 4;   // 5 也是有人用来写轻声的
+    }
     for (i = 0; i < n; i++) {
       if (!best[i]) continue;
       // 单字
@@ -294,6 +299,45 @@
     while (this.items.length && this.items[this.items.length - 1].end > P) this.st = this.items.pop().before;
     if (this.hint && this.hint.at >= this.items.length) this.hint = null;
   };
+  // 解码器改写了 P 之后的文字，但只是重新断字（摸清速度后重断开头、换人另起一行）：
+  // 这一段的译文本来就是按点划长短自己重新断出来的，不受原文怎么断的影响，保留；只把位置按新长度挪一下
+  Lang.prototype.remap = function (P, oldEnd, newEnd) {
+    var k = oldEnd > P ? (newEnd - P) / (oldEnd - P) : 1;
+    this.items.forEach(function (it) { if (it.end > P) it.end = Math.max(P, Math.min(newEnd, P + Math.round((it.end - P) * k))); });
+  };
+  // 解码器重断了 P 之后的文字（开头几个词收到时速度、间隔规律还没摸清，字间隔可能被当成词间隔、词间隔也可能漏掉，
+  // 例如 Farnsworth 发报的 NI3 HAO3 先收成 N、I3HAO3）：把这一段各词的点划首尾相接（中间补上当时量到的间隔），
+  // 按解码器现在的分界重新分词，再逐词重算译文。text 是改写后的原文（只用来给新词配上原文写法）
+  Lang.prototype.reseg = function (P, p, text) {
+    if (!p) return;
+    for (var i = 0; i < this.items.length; i++) if (this.items[i].end > P) break;
+    if (i >= this.items.length) return;
+    var its = this.items.slice(i), ev = [], ok = true;
+    its.forEach(function (it, k) {
+      var pk = it.pk; if (!pk || !pk.ev || !pk.ev.length) { ok = false; return; }
+      if (k) ev.push({ m: 0, len: pk.gapBefore || p.t2 * 1.5 });
+      ev = ev.concat(pk.ev);
+    });
+    if (!ok) return;
+    var words = [], cur = [], gap = its[0].pk.gapBefore || 0, gb = gap, t2 = p.t2;
+    ev.forEach(function (e) {
+      if (!e.m && e.len > t2) { if (cur.length) { words.push({ ev: cur, gb: gb }); cur = []; } gb = e.len; }
+      else if (e.m || cur.length) cur.push(e);
+    });
+    if (cur.length) words.push({ ev: cur, gb: gb });
+    while (words.length && !words[words.length - 1].ev[words[words.length - 1].ev.length - 1].m) words[words.length - 1].ev.pop();
+    var toks = String(text || '').split(/\s+/).filter(Boolean), last = its[its.length - 1].end, from = this.items[i - 1] ? this.items[i - 1].end : P;
+    var dur = function (w) { return w.ev.reduce(function (a, e) { return a + e.len; }, 0) + w.gb; }, tot = words.reduce(function (a, w) { return a + dur(w); }, 0) || 1, run = 0;
+    var pp = Object.assign({}, its[0].pk.p || {}, { cut: p.cut, t1: p.t1, t2: p.t2 });
+    this.items.length = i; this.st = copy(its[0].before);
+    var self = this, keepHint = this.hint;
+    words.forEach(function (w, k) {
+      run += dur(w);
+      var raw = toks.length === words.length ? toks[k] : '';
+      self.onWord({ raw: raw, ev: w.ev, gapBefore: w.gb, p: pp }, k === words.length - 1 ? last : Math.max(from, Math.min(last, Math.round(from + (last - from) * run / tot))), true);
+    });
+    if (keepHint && !this.hint) this.hint = keepHint;
+  };
   // 原文太长、前面被截掉 n 字
   Lang.prototype.shift = function (n) {
     this.items.forEach(function (it) { it.end -= n; });
@@ -310,7 +354,7 @@
     this.items.length = i; this.st = copy(saved[0].before);
     var keepHint = this.hint;
     for (var k = 0; k < saved.length; k++) this.onWord(saved[k].pk, saved[k].end, true);
-    if (keepHint && !this.hint) this.hint = keepHint;
+    if (keepHint && !this.hint && !((this.quiet[keepHint.kind] || -1) >= this.items.length - 1) && !(keepHint.kind === 'ctc' && (this.ctcTable ? this.ctcTable() : this.dict.ctc) && this.dict.py)) this.hint = keepHint;
   };
   // 这一词在某张码表下的读法：按声学代价排序的前若干个
   Lang.prototype.cands = function (pk, ab, n) {
@@ -478,14 +522,16 @@
   var WB_COMMON = /デス|マス|コチラ|ナマエ|アリガトウ|ヨロシク|シグナル|リポート|テンキ|サヨウナラ|コンニチハ|コンバンハ|オハヨウ|ゴザイ|オネガイ|キコエ|ドウゾ|マタ/;
   var PY_ONLY = /(ZH|CH|SH|X|Q)[A-Z]*|ANG$|ONG$|IAN$|IAO$|UAN$|UI$|ING$/;
   Lang.prototype.evidence = function (pk, l, text) {
-    var e = { py: 0, pyTone: 0, wb: 0, ctc: 0, en: 0, at: this.items.length };   // 这个词将放在 items 的这个位置
+    var e = { py: 0, pyTone: 0, wb: 0, ctc: 0, en: 0, at: this.items.length, nums: [] };   // 这个词将放在 items 的这个位置
     text.split(' ').forEach(function (tok) {
       if (!tok || /^</.test(tok)) return;
       var bare = tok.replace(/[?.,]+$/, '');
-      if (/^[0-9]{4}$/.test(bare)) { e.ctc++; return; }
+      if (/^[0-9]{4}$/.test(bare)) { e.ctc++; e.nums.push(bare); return; }
       if (HAMW[bare] || ENW[bare] || PLACEW[bare] || LIT[bare] || CALL_RE.test(bare)) { e.en++; return; }
       var sp = /^[A-Z]/.test(bare) ? splitPinyin(bare) : null;
       if (!sp) return;
+      // A1、E2、O4 这种单个元音带数字的：网格、编号、型号里常见，不算拼音的证据
+      if (/^[AEIOUV][1-5]$/.test(bare)) return;
       var toned = sp.filter(function (x) { return x.tone; }).length;
       if (toned && toned === sp.length && sp.every(function (x) { return x.ok; })) { e.py += 1; e.pyTone++; return; }
       if (!toned && /^[A-Z]+$/.test(bare) && (sp.length >= 2 || PY_ONLY.test(bare))) e.py += sp.length >= 2 ? 0.5 : 0.3;
@@ -503,7 +549,9 @@
     var last = ev.slice(-8), py = 0, tone = 0, en = 0, wb = 0, run = 0;
     last.forEach(function (x) { py += x.py; tone += x.pyTone; en += x.en; });
     ev.slice(-6).forEach(function (x) { wb += x.wb; });
-    for (var i = ev.length - 1; i >= 0 && ev[i].ctc > 0 && !ev[i].en && !ev[i].py; i--) run += ev[i].ctc;
+    var nums = [];
+    for (var i = ev.length - 1; i >= 0 && ev[i].ctc > 0 && !ev[i].en && !ev[i].py; i--) { run += ev[i].ctc; nums = (ev[i].nums || []).concat(nums); }
+    if (run >= 4 && !this.ctcLike(nums)) { run = 0; if (this.hint && this.hint.kind === 'ctc') this.hint = null; }
     var kind = null, from = null;
     if ((tone >= 3 || (tone >= 2 && py >= 4)) && py - en >= 3) kind = 'py';
     else if (wb >= 3) kind = 'wb';
@@ -514,6 +562,20 @@
     for (i = 0; i < last.length; i++) { var x = last[i]; if (kind === 'py' ? x.py > 0 : kind === 'wb' ? x.wb > 0 : x.ctc > 0) { from = x.at; break; } }
     if (!this.hint || this.hint.kind !== kind) this.hint = { kind: kind, at: from == null ? this.items.length - 1 : from, seen: this.items.length - 1 };
     else this.hint.seen = this.items.length - 1;
+  };
+  // 一串四位数字像不像电码：比赛序号、气压、温度这类逐个加减一个固定数的不是；
+  // 电码表、词典都在时，再按电码本转成汉字，相邻的字要至少有一处能组成常用词（日期、时间、随机数字转出来是一堆不相干的字）
+  Lang.prototype.ctcLike = function (nums) {
+    if (nums.length < 4) return true;
+    var v = nums.map(Number), d = v[1] - v[0], ar = Math.abs(d) <= 20;
+    for (var i = 2; i < v.length && ar; i++) if (v[i] - v[i - 1] !== d) ar = false;
+    if (ar) return false;
+    var T = this.ctcTable ? this.ctcTable() : this.dict.ctc, P = this.dict.py, self = this;
+    if (!T || !P || !P.pair) return true;
+    var ch = nums.map(function (n) { return T[n] ? (self.ctcSimp ? self.ctcSimp(T[n]) : T[n]) : null; }), pairs = 0, bad = 0;
+    for (i = 0; i < ch.length; i++) if (!ch[i]) bad++;
+    for (i = 1; i < ch.length; i++) if (ch[i] && ch[i - 1] && P.pair(ch[i - 1], ch[i]) >= 0) pairs++;
+    return bad * 3 <= ch.length && pairs >= Math.max(1, Math.floor((ch.length - 1) / 4));
   };
   // 采纳提示：从疑似开始的那个词起按这个语种重算（之后照常按报头 / 结束符切回英文）
   Lang.prototype.acceptHint = function () {

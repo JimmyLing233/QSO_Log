@@ -235,5 +235,33 @@ function acc(a, b) { const m = a.length, n = b.length, d = Array.from({ length: 
   check('发送：<CH> <DO> 报头、假名拆浊点', u === '<CH> = JI2 <AR> <DO> カ゛ツコウ <SN>', u);
 }
 
+// ================= 问题报告回归
+// 解码器重断开头（摸清速度后重新断字）时，语言层按点划长短自己断出的译文不能被清掉；Farnsworth 开头的字间隔被当成词间隔也要合回来
+function runH(txt, o, mode) {
+  const lang = new L.Lang({ mode: mode || 'auto' });
+  lang.setDict('py', PYD); lang.setDict('wb', WBD); lang.setDict('ctc', CTCD);
+  const view = new V.View(new F.Fixer({}), lang);
+  const dec = new D.CWDecoder(8000, Object.assign({ onChar: c => view.onChar(c), onRewrite: (t, st, rw) => view.onRewrite(t, rw), onWord: pk => view.onWord(pk) }, o.hz ? { hz: o.hz } : {}));
+  const x = sig(txt, o);
+  for (let i = 0; i < x.length; i += 512) dec.push(x.subarray(i, i + 512));
+  dec.finish();
+  const t = lang.text().split('\n');
+  return { tr: t[0], hz: (t[1] || '').replace(/ \| /g, ''), lang, raw: view.text };
+}
+for (const w of [15, 20, 25]) { const r = runH('<DO> コチラハ ヤマダ デス <SN>', { wpm: w }); check(`纯和文（${w} WPM，开头会被重断）：译文还在`, r.tr.replace(/\s/g, '').indexOf('コチラハヤマダデス') >= 0, r.tr); }
+for (const [w, e] of [[18, 8], [20, 10], [25, 12]]) { const r = runH('<CH> = NI3 HAO3 HEN3 GAO1 XING4 <AR>', { wpm: w, eff: e }); check(`拼音 Farnsworth ${w}/${e}：重断后照样转出“你好很高兴”`, r.hz === '你好很高兴', r.tr + ' / ' + r.hz); }
+// 固定音调：开头那组 ----（<CH>）不能少一划
+for (const w of [18, 22, 25, 30]) { const r = runH('<CH> = NI3 HAO3 HEN3 GAO1 XING4 <AR>', { wpm: w, hz: 700 }); check(`固定 700 Hz、${w} WPM：认出 <CH> 报头`, r.hz === '你好很高兴', r.raw.trim().slice(0, 30) + ' / ' + r.hz); }
+// 声调：字典里不标声调的轻声字（吗、啦）不能顶替明写了 1–4 声的音节
+{
+  const P = new L.Lang({ mode: 'py' }); P.setDict('py', PYD); const dict = P.dict.py;
+  const cv = t => dict.convert(t.split(' ').map(w => L.splitPinyin(w)[0])).out.map(o => o.w).join('');
+  for (const [t, want] of [['BA1', '八'], ['MA1', '妈'], ['LA1', '拉'], ['MA3', '马'], ['NI3 HAO3 MA', '你好吗'], ['XIE4 XIE', '谢谢']]) check(`声调：${t} → ${want}`, cv(t) === want, cv(t));
+}
+// 无报头提示：比赛序号、日期时间、气压这类四位数字不是电码；A1 E2 这种不是拼音
+for (const t of ['TU 5NN 0012 0013 0014 0015', 'QTC 1216 0930 1013 2024 K', 'WX 1013 1012 1011 1010 HPA', 'A1 E2 I3 O4 U5 K']) {
+  const r = runH(t, { wpm: 20 }); check(`不误报：「${t}」`, !r.lang.hint, r.lang.hint);
+}
+
 console.log(`\n${pass} / ${pass + fail} 通过`);
 process.exit(fail ? 1 : 0);

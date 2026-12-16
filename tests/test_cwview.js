@@ -95,5 +95,19 @@ for (const df of [50, 60, 70, 80]) for (const att of [1, 0.5]) {
   v.clear(); check('清空', v.shown(true) === '' && v.shown(false) === '');
 }
 
+// 固定音调：先等设定音调上出现键控信号，再估底噪、补解开头（以前从第一个采样就解，开头丢字，快码短报文整段乱）
+{
+  const D2 = globalThis.QSODSP;
+  for (const w of [25, 35, 40]) for (const lead of [300, 1000]) {
+    const e = D2.encodeCW('QRZ DE BH4ABC K', { fs: 8000, wpm: w, hz: 700, level: 1, leadMs: lead, tailMs: 1500, seed: 3 });
+    const x = new Float32Array(e.samples.length); let sd = 7;
+    const g = () => { sd = (sd * 1664525 + 1013904223) >>> 0; const a = (sd + .5) / 4294967296; sd = (sd * 1664525 + 1013904223) >>> 0; const b = (sd + .5) / 4294967296; return Math.sqrt(-2 * Math.log(a)) * Math.cos(2 * Math.PI * b); };
+    for (let i = 0; i < x.length; i++) x[i] = e.samples[i] * 0.3 + 0.02 * g();
+    let o = ''; const d = new D2.CWDecoder(8000, { hz: 700, onChar: c => o += c, onRewrite: t => o = t });
+    for (let i = 0; i < x.length; i += 512) d.push(x.subarray(i, i + 512)); d.finish();
+    check(`固定 700 Hz、${w} WPM、前面静音 ${lead} ms：整句正确`, o.trim() === 'QRZ DE BH4ABC K', o.trim());
+  }
+}
+
 console.log('\n' + pass + ' / ' + (pass + fail) + ' 通过');
 process.exit(fail ? 1 : 0);

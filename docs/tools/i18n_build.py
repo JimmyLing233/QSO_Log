@@ -85,7 +85,16 @@ def main():
     for loc in ('en', 'en-GB', 'ja'):
         d = {k: v for k, v in load(loc + '.json').items() if k in src}
         write(loc, d)
-    print('zh-Hant-TW', len(tw), 'zh-Hant-HK（与 TW 不同）', len(hk))
+    # 简体专用字表：原文里出现、转成繁体后会变的字，减去两地繁体写法里本来就会出现的字（如“台”“群”）。
+    # tests/test_i18n.js 用它检查繁体译文里没有残留简体字。
+    import opencc
+    text = ''.join(keys)
+    trad = set(opencc.OpenCC('s2twp').convert(text)) | set(opencc.OpenCC('s2hk').convert(text)) | set('台')
+    s2t = opencc.OpenCC('s2t')
+    only = sorted({c for c in set(text) if '\u4e00' <= c <= '\u9fff' and s2t.convert(c) != c} - trad)
+    with open(os.path.join(ROOT, 'docs', 'i18n', 'simplified-only.txt'), 'w', encoding='utf-8') as f:
+        f.write(''.join(only) + '\n')
+    print('zh-Hant-TW', len(tw), 'zh-Hant-HK（与 TW 不同）', len(hk), '简体专用字', len(only))
 
 
 def write(loc, d):

@@ -25,6 +25,7 @@ if command -v node >/dev/null 2>&1; then
   run "CW 智能校正" node tests/test_cwfix.js
   run "CW 解码页文字拼装（解码器 → 校正 → 显示）" node tests/test_cwview.js
   run "CW 中文拼音 / 日文和文 / 四位电码译文" node tests/test_cwlang.js
+  run "界面多语言：译文齐全、一致，各地用语" node tests/test_i18n.js
   run "发报练习（电键译码、双桨）" node tests/test_cwkey.js
   run "SSTV 与第三方实现互通（需 pip install sstv，没有时跳过）" python3 tests/test_sstv_interop.py
   if [ "$1" != "quick" ]; then

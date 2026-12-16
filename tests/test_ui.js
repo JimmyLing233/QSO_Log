@@ -352,6 +352,26 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       await p.goto(U + '/#' + v); await p.waitForSelector('#shell:not([hidden])'); await p.waitForTimeout(300);
       check('桌面 ' + v + ' 页默认字号下正文不小于 12px', !(await smallText(p)).length, await smallText(p));
     }
+    // ---- 其他界面语言：手机宽度下各页不横向溢出、没有漏翻的文字、<html lang> 正确
+    for (const [loc, lang] of [['zh-Hant-TW', 'zh-Hant-TW'], ['zh-Hant-HK', 'zh-Hant-HK'], ['en', 'en'], ['en-GB', 'en-GB'], ['ja', 'ja']]) {
+      const lc = await browser.newContext(Object.assign({}, devices['iPhone 13'], { locale: 'zh-CN', storageState: await ctx.storageState() }));
+      await lc.addInitScript(l => localStorage.setItem('qsolog.locale', JSON.stringify(l)), loc);
+      const lp = await lc.newPage();
+      lp.on('pageerror', e => errs.push(loc + ': ' + e.message));
+      const over = [], small = [];
+      for (const v of ['log', 'book', 'stats', 'tools', 'settings', 'tools/cwdec']) {
+        await lp.goto(U + '/#' + v); await lp.waitForSelector('#shell:not([hidden])'); await lp.waitForTimeout(300);
+        const o = await lp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (o > 1) over.push(v + ' ' + o + 'px');
+        if ((await smallText(lp)).length) small.push(v);
+      }
+      const st = await lp.evaluate(() => ({ lang: document.documentElement.lang, loc: document.documentElement.getAttribute('data-locale'), miss: Object.keys(QSOI18n.missing()) }));
+      check(loc + '：<html lang> 与 data-locale 正确', st.lang === lang && st.loc === loc, st);
+      check(loc + '：手机各页没有横向溢出', !over.length, over);
+      check(loc + '：手机各页正文不小于 12px', !small.length, small);
+      check(loc + '：各页没有缺译文的文字', !st.miss.length, st.miss.slice(0, 5));
+      await lc.close();
+    }
     check('全程没有脚本错误', !errs.length, errs.join(' | '));
   } catch (e) {
     check('运行', false, e.stack);

@@ -28,8 +28,12 @@ S2T = opencc.OpenCC('s2t')
 T2JP = opencc.OpenCC('t2jp')
 
 
+# OpenCC 按词转换，个别地名要手工定
+HANT_FIX = {'云城区': '雲城區'}
+
+
 def hant(s):
-    return S2T.convert(s).replace('臺', '台')
+    return HANT_FIX.get(s) or S2T.convert(s).replace('臺', '台')
 
 
 def jp(s):

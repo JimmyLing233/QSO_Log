@@ -23,6 +23,8 @@ if command -v node >/dev/null 2>&1; then
   run "计算工具数值" node tests/test_calc.js
   run "著名呼号、稀有实体、卫星资料" node tests/test_famous.js
   run "CW 双引擎隔离和复核" node tests/test_cwreview.js
+  run "CW HSMM 与跨窗口跟踪" node tests/test_cwhsmm.js
+  run "CW 变速手键" node tests/test_cw_ramp.js
   run "CW 常规工况逐字回归" node tests/test_cw_normal.js
   run "CW 智能校正" node tests/test_cwfix.js
   run "CW 解码页文字拼装（解码器 → 校正 → 显示）" node tests/test_cwview.js

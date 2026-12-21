@@ -4019,10 +4019,10 @@
     // Independent rolling review. Never feed its text or timing back into the primary decoder.
     var dual = $('[data-d-dual]', box), panel = $('[data-review]', box);
     var detail = $('[data-review-info]', box), candidate = $('[data-review-text]', box);
-    var worker = null, ring = null, offset = 0, filled = 0, next = 0, busy = false, failed = false;
+    var worker = null, ring = null, audioEnd = 0, offset = 0, filled = 0, next = 0, busy = false, failed = false;
     function resetReview(keep) {
       if (worker) worker.terminate();
-      worker = ring = null; offset = filled = next = 0; busy = failed = false;
+      worker = ring = null; audioEnd = offset = filled = next = 0; busy = failed = false;
       panel.hidden = !dual.checked;
       if (!keep) { detail.textContent = '等待音频'; candidate.textContent = ''; }
     }
@@ -4047,14 +4047,14 @@
         };
         var seconds = Math.round(samples.length / CW_DEC_RATE);
         busy = true;
-        task.postMessage({ samples: samples, fixed: fixed, live: !file, sliding: !file && filled === ring.length }, [samples.buffer]);
+        task.postMessage({ samples: samples, fixed: fixed, live: !file, end: audioEnd }, [samples.buffer]);
       } catch (_) { unavailable(); }
     }
     function reviewLive(y) {
       if (!dual.checked || failed) return;
       if (!ring) ring = new Float32Array(12 * CW_DEC_RATE);
       for (var i = 0; i < y.length; i++) { ring[offset] = y[i]; offset = (offset + 1) % ring.length; }
-      filled = Math.min(ring.length, filled + y.length); next += y.length;
+      filled = Math.min(ring.length, filled + y.length); next += y.length; audioEnd += y.length;
       if (filled < 4 * CW_DEC_RATE || next < 2 * CW_DEC_RATE || busy) return;
       next = 0;
       var x = new Float32Array(filled);

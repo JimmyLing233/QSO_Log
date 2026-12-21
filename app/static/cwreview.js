@@ -1,8 +1,9 @@
 /* Independent 8 kHz CW review worker. No history edits, no language model.
  * A request owns one bounded window. Node tests use the same functions. */
 'use strict';
-if (typeof importScripts === 'function') importScripts('dsp.js');
+if (typeof importScripts === 'function') importScripts('dsp.js', 'cwhsmm.js');
 else require('./dsp.js');
+const hsmm = typeof module !== 'undefined' ? require('./cwhsmm.js') : globalThis.CWSemiMarkov;
 const rev = Object.fromEntries(Object.entries(QSODSP.MORSE).map(([k, v]) => [v, k]));
 // Viterbi search over alternating marks and gaps. One frame = 5 ms.
 function solve(q, u, trace) {
@@ -52,6 +53,7 @@ function solve(q, u, trace) {
         let j = a[i];
         if (trace) trace.push({
             mark: i - j,
+            center: (i + j) / 2,
             gap: b[j] > 0 ? j - b[j] : 0
         });
         s = (i - j > 1.8 * u ? '-' : '.') + s;
@@ -181,7 +183,7 @@ function trackCarrier(re, im) {
 // Soft duration assignments for dots/dashes and intra/letter/word gaps.
 // Estimate log element length separately from the spacing stretch. No
 // dictionary or callsign priors enter the path.
-function estimateTiming(events, unit) {
+function estimateTiming(events, unit, prior) {
     if (!events.length) return null;
     const marks = events.map(e => e.mark);
     const gaps = events.slice(1).map(e => e.gap);
@@ -231,6 +233,10 @@ function estimateTiming(events, unit) {
         }
         fit = smoothState(obs, noise, Math.log(unit), .025, .0018);
         local = fit.state;
+        if (prior && prior.unit) {
+            const weight = .15 * (1 - prior.uncertainty);
+            for (let k = 0; k < n; k++) local[k] += weight * Math.exp(-(n - k) / 6) * (Math.log(prior.unit) - local[k]);
+        }
         stretch = Math.max(0, gapSum / gapWeight);
         bias = dashSum / dashWeight;
     }
@@ -253,6 +259,9 @@ function estimateTiming(events, unit) {
         text,
         unit: Math.exp(local[n - 1]),
         sigma: Math.sqrt(fit.variance[n - 1]),
+        units: local.map(Math.exp),
+        centers: events.map(e => e.center),
+        ratio: 3 * Math.exp(bias),
         spacing: Math.exp(stretch)
     };
 }
@@ -314,7 +323,177 @@ function demod(x, hz, drift, mid, power, bandwidth = 0) {
     };
 }
 
-function review(x, fixed = 0, live = false, sliding = false) {
+// Fraction of the candidate line explained by a simultaneous octave.
+// Use local spectral contrast so broadband gain changes do not count as
+// harmonic evidence. No frequency blacklist or language-dependent veto.
+function octaveEvidence(rows, tone, mid, bin) {
+    function line(row, hz) {
+        const k = Math.round(hz / bin);
+        if (k < 12 || k + 12 >= row.length) return 0;
+        return Math.max(0, row[k] - .5 * (row[k - 12] + row[k + 12]));
+    }
+    let strongest = 0;
+    for (const ratio of [.5, 2]) {
+        let a = 0,
+            b = 0,
+            aa = 0,
+            bb = 0,
+            ab = 0;
+        for (let i = 0; i < rows.length; i++) {
+            const hz = tone.hz + tone.drift * (.1 * i + .15 - mid);
+            const x = line(rows[i], hz),
+                y = line(rows[i], hz * ratio);
+            a += x;
+            b += y;
+            aa += x * x;
+            bb += y * y;
+            ab += x * y;
+        }
+        const n = rows.length,
+            vx = aa - a * a / n,
+            vy = bb - b * b / n;
+        const corr = Math.max(0, ab - a * b / n) / Math.sqrt((vx + n * .25) * (vy + n * .25));
+        strongest = Math.max(strongest, corr * corr);
+    }
+    return strongest;
+}
+// Timing residuals distinguish a keyed station from a fluctuating carrier.
+// Logistic calibration on simulated mixed channels. This score ranks
+// target presence, not the probability that the reported text is correct.
+function confidence([rhythmScore, uncertainty, residual], octave) {
+    const logit = 1.25419717 + 1.48915064 * rhythmScore + .10407969 * uncertainty - 47.07168063 * residual - 2 * octave;
+    return 1 / (1 + Math.exp(-logit));
+}
+
+function quality(best, decoded, timing) {
+    const means = {
+        '.': 1,
+        '-': timing.ratio,
+        '': 1,
+        ' ': 3 * timing.spacing,
+        '/': 7 * timing.spacing
+    };
+    let loss = 0,
+        count = 0,
+        k = 0;
+    for (const e of decoded.path) {
+        if (e.type === 'pause') continue;
+        while (k + 1 < timing.centers.length && e.start + e.end > timing.centers[k] + timing.centers[k + 1]) k++;
+        const r = Math.log((e.end - e.start) / (timing.units[k] * means[e.type]));
+        loss += Math.min(1, r * r);
+        count++;
+
+    }
+    return [best.score, decoded.uncertainty, loss / Math.max(1, count)];
+}
+
+// One instance per live receiver. Times are audio sample offsets, not wall
+// clock time. Only spectra in the new suffix update track persistence.
+class Receiver {
+    constructor() {
+        this.reset();
+    }
+    reset() {
+        this.tracks = [];
+        this.lock = null;
+        this.end = 0;
+        this.fixed = 0;
+    }
+    push(samples, end, fixed = 0) {
+        if (!Number.isSafeInteger(end) || end < samples.length) throw new RangeError('invalid audio position');
+        if (this.fixed !== fixed || end - this.end > samples.length || end <= this.end) this.reset();
+        this.fixed = fixed;
+        this.fresh = (end - this.end) / 8000;
+        this.end = end;
+        const now = end / 8000;
+        this.tracks = this.tracks.filter(t => now - t.seen <= 6);
+        if (!this.tracks.includes(this.lock)) this.lock = null;
+        const result = review(samples, fixed, true, end > samples.length, this);
+        if (!result || result.score < threshold(samples.length)) return null;
+        const track = this.selected;
+        if (!track) return null;
+        this.lock = track;
+        // The next overlapping window receives only a weak boundary prior.
+        // Do not multiply full-window posteriors across successive updates.
+        track.unit = 240 / result.wpm;
+        track.uncertainty = result.uncertainty;
+        return result;
+    }
+    choose(candidates, rows, mid, bin, n) {
+        this.selected = null;
+        const now = this.end / 8000,
+            duration = n / 8000;
+        const used = new Set();
+        let winner = null,
+            top = 0;
+        for (const c of candidates.sort((a, b) => b.score - a.score)) {
+            const hz = c.hz + c.drift * (duration - mid);
+            let t = null,
+                dist = 18;
+            for (const item of this.tracks) {
+                if (used.has(item)) continue;
+                // A sidelobe with a spurious slope can intersect the wanted
+                // track at the right edge. Match both center and endpoint.
+                const residual = hz - item.hz - item.drift * (now - item.seen);
+                const centerError = residual - (c.drift - item.drift) * (duration - mid);
+                const delta = Math.hypot(residual, centerError) / Math.SQRT2;
+                if (delta < dist) {
+                    t = item;
+                    dist = delta;
+                }
+            }
+            let sum = 0,
+                count = 0;
+            for (let i = 0; i < rows.length; i++) {
+                if (i * .1 + 1e-6 < duration - this.fresh) continue;
+                const f = c.hz + c.drift * (i * .1 + .15 - mid);
+                sum += rows[i][Math.round(f / bin)] || 0;
+                count++;
+            }
+            const activity = sum / Math.max(1, count);
+            if (activity < 1.15) continue;
+            if (!t) {
+                t = {
+                    hz,
+                    drift: c.drift,
+                    seen: now,
+                    weight: 0,
+                    variance: 4
+                };
+                this.tracks.push(t);
+            }
+            used.add(t);
+            c.track = t;
+            const dt = now - t.seen,
+                prediction = t.hz + dt * t.drift;
+            const p = t.variance + dt * dt,
+                k = p / (p + (1 + c.sigmaHz ** 2) * duration / this.fresh);
+            t.hz = prediction + k * (hz - prediction);
+            t.variance = (1 - k) * p;
+            t.drift += k * (c.drift - t.drift);
+            const decay = Math.exp(-this.fresh / 4);
+            t.weight = decay * t.weight + (1 - decay) * Math.min(3, activity);
+            t.seen = now;
+            const persistence = t === this.lock ? Math.exp(-dist * dist / 128) * t.weight : 0;
+            const rank = c.score * (1 + persistence);
+            if (rank > top) {
+                winner = c;
+                top = rank;
+                this.selected = t;
+            }
+        }
+        // During a short fade keep the existing station identity. A stronger
+        // new station alone cannot overwrite it in the very next window.
+        if (this.lock && this.selected !== this.lock && now - this.lock.seen < 4) {
+            if (!used.has(this.lock)) return null;
+            this.selected = this.lock;
+            return candidates.find(c => c.track === this.lock) || null;
+        }
+        return winner;
+    }
+}
+
+function review(x, fixed = 0, live = false, sliding = false, receiver = null) {
     const N = 4096,
         bin = 8000 / N,
         rows = [],
@@ -350,6 +529,7 @@ function review(x, fixed = 0, live = false, sliding = false) {
                 slopes[k] = d;
             }
     }
+    const candidates = [];
     let best = null;
     for (let trial = 0; trial < 4; trial++) {
         let k = low;
@@ -358,17 +538,21 @@ function review(x, fixed = 0, live = false, sliding = false) {
         const power = peaks[k] / rows.length;
         if (power < 1.28) break;
         const c = demod(x, k * bin, slopes[k], mid, power);
+        if (c) candidates.push(c);
         if (c && (!best || c.score > best.score)) best = c;
         peaks.fill(0, Math.max(0, k - 16), k + 17);
     }
+    if (receiver) best = receiver.choose(candidates, rows, mid, bin, x.length);
     if (!best) return null;
+    const prior = receiver && receiver.selected;
     let top = 0,
         text = '',
         unit = 0;
     for (let u = 5; u <= 52; u *= 1.12) {
         const [score, raw] = solve(best.q, u);
-        if (score > top) {
-            top = score;
+        const merit = score - (prior && prior.unit ? 4 * Math.log(u / prior.unit) ** 2 : 0);
+        if (merit > top) {
+            top = merit;
             text = raw;
             unit = u;
         }
@@ -380,13 +564,16 @@ function review(x, fixed = 0, live = false, sliding = false) {
     best = refined;
     const events = [];
     solve(best.q, unit, events);
-    const timing = estimateTiming(events.reverse(), unit);
+    const timing = estimateTiming(events.reverse(), unit, prior);
     if (!timing) return null;
-    text = timing.text;
+    const decoded = hsmm.decode(best.q, timing, rev);
+    text = decoded.text;
+    if (!text) return null;
+    const features = quality(best, decoded, timing);
     unit = timing.unit;
     // A live window can cut a mark in half. Never present those edges as complete characters.
     if (live) {
-        const margin = Math.ceil(1.8 * unit);
+        const margin = Math.ceil(3 * unit);
         if (sliding && best.q.subarray(0, margin).some(v => v > 0)) text = '…' + text.slice(1);
         if (best.q.subarray(-margin).some(v => v > 0)) text = text.slice(0, -1) + '…';
         if (!text.replace(/[ …]/g, '')) return null;
@@ -399,19 +586,29 @@ function review(x, fixed = 0, live = false, sliding = false) {
         sigmaHz: best.sigmaHz,
         sigmaWpm: 240 / unit * timing.sigma,
         spacing: timing.spacing,
-        score: best.score
+        features,
+        uncertainty: decoded.uncertainty,
+        score: confidence(features, octaveEvidence(rows, best, mid, bin))
     };
 }
 // Require more evidence until at least eight seconds are available.
-const threshold = samples => samples < 64000 ? 1.2 : 1;
+const threshold = samples => samples < 64000 ? .72 : .60;
 if (typeof module !== 'undefined') module.exports = {
     review,
+    Receiver,
     smoothState,
     estimateTiming,
     solve,
     threshold
 };
-else self.onmessage = function(e) {
-    const r = review(e.data.samples, e.data.fixed, e.data.live, e.data.sliding);
-    self.postMessage(r && r.score >= threshold(e.data.samples.length) ? r : null);
-};
+else {
+    const receiver = new Receiver();
+    self.onmessage = function({
+        data
+    }) {
+        if (data.live) return self.postMessage(receiver.push(data.samples, data.end, data.fixed));
+        receiver.reset();
+        const r = review(data.samples, data.fixed);
+        self.postMessage(r && r.score >= threshold(data.samples.length) ? r : null);
+    };
+}

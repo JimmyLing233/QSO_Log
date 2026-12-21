@@ -25,18 +25,21 @@ function distance(a, b) {
 const fd = fs.openSync(path, 'r');
 try {
     const buffer = Buffer.alloc(n * 2);
-    console.log('index,chars,reference_hz,estimated_hz,score,threshold,state,candidate_chars,candidate_errors,fixed_score');
+    console.log('index,chars,reference_hz,estimated_hz,score,threshold,state,candidate_chars,candidate_errors,fixed_score,frequency_score,frequency_errors,speed_score,speed_errors');
     for (const [i, [text, hz]] of labels.entries()) {
         if (fs.readSync(fd, buffer, 0, buffer.length, i * buffer.length) !== buffer.length)
             throw Error('short read at ' + i);
         const x = Float32Array.from({length:n}, (_, j) => buffer.readInt16LE(j * 2) / 32768);
         const truth = text.replace(/\s/g, '');
-        const r = review(x);
+        const alt = {};
+        const r = review(x, 0, false, false, null, alt);
         const state = !r ? 'empty' : r.score < threshold(n) ? 'rejected' : 'accepted';
         const fixed = truth && state !== 'accepted' ? review(x, hz) : null;
         const candidate = r ? r.text.replace(/\s/g, '') : '';
         console.log([i, truth.length, hz, r?.hz, r?.score, threshold(n), state,
-            candidate.length, distance(truth, candidate), fixed?.score].join(','));
+            candidate.length, distance(truth, candidate), fixed?.score,
+            ...[alt.frequency, alt.speed].flatMap(a => a ? [a.score, distance(truth, a.text.replace(/\s/g, ''))] : ['', ''])
+        ].join(','));
     }
 } finally {
     fs.closeSync(fd);

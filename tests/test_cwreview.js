@@ -53,3 +53,26 @@ assert.ok(timing.unit<9 && timing.unit>6);
 assert.equal(timing.text,'A'.repeat(24));
 assert.equal(estimateTiming([],10),null);
 console.log('PASS timing drift and uncertainty');
+
+// Two independently keyed random carriers. A high-scoring alternative
+// must never silently replace the normal answer or override a manual tune.
+{
+  let seed = 3;
+  const gates = Array.from({length: 400}, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed >>> 31;
+  });
+  const x = Float32Array.from({length: 48000}, (_, i) =>
+    gates[Math.floor(i / 320)] * Math.sin(i * 2 * Math.PI * 700 / 8000) +
+    gates[200 + Math.floor(i / 240)] * Math.sin(i * 2 * Math.PI * 900 / 8000));
+  const alt = {};
+  const normal = review(x);
+  assert.deepEqual(review(x, 0, false, false, null, alt), normal);
+  assert.ok(alt.frequency && alt.speed);
+  for (const [fixed, live] of [[700, false], [0, true]]) {
+    const ignored = {};
+    assert.deepEqual(review(x, fixed, live, false, null, ignored), review(x, fixed, live));
+    assert.deepEqual(ignored, {});
+  }
+  console.log('PASS offline alternatives isolated from live and manual tuning');
+}

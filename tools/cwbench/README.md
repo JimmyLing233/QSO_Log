@@ -22,3 +22,14 @@
 - 判定“变好”：配对比较平均下降 ≥ 1.5 个百分点，且 95% 置信区间上界 < 0。
 - 每次改动记进 `LEDGER.md`：假设 → 改了什么 → 各集增量 → 是否保留。
 - 经验规则只减不增：新增一条，就要删一条或把它并进统一的模型。
+
+## 离线单台实验
+
+在 tools/cwbench 下运行。需要 Python 3、NumPy 和 Node.js。输入为每段 1 到 120 秒的 8 kHz 单声道 PCM16 WAV。目录内文件逐个独立解码，无需标签。样本和结果放到仓库外。
+
+    python cw_tracks.py DIR | node cw_path.js > candidate.tsv
+    node xb_score.js DIR old=old.tsv candidate=candidate.tsv ref=reference.tsv
+
+评分需要 DIR/manifest.tsv。环境变量 CW_TOTAL=1 可合并所有组统计。生成对照题使用 SEED0=47 和 node xb_world.js DIR 1，需 ffmpeg。原版用 node xb_ours.js DIR old.tsv auto，对照用 xbench dec DIR reference.tsv。计分前检查各 TSV 文件名集合和 manifest 一致。
+
+算法沿线性频漂轨迹搜索 320–2100 Hz 的四个候选峰，结合相位相干性、峰谷对比和点划节奏排序。只输出最优一路。按 5 ms 帧搜索点长与通断路径，未知码输出问号。没有使用呼号词典或文字补全。需整段录音，未接入网页。短报文、长停顿、非线性频漂、多个台同时出现时可能漏报或选错。输出中的时间不含进程启动、读盘和进程间传输。

@@ -66,3 +66,7 @@ cwhsmm.js 在 5 ms 帧上使用显式时长的点、划、码内间隔、字符�
 ### 邻台跟踪实验
 
 运行 `node tools/cwbench/rolling.js 87 3 --varied`。比较 combined 和 identity 时同时查看 captured（邻台抢锁）与 missing（空窗）。identity 用预测频率和字符匹配分数评估候选，仅用于离线实验。exact 参照同窗口的干净信号解码结果，不能直接换算为真实字符准确率。
+
+每个模式的窗口数等于 locked、unavailable、rejected 和 misselected 之和。以距目标频率小于 5 Hz 为锁定标准。未锁定时，若 base 和 cancelled 均未返回目标，计入 unavailable。若两路中存在目标，但当前模式输出为空，计入 rejected，输出偏离目标则计入 misselected。只有 combined 和 identity 实际在这两路之间选择。missing 统计所有空窗，不能与上述分类相加。
+
+persistent 额外保留首次锁定的频率作为固定参考，用于评估邻台出现后的重新捕获能力。这个假设需要用漂移、换台及目标消失的录音另行验证。该模式不参与网页实时解码。

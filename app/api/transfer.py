@@ -108,16 +108,10 @@ class TransferAPI:
                         "failed": len(records) - added - dupes, "errors": errors})
 
     def send_file(self, path, ctype, headers):
-        size = os.path.getsize(path)
-        self.send_response(200)
-        for k, v in {"Content-Type": ctype, "Content-Length": str(size), "X-Content-Type-Options": "nosniff",
-                     "Content-Security-Policy": "default-src 'none'; sandbox", "Referrer-Policy": "no-referrer", **headers}.items():
-            self.send_header(k, v)
-        self.end_headers()
-        if self.command == "HEAD":
-            return
         with open(path, "rb") as f:
-            shutil.copyfileobj(f, self.wfile, 1024 * 1024)
+            self.send_headers(200, os.fstat(f.fileno()).st_size, ctype, headers)
+            if self.command != "HEAD":
+                shutil.copyfileobj(f, self.wfile, 256 * 1024)
 
     def api_post_restore(self, route, params):
         try:
@@ -148,25 +142,19 @@ class TransferAPI:
         parts = route.split("/")
         if len(parts) == 2 and parts[1] == "list":
             return self.json(200, {"items": list_backups(), "keep": BACKUP_KEEP})
-        if params.get("full") == "1":
-            stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
-            tmp = os.path.join(BACKUP_DIR, f".download-{secrets.token_hex(6)}.zip")
-            try:
-                build_full_backup(tmp)
-                return self.send_file(tmp, "application/zip", {
-                    "Content-Disposition": f'attachment; filename="qsolog-full-{stamp}.zip"', "Cache-Control": "no-store"})
-            finally:
-                if os.path.exists(tmp):
-                    os.remove(tmp)
-        tmp = os.path.join(BACKUP_DIR, f".download-{secrets.token_hex(6)}.db")
+        full = params.get("full") == "1"
+        stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+        ext, kind, mime = ("zip", "full", "application/zip") if full else ("db", "backup", "application/vnd.sqlite3")
+        tmp = os.path.join(BACKUP_DIR, f".download-{secrets.token_hex(6)}.{ext}")
         try:
-            make_backup(tmp)
-            with open(tmp, "rb") as f:
-                body = f.read()
+            if full:
+                build_full_backup(tmp)
+            else:
+                make_backup(tmp)
+            return self.send_file(tmp, mime, {
+                "Content-Disposition": f'attachment; filename="qsolog-{kind}-{stamp}.{ext}"',
+                "Content-Security-Policy": "default-src 'none'; sandbox",
+                "Cache-Control": "no-store"})
         finally:
             if os.path.exists(tmp):
                 os.remove(tmp)
-        stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
-        self.send(200, body, "application/vnd.sqlite3", {
-            "Content-Disposition": f'attachment; filename="qsolog-backup-{stamp}.db"',
-            "Cache-Control": "no-store"})

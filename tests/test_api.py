@@ -235,9 +235,23 @@ def main():
     st, body, _ = api("POST", "/api/qso", dict(data, client_id="bad id!"))
     check("client_id 格式校验", st == 400, st)
 
+    st, dbbytes, hd = api("GET", "/api/backup")
+    check("数据库下载内容与长度", st == 200 and dbbytes.startswith(b"SQLite format 3\x00")
+          and int(hd["Content-Length"]) == len(dbbytes))
+    check("数据库下载安全响应头", hd.get("Content-Type") == "application/vnd.sqlite3"
+          and hd.get("Cache-Control") == "no-store" and hd.get("X-Frame-Options") == "DENY"
+          and hd.get("Content-Disposition", "").startswith('attachment; filename="qsolog-backup-'))
     # ---- 完整备份与恢复
     st, zbytes, hd = api("GET", "/api/backup?full=1")
     check("完整备份下载", st == 200 and zbytes[:2] == b"PK", (st, hd.get("Content-Type")))
+    # The client can receive the last byte before the server closes the file.
+    deadline = time.monotonic() + 3
+    while True:
+        pending = [n for n in os.listdir(os.path.join(DATA, "backups")) if n.startswith(".download-")]
+        if not pending or time.monotonic() >= deadline:
+            break
+        time.sleep(.02)
+    check("数据库和完整备份的下载快照已清理", not pending, pending)
     names = zipfile.ZipFile(io.BytesIO(zbytes)).namelist() if st == 200 else []
     check("备份内容", "qsolog.db" in names and "manifest.json" in names, names[:5])
     # 恶意 zip：路径穿越 + 不认识的文件

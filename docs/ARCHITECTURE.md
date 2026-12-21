@@ -44,3 +44,9 @@ Windows 可用 `python tests/run.py`。不传组名时依次运行全部组。qu
 Linux 环境运行 `python3 tests/run.py backend security --strict`。慢速模拟器可以设置 QSO_TEST_STARTUP_SECONDS=90，默认等待 10 秒。测试等待时间不改变服务器行为。
 
 精简系统应保留 Python 标准库，包含 sqlite3、ssl、zipfile、zlib 和 encodings.cp437。部分发行版只提供特定编码的 pyc 文件，切勿统一删掉。可用 `python3 -c "import sqlite3, ssl, zipfile, zlib, encodings.cp437"` 检查。数据目录需允许服务用户创建、同步、重命名和删除文件。上线前在实际存储上用临时数据验证 WAL、备份恢复、权限及正常关机。低容量设备需为数据库、恢复前快照和解压文件留出空间。
+
+### 32 位部署检查
+
+在目标设备的项目根目录运行 `python3 tests/test_streaming.py`，检查下载分块、超过 2 GiB 的文件定位、2040 年 UTC 时间转换和 SQLite 大整数。文件定位测试不会写入 2 GiB 数据，也不验证整库恢复容量。旧系统若时间转换失败，需检查系统时间库和 Python 的时间范围。
+
+数据库快照和 ZIP 下载按 256 KiB 分块发送。部署时仍需为快照和压缩包预留临时磁盘空间，尤其要检查临时目录是否位于内存文件系统。在隔离测试环境运行 `python3 tests/test_concurrency.py` 验证并发和恢复，再按实际数据库大小评估内存与磁盘余量。

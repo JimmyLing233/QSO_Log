@@ -22,6 +22,11 @@ const run = () => decode(q, timing, {
 });
 const r = run();
 assert.equal(r.text, 'A');
+assert.equal(r.characters.length, 1);
+assert.equal(r.characters[0].value, 'A');
+assert.equal(r.characters[0].index, 0);
+assert.ok(r.characters[0].confidence > .95 && r.characters[0].confidence <= 1);
+assert.equal(decode(q, timing, {}).characters[0].confidence, 0);
 assert.ok(Math.abs(r.logZ - r.reverseZ) < 1e-8);
 assert.ok(r.viterbi <= r.logZ);
 assert.ok(r.posterior[20] > .99 && r.posterior[28] < .01);
@@ -38,6 +43,7 @@ for (const i of [0, 15, 16, 22, 24, 31, 33, 56, 104]) {
 }
 q.fill(-2);
 assert.equal(run().text, '');
+assert.deepEqual(run().characters, []);
 assert.ok(run().idleProbability > .99);
 console.log('PASS HSMM forward/backward, path and posterior derivatives');
 

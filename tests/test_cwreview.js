@@ -29,6 +29,9 @@ for (const [wpm, hz, eff] of [[12,550],[20,700],[30,900],[18,700,8],[25,650],[16
   assert.deepEqual(samples, saved);
   assert.ok(r && r.score >= threshold(samples.length) && Math.abs(r.hz-hz)<5);
   assert.equal(r.text,message);
+  assert.equal(r.characters.map(c=>c.value).join(''), message.replace(/ /g,''));
+  assert.ok(r.characters.every(c=>c.matchScore>=0 && c.matchScore<=1 &&
+    c.index>=0 && r.text[c.index]===c.value && c.endFrame>c.startFrame));
   assert.ok(Number.isFinite(r.sigmaHz) && Number.isFinite(r.sigmaWpm));
   if(eff) assert.ok(r.spacing>1.5);
   console.log('PASS primary and review', wpm, hz, eff);

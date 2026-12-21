@@ -63,6 +63,9 @@
             begin = Math.log(.01),
             pause = Math.log(.02);
         const occupancy = new Float64Array(n + 1);
+        // Difference arrays for the marginal type at each frame. Dash is
+        // occupancy minus dot, and a boundary is neither a mark nor an intra gap.
+        const dot = new Float64Array(n + 1), intra = new Float64Array(n + 1);
         let backward = false,
             logZ;
 
@@ -77,10 +80,16 @@
             } else {
                 const v = beta[to] + w;
                 beta[from] = logAdd(beta[from], v);
-                if (k < 2) {
+                if (k <= 2) {
                     const prob = Math.exp(alpha[from] + v - logZ);
-                    occupancy[Math.floor(from / 3)] += prob;
-                    occupancy[Math.floor(to / 3)] -= prob;
+                    const left = Math.floor(from / 3), right = Math.floor(to / 3);
+                    const channel = k === 2 ? intra : occupancy;
+                    channel[left] += prob;
+                    channel[right] -= prob;
+                    if (k === 0) {
+                        dot[left] += prob;
+                        dot[right] -= prob;
+                    }
                 }
             }
         }
@@ -136,22 +145,43 @@
             on = 0,
             entropy = 0;
         for (let t = 0; t < n; t++) {
+            if (t) {
+                dot[t] += dot[t - 1];
+                intra[t] += intra[t - 1];
+            }
             on += occupancy[t];
             const p = Math.min(1, Math.max(0, on));
             occupancy[t] = p;
             entropy += 4 * p * (1 - p);
         }
         occupancy[n] = 0;
+        // Conservative evidence score, not a calibrated probability of a
+        // correct letter. Use segment centers to tolerate uncertain edges.
+        const characters = [];
+        let startFrame = 0, endFrame = 0, support = 1;
         for (const e of path.reverse()) {
-            if (e.type === '.' || e.type === '-') code += e.type;
-            else if (e.type !== '' && code) {
-                text += rev[code] || '?';
+            const t = (e.start + e.end) >> 1;
+            if (e.type === '.' || e.type === '-') {
+                if (!code) startFrame = e.start;
+                endFrame = e.end;
+                support = Math.min(support, e.type === '.' ? dot[t] : occupancy[t] - dot[t]);
+                code += e.type;
+            } else if (e.type === '') {
+                support = Math.min(support, intra[t]);
+            } else if (code) {
+                const boundary = e.type === 'pause' ? 1 : 1 - occupancy[t] - intra[t];
+                const value = rev[code] || '?';
+                characters.push({value, index: text.length, startFrame, endFrame,
+                    confidence: rev[code] ? Math.max(0, Math.min(support, boundary)) : 0});
+                text += value;
                 code = '';
+                support = boundary;
                 if (e.type === '/' || e.type === 'pause') text += ' ';
             }
         }
         return {
             text: text.trim(),
+            characters,
             path,
             posterior: occupancy,
             uncertainty: entropy / n,

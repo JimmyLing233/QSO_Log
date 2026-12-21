@@ -164,6 +164,11 @@ def main():
         st, _, _ = raw("GET", "/api/state", headers={"Host": host})
         check(f"允许的 Host {host}", st == 200, st)
 
+    for path in ("/config.py", "/core/database.py", "/services/backup.py",
+                 "/security/auth.py", "/api/handler.py", "/static/security/tls.py"):
+        status, _, body = raw("GET", path)
+        check(f"不公开后端模块 {path}", status in (401, 403, 404) and b"import " not in body, status)
+
     # ---- 静态文件路径穿越
     for p in ["/../server.py", "/static/../server.py", "/%2e%2e/server.py", "/static/..%2fserver.py", "/data/qsolog.db"]:
         st, _, body = raw("GET", p)
@@ -272,7 +277,9 @@ def main():
     tmpdb = os.path.join(DATA, "chk.db")
     with zipfile.ZipFile(io.BytesIO(zbytes)) as z, open(tmpdb, "wb") as f:
         f.write(z.read("qsolog.db"))
-    n = _sq.connect(tmpdb).execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+    from contextlib import closing
+    with closing(_sq.connect(tmpdb)) as snapshot:
+        n = snapshot.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
     check("备份文件里没有登录会话", n == 0, n)
     os.remove(tmpdb)
 

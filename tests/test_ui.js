@@ -2,6 +2,7 @@
 // 需要 Node 和 Playwright（含 Chromium）。用法：node tests/test_ui.js
 'use strict';
 const path = require('path');
+const { stopTestServer } = require('./browser_helper');
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
@@ -68,11 +69,11 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'qsolog-ui-'));
   const env = Object.assign({}, process.env, { DATA_DIR: data, PORT: String(port), HOST: '127.0.0.1', WSJTX_PORT: '0' });
   delete env.ADMIN_PASSWORD;
-  const srv = spawn('python3', [path.join(ROOT, 'app', 'server.py')], { env, stdio: 'ignore' });
+  const srv = spawn(process.env.QSO_TEST_PYTHON || 'python3', [path.join(ROOT, 'app', 'server.py')], { env, stdio: 'ignore' });
   let browser;
   try {
     if (!await waitUp(U)) throw new Error('服务器没有启动');
-    browser = await chromium.launch();
+    browser = await chromium.launch({ executablePath: process.env.QSO_TEST_CHROMIUM });
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: 'zh-CN' });
     const p = await ctx.newPage();
     const errs = [];
@@ -251,7 +252,7 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
       buf.writeUInt32LE(48000, 24); buf.writeUInt32LE(96000, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
       for (let i = 0; i < sm.length; i++) buf.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(sm[i] * 32767))), 44 + (48000 * 2 + i) * 2);
       const wav = path.join(data, 'sstv-test.wav'); fs.writeFileSync(wav, buf);
-      const b2 = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav] });
+      const b2 = await chromium.launch({ executablePath: process.env.QSO_TEST_CHROMIUM, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav] });
       try {
         const sc = await b2.newContext({ viewport: { width: 1200, height: 900 }, locale: 'zh-CN', permissions: ['microphone'], storageState: await ctx.storageState() });
         const sp = await sc.newPage(); const serr = []; sp.on('pageerror', e => serr.push(e.message));
@@ -357,8 +358,7 @@ function pdfPages(buf) { return (buf.toString('latin1').match(/\/Type\s*\/Page[^
     check('运行', false, e.stack);
   } finally {
     if (browser) await browser.close();
-    srv.kill();
-    fs.rmSync(data, { recursive: true, force: true });
+    await stopTestServer(srv, data);
   }
   const pass = results.filter(Boolean).length;
   console.log('\n' + pass + ' / ' + results.length + ' 通过');

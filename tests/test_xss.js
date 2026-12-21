@@ -3,6 +3,7 @@
 // 用法：node tests/test_xss.js
 'use strict';
 const path = require('path');
+const { stopTestServer } = require('./browser_helper');
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
@@ -25,11 +26,11 @@ function freePort() {
   let U = 'http://127.0.0.1:' + port;
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'qsolog-xss-'));
   const env = Object.assign({}, process.env, { DATA_DIR: data, PORT: String(port), HOST: '127.0.0.1', WSJTX_PORT: '0', ADMIN_PASSWORD: 'testpass123' });
-  const srv = spawn('python3', [path.join(ROOT, 'app', 'server.py')], { env, stdio: 'ignore' });
+  const srv = spawn(process.env.QSO_TEST_PYTHON || 'python3', [path.join(ROOT, 'app', 'server.py')], { env, stdio: 'ignore' });
   let browser;
   try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(U + '/api/state')).ok) break; } catch (e) { /* 等待启动 */ } await new Promise(r => setTimeout(r, 100)); }
-    browser = await chromium.launch();
+    browser = await chromium.launch({ executablePath: process.env.QSO_TEST_CHROMIUM });
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: 'zh-CN' });
     const p = await ctx.newPage();
     const violations = [], errors = [];
@@ -79,7 +80,7 @@ function freePort() {
     };
     // ---- 新功能的数据：导入的中继、粘贴的证书（名称带 HTML）、通行密钥名称
     const csvq = v => '"' + v.replace(/"/g, '""') + '"';
-    const pem = execFileSync('python3', ['-c', [
+    const pem = execFileSync(process.env.QSO_TEST_PYTHON || 'python3', ['-c', [
       'import sys; sys.path.insert(0, sys.argv[1]); import pki',
       'P = sys.argv[2]',
       'ca_key, ca = pki.make_ca(P, ["xss.local"], [])',
@@ -142,8 +143,7 @@ function freePort() {
     check('运行', false, e.stack);
   } finally {
     if (browser) await browser.close();
-    srv.kill();
-    fs.rmSync(data, { recursive: true, force: true });
+    await stopTestServer(srv, data);
   }
   const pass = results.filter(Boolean).length;
   console.log('\n' + pass + ' / ' + results.length + ' 通过');

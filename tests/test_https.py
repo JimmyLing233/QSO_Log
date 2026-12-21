@@ -12,6 +12,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+from contextlib import closing
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,7 +42,7 @@ DATA = tempfile.mkdtemp(prefix="qsolog-https-")
 TMP = tempfile.mkdtemp(prefix="qsolog-https-tmp-")   # 服务器临时解密私钥用的目录，测完检查有没有残留
 env = dict(os.environ, DATA_DIR=DATA, PORT=str(PORT), HOST=B, WSJTX_PORT="0", ADMIN_PASSWORD="testpass123", TMPDIR=TMP)
 proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "app", "server.py")], env=env,
-                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                        stdout=subprocess.DEVNULL, stderr=tempfile.TemporaryFile())
 COOKIE = {}
 
 
@@ -131,7 +132,7 @@ def main():
         names = z.namelist()
         with open(zdb, "wb") as f:
             f.write(z.read("qsolog.db"))
-    with sqlite3.connect(zdb) as c:
+    with closing(sqlite3.connect(zdb)) as c:
         has_wrap = c.execute("SELECT COUNT(*) FROM settings WHERE key='https_wrap_key'").fetchone()[0]
     os.remove(zdb)
     check("完整备份不含私钥文件，也不含解密钥匙", st == 200 and not any("https" in n or n.endswith(".key") for n in names) and has_wrap == 0, (names, has_wrap))

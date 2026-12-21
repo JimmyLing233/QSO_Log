@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+from contextlib import closing
 import threading
 import time
 import urllib.error
@@ -40,7 +41,7 @@ PORT = free_port()
 DATA = tempfile.mkdtemp(prefix="qsolog-mcp-")
 env = dict(os.environ, DATA_DIR=DATA, PORT=str(PORT), HOST=B, WSJTX_PORT="0", ADMIN_PASSWORD="testpass123")
 proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "app", "server.py")], env=env,
-                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                        stdout=subprocess.DEVNULL, stderr=tempfile.TemporaryFile())
 cj = http.cookiejar.CookieJar()
 op = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPCookieProcessor(cj))
 
@@ -234,7 +235,8 @@ def main():
     tmp = os.path.join(DATA, "chk.db")
     with zipfile.ZipFile(io.BytesIO(zbytes)) as z, open(tmp, "wb") as f:
         f.write(z.read("qsolog.db"))
-    n = sqlite3.connect(tmp).execute("SELECT COUNT(*) FROM mcp_keys").fetchone()[0]
+    with closing(sqlite3.connect(tmp)) as snapshot:
+        n = snapshot.execute("SELECT COUNT(*) FROM mcp_keys").fetchone()[0]
     check("备份里不含 MCP 密钥", n == 0, n)
     # 连续用错密钥会被限流
     blocked = False

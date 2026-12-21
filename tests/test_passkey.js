@@ -3,6 +3,7 @@
 // 需要 Node 和 Playwright（含 Chromium）。用法：node tests/test_passkey.js
 'use strict';
 const path = require('path');
+const { stopTestServer } = require('./browser_helper');
 const fs = require('fs');
 const os = require('os');
 const net = require('net');
@@ -31,11 +32,11 @@ async function waitUp(url) {
   const port = await freePort(), U = 'http://localhost:' + port;
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'qsolog-pk-'));
   const env = Object.assign({}, process.env, { DATA_DIR: data, PORT: String(port), HOST: '127.0.0.1', WSJTX_PORT: '0', ADMIN_PASSWORD: 'testpass123' });
-  const srv = spawn('python3', [path.join(ROOT, 'app', 'server.py')], { env, stdio: 'ignore' });
+  const srv = spawn(process.env.QSO_TEST_PYTHON || 'python3', [path.join(ROOT, 'app', 'server.py')], { env, stdio: 'ignore' });
   let browser;
   try {
     if (!await waitUp('http://127.0.0.1:' + port)) throw new Error('服务器没有启动');
-    browser = await chromium.launch();
+    browser = await chromium.launch({ executablePath: process.env.QSO_TEST_CHROMIUM });
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: 'zh-CN' });
     const p = await ctx.newPage();
     const errs = [];
@@ -126,8 +127,7 @@ async function waitUp(url) {
     check('运行出错', false, e.stack);
   } finally {
     if (browser) await browser.close();
-    srv.kill();
-    fs.rmSync(data, { recursive: true, force: true });
+    await stopTestServer(srv, data);
   }
   console.log('\n' + results.filter(Boolean).length + ' / ' + results.length + ' 通过');
   process.exit(results.every(Boolean) ? 0 : 1);

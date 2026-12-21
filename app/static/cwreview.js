@@ -266,7 +266,7 @@ function estimateTiming(events, unit, prior) {
     };
 }
 
-function demod(x, hz, drift, mid, power, bandwidth = 0) {
+function demod(x, hz, drift, mid, power, bandwidth = 0, beat = 0, model = null) {
     const n = Math.floor(x.length / 40);
     let re = new Float64Array(n),
         im = new Float64Array(n);
@@ -282,6 +282,11 @@ function demod(x, hz, drift, mid, power, bandwidth = 0) {
         const slow = mean(v, 5),
             fast = mean(v, 3);
         return slow.map((s, i) => s + (fast[i] - s) * bandwidth);
+    }
+    if (beat) {
+        model.cancelAdjacent(re, im, beat, mean);
+        re = mean(re, 7);
+        im = mean(im, 7);
     }
     re = integrate(re);
     im = integrate(im);
@@ -313,6 +318,7 @@ function demod(x, hz, drift, mid, power, bandwidth = 0) {
     const q = env.map(v => Math.min(2, Math.max(-2, 4 * (v - (lo + hi) / 2) / (hi - lo))));
     const score = rhythm(q) * coherent / (total + 1e-10) * Math.min(power, 4) * Math.min(1, (hi - lo) / hi);
     return {
+        beat,
         center: hz,
         power,
         hz: hz + carrier.offset,
@@ -426,7 +432,7 @@ class Receiver {
         const used = new Set();
         let winner = null,
             top = 0;
-        for (const c of candidates.sort((a, b) => b.score - a.score)) {
+        for (const c of candidates.sort((a, b) => Number(!!b.beat) - Number(!!a.beat) || b.score - a.score)) {
             const hz = c.hz + c.drift * (duration - mid);
             let t = null,
                 dist = 18;
@@ -531,7 +537,16 @@ function review(x, fixed = 0, live = false, sliding = false, receiver = null) {
     }
     const candidates = [];
     let best = null;
-    for (let trial = 0; trial < 4; trial++) {
+    // Optional bench-only estimator. The browser worker does not install it.
+    const model = receiver && receiver.adjacent;
+    if (model && receiver.lock) {
+        const p = model.predict(receiver.lock, receiver, rows, peaks, bin, mid, x.length / 8000);
+        if (p) {
+            const c = demod(x, p.center, p.drift, mid, p.power, 0, p.beat, model);
+            if (c) candidates.push(c);
+        }
+    }
+    for (let trial = candidates.length; trial < 4; trial++) {
         let k = low;
         for (let j = low + 1; j <= high; j++)
             if (peaks[j] > peaks[k]) k = j;
@@ -559,7 +574,7 @@ function review(x, fixed = 0, live = false, sliding = false, receiver = null) {
     }
     if (!text) return null;
     const bandwidth = 1 / (1 + (unit / 8) ** 6);
-    const refined = demod(x, best.center, best.drift, mid, best.power, bandwidth);
+    const refined = demod(x, best.center, best.drift, mid, best.power, bandwidth, best.beat, model);
     if (!refined) return null;
     best = refined;
     const events = [];

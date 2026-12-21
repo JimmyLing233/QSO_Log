@@ -461,7 +461,12 @@ def main():
     proc.kill()
     proc.wait()
     check("强制结束后运行标记仍在", os.path.exists(os.path.join(DATA, ".qsolog-running")))
-    proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "app", "server.py")], env=env,
+    # Windows terminate() is a hard kill. Use an isolated Ctrl+C simulation
+    # for the restarted process only. POSIX still receives an external SIGTERM.
+    windows = os.name == "nt"
+    entry = os.path.join(ROOT, "tests", "windows_interrupt.py") if windows else os.path.join(ROOT, "app", "server.py")
+    proc = subprocess.Popen([sys.executable, entry], env=env,
+                            stdin=subprocess.PIPE if windows else None,
                             stdout=subprocess.DEVNULL, stderr=ERRLOG)
     if wait_up():
         api("POST", "/api/login", {"password": PASSWORD})
@@ -471,10 +476,16 @@ def main():
         check("断电后重启：完整检查通过", (p.get("check") or {}).get("kind") == "full" and p["check"]["ok"], p.get("check"))
         st, body, _ = api("GET", "/api/qso?limit=500")
         check("断电后重启：记录都在", st == 200 and json.loads(body)["total"] >= 2, body[:120])
-        # 正常关机（SIGTERM）后标记被删除
-        proc.terminate()
-        proc.wait(10)
-        check("正常关机后删除运行标记", not os.path.exists(os.path.join(DATA, ".qsolog-running")))
+        marker = os.path.join(DATA, ".qsolog-running")
+        running = proc.poll() is None and os.path.isfile(marker)
+        if windows:
+            proc.stdin.write(b"Q")
+            proc.stdin.close()
+        else:
+            proc.terminate()
+        code = proc.wait(10)
+        check("正常关机后删除运行标记", running and code == 0 and not os.path.exists(marker),
+              {"running": running, "exit": code, "marker": os.path.exists(marker)})
     else:
         check("断电后重启", False, "服务器没有重新启动")
 

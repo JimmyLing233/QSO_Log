@@ -9,7 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUPS = {
-    "backend": "refdata.py api.py",
+    "backend": "refdata.py api.py concurrency.py",
     "security": "security.py mcp.py https.py",
     "radio": "repeaters.py aprs.js calc.js famous.js",
     "dsp": "dsp.js sstv_interop.py",

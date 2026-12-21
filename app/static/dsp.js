@@ -312,7 +312,8 @@
     // 连续三次都在同一处（±1 Hz）才确认；已确认的单音持续在就保留，消失两次就去掉
     var self = this, keep = [], cand = [];
     // 已确认的干扰：图像正好盖住、检测偶尔漏掉时不急着放弃（抵消量跟着干扰的实际幅度走，干扰真没了也就不抵消了），连续 8 次没找到才去掉
-    this.tones.forEach(function (t) { var hit = found.some(function (f) { return Math.abs(f - t.f) < 1.5; }); t.miss = hit ? 0 : t.miss + 1; if (t.miss < 8) keep.push(t); });
+    // SSTV：图像正好大片落在这个频率上（RGB 模式的黑 / 白）时尖峰检测会散掉、找不到；已确认的载波再按相位连贯核一次，连贯就算还在
+    this.tones.forEach(function (t) { var hit = found.some(function (f) { return Math.abs(f - t.f) < 1.5; }) || (self.refCheck && self.coherence(t.f) >= 0.85); t.miss = hit ? 0 : t.miss + 1; if (t.miss < 8) keep.push(t); });
     found.forEach(function (f) {
       if (keep.some(function (t) { return Math.abs(f - t.f) < 1.5; })) return;
       var prev = self.cand.filter(function (c) { return Math.abs(c.f - f) < 1; })[0], n = prev ? prev.n + 1 : 1, isWeak = weak && weak.indexOf(f) >= 0;
@@ -321,6 +322,23 @@
     // 候选这一轮没出现（图像正好把它盖住了一下）：保留一轮，不从头数
     this.cand.forEach(function (c) { if (c.miss < 1 && !found.some(function (f) { return Math.abs(c.f - f) < 1; })) cand.push({ f: c.f, n: c.n, miss: c.miss + 1 }); });
     this.tones = keep.slice(0, 4); this.cand = cand;
+  };
+  // 最近一段（约 1.4–2 秒）里这个频率的相位连贯度：20 ms 一段投影，按 ±0.6 Hz 细找对得最齐的频率，
+  // 各段复振幅相干相加的模 / 各段模之和。稳定的载波接近 1，图像回到这个频率时相位是乱的
+  ToneCanceller.prototype.coherence = function (f) {
+    var fs = this.fs, N = this.N, buf = this.buf, pos = this.pos, B = Math.round(fs * 0.02), nb = Math.floor(N / B), zr = [], zi = [], tot = 0, best = 0, b, k;
+    var w = 2 * Math.PI * f / fs, c0 = Math.cos(w), s0 = Math.sin(w);
+    for (b = 0; b < nb; b++) {
+      var re = 0, im = 0, c = 1, sn = 0;
+      for (k = 0; k < B; k++) { var v = buf[(pos + b * B + k) % N]; re += v * c; im += v * sn; var nc = c * c0 - sn * s0; sn = c * s0 + sn * c0; c = nc; }
+      zr.push(re); zi.push(im); tot += Math.sqrt(re * re + im * im);
+    }
+    for (var dd = -0.6; dd <= 0.6001; dd += 0.05) {
+      var sr = 0, si = 0, wb = 2 * Math.PI * (f + dd) / fs * B, wd = 2 * Math.PI * dd / fs;
+      for (b = 0; b < nb; b++) { var a = wb * b + wd * B / 2, ca = Math.cos(a), sa = Math.sin(a); sr += zr[b] * ca - zi[b] * sa; si += zr[b] * sa + zi[b] * ca; }
+      var cv = Math.sqrt(sr * sr + si * si) / (tot || 1); if (cv > best) best = cv;
+    }
+    return best;
   };
   // SSTV：落在图像音调范围里（黑 / 白 / 灰 / 同步频点附近）的稳定单音，是干扰载波还是图像自己大片纯色的音调？
   // 1) 相位要一直连贯：真载波是一台稳定的振荡器，整段 1.4–2 秒相位都接得上；普通图像回到这个频率时相位是乱的。
@@ -478,7 +496,7 @@
   SSTVDecoder.MODES = MODES;
   SSTVDecoder.prototype.reset = function () {
     this.state = 'search'; this.off = 0;
-    this.mode = null; this.t0 = 0; this.period = 0; this.next = 0; this.syncs = []; this.lost = 0;
+    this.mode = null; this.t0 = 0; this.period = 0; this.next = 0; this.syncs = []; this.lost = 0; this.afcM = null; this.afcRef = null; this.lineOff = null; this.afcOff0 = null;
     this.scanFrom = Math.max(0, this.f.n - Math.round(700 * this.ms));
     this.img = null; this.chroma = null;
   };
@@ -588,10 +606,20 @@
   };
   // 调谐偏差大（> 250 Hz）时：解调器中心挪到 1900 + 偏差，同步检测（1200 + 偏差）也从 from 起重算。
   // 偏差不大时什么都不动，和以前完全一样
-  SSTVDecoder.prototype.recenter = function (off, from, force) {
-    var c = 1900 + (Math.abs(off) > 250 ? Math.round(off) : 0), ms = this.ms, R = this.raw;
+  // cen：指定解调中心（AFC 跟漂移时用）；之前的样本按各自当时的中心解读（见 cenHist）
+  SSTVDecoder.prototype.recenter = function (off, from, force, cen) {
+    var c = cen || 1900 + (Math.abs(off) > 250 ? Math.round(off) : 0), ms = this.ms, R = this.raw;
     from = Math.max(R.base, Math.round(from));
-    if (c !== (this.cen || 1900)) { this.cen = c; this.redemod(this.cut || 850, from); }
+    if (c !== (this.cen || 1900)) {
+      this.cen = c; this.redemod(this.cut || 850, from);
+      if (this.nd) {   // 双路解调时，850 Hz 那一路也按新中心重解
+        var nd = new FreqDemod(this.fs, c, 850), w0 = Math.max(R.base, from - nd.mix.h.length * 2);
+        if (from > w0) nd.process(R.slice(w0, from));
+        var o = nd.process(R.slice(from, R.n)), F = this.nf.head(from), P = this.npr.head(from), Q = this.npq.head(from);
+        F.push(o); P.push(nd.lastRe); Q.push(nd.lastIm); P.cens = cenHist(this.npr, this.nd.center, from, c);
+        this.nd = nd; this.nf = F; this.npr = P; this.npq = Q;
+      }
+    }
     if (Math.abs(off) <= 250 && !this.syOff && !force) return;
     this.syOff = Math.abs(off) > 250 || !!force;
     var sd = this.sd; sd.z = new Float64Array(6); sd.w = new Float64Array(6); sd.p = 0; sd.ph = 0; sd.ph2 = 0;
@@ -799,7 +827,7 @@
     var w0 = Math.max(R.base, i0 - taps * 2);
     if (i0 > w0) nd.process(R.slice(w0, i0));            // 预热滤波器
     var out = nd.process(R.slice(i0, R.n)), F = this.f.head(i0), P1 = this.pr.head(i0), P2 = this.pq.head(i0);
-    F.push(out); P1.push(nd.lastRe); P2.push(nd.lastIm);
+    F.push(out); P1.push(nd.lastRe); P2.push(nd.lastIm); P1.cens = cenHist(this.pr, this.demod.center, i0, nd.center);
     if (cut > 880 && !this.nd && this.cb.dual !== false) { this.nf = this.f; this.npr = this.pr; this.npq = this.pq; this.nd = this.demod; }
     else if (cut <= 880) { this.nd = this.nf = this.npr = this.npq = null; }
     this.f = F; this.pr = P1; this.pq = P2; this.demod = nd; this.cut = cut;
@@ -813,7 +841,7 @@
       if (from > w0) nd.process(R.slice(w0, from));
       nd.setEcho(e);
       var out = nd.process(R.slice(from, R.n)), F = F0.head(from), P = P0.head(from), Q = Q0.head(from);
-      F.push(out); P.push(nd.lastRe); Q.push(nd.lastIm);
+      F.push(out); P.push(nd.lastRe); Q.push(nd.lastIm); P.cens = cenHist(P0, P0.cens ? P0.cens[P0.cens.length - 1][1] : self.cen || 1900, from, nd.center);
       return [nd, F, P, Q];
     }
     var r = remake(this.cut || 850, this.f, this.pr, this.pq); this.demod = r[0]; this.f = r[1]; this.pr = r[2]; this.pq = r[3];
@@ -822,6 +850,13 @@
     // 逆滤波会带来一点群延时：同步后沿按新的解调结果重新测，水平位置跟着校正
     var self2 = this; this.edges = []; this.syncs.forEach(function (p) { var eo = self2.edgeAt(p[1]); if (eo != null) self2.edges.push(eo); });
     this.ecorr = median(this.edges.slice(-80));
+    // 频漂跟踪也按新的解调结果从头量（逆滤波会让同步上量到的频率整体变一点，新旧混着用会被当成一次跳变）
+    if (this.afcOff0 != null) {
+      // 重放时只算各行偏差、不挪同步检测（同步位置都已找到）；重放完偏差和之前不一样，再从下一行起挪一次
+      var sy = this.syncs.slice(), off1 = this.off; this.off = this.afcOff0; this.afcM = null; this.afcRef = null; this.lineOff = null;
+      this.afcReplay = true; sy.forEach(function (p) { self2.afc(p[0], p[1]); }); this.afcReplay = false;
+      if (this.off !== off1) { if (this.tc) this.tc.offset = this.off; this.recenter(this.off, this.lineStart(this.next) - 20 * this.ms, true, 1900 + (Math.abs(this.off) > 100 ? Math.round(this.off) : 0)); }
+    }
     // 噪声实测和已画的行按新的解调结果重来
     this.noise = []; this.lws = [];
     for (var n = 0; n < this.next; n++) { this.lineWeight(n); this.renderLine(n); if (this.cb.onLine) this.cb.onLine(this, n); }
@@ -857,7 +892,10 @@
     this.echoTry = k;
   };
   var ECHO_MIN = 0.12;
+  // 解调中心的历史：图像中途挪过中心（AFC 跟漂移），之前的样本仍按当时的中心解读
+  function cenHist(P, oldC, from, c) { return (P.cens || [[-Infinity, oldC]]).filter(function (e) { return e[0] < from; }).concat([[from, c]]); }
   function wmean(F, P, Q, c, fs, a, b) {
+    if (P.cens) for (var k = P.cens.length - 1; k >= 0; k--) if (P.cens[k][0] <= a) { c = P.cens[k][1]; break; }
     var re = P.mean(a, b), im = Q.mean(a, b);
     if (!(re * re + im * im > 0)) return F.mean(a, b);
     return c + fs / (2 * Math.PI) * Math.atan2(im, re);
@@ -1030,7 +1068,7 @@
     want = 850 + (want - 850) * k;
     if (Math.abs(want - (this.cut || 850)) > 30) this.redemod(want, t0 - 50 * this.ms);
     this.state = 'image'; this.mode = m; this.t0 = t0; this.period = m.line * this.ms; this.next = 0;
-    this.syncs = []; this.lost = 0; this.edges = []; this.ecorr = 0; this.r36v = null; this.noise = []; this.lw = null; this.lws = []; this.echoTry = 0; this.echoWins = []; this.echoCands = [];
+    this.syncs = []; this.lost = 0; this.afcM = null; this.afcRef = null; this.lineOff = null; this.afcOff0 = null; this.edges = []; this.ecorr = 0; this.r36v = null; this.noise = []; this.lw = null; this.lws = []; this.echoTry = 0; this.echoWins = []; this.echoCands = [];
     this.img = new Uint8ClampedArray(m.w * m.h * 4);
     this.chroma = [];
     // 亮度 + 色差模式：先按窄范围显示，边收边看发送方实际用哪种（decideRange）
@@ -1142,7 +1180,7 @@
       if (st + this.period + 15 * ms > F.n && !final) break;
       if (st + 20 * ms > F.n) { break; }
       var s = this.findSync(st + m.syncAt * ms);
-      if (s >= 0) { this.syncs.push([n, s]); this.lost = 0; var eo = this.edgeAt(s); if (eo != null) { (this.edges || (this.edges = [])).push(eo); this.ecorr = median(this.edges.slice(-80)); } } else this.lost++;
+      if (s >= 0) { this.syncs.push([n, s]); this.lost = 0; this.afc(n, s); var eo = this.edgeAt(s); if (eo != null) { (this.edges || (this.edges = [])).push(eo); this.ecorr = median(this.edges.slice(-80)); } } else this.lost++;
       if (n % 8 === 7 || n < 8) this.fit();
       this.lineWeight(n);
       this.renderLine(n);
@@ -1158,6 +1196,55 @@
   };
 
   function median(a) { if (a.length < 8) return 0; var b = a.slice().sort(function (p, q) { return p - q; }); return b[b.length >> 1]; }
+  // 慢频漂跟踪（AFC）：收信机 / 发信机的频率在一张图的几十秒到两分钟里慢慢漂（温漂、多普勒），整张图用开头量的一个偏差，
+  // 越往下颜色越偏，漂过 50 Hz 后连同步都找不到。每行量同步脉冲中段的实际频率（两端会被前肩抹进来，不用），
+  // 和开头 8 行的基准比：最近 16 行做线性拟合（先去掉离中位数 40 Hz 以上的），外推到这一行，得出这一行要多补的偏差。
+  // 只补变化量：同步频率本身的量测偏差（滤波器、回声）开头就有，不算漂移；没漂移时补的是 0，画面和以前一样。
+  // 累计漂了 40 Hz 以上：同步检测（1200 + 偏差的窄带）也挪过去，从这一行起重算
+  SSTVDecoder.prototype.afc = function (n, s) {
+    var m = this.mode, ms = this.ms, L = m.syncLen * ms;
+    if (L < 3 * ms || n < 3 || root.QSODSP_NO_AFC) return;   // 开头几行常受滤波器过渡、停止位影响，不用
+    // 在原始采样上量（不经解调滤波器：滤波器会把同步前后的图像内容抹进来，量到的频率随图像内容变，像在漂）：
+    // 混频到 1200 + 偏差，滑动平均去掉和频，按间隔 4 个采样的相位差求频率。解调输出比原始采样晚半个滤波器长度，对齐回去
+    var R = this.raw, fs = this.fs, dl = (this.demod.mix.h.length - 1) / 2, a0 = Math.round(s - dl + 0.2 * L), b0 = Math.round(s - dl + 0.8 * L);
+    if (a0 - 4 < R.base || b0 > R.n) return;
+    var f0 = 1200 + this.off, w = 2 * Math.PI * f0 / fs, ma = Math.max(3, Math.round(fs / (2 * f0))) | 1, hm = ma >> 1, zr = [], zi = [], i, k;
+    for (i = a0; i < b0; i++) { var x = R.data[i - R.base]; zr.push(x * Math.cos(w * i)); zi.push(-x * Math.sin(w * i)); }
+    var yr = [], yi = []; for (i = hm; i < zr.length - hm; i++) { var sr = 0, si = 0; for (k = -hm; k <= hm; k++) { sr += zr[i + k]; si += zi[i + k]; } yr.push(sr); yi.push(si); }
+    var pr = 0, pi = 0; for (i = 4; i < yr.length; i++) { pr += yr[i] * yr[i - 4] + yi[i] * yi[i - 4]; pi += yi[i] * yr[i - 4] - yr[i] * yi[i - 4]; }
+    if (!(pr * pr + pi * pi > 0)) return;
+    var A = this.afcM || (this.afcM = []), v = f0 + Math.atan2(pi, pr) / (2 * Math.PI * 4 / fs);
+    if (this.afcRef == null && !A.length) this.afcOff0 = this.off;
+    // 和预测差 60 Hz 以上的不要（同步没找准、量到了图像里）：漂移不会一行跳这么多，留着会把跟踪带跑
+    if (this.afcRef != null) { var lo0 = this.lineOff, pv = this.off; for (var q = n - 1; q >= 0 && lo0; q--) if (lo0[q] != null) { pv = lo0[q]; break; } if (Math.abs(v - this.afcRef - pv) > 60) return; }
+    A.push([n, v]);
+    if (A.length < 10) return;
+    var fitL = function (P) {   // 最小二乘直线：截距、斜率、残差标准差、横坐标均值与离差平方和
+      var k = P.length, sx = 0, sy = 0, sxx = 0, sxy = 0; P.forEach(function (p) { sx += p[0]; sy += p[1]; sxx += p[0] * p[0]; sxy += p[0] * p[1]; });
+      var mx = sx / k, Sxx = sxx - k * mx * mx, sl = Sxx > 0 ? (sxy - k * mx * (sy / k)) / Sxx : 0, ic = sy / k - sl * mx, e = 0;
+      P.forEach(function (p) { var r = p[1] - ic - sl * p[0]; e += r * r; });
+      return { ic: ic, sl: sl, sd: Math.sqrt(e / Math.max(1, k - 2)), mx: mx, Sxx: Sxx, k: k };
+    };
+    // 基准：开头 10 行（剔除离群后）的直线在第一行处的值（图像一开始就在漂也不会把基准带偏），减去当时的偏差
+    if (this.afcRef == null) {
+      var B0 = A.slice(0, 10), f0 = fitL(B0);
+      B0 = B0.filter(function (p) { return Math.abs(p[1] - f0.ic - f0.sl * p[0]) <= Math.max(10, 2.5 * f0.sd); }); if (B0.length >= 6) f0 = fitL(B0);
+      this.afcRef = f0.ic + f0.sl * A[0][0] - this.off;
+    }
+    var R = A.slice(-48), F1 = fitL(R), lim = Math.max(25, 3 * F1.sd);   // 先拟合一遍，按离直线的距离剔除（漂得快时不能按中位数剔）
+    R = R.filter(function (p) { return Math.abs(p[1] - F1.ic - F1.sl * p[0]) < lim; });
+    if (R.length < 10) return;
+    F1 = fitL(R); var abs = F1.ic + F1.sl * n - this.afcRef;   // 这一行的绝对偏差
+    // 和现在用的偏差差得不显著（预测误差的 3 倍以内，或不到 6 Hz）就不动：没漂移时画面和以前完全一样
+    var se = F1.sd * Math.sqrt(1 / F1.k + (n - F1.mx) * (n - F1.mx) / (F1.Sxx || 1));
+    if (Math.abs(abs - this.off) < Math.max(6, 3 * se)) abs = this.off;
+    (this.lineOff || (this.lineOff = []))[n] = abs;
+    if (Math.abs(abs - this.off) > 40) {   // 已经漂得多了：同步检测挪过去，从下一行开头重算
+      this.off = abs; if (this.tc) this.tc.offset = abs;
+      if (!this.afcReplay) this.recenter(abs, this.lineStart(n + 1) - 20 * ms, true, 1900 + (Math.abs(abs) > 100 ? Math.round(abs) : 0));
+      if (root.QSODSP_DEBUG) root.QSODSP_DEBUG('afc', n, Math.round(abs));
+    }
+  };
   // 同步脉冲之后如果是 1500 Hz 的前肩：找频率从 1200 升到 1500 的那一刻，返回它与预期位置之差（采样数）
   SSTVDecoder.prototype.edgeAt = function (s) {
     var m = this.mode, i = 0; while (i < m.segs.length && m.segs[i][0] !== 'sync') i++;
@@ -1174,6 +1261,7 @@
   // 按当前时间基准把第 n 行信号转成像素
   SSTVDecoder.prototype.renderLine = function (n) {
     var m = this.mode, ms = this.ms, F = this.f, st = this.lineStart(n) + (this.ecorr || 0), img = this.img, W = m.w;
+    var off = this.lineOff && this.lineOff[n] != null ? this.lineOff[n] : this.off;
     this.lw = this.lws && this.lws[n] != null ? this.lws[n] : null;
     var self = this;
     function seg(name) {
@@ -1185,7 +1273,7 @@
       for (var x = 0; x < W; x++) {
         var c = a + (x + 0.5) * pw, w0 = Math.max(c - pw * 0.75, lo), w1 = Math.min(c + pw * 0.75, hi);
         if (w1 - w0 < pw * 0.5) { if (c < lo + pw) { w0 = lo; w1 = lo + pw; } else { w0 = hi - pw; w1 = hi; } }
-        out[x] = lum(self.fmean(w0, w1) - self.off);
+        out[x] = lum(self.fmean(w0, w1) - off);
       }
       return out;
     }
@@ -1211,7 +1299,7 @@
     else if (m.color === 'r36') {
       var Y = seg('Y'), C = seg('C');
       // 分隔段频率判断这一行是 R-Y（1500 Hz）还是 B-Y（2300 Hz）
-      var sepF = F.mean(st + m.at.sep * ms + 0.5 * ms, st + (m.at.sep + 4) * ms) - self.off;
+      var sepF = F.mean(st + m.at.sep * ms + 0.5 * ms, st + (m.at.sep + 4) * ms) - off;
       // 各行交替出现：按已收各行的“多数票”定下奇偶相位，个别行被回声 / 噪声读错也不会颜色错乱；
       // 不同软件从哪一种开始不一样，多数票能自动适应
       var vote = self.r36v || (self.r36v = {}); if (isFinite(sepF)) vote[n] = (sepF > 1900) === (n % 2 === 1) ? 1 : -1;
@@ -1903,6 +1991,7 @@
     // 固定音调：先不解码，等设定音调附近确实出现键控信号，再像自动模式锁定那样估底噪、补解缓冲里的开头。
     // 否则从第一个采样就开始解，底噪和速度都还没摸清，开头的字会丢或解错（快码的短报文甚至整段乱掉）
     this.armed = !this.fixedHz; this.armQ = 0; this.armT = null;
+    this.otsu = opts.otsu !== false && !root.QSODSP_NO_OTSU;   // 两类分界门限（见 tick），可关掉做对比
     this.buf = new Float32Array(Math.round(fs * 2.0)); this.bufN = 0; this.bufPos = 0;   // 2 秒：第一次对准前补解用；找音调只看最近 1 秒
     this.sinceScan = 0;
     this.ph = 0; this.i1 = 0; this.q1 = 0; this.i2 = 0; this.q2 = 0; this.i3 = 0; this.q3 = 0;
@@ -2310,6 +2399,30 @@
     if (!this.noRev && tl && tl.length >= 12) { var ts = tl.slice().sort(function (p, q) { return p - q; }); rev = ts[ts.length >> 1] > 0.035 && ts[ts.length >> 2] > 0.015; }
     this.reverb = rev;
     var want = this.on ? e > this.noise + span * (rev ? 0.5 : 0.35) : e > this.noise + span * 0.5;   // 带回差的门限
+    // 两类分界门限：最近 3 秒包络（对数）按 Otsu 分成“有信号 / 没信号”两类，每 100 ms 重算；两类分得开（类间方差占比够大、
+    // 电平差 10 dB 以上）时，按两类均值的线性中点给出门限，和原来跟踪峰值、底噪得出的门限取较高的一个——
+    // 人声、城市噪声、接收机底噪起伏时，原来的门限常被拉低而冒出假点划。衰落时不用（3 秒统计跟不上，原来的门限能跟着降）
+    if (this.otsu) {
+      var O = this.ot || (this.ot = { b: new Float32Array(3000), n: 0, p: 0, th: 0, ok: false, k: 0 });
+      O.b[O.p] = Math.log(e + 1e-9); O.p = (O.p + 1) % 3000; if (O.n < 3000) O.n++;
+      if (++O.k >= 100 && O.n >= 1200) {
+        O.k = 0; var lo = Infinity, hi = -Infinity, j; for (j = 0; j < O.n; j++) { if (O.b[j] < lo) lo = O.b[j]; if (O.b[j] > hi) hi = O.b[j]; }
+        var NB = 48, H = new Float64Array(NB), w = (hi - lo) / NB || 1; for (j = 0; j < O.n; j++) H[Math.min(NB - 1, Math.floor((O.b[j] - lo) / w))]++;
+        var tot = O.n, sum = 0; for (j = 0; j < NB; j++) sum += j * H[j];
+        var wb = 0, sb = 0, best = -1, bt = 0, mu = sum / tot, vt = 0; for (j = 0; j < NB; j++) vt += H[j] * (j - mu) * (j - mu);
+        for (j = 0; j < NB - 1; j++) { wb += H[j]; sb += j * H[j]; var wf = tot - wb; if (!wb || !wf) continue; var mb = sb / wb, mf = (sum - sb) / wf, bv = wb * wf * (mb - mf) * (mb - mf) / tot; if (bv > best) { best = bv; bt = j; } }
+        // 两类的均值（对数域）换回线性：门限放在两者的线性中点，断开门限在 35% 处（和原来的回差一致）
+        var w0 = 0, s0 = 0, w1 = 0, s1 = 0; for (j = 0; j < NB; j++) { if (j <= bt) { w0 += H[j]; s0 += H[j] * (lo + (j + 0.5) * w); } else { w1 += H[j]; s1 += H[j] * (lo + (j + 0.5) * w); } }
+        O.ok = vt > 0 && best / vt > 0.55 && w0 && w1; if (O.ok) { O.nz = Math.exp(s0 / w0); O.sg = Math.exp(s1 / w1); O.ok = O.sg > O.nz * 3.2 && w1 > tot * 0.08; }
+      }
+      // 衰落（最近 20 个点划的峰值高低相差约 3.5 dB 以上）时不用：两类分界按 3 秒统计，跟不上衰落，原来的跟踪门限能跟着降
+      var mp = this.mpks, fadeQ = false;
+      if (mp && mp.length >= 8) { var ms2 = mp.slice().sort(function (p, q) { return p - q; }); fadeQ = ms2[Math.floor(ms2.length * 0.85)] > 1.5 * ms2[Math.floor(ms2.length * 0.15)]; }
+      if (O.ok && !fadeQ) {
+        var sp2 = O.sg - O.nz, tOn = Math.max(O.nz + sp2 * 0.5, this.noise + span * 0.5), tOff = Math.max(O.nz + sp2 * (rev ? 0.5 : 0.35), this.noise + span * (rev ? 0.5 : 0.35));
+        want = this.on ? e > tOff : e > tOn;
+      }
+    }
     // 只在确实没有信号时更新底噪（刚断开时包络还在回落、或信号刚来还在防抖时都不计入）
     if (!this.on && !want && !this.pend && (warm || this.run > this.dit)) this.noise += (e - this.noise) * (warm ? 0.1 : 0.01);
     if (warm) { this.on = false; this.run = 0; return; }
@@ -2330,6 +2443,7 @@
   CWDecoder.prototype.edge = function (on, len, pend) {
     if (on && this.cb.prob && !this.wraw && !this.lens.length && this.wFrom == null) this.wFrom = this.envN - Math.round(pend) - Math.round(this.dit);   // 词的第一个点划（往前留一个点长）
     if (!on && this.cb.prob) this.wLast = this.envN - Math.round(pend);
+    if (!on && this.mpk > 0) { var pk2 = this.mpks || (this.mpks = []); pk2.push(this.mpk); if (pk2.length > 20) pk2.shift(); }
     if (!on) { this.tailAt = this.tms - pend + 25; this.tailPk = this.mpk; this.tailE1 = null; } else this.tailAt = 0;   // 间隔不到 100 ms 就又有信号：这次不量
     if (on) { this.mpk = 0; this.mcnt = 0; this.lone = !this.lens.length && (!this.text || /\s$/.test(this.text)); }   // 词首的点划（前面暂存着一个 E/T 时不算：EE、IT 之类）
     this.on = on; this.run = pend; this.pend = 0;

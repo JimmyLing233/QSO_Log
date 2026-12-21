@@ -3910,6 +3910,7 @@
         '<label class="field tl-field"><span class="field-label">语种<em>另出译文</em></span><select class="input select" data-d="lang">' +
           [['auto', '自动（按报头切换）'], ['en', '只看英文'], ['py', '中文拼音报文'], ['wb', '日文和文'], ['ctc', '四位中文电码']].map(function (k) { return '<option value="' + k[0] + '"' + ((store('cwLang') || 'auto') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-fix' + (store('cwFix') ? ' checked' : '') + '><span class="switch-ui"></span><span>智能校正<em class="muted">改过的词有底色</em></span></label>' +
+        '<label class="switch cw-fix-sw"><input type="checkbox" data-d-dual' + (store('cwDual') ? ' checked' : '') + '><span class="switch-ui"></span><span>双引擎自动校准<em class="muted">实验 · 独立复核，不更改主译文</em></span></label>' +
         '<label class="switch cw-fix-sw"><input type="checkbox" data-d-prob' + (store('cwProb') ? ' checked' : '') + '><span class="switch-ui"></span><span>概率解码<em class="muted">实验：手键节奏乱、信号弱时更准，强衰落时可能稍差</em></span></label>' +
       '</div>' +
       '<div class="cw-meter"><span class="lsn" data-d-led data-st="idle">未开始</span><span>音调 <b data-d-hz>—</b></span><span>速度 <b data-d-wpm>—</b></span><span>信噪比 <b data-d-snr>—</b></span></div>' +
@@ -3923,6 +3924,7 @@
       // 显示区每来一个字都整段重画（智能校正会回头改字），不能做 live 区，否则读屏会反复整段重读；
       // 新内容由下面隐藏的播报区每隔两三秒念一次“刚收完的词”
       '<div class="cw-out mono" data-d-out tabindex="0" role="region" aria-label="解码结果"></div>' +
+      '<section class="cw-review" data-review hidden aria-label="增强引擎复核"><b>增强复核</b> <span class="muted" data-review-info></span><div class="mono" data-review-text></div><small>候选结果可能有误。复制、朗读和呼号提取仍使用主结果。</small></section>' +
       '<div class="cw-trans" data-d-trans hidden tabindex="0" role="region" aria-label="译文（拼音 / 和文 / 电码）"></div>' +
       '<p class="sr-only" data-d-say aria-live="polite"></p>' +
       '<div class="tl-actions cw-acts"><button type="button" class="btn btn-ghost btn-sm" data-d-clear>清空</button><button type="button" class="btn btn-ghost btn-sm" data-d-copy>复制</button><span class="cw-calls" data-d-calls></span>' +
@@ -4014,6 +4016,54 @@
     }
     var sayTimer = setInterval(function () { if (!document.body.contains(box)) { clearInterval(sayTimer); return; } if (live) sayWords(); }, 2500);
     $('[data-d-say-on]', box).addEventListener('change', function () { sayOn = this.checked; store('cwSay', sayOn); saidAt = view.text.length; });
+    // Independent rolling review. Never feed its text or timing back into the primary decoder.
+    var dual = $('[data-d-dual]', box), panel = $('[data-review]', box);
+    var detail = $('[data-review-info]', box), candidate = $('[data-review-text]', box);
+    var worker = null, ring = null, offset = 0, filled = 0, next = 0, busy = false, failed = false;
+    function resetReview(keep) {
+      if (worker) worker.terminate();
+      worker = ring = null; offset = filled = next = 0; busy = failed = false;
+      panel.hidden = !dual.checked;
+      if (!keep) { detail.textContent = '等待音频'; candidate.textContent = ''; }
+    }
+    function submitReview(samples, fixed, file) {
+      if (!dual.checked || failed || busy) return;
+      function unavailable() {
+        resetReview(); failed = true; detail.textContent = '增强不可用，主解码继续运行';
+      }
+      try {
+        if (!worker) worker = new Worker('/static/cwreview.js');
+        var task = worker;
+        task.onerror = function () { if (worker === task) unavailable(); };
+        task.onmessage = function (e) {
+          if (task !== worker) return;
+          busy = false;
+          if (!document.body.contains(box)) { resetReview(); return; }
+          var r = e.data;
+          detail.textContent = (file ? '录音' : '最近 ' + seconds + ' 秒') +
+            (r ? ' · ' + r.hz + ' Hz · ' + r.wpm + ' WPM · 频漂 ' + r.drift + ' Hz/s' : ' · 信号不足，暂不判读');
+          candidate.textContent = r ? r.text : '';
+          if (file) resetReview(true);
+        };
+        var seconds = Math.round(samples.length / CW_DEC_RATE);
+        busy = true;
+        task.postMessage({ samples: samples, fixed: fixed, live: !file, sliding: !file && filled === ring.length }, [samples.buffer]);
+      } catch (_) { unavailable(); }
+    }
+    function reviewLive(y) {
+      if (!dual.checked || failed) return;
+      if (!ring) ring = new Float32Array(12 * CW_DEC_RATE);
+      for (var i = 0; i < y.length; i++) { ring[offset] = y[i]; offset = (offset + 1) % ring.length; }
+      filled = Math.min(ring.length, filled + y.length); next += y.length;
+      if (filled < 4 * CW_DEC_RATE || next < 2 * CW_DEC_RATE || busy) return;
+      next = 0;
+      var x = new Float32Array(filled);
+      if (filled === ring.length) { x.set(ring.subarray(offset)); x.set(ring.subarray(0, offset), filled - offset); }
+      else x.set(ring.subarray(0, filled));
+      submitReview(x, live.dec.fixedHz, false);
+    }
+    dual.addEventListener('change', function () { store('cwDual', dual.checked); resetReview(); });
+    resetReview();
     function makeDec() {
       var hz = +$('[data-d="hz"]', box).value || 0;
       view.fixer = window.QSOCWFix ? new QSOCWFix.Fixer({ calls: myCalls() }) : null;
@@ -4028,6 +4078,7 @@
       if (!live) return;
       try { live.proc.disconnect(); live.src.disconnect(); live.stream.getTracks().forEach(function (t) { t.stop(); }); live.ctx.close(); } catch (e) { /* ignore */ }
       clearInterval(live.timer);
+      resetReview(true);
       live.dec.finish();
       live.multi.forEach(function (m) { m.dec.finish(); });
       live = null;
@@ -4049,12 +4100,13 @@
       navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
         var AC = window.AudioContext || window.webkitAudioContext, actx = new AC();
         var src = actx.createMediaStreamSource(stream), proc = actx.createScriptProcessor(4096, 1, 1), rs = new QSODSP.Resampler(actx.sampleRate, CW_DEC_RATE), d = makeDec();
+        resetReview();
         var wrap = $('[data-d-wfwrap]', box); wrap.hidden = false;
         live = { ctx: actx, src: src, proc: proc, stream: stream, dec: d, wf: makeWaterfall($('[data-d-wf]', box), CW_DEC_RATE, 300, 2500, []), multi: [], scan: null, mAt: 0 };
         proc.onaudioprocess = function (ev) {
           if (!live) return;
           var y = rs.process(ev.inputBuffer.getChannelData(0));
-          live.dec.push(y); live.wf.push(y);
+          live.dec.push(y); live.wf.push(y); reviewLive(y);
           if (live.scan) live.scan.push(y);
           live.multi.forEach(function (m) { m.dec.push(y); });
         };
@@ -4087,6 +4139,7 @@
       if (!f) return;
       if (f.size > 200 * 1024 * 1024) { toast('文件过大（上限 200 MB）', 'err'); return; }
       view.clear(); saidAt = 0; render();
+      resetReview();
       out.textContent = '正在读取 ' + f.name + ' …'; lastOut = null;
       var led = $('[data-d-led]', box); stSet(led, 'wait', '正在解码', true);
       readFileBuffer(f).then(function (ab) { return QSODSP.decodeAudioFile(ab, CW_DEC_RATE); }).then(function (a) {
@@ -4097,6 +4150,10 @@
           do { var end = Math.min(a.samples.length, pos + CW_DEC_RATE); d.push(a.samples.subarray(pos, end)); pos = end; } while (pos < a.samples.length && Date.now() - t0 < 25);
           if (pos < a.samples.length) { setTimeout(step, 0); return; }
           d.finish(); render(d.status());
+          if (dual.checked && !live) {
+            if (a.samples.length > 120 * CW_DEC_RATE) detail.textContent = '增强复核支持最长 120 秒的录音';
+            else submitReview(new Float32Array(a.samples), d.fixedHz, true);
+          }
           var got = view.text.trim();
           stSet(led, got ? 'ok' : 'bad', got ? '解码完成' : '没有解出电码', true);
           if (!got) { lastOut = null; out.textContent = '没有解出电码。试试把“音调”改成固定频率，或换一段信号更清楚的录音。'; }
@@ -4104,7 +4161,7 @@
       }).catch(function (e) { stSet(led, 'bad', '读取失败', true); lastOut = null; out.textContent = e.message; });
     });
     box.addEventListener('click', function (e) {
-      if (e.target.closest('[data-d-clear]')) { view.clear(); saidAt = 0; render(); return; }
+      if (e.target.closest('[data-d-clear]')) { resetReview(); view.clear(); saidAt = 0; render(); return; }
       if (e.target.closest('[data-d-copy]')) { copyText(shown().trim() + (lang && lang.has() ? '\n\n' + lang.text() : '')).then(function (ok) { toast(ok ? '已复制' : '复制失败', ok ? 'ok' : 'err'); }); return; }
       var mk = e.target.closest('mark.cw-fix');
       if (mk) { var showRaw = mk.textContent === mk.getAttribute('data-out'); mk.textContent = mk.getAttribute(showRaw ? 'data-raw' : 'data-out'); mk.classList.toggle('raw', showRaw); return; }
@@ -4120,7 +4177,7 @@
         }, 60);
       }
     });
-    $('[data-d="hz"]', box).addEventListener('change', function () { if (live) { live.dec.setHz(+this.value || 0, this.selectedOptions && this.selectedOptions[0] && this.selectedOptions[0].hasAttribute('data-wf-pick') ? 15 : 60); pickUi(+this.value || 0, false); } });
+    $('[data-d="hz"]', box).addEventListener('change', function () { if (live) { resetReview(); live.dec.setHz(+this.value || 0, this.selectedOptions && this.selectedOptions[0] && this.selectedOptions[0].hasAttribute('data-wf-pick') ? 15 : 60); pickUi(+this.value || 0, false); } });
     // 瀑布图上点一个信号：只解那一路（对准点击处 ±40 Hz 内最强的频率）
     function pickUi(hz, fromWf) {
       $('[data-d-auto]', box).hidden = !hz;
@@ -4129,7 +4186,7 @@
       if (fromWf) { var op = $('option[data-wf-pick]', sel); if (!op) { op = document.createElement('option'); op.setAttribute('data-wf-pick', ''); sel.appendChild(op); } op.value = hz; op.textContent = '瀑布图选的 ' + hz + ' Hz'; sel.value = String(hz); }
       else if (!hz) sel.value = '0';
     }
-    function setMain(hz) { if (!live) return; live.dec.setHz(hz, 15); pickUi(hz, !!hz); live.multi = live.multi.filter(function (m) { if (hz && Math.abs(m.hz - hz) < 50) { m.dec.finish(); return false; } return true; }); renderMulti(); }
+    function setMain(hz) { if (!live) return; resetReview(); live.dec.setHz(hz, 15); pickUi(hz, !!hz); live.multi = live.multi.filter(function (m) { if (hz && Math.abs(m.hz - hz) < 50) { m.dec.finish(); return false; } return true; }); renderMulti(); }
     $('[data-d-wf]', box).addEventListener('click', function (e) { if (live) setMain(live.wf.pick(e.clientX, 40)); });
     $('[data-d-auto]', box).addEventListener('click', function () { setMain(0); });
     var multiOn = !!store('cwMulti');

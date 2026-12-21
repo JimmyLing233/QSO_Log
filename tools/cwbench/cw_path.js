@@ -1,53 +1,5 @@
-'use strict'
-require('../../app/static/dsp.js')
-const rev = Object.fromEntries(Object.entries(QSODSP.MORSE).map(([k, v]) => [v, k]))
-// Viterbi search over alternating marks and gaps. One frame = 5 ms.
-function solve(q, u) {
-    const n = q.length,
-        S = new Float64Array(n + 1),
-        m = new Float64Array(n + 1).fill(-1e9),
-        g = new Float64Array(n + 1),
-        a = [],
-        b = []
-    for (let i = 1; i <= n; i++) S[i] = S[i - 1] + q[i - 1]
-    const costs = Array.from({
-        length: Math.ceil(5 * u) + 1
-    }, (_, k) => Math.min(10, 4 * Math.log(k / u) ** 2, 4 * Math.log(k / u / 3) ** 2))
-    for (let i = 1; i <= n; i++) {
-        g[i] = -1e9
-        for (let k = Math.max(2, Math.floor(u * .4)); k < costs.length && k <= i; k++) {
-            let j = i - k,
-                c = costs[k],
-                v = g[j] + S[i] - S[j] - c - 3.6
-            if (v > m[i]) {
-                m[i] = v;
-                a[i] = j
-            }
-            v = m[j] - c
-            if (v > g[i]) {
-                g[i] = v;
-                b[i] = j
-            }
-        }
-        if (g[i] < 0) {
-            g[i] = 0;
-            b[i] = -1
-        }
-        if (i > 4 * u && g[i - 1] > g[i] && i - b[i - 1] > 4 * u) {
-            g[i] = g[i - 1];
-            b[i] = b[i - 1]
-        }
-    }
-    let i = m[n] > g[n] ? n : b[n],
-        s = ''
-    while (i > 0) {
-        let j = a[i];
-        s = (i - j > 1.8 * u ? '-' : '.') + s;
-        i = b[j];
-        if (i > 0 && j - i > 1.8 * u) s = (j - i > 5 * u ? ' / ' : ' ') + s
-    }
-    return [Math.max(g[n], m[n]), s.split(' ').map(c => c === '/' ? ' ' : rev[c] || '?').join('')]
-}
+'use strict';
+const {solve} = require('../../app/static/cwreview.js');
 const input = require('readline').createInterface({
     input: process.stdin
 });

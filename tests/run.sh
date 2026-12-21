@@ -22,6 +22,7 @@ if command -v node >/dev/null 2>&1; then
   run "APRS 数据包解析" node tests/test_aprs.js
   run "计算工具数值" node tests/test_calc.js
   run "著名呼号、稀有实体、卫星资料" node tests/test_famous.js
+  run "CW 双引擎隔离和复核" node tests/test_cwreview.js
   run "CW 智能校正" node tests/test_cwfix.js
   run "CW 解码页文字拼装（解码器 → 校正 → 显示）" node tests/test_cwview.js
   run "CW 中文拼音 / 日文和文 / 四位电码译文" node tests/test_cwlang.js

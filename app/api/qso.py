@@ -62,15 +62,23 @@ class QsoAPI:
             items.append(q)
         self.json(200, {"total": total, "items": items})
 
-    def write_qso(self, qso, qid=None):
+    def write_qso(self, qso, qid=None, *, client_id=None):
         now = now_iso()
+        duplicate = False
         with connect() as conn:
+            if client_id:
+                # Serialize lookup and insert across threads and processes.
+                conn.execute("BEGIN IMMEDIATE")
+                existing = conn.execute("SELECT id FROM qso WHERE client_id=?", (client_id,)).fetchone()
+                if existing:
+                    qid = existing["id"]
+                    duplicate = True
             if qid is None:
-                cols = QSO_COLUMNS + ["created_at", "updated_at"]
+                cols = QSO_COLUMNS + ["created_at", "updated_at", "client_id"]
                 cur = conn.execute(f"INSERT INTO qso({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
-                                   [qso[c] for c in QSO_COLUMNS] + [now, now])
+                                   [qso[c] for c in QSO_COLUMNS] + [now, now, client_id])
                 qid = cur.lastrowid
-            else:
+            elif not duplicate:
                 sets = ",".join(f"{c}=?" for c in QSO_COLUMNS)
                 cur = conn.execute(f"UPDATE qso SET {sets}, updated_at=? WHERE id=?",
                                    [qso[c] for c in QSO_COLUMNS] + [now, qid])
@@ -79,6 +87,8 @@ class QsoAPI:
             row = conn.execute("SELECT * FROM qso WHERE id=?", (qid,)).fetchone()
         q = row_to_qso(row)
         q["power_issue"] = power_issue(row, LicenseResolver())
+        if duplicate:
+            q["duplicate_submit"] = True
         return q
 
     def api_post_qso(self, route, params):
@@ -86,23 +96,8 @@ class QsoAPI:
         cid = str(data.get("client_id") or "") if isinstance(data, dict) else ""
         if cid and not re.fullmatch(r"[A-Za-z0-9-]{8,64}", cid):
             raise ApiError(400, "client_id 格式不正确")
-        qso = clean_qso(data)
-        if cid:
-            with connect() as conn:
-                row = conn.execute("SELECT * FROM qso WHERE client_id=?", (cid,)).fetchone()
-            if row:   # 已经保存过（例如断网前服务器已收到，只是没收到回复）：直接返回原记录
-                q = row_to_qso(row)
-                q["power_issue"] = power_issue(row, LicenseResolver())
-                q["duplicate_submit"] = True
-                return self.json(200, q)
-        q = self.write_qso(qso)
-        if cid:
-            try:
-                with connect() as conn:
-                    conn.execute("UPDATE qso SET client_id=? WHERE id=?", (cid, q["id"]))
-            except sqlite3.IntegrityError:
-                pass
-        self.json(201, q)
+        q = self.write_qso(clean_qso(data), client_id=cid or None)
+        self.json(200 if q.get("duplicate_submit") else 201, q)
 
     def api_put_qso(self, route, params):
         parts = route.split("/")

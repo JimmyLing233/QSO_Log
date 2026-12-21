@@ -40,7 +40,7 @@ class Server:
         self.log = open(os.path.join(self.data, "stderr.log"), "w+b")
         self.proc = subprocess.Popen([sys.executable, os.path.join(ROOT, "app", "server.py")], env=e, stdout=subprocess.DEVNULL, stderr=self.log)
         self.cookie = ""
-        for _ in range(100):
+        for _ in range(10 * int(os.environ.get("QSO_TEST_STARTUP_SECONDS", "10"))):
             try:
                 if self.req("GET", "/api/health")[0] == 200:
                     break

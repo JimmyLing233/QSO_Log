@@ -87,7 +87,7 @@ def seal_unit():
 
 def main():
     seal_unit()
-    for _ in range(100):
+    for _ in range(10 * int(os.environ.get("QSO_TEST_STARTUP_SECONDS", "10"))):
         try:
             if req("GET", "/api/state")[0] == 200:
                 break
@@ -262,7 +262,7 @@ def main():
         f.write(k_plain)
     p2 = subprocess.Popen([sys.executable, os.path.join(ROOT, "app", "server.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        for _ in range(100):
+        for _ in range(10 * int(os.environ.get("QSO_TEST_STARTUP_SECONDS", "10"))):
             try:
                 if req("GET", "/api/state")[0] == 200:
                     break

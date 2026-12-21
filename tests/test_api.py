@@ -77,7 +77,7 @@ def api(method, path, body=None, headers=None, rawbody=None):
 
 
 def wait_up():
-    for _ in range(100):
+    for _ in range(10 * int(os.environ.get("QSO_TEST_STARTUP_SECONDS", "10"))):
         try:
             st, _, _ = raw("GET", "/api/state")
             if st == 200:

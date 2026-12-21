@@ -36,3 +36,11 @@ Windows 可用 `python tests/run.py`。不传组名时依次运行全部组。qu
 - SSTV 互通需要 Node.js 和 Python 包 sstv、numpy、Pillow。
 - 正常退出测试在 Windows 子进程内模拟 Ctrl+C，在 POSIX 上由父进程发送 SIGTERM。两者均验证退出码和运行标记。强制终止与断电恢复另测。发布前仍需在 Linux 验证 SIGTERM 和私钥权限位 0600，Windows 的 stat 不反映 NTFS 访问控制列表。
 - 浏览器实时解码会检查超过 100 毫秒的主线程任务。测量时避免同时运行耗时的 DSP 或训练任务。
+
+## 跨平台回归
+
+从项目根目录运行 `node tests/platform.js chrome msedge firefox webkit`。测试需要安装对应浏览器和 Playwright，环境变量 QSO_TEST_PYTHON 可指定 Python。每个引擎使用独立的本机服务和临时目录。覆盖桌面及 390、320 像素触控视口、保存与回读、七个页面的横向溢出、脚本错误和可用时的 CW Worker。Chrome 另测 Edge 18 标识触发的兼容路径。模拟不能替代 EdgeHTML 或手机真机。
+
+Linux 环境运行 `python3 tests/run.py backend security --strict`。慢速模拟器可以设置 QSO_TEST_STARTUP_SECONDS=90，默认等待 10 秒。测试等待时间不改变服务器行为。
+
+精简系统应保留 Python 标准库，包含 sqlite3、ssl、zipfile、zlib 和 encodings.cp437。部分发行版只提供特定编码的 pyc 文件，切勿统一删掉。可用 `python3 -c "import sqlite3, ssl, zipfile, zlib, encodings.cp437"` 检查。数据目录需允许服务用户创建、同步、重命名和删除文件。上线前在实际存储上用临时数据验证 WAL、备份恢复、权限及正常关机。低容量设备需为数据库、恢复前快照和解压文件留出空间。

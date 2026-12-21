@@ -62,3 +62,7 @@ cwhsmm.js 在 5 ms 帧上使用显式时长的点、划、码内间隔、字符�
 用 `node characters.js PREFIX 96000` 检查 8 kHz PCM16LE 和对应的 JSONL 标签。只统计解出的字符，标签需含逐键起止样本。命中要求字符一致、时间区间交并比至少 0.5，标签不能重复匹配。不能用该指标代替整段 CER。confidence 取点、划及间隔中心的后验支持度下限，matchScore 另结合整段信号得分拟合时间与字符同时命中的概率。两者仅作复核证据，不改写文本。时间单位为 5 ms。
 
 `node rolling.js 71 4 --varied` 比较默认、邻台抵消和组合三路。先收目标 6 秒，再混入邻台，取 9 个重叠窗口。locked 为与目标频率相差不到 5 Hz，captured 为与邻台相差不到 5 Hz，missing 为无输出，exact 为与干净目标的同窗口输出完全一致。组合方案只在评测时运行。
+
+### 邻台跟踪实验
+
+运行 `node tools/cwbench/rolling.js 87 3 --varied`。比较 combined 和 identity 时同时查看 captured（邻台抢锁）与 missing（空窗）。identity 用预测频率和字符匹配分数评估候选，仅用于离线实验。exact 参照同窗口的干净信号解码结果，不能直接换算为真实字符准确率。

@@ -21,7 +21,7 @@ function stream(x, experimental) {
 
 // Compete two independent paths without feeding labels or the winning text
 // back to either tracker. Predict the right edge of the next window.
-function combine(base, cancelled) {
+function combine(base, cancelled, allowIdle = false) {
     let anchor = base.anchor && {hz:base.anchor.hz + 3 * base.anchor.drift, drift:base.anchor.drift}, age = 0;
     return base.map((r, i) => {
         age += 2;
@@ -33,10 +33,17 @@ function combine(base, cancelled) {
             if (!anchor || age > 6) return c.score * quality;
             const residual = c.hz + c.drift * width - anchor.hz - anchor.drift * age;
             const variance = 4 + age * age + c.sigmaHz ** 2;
-            return c.score * quality * Math.exp(-.5 * residual * residual / variance);
+            const likelihood = Math.exp(-.5 * residual * residual / variance);
+            if (!allowIdle) return c.score * quality * likelihood;
+            // Equal prior odds: predicted carrier vs. unrelated energy
+            // spread across the two 32 Hz neighbourhoods searched above.
+            const density = likelihood / Math.sqrt(2 * Math.PI * variance);
+            const reliability = c.score * quality;
+            return reliability * density - (1 - reliability) / 64;
         }
         const other = cancelled[i];
-        const winner = merit(other) > merit(r) ? other : r;
+        const a = merit(r), b = merit(other);
+        const winner = allowIdle && Math.max(a, b) <= 0 ? null : (b > a ? other : r);
         if (winner) {
             const observed = winner.hz + winner.drift * width;
             if (!anchor || age > 6) {
@@ -68,7 +75,7 @@ for (let seed = first; seed < first + count; seed++) {
         const other = tone('VVV CQ DE JA3ABC TEST ', hz + offset, varied ? 15 + (7*seed)%16 : [26, 17, 22][seed % 3], varied ? .36 + .08*(seed%6) : [.69,.55,.63][seed % 3]);
         if (offset) for (let i = 48000; i < mix.length; i++) mix[i] += other[i-48000];
         const base = stream(mix, false), cancelled = stream(mix, true);
-        for (const [mode, rows] of [['base',base], ['cancelled',cancelled], ['combined',combine(base,cancelled)]]) {
+        for (const [mode, rows] of [['base',base], ['cancelled',cancelled], ['combined',combine(base,cancelled)], ['identity',combine(base,cancelled,true)]]) {
             const locked = rows.filter(r => r && Math.abs(r.hz - hz) < 5).length;
             const exact = rows.filter((r,i) => r && reference[i] && r.text === reference[i].text).length;
             const captured = rows.filter(r => offset && r && Math.abs(r.hz - hz - offset) < 5).length;

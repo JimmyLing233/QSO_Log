@@ -1,3 +1,4 @@
+from contextlib import closing
 import refdata as R
 import datetime as dt
 import json
@@ -23,9 +24,8 @@ from security.tls import WRAP_SETTING
 
 def make_backup(dest):
     """在线备份数据库。备份文件里不保留登录会话，别人拿到备份也无法借此登录。"""
-    src = connect()
-    try:
-        dst = sqlite3.connect(dest)
+    # Release both handles even if copying or sanitizing the snapshot fails.
+    with closing(connect()) as src, closing(sqlite3.connect(dest)) as dst:
         with dst:
             src.backup(dst)
         with dst:
@@ -33,9 +33,6 @@ def make_backup(dest):
             dst.execute("DELETE FROM settings WHERE key=?", (WRAP_SETTING,))   # 私钥的解密钥匙不进备份
             if dst.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mcp_keys'").fetchone():
                 dst.execute("DELETE FROM mcp_keys")
-        dst.close()
-    finally:
-        src.close()
 
 
 # --------------------------------------------------------------------------- #

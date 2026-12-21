@@ -28,7 +28,9 @@ for (const [wpm, hz, eff] of [[12,550],[20,700],[30,900],[18,700,8],[25,650],[16
   const r = review(samples);
   assert.deepEqual(samples, saved);
   assert.ok(r && r.score >= threshold(samples.length) && Math.abs(r.hz-hz)<5);
-  if (!eff) assert.equal(r.text.replace(/\s/g,''), message.replace(/\s/g,''));
+  assert.equal(r.text,message);
+  assert.ok(Number.isFinite(r.sigmaHz) && Number.isFinite(r.sigmaWpm));
+  if(eff) assert.ok(r.spacing>1.5);
   console.log('PASS primary and review', wpm, hz, eff);
 }
 assert.equal(review(new Float32Array(48000)), null);
@@ -36,3 +38,18 @@ const carrier = Float32Array.from({length:48000}, (_,i)=> Math.sin(i*2*Math.PI*7
 const result = review(carrier);
 assert.ok(!result || result.score < threshold(carrier.length));
 console.log('PASS silence and unkeyed carrier');
+const {smoothState, estimateTiming} = require('../app/static/cwreview.js');
+// A high-variance outlier must have negligible influence on the track.
+const fit = smoothState([1,1,100,1,1],[.01,.01,1e6,.01,.01],1,.1,.01);
+assert.ok(fit.state.every(v=>Math.abs(v-1)<.001));
+assert.ok(fit.variance.every(v=>v>0 && Number.isFinite(v)));
+assert.ok(fit.variance[2] > fit.variance[1]);
+const ramp = Array.from({length:48},(_,i)=>{
+  const dit = 16 - i/5;
+  return {mark: dit*(i%2 ? 3 : 1), gap:i ? dit*(i%2 ? 1 : 3) : 0};
+});
+const timing=estimateTiming(ramp,12);
+assert.ok(timing.unit<9 && timing.unit>6);
+assert.equal(timing.text,'A'.repeat(24));
+assert.equal(estimateTiming([],10),null);
+console.log('PASS timing drift and uncertainty');

@@ -5,7 +5,7 @@ if (typeof importScripts === 'function') importScripts('dsp.js');
 else require('./dsp.js');
 const rev = Object.fromEntries(Object.entries(QSODSP.MORSE).map(([k, v]) => [v, k]));
 // Viterbi search over alternating marks and gaps. One frame = 5 ms.
-function solve(q, u) {
+function solve(q, u, trace) {
     const n = q.length,
         S = new Float64Array(n + 1),
         m = new Float64Array(n + 1).fill(-1e9),
@@ -16,7 +16,16 @@ function solve(q, u) {
     const costs = Array.from({
         length: Math.ceil(5 * u) + 1
     }, (_, k) => Math.min(10, 4 * Math.log(k / u) ** 2, 4 * Math.log(k / u / 3) ** 2))
+    // An arbitrary pause can follow any mark, even when another path
+    // temporarily wins at the same frame. Retain the best long pause.
+    let idle = 0,
+        stop = -1;
+    const pause = Math.ceil(4 * u);
     for (let i = 1; i <= n; i++) {
+        if (i >= pause && m[i - pause] - costs[pause] > idle) {
+            idle = m[i - pause] - costs[pause];
+            stop = i - pause;
+        }
         g[i] = -1e9
         for (let k = Math.max(2, Math.floor(u * .4)); k < costs.length && k <= i; k++) {
             let j = i - k,
@@ -32,19 +41,19 @@ function solve(q, u) {
                 b[i] = j
             }
         }
-        if (g[i] < 0) {
-            g[i] = 0;
-            b[i] = -1
-        }
-        if (i > 4 * u && g[i - 1] > g[i] && i - b[i - 1] > 4 * u) {
-            g[i] = g[i - 1];
-            b[i] = b[i - 1]
+        if (g[i] < idle) {
+            g[i] = idle;
+            b[i] = stop;
         }
     }
     let i = m[n] > g[n] ? n : b[n],
         s = ''
     while (i > 0) {
         let j = a[i];
+        if (trace) trace.push({
+            mark: i - j,
+            gap: b[j] > 0 ? j - b[j] : 0
+        });
         s = (i - j > 1.8 * u ? '-' : '.') + s;
         i = b[j];
         if (i > 0 && j - i > 1.8 * u) s = (j - i > 5 * u ? ' / ' : ' ') + s
@@ -93,7 +102,162 @@ function rhythm(q) {
     return best;
 }
 
-function demod(x, hz, drift, mid, power) {
+// Scalar random-walk filter and backward smoother. Observation variances
+// are in the same units as the state (Hz or log duration), squared.
+function smoothState(values, variances, prior, initial, process) {
+    const n = values.length,
+        state = new Float64Array(n),
+        variance = new Float64Array(n);
+    let x = prior,
+        p = initial;
+    for (let i = 0; i < n; i++) {
+        p += process;
+        const k = p / (p + variances[i]);
+        x += k * (values[i] - x);
+        p *= 1 - k;
+        state[i] = x;
+        variance[i] = p;
+    }
+    for (let i = n - 2; i >= 0; i--) {
+        const k = variance[i] / (variance[i] + process);
+        state[i] += k * (state[i + 1] - state[i]);
+        variance[i] += k * k * (variance[i + 1] - variance[i] - process);
+    }
+    return {
+        state,
+        variance
+    };
+}
+
+// Estimate residual carrier motion from the complex autocorrelation over
+// 20 ms. Phase becomes unreliable during gaps and deep fades.
+function trackCarrier(re, im) {
+    const n = re.length,
+        lag = 4,
+        scale = 200 / (2 * Math.PI * lag);
+    const dot = new Float64Array(n),
+        cross = dot.slice(),
+        energy = dot.slice();
+    for (let i = lag; i < n; i++) {
+        const j = i - lag;
+        dot[i] = re[j] * re[i] + im[j] * im[i];
+        cross[i] = re[j] * im[i] - im[j] * re[i];
+        energy[i] = (re[j] ** 2 + im[j] ** 2 + re[i] ** 2 + im[i] ** 2) / 2;
+    }
+    const a = mean(dot, 41),
+        b = mean(cross, 41),
+        e = mean(energy, 41);
+    const floor = e.slice().sort()[n >> 1] * .08 + 1e-15;
+    const freq = [],
+        noise = [];
+    for (let i = 0; i < n; i += 20) {
+        const r = Math.min(1, Math.hypot(a[i], b[i]) / (e[i] + floor));
+        const f = Math.atan2(b[i], a[i]) * scale;
+        freq.push(f);
+        noise.push((.04 + 8 * (1 - r) ** 2 + f ** 4 / 16) / (r * r + 1e-6));
+    }
+    const {
+        state,
+        variance
+    } = smoothState(freq, noise, 0, .8, .012);
+    let phase = 0;
+    for (let i = 0; i < n; i++) {
+        const k = Math.floor(i / 20),
+            w = (i % 20) / 20;
+        const f = state[k] * (1 - w) + state[Math.min(k + 1, state.length - 1)] * w;
+        phase += f * 2 * Math.PI / 200;
+        const c = Math.cos(phase),
+            s = Math.sin(phase),
+            v = re[i];
+        re[i] = v * c + im[i] * s;
+        im[i] = im[i] * c - v * s;
+    }
+    return {
+        offset: state[state.length >> 1],
+        sigma: Math.sqrt(variance[variance.length >> 1])
+    };
+}
+
+// Soft duration assignments for dots/dashes and intra/letter/word gaps.
+// Estimate log element length separately from the spacing stretch. No
+// dictionary or callsign priors enter the path.
+function estimateTiming(events, unit) {
+    if (!events.length) return null;
+    const marks = events.map(e => e.mark);
+    const gaps = events.slice(1).map(e => e.gap);
+    const n = marks.length;
+    let local = new Float64Array(n).fill(Math.log(unit)),
+        stretch = 0,
+        bias = 0,
+        fit;
+
+    function classify(len, centers, width) {
+        const z = Math.log(len);
+        const weights = centers.map(c => Math.exp(-.5 * ((z - c) / width) ** 2));
+        const sum = weights.reduce((a, b) => a + b, 0) + .025;
+        return weights.map(w => w / sum);
+    }
+    const log3 = Math.log(3),
+        log7 = Math.log(7);
+    // Seed spacing from the lower half of non-element gaps. Farnsworth
+    // sends characters at normal speed with longer inter-character gaps.
+    const long = gaps.filter(g => g > 2 * unit).sort((a, b) => a - b);
+    if (long.length) stretch = Math.max(0, Math.log(long[Math.floor(.3 * long.length)] / (3 * unit))) * long.length / (long.length + 3);
+    for (let iteration = 0; iteration < 3; iteration++) {
+        let gapSum = 0,
+            gapWeight = 2,
+            dashSum = 0,
+            dashWeight = 8;
+        const obs = [],
+            noise = [];
+        for (let i = 0; i < n; i++) {
+            const m = local[i],
+                z = Math.log(marks[i]);
+            const [dot, dash] = classify(marks[i], [m, m + log3 + bias], .29);
+            let weight = dot + dash,
+                total = dot * z + dash * (z - log3 - bias);
+            dashSum += dash * (z - m - log3);
+            dashWeight += dash;
+            if (i > 0) {
+                const g = Math.log(events[i].gap);
+                const [inner, letter, word] = classify(events[i].gap, [m, m + log3 + stretch, m + log7 + stretch], .28);
+                total += inner * g;
+                weight += inner;
+                gapSum += letter * (g - m - log3) + word * (g - m - log7);
+                gapWeight += letter + word;
+            }
+            obs.push(total / (weight + 1e-10));
+            noise.push(.06 / (weight + 1e-10));
+        }
+        fit = smoothState(obs, noise, Math.log(unit), .025, .0018);
+        local = fit.state;
+        stretch = Math.max(0, gapSum / gapWeight);
+        bias = dashSum / dashWeight;
+    }
+    let code = '',
+        text = '';
+    const flush = () => {
+        text += rev[code] || '?';
+        code = '';
+    };
+    for (let i = 0; i < n; i++) {
+        const u = Math.exp(local[i]);
+        if (i > 0 && events[i].gap > u * Math.sqrt(3 * Math.exp(stretch))) {
+            flush();
+            if (events[i].gap > u * Math.sqrt(21) * Math.exp(stretch)) text += ' ';
+        }
+        code += marks[i] > u * Math.sqrt(3 * Math.exp(bias)) ? '-' : '.';
+    }
+    flush();
+    return {
+        text,
+        unit: Math.exp(local[n - 1]),
+        sigma: Math.sqrt(fit.variance[n - 1]),
+        spacing: Math.exp(stretch)
+    };
+}
+
+function demod(x, hz, drift, mid, power, bandwidth = 0) {
     const n = Math.floor(x.length / 40);
     let re = new Float64Array(n),
         im = new Float64Array(n);
@@ -103,11 +267,25 @@ function demod(x, hz, drift, mid, power) {
         re[Math.floor(i / 40)] += x[i] * Math.cos(ph);
         im[Math.floor(i / 40)] -= x[i] * Math.sin(ph);
     }
-    re = mean(re, 5);
-    im = mean(im, 5);
+    // Trade noise rejection against temporal resolution using the estimated
+    // dot duration. Interpolate two low-pass filters without a mode switch.
+    function integrate(v) {
+        const slow = mean(v, 5),
+            fast = mean(v, 3);
+        return slow.map((s, i) => s + (fast[i] - s) * bandwidth);
+    }
+    re = integrate(re);
+    im = integrate(im);
+    const carrier = trackCarrier(re, im);
     const a = mean(re, 49),
         b = mean(im, 49),
         amp = re.map((v, i) => Math.hypot(v, im[i]));
+    // Estimate incoherent energy in the quadrature perpendicular to the
+    // local carrier. Reduce the weight of uncertain measurements smoothly.
+    const quadrature = mean(re.map((v, i) => {
+        const z = Math.hypot(a[i], b[i]);
+        return ((im[i] * a[i] - v * b[i]) / (z + 1e-10)) ** 2;
+    }), 41);
     const gain = mean(amp, 121),
         floor = .4 * gain.slice().sort()[n >> 1] + 1e-10;
     let coherent = 0,
@@ -116,7 +294,8 @@ function demod(x, hz, drift, mid, power) {
         const z = Math.hypot(a[i], b[i]);
         coherent += z;
         total += amp[i];
-        return (v * a[i] + im[i] * b[i]) / (z + 1e-10) / (gain[i] + floor);
+        const confidence = z / Math.sqrt(z * z + (.04 + .14 * bandwidth) * Math.max(0, quadrature[i]) + 1e-18);
+        return confidence * (v * a[i] + im[i] * b[i]) / (z + 1e-10) / (gain[i] + floor);
     });
     const sorted = env.slice().sort(),
         lo = sorted[Math.floor(n * .15)],
@@ -125,7 +304,10 @@ function demod(x, hz, drift, mid, power) {
     const q = env.map(v => Math.min(2, Math.max(-2, 4 * (v - (lo + hi) / 2) / (hi - lo))));
     const score = rhythm(q) * coherent / (total + 1e-10) * Math.min(power, 4) * Math.min(1, (hi - lo) / hi);
     return {
-        hz,
+        center: hz,
+        power,
+        hz: hz + carrier.offset,
+        sigmaHz: carrier.sigma,
         drift,
         q,
         score
@@ -192,6 +374,16 @@ function review(x, fixed = 0, live = false, sliding = false) {
         }
     }
     if (!text) return null;
+    const bandwidth = 1 / (1 + (unit / 8) ** 6);
+    const refined = demod(x, best.center, best.drift, mid, best.power, bandwidth);
+    if (!refined) return null;
+    best = refined;
+    const events = [];
+    solve(best.q, unit, events);
+    const timing = estimateTiming(events.reverse(), unit);
+    if (!timing) return null;
+    text = timing.text;
+    unit = timing.unit;
     // A live window can cut a mark in half. Never present those edges as complete characters.
     if (live) {
         const margin = Math.ceil(1.8 * unit);
@@ -204,6 +396,9 @@ function review(x, fixed = 0, live = false, sliding = false) {
         drift: best.drift,
         wpm: Math.round(240 / unit),
         text,
+        sigmaHz: best.sigmaHz,
+        sigmaWpm: 240 / unit * timing.sigma,
+        spacing: timing.spacing,
         score: best.score
     };
 }
@@ -211,6 +406,8 @@ function review(x, fixed = 0, live = false, sliding = false) {
 const threshold = samples => samples < 64000 ? 1.2 : 1;
 if (typeof module !== 'undefined') module.exports = {
     review,
+    smoothState,
+    estimateTiming,
     solve,
     threshold
 };

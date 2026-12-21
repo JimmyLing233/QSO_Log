@@ -499,7 +499,7 @@ class Receiver {
     }
 }
 
-function review(x, fixed = 0, live = false, sliding = false, receiver = null) {
+function review(x, fixed = 0, live = false, sliding = false, receiver = null, alternatives = null) {
     const N = 4096,
         bin = 8000 / N,
         rows = [],
@@ -560,12 +560,27 @@ function review(x, fixed = 0, live = false, sliding = false, receiver = null) {
     if (receiver) best = receiver.choose(candidates, rows, mid, bin, x.length);
     if (!best) return null;
     const prior = receiver && receiver.selected;
+    const context = {x, mid, rows, bin, prior, model, live, sliding};
+    const result = decodeCandidate(best, context);
+    // Offline evaluation only. Never override a live lock or a manual tune.
+    if (alternatives && !receiver && !live && !fixed && (!result || result.score < threshold(x.length))) {
+        const second = candidates.filter(c => c !== best).sort((a,b) => b.score - a.score)[0];
+        alternatives.frequency = second ? decodeCandidate(second, context) : null;
+        alternatives.speed = decodeCandidate(best, context, true);
+    }
+    return result;
+}
+
+function decodeCandidate(best, context, alternateSpeed = false) {
+    const {x, mid, rows, bin, prior, model, live, sliding} = context;
+    const hypotheses = alternateSpeed ? [] : null;
     let top = 0,
         text = '',
         unit = 0;
     for (let u = 5; u <= 52; u *= 1.12) {
         const [score, raw] = solve(best.q, u);
         const merit = score - (prior && prior.unit ? 4 * Math.log(u / prior.unit) ** 2 : 0);
+        if (hypotheses) hypotheses.push({u, merit});
         if (merit > top) {
             top = merit;
             text = raw;
@@ -573,6 +588,12 @@ function review(x, fixed = 0, live = false, sliding = false, receiver = null) {
         }
     }
     if (!text) return null;
+    if (hypotheses) {
+        const other = hypotheses.filter(h => Math.abs(Math.log(h.u / unit)) > Math.log(1.3))
+            .sort((a,b) => b.merit - a.merit)[0];
+        if (!other) return null;
+        unit = other.u;
+    }
     const bandwidth = 1 / (1 + (unit / 8) ** 6);
     const refined = demod(x, best.center, best.drift, mid, best.power, bandwidth, best.beat, model);
     if (!refined) return null;

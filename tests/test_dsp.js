@@ -79,9 +79,9 @@ function encodeSSTV(vis, fsOut, opt) {
   let t = 0, ph = 0, idx = 0;
   for (const [f, ms] of pieces) {
     t += ms / 1000 * fsOut;
-    while (idx < t && idx < N) { if (f) { ph += 2 * Math.PI * (f + (opt.shift || 0)) / fsOut; out[idx] = 0.5 * Math.sin(ph); } idx++; }
+    while (idx < t && idx < N) { if (f) { const tt = idx / fsOut; ph += 2 * Math.PI * (f + (opt.shift || 0) + (opt.drift ? opt.drift * Math.max(0, tt - 2) : 0) + (opt.jump && tt >= opt.jump[0] ? opt.jump[1] : 0)) / fsOut; out[idx] = 0.5 * Math.sin(ph); } idx++; }
   }
-  if (opt.noise) for (let i = 0; i < N; i++) out[i] += opt.noise * gauss();
+  if (opt.noise && !opt.lateNoise) for (let i = 0; i < N; i++) out[i] += opt.noise * gauss();
   return { samples: out, img, m };
 }
 function gauss() { let u = 0, v = 0; while (!u) u = rand(); v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
@@ -98,9 +98,10 @@ function compare(src, res, m) {
 }
 
 
-// 稳定载波（opt.carrier = 频率，与信号一样强）、QSB 衰落（opt.qsb = dB，0.2 Hz）
+// 稳定载波（opt.carrier = 频率，与信号一样强）、QSB 衰落（opt.qsb = dB，0.2 Hz）；
+// opt.lateNoise：噪声在衰落之后才加（真实 QSB：信号衰落、接收机底噪不变）。不设时噪声在编码时就加了、跟着一起衰落（相当于 AGC）
 function hurt(x, fsr, opt) {
-  if (!opt.carrier && !opt.qsb) return x;
+  if (!opt.carrier && !opt.qsb && !opt.lateNoise) return x;
   if (opt.lead) { const z = new Float32Array(x.length + Math.round(opt.lead * fsr)); z.set(x, z.length - x.length); x = z; }   // 发射之前载波就已经在了
   const pk = opt.carrierLevel || 0.5;   // 与信号幅度（0.5）一样强
   const y = new Float32Array(x.length);
@@ -108,6 +109,7 @@ function hurt(x, fsr, opt) {
     const t = i / fsr; let v = x[i];
     if (opt.qsb) v *= Math.pow(10, -opt.qsb / 20 * (0.5 - 0.5 * Math.cos(2 * Math.PI * 0.2 * t)));
     if (opt.carrier) v += pk * Math.sin(2 * Math.PI * opt.carrier * t);
+    if (opt.lateNoise) v += opt.lateNoise * gauss();
     y[i] = v;
   }
   return y;
@@ -219,6 +221,21 @@ for (const [vis, hz] of [[8, 1500], [95, 1500], [8, 2300], [8, 1200]]) {
   r = runSSTV(vis, { noise: 0.15, clock: 1, carrier: hz, lead: 4 });
   check('SSTV ' + r.name + ' + ' + hz + ' Hz 载波（参考频点）', r.started === vis && r.mae < 35, 'MAE ' + r.mae.toFixed(1));
 }
+// RGB 模式（Martin / Scottie）黑白音调大片出现时，参考频点上的载波一度会跟丢（尖峰检测被图像撑宽）：按相位连贯核对后照样消掉
+for (const [vis, hz] of [[44, 1500], [44, 2300], [60, 1500], [60, 2300]]) {
+  r = runSSTV(vis, { noise: 0.1, clock: 1, carrier: hz, lead: 2 });
+  check('SSTV ' + r.name + ' + ' + hz + ' Hz 载波（RGB 模式黑 / 白频点）', r.started === vis && r.mae < 15, 'MAE ' + r.mae.toFixed(1));
+}
+// 慢频漂（AFC）：每行量同步脉冲的实际频率，跟着漂移补偿；漂过 40 Hz 同步检测跟过去，漂过 100 Hz 解调中心也跟过去
+for (const [vis, d, lim] of [[8, 2, 22], [44, -4, 15], [95, 10, 30], [60, -10, 18]]) {
+  r = runSSTV(vis, { noise: 0.1, clock: 1, drift: d });
+  check('SSTV ' + r.name + ' 慢频漂 ' + d + ' Hz/s', r.started === vis && r.mae < lim, 'MAE ' + r.mae.toFixed(1) + ' 终了偏差 ' + (r.result && r.result.offset));
+}
+r = runSSTV(44, { noise: 0.1, clock: 1, jump: [15, 45] });
+check('SSTV Martin M1 图像中途频率跳 +45 Hz', r.started === 44 && r.mae < 11, 'MAE ' + r.mae.toFixed(1));
+// 真实 QSB：信号衰落 12 dB、底噪不变（噪声在衰落之后加）
+r = runSSTV(44, { lateNoise: 0.1, clock: 1, qsb: 12 });
+check('SSTV Martin M1 真实 QSB 12 dB（先衰落后叠噪）', r.started === 44 && r.mae < 25, 'MAE ' + r.mae.toFixed(1));
 // 反过来：大片纯色图像自己的音调不能被当成干扰消掉（长行周期模式 1.4 秒里只有一个同步，最容易误判）
 for (const [vis, fill] of [[76, [255, 255, 255]], [94, [128, 128, 128]], [95, [128, 128, 128]], [76, [0, 0, 0]]]) {
   r = runSSTV(vis, { noise: 0.15, clock: 1, fill });

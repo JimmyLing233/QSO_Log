@@ -13,7 +13,7 @@ GROUPS = {
     "security": "security.py mcp.py https.py",
     "radio": "repeaters.py aprs.js calc.js famous.js",
     "dsp": "dsp.js sstv_interop.py",
-    "cw": "cwfix.js cwview.js cwlang.js cwkey.js",
+    "cw": "cwfix.js cwview.js cwlang.js cwkey.js cwreview.js cwhsmm.js cw_ramp.js cw_normal.js",
     "browser": "ui.js xss.js passkey.js",
 }
 

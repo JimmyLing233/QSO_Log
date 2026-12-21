@@ -2889,3 +2889,6 @@ html.obw-nozoom .obw-zoom-note { display: block; margin: 6px 0 0; }
 .switch.obw-has-dis { cursor: not-allowed; }
 .dec-live.obw-has-idle .dec-meter, .dec-live.obw-has-idle .wf-box { display: none; }
 body.obw-has-modal .toast.keep { opacity: 0; pointer-events: none; }
+.cw-review { margin: 10px 0; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 6px; }
+.cw-review .mono { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.6; max-height: 12em; overflow: auto; }
+.cw-review small { color: var(--muted); font-size: 12px; }

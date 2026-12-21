@@ -614,17 +614,27 @@ function decodeCandidate(best, context, alternateSpeed = false) {
         if (best.q.subarray(-margin).some(v => v > 0)) text = text.slice(0, -1) + '…';
         if (!text.replace(/[ …]/g, '')) return null;
     }
+    const score = confidence(features, octaveEvidence(rows, best, mid, bin));
+    // Calibrated for character identity AND temporal overlap on mixed clips.
+    // Keep this separate from signal detection and the displayed text.
+    const characters = decoded.characters.filter(c => text.slice(c.index, c.index + c.value.length) === c.value);
+    for (const c of characters) {
+        const logit = -6.3508684 + score * (4.00844002 + 3.74539767 * c.confidence);
+        c.matchScore = c.confidence > 0 ? 1 / (1 + Math.exp(-logit)) : 0;
+    }
     return {
         hz: Math.round(best.hz),
         drift: best.drift,
         wpm: Math.round(240 / unit),
         text,
+        // Omit partial characters replaced by ellipses at a window edge.
+        characters,
         sigmaHz: best.sigmaHz,
         sigmaWpm: 240 / unit * timing.sigma,
         spacing: timing.spacing,
         features,
         uncertainty: decoded.uncertainty,
-        score: confidence(features, octaveEvidence(rows, best, mid, bin))
+        score
     };
 }
 // Require more evidence until at least eight seconds are available.

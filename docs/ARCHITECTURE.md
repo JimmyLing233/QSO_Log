@@ -34,5 +34,5 @@ Windows 可用 `python tests/run.py`。不传组名时依次运行全部组。qu
 
 - 浏览器组需要 Node.js、Playwright 和 Chromium。可用 QSO_TEST_CHROMIUM 指定本地浏览器可执行文件。脚本默认使用调度器当前的 Python 解释器。
 - SSTV 互通需要 Node.js 和 Python 包 sstv、numpy、Pillow。
-- 权限位 0600 和 SIGTERM 优雅退出按 POSIX 语义断言。在 Linux 上执行这两项发布检查。Windows 的 terminate 会强制结束进程，stat 也不反映 NTFS 访问控制列表。
+- 正常退出测试在 Windows 子进程内模拟 Ctrl+C，在 POSIX 上由父进程发送 SIGTERM。两者均验证退出码和运行标记。强制终止与断电恢复另测。发布前仍需在 Linux 验证 SIGTERM 和私钥权限位 0600，Windows 的 stat 不反映 NTFS 访问控制列表。
 - 浏览器实时解码会检查超过 100 毫秒的主线程任务。测量时避免同时运行耗时的 DSP 或训练任务。

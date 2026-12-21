@@ -52,11 +52,13 @@ def main():
                 return status, json.loads(body)["id"]
 
             ids = set()
+            retry_ids = {}
             for key in range(4):
                 results = list(pool.map(submit, [key] * 8))
                 if len(set(i for _, i in results)) != 1 or sum(s == 201 for s, _ in results) != 1:
                     raise RuntimeError(("concurrent retry", results))
                 ids.add(results[0][1])
+                retry_ids[key] = results[0][1]
             others = list(pool.map(submit, range(4, 12)))
             ids.update(i for _, i in others)
             if len(ids) != 12:
@@ -76,10 +78,24 @@ def main():
         status, body = server.req("POST", "/api/restore", archive, {"Content-Type": "application/octet-stream"})
         if status != 200 or not json.loads(body)["ok"]:
             raise RuntimeError(("restore failed", status, body[:160]))
+        if server.req("GET", "/api/settings")[0] != 401:
+            raise RuntimeError("session remained valid after restore")
         server.cookie = ""
         if server.req("POST", "/api/login", {"password": password})[0] != 200:
             raise RuntimeError("login after restore failed")
         verify()
+        # Replay a queued operation after a lost acknowledgement. A stale
+        # payload must not replace the record that was already committed.
+        for key, original in retry_ids.items():
+            status, body = server.req("POST", "/api/qso", {
+                "call": "JA1ABC", "ts": "2026-12-02 03:04", "band": "20m",
+                "mode": "CW", "client_id": "retry-test-%03d" % key})
+            record = json.loads(body)
+            if (status != 200 or record.get("duplicate_submit") is not True
+                    or record.get("id") != original or record.get("call") != "JA1OFF"):
+                raise RuntimeError(("unexpected replay response", key, status, record.get("id")))
+        verify()
+        print("PASS old session invalidated and four retries preserved original IDs and calls")
         print("PASS 40 concurrent writes, 12 unique records, backup and restore")
         db = sqlite3.connect(os.path.join(server.data, "qsolog.db"))
         try:
